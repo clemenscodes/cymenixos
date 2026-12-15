@@ -89,9 +89,41 @@ writeShellApplication {
           --clear-groups env "''${display_variables[@]}" ${display_prompt}
       fi
     }
+    timeout_text="The window closed after its time ran out. Enter the PIN again."
     agent_request() {
       request_kind="$1"
+      is_round_repeated=yes
+      while [ -n "$is_round_repeated" ]; do
+        agent_round "$request_kind"
+      done
+      local_error=""
+      error_text="X"
+      case "$request_kind" in
+        GETPIN)
+          if [ -z "$answer_line" ]; then
+            echo "ERR 83886179 no agent gave the PIN of the card"
+            return 0
+          fi
+          echo "$answer_line"
+          echo OK
+          ;;
+        CONFIRM)
+          if [ -z "$answer_line" ]; then
+            echo "ERR 83886179 no agent confirmed"
+            return 0
+          fi
+          echo OK
+          ;;
+        *)
+          echo OK
+          ;;
+      esac
+    }
+    agent_round() {
+      request_kind="$1"
       release
+      is_timed_out=""
+      is_cancelled=""
       declare -A reply_files=()
       declare -A process_agent_sockets=()
       reply_index=0
@@ -224,32 +256,23 @@ writeShellApplication {
           finished_socket="''${process_agent_sockets[$finished_pid]}"
           echo "card-pinentry: agent at $finished_socket gave no answer:" \
             "$(tr '\n' ' ' < "$reply_file")" >&2
+          if grep --quiet '^ERR 83886142' "$reply_file"; then
+            is_timed_out=yes
+          elif grep --quiet '^ERR 83886179' "$reply_file"; then
+            is_cancelled=yes
+          fi
         fi
       done
       release
       rm --force "$reply_directory"/reply.*
-      local_error=""
-      error_text="X"
-      case "$request_kind" in
-        GETPIN)
-          if [ -z "$answer_line" ]; then
-            echo "ERR 83886179 no agent gave the PIN of the card"
-            return 0
-          fi
-          echo "$answer_line"
-          echo OK
-          ;;
-        CONFIRM)
-          if [ -z "$answer_line" ]; then
-            echo "ERR 83886179 no agent confirmed"
-            return 0
-          fi
-          echo OK
-          ;;
-        *)
-          echo OK
-          ;;
-      esac
+      is_round_repeated=""
+      if [ -z "$answer_line" ] && [ "$request_kind" != MESSAGE ] &&
+        [ -n "$is_timed_out" ] && [ -z "$is_cancelled" ]; then
+        echo "card-pinentry: the window closed after its time ran out; it asks again" >&2
+        local_error="$timeout_text"
+        error_text="''${timeout_text// /+}"
+        is_round_repeated=yes
+      fi
     }
     echo "OK card-pinentry ready"
     while IFS= read -r request_line; do

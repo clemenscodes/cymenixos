@@ -23,6 +23,7 @@ let
     iana-etc = store_path "iana-etc";
     util-linux = store_path "util-linux";
     iproute2 = store_path "iproute2";
+    nix = store_path "nix";
     cymenixos = store_path "cymenixos";
   };
   text_linux = cymenixos.linux // {
@@ -190,6 +191,22 @@ in
         + "securityfs /sys/kernel/security"
       )
       "/nix/store/a-cymenixos/bin/cymenixos activate <init>"
+    ];
+  }
+  {
+    name = "the activation follows the preparation and the activation of the generation";
+    outcome = phase_lines "activation";
+    expectation = [
+      "/bin/preparation"
+      "/nix/store/a-cymenixos/bin/cymenixos activate <init>"
+    ];
+  }
+  {
+    name =
+      "the start raises the loopback and writes the cache of the loader "
+      + "before the transition";
+    outcome = program_lines (text_root_outcome null [ ]) "start";
+    expectation = [
       "/nix/store/a-mkdir/bin/mk /run/lock"
       "/nix/store/a-iproute2/bin/ip link set dev lo up"
       (
@@ -200,12 +217,10 @@ in
   }
   {
     name =
-      "the activation follows the preparation, the activation, the mounts, "
-      + "the start, the transition and the completion";
-    outcome = phase_lines "activation";
+      "the start follows the mounts, the start of the offers, the transition "
+      + "and the completion";
+    outcome = phase_lines "start";
     expectation = [
-      "/bin/preparation"
-      "/nix/store/a-cymenixos/bin/cymenixos activate <init>"
       "/bin/mount-boot"
       "/bin/mount-efi"
       "/bin/start"
@@ -215,18 +230,25 @@ in
     ];
   }
   {
-    name = "the activation hands over to the init and rescues into the rescue shell";
+    name =
+      "the activation hands over to the start of its generation, the start to the init, "
+      + "and both rescue into the rescue shell";
     outcome =
       let
         activation = program_arguments (text_root_outcome null [ ]) "activation";
+        start = program_arguments (text_root_outcome null [ ]) "start";
       in
       {
-        handoff = command_line activation.handoff;
-        rescue = command_line activation.rescue;
+        activation_handoff = command_line activation.handoff;
+        start_handoff = command_line start.handoff;
+        activation_rescue = command_line activation.rescue;
+        start_rescue = command_line start.rescue;
       };
     expectation = {
-      handoff = "/init";
-      rescue = "/nix/store/a-rescue-shell";
+      activation_handoff = "/nix/store/a-cymenixos/bin/cymenixos start";
+      start_handoff = "/init";
+      activation_rescue = "/nix/store/a-rescue-shell";
+      start_rescue = "/nix/store/a-rescue-shell";
     };
   }
   {
@@ -297,10 +319,11 @@ in
     ];
   }
   {
-    name = "a root without a bootloader has five entries";
+    name = "a root without a bootloader has six entries";
     outcome = entry_names (root_outcome null [ ]);
     expectation = [
       "activation"
+      "start"
       "switch"
       "configuration.json"
       "accounts.json"
@@ -312,6 +335,7 @@ in
     outcome = entry_names (root_outcome bootloader [ ]);
     expectation = [
       "activation"
+      "start"
       "switch"
       "configuration.json"
       "accounts.json"
@@ -366,15 +390,10 @@ in
     expectation = true;
   }
   {
-    name =
-      "the profile reads the variables of the current home "
-      + "only where the account owns its home";
+    name = "the profile of the machine sets the path of the programs and reads no home";
     outcome = profile_text;
     expectation = ''
       export PATH="/usr/local/bin:/usr/bin"
-      if [ -O "$HOME" ] && [ -r "$HOME/.local/state/cymenixos/home/environment" ]; then
-        . "$HOME/.local/state/cymenixos/home/environment"
-      fi
     '';
   }
 ]

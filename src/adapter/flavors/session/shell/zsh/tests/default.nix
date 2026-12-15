@@ -793,9 +793,18 @@ in
     )
   )
   {
-    name = "the login initialization of zsh is its profile";
+    name =
+      "the profile of zsh reads the variables of the sessions of its account, then its login"
+      + " initialization";
     outcome = profile_source { initialization.login = "export LESS=-R"; };
-    expectation = "${writeText "zprofile" "export LESS=-R"}";
+    expectation = "${writeText "zprofile" (
+      ''
+        if [ -r "$HOME/.config/zsh/environment" ]; then
+          . "$HOME/.config/zsh/environment"
+        fi
+      ''
+      + "export LESS=-R"
+    )}";
   }
   {
     name = "zsh runs no program of another role and no path of one machine";

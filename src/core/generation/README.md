@@ -26,8 +26,14 @@ platform that extends the one of the core.
   before the phase `boot`, such as the decryption of a host key with the card of the owner; `boot`,
   which `cymenixos boot` runs once it has installed the boot files of a generation and before it
   writes the menu, so the first start of the generation finds what its menu loads, such as the
-  archive of the early files, even where another system ran the boot; and `signature`, which the
-  program `signature` runs once the boot files are signed.
+  archive of the early files, even where another system ran the boot; `signature`, which the
+  program `signature` runs once the boot files are signed; `rescue`, which the rescue shell of
+  the activation runs before its shell, such as the network and the SSH server through which the
+  owner reaches a machine whose activation failed; `access`, which the program `activation` runs
+  right after it mounted the memory of the machine, only while the machine starts, such as the
+  SSH server through which the owner reaches the machine while it activates; and `release`, which
+  the program `start` runs last, right before it hands over to the init, such as the end of that
+  server, so the services of the init find its port free.
 - `generation_entry`, a name and a path, is an entry of the generation of a flavor.
 
 `directory_file` yields the configuration file of a name in a directory from its source.

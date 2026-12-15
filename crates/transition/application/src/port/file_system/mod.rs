@@ -1,5 +1,15 @@
+pub mod copy_currency;
+pub mod entry_owner;
+pub mod package_file;
+
 use transition_core_entry::entry::Entry;
+use transition_core_entry::operation::Operation;
 use transition_core_entry::presence::Presence;
+use transition_core_package::source::node::SourceNode;
+
+use crate::port::file_system::copy_currency::CopyCurrency;
+use crate::port::file_system::entry_owner::EntryOwner;
+use crate::port::file_system::package_file::PackageFile;
 
 pub trait FileSystem {
     type Error: core::error::Error;
@@ -8,13 +18,15 @@ pub trait FileSystem {
 
     fn try_place_entry(&self, entry: &Entry) -> Result<(), Self::Error>;
 
-    fn try_place_record_link(&self, path: &str, target: &str) -> Result<(), Self::Error>;
-
-    fn try_read_link_target(&self, path: &str) -> Result<Option<String>, Self::Error>;
-
     fn try_read_canonical_path(&self, path: &str) -> Result<Option<String>, Self::Error>;
 
     fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error>;
+
+    fn try_conduct_owned_operations(
+        &self,
+        owner: &EntryOwner,
+        operations: &[Operation],
+    ) -> Result<(), Self::Error>;
 
     fn try_read_entry_names(&self, directory: &str) -> Result<Vec<String>, Self::Error>;
 
@@ -34,4 +46,13 @@ pub trait FileSystem {
     fn try_read_size(&self, path: &str) -> Result<u64, Self::Error>;
 
     fn try_read_available_bytes(&self, path: &str) -> Result<u64, Self::Error>;
+
+    fn try_read_source_nodes(&self, path: &str) -> Result<Vec<SourceNode>, Self::Error>;
+
+    fn try_read_bytes(&self, path: &str) -> Result<Vec<u8>, Self::Error>;
+
+    fn try_read_copy_currency(&self, source: &str, path: &str)
+    -> Result<CopyCurrency, Self::Error>;
+
+    fn try_write_package_file(&self, package_file: &PackageFile) -> Result<(), Self::Error>;
 }

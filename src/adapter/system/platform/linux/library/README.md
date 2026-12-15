@@ -7,11 +7,8 @@ whose parts it imports from the directory of that adapter. It walks the tree of 
 declaration the core, the tree as `ports`, the packages of nixpkgs with those of `packages` in their
 place, the packages patched to the Filesystem Hierarchy Standard, the writer of programs of
 invocations, the transition program, the families of the crates as `crate_families`, the wrapper of capabilities,
-and three functions of an account by its name: `account_home`, its home, `/root` for root and
-`/home/<name>` for every other; `account_profile`, the profile of its programs in its home,
-`.local/state/cymenixos/profile`; and `machine_home`, the generation of its home in the generation
-the machine runs, `/run/cymenixos/generation/homes/<name>`, which the activation of the machine
-hands to `cymenixos home activate` with the rights of the account.
+and `account_home`, the home of an account by its name, `/root` for root and `/home/<name>` for
+every other.
 
 It also hands every declaration `platform`, with `structures`, the structures of Linux that extend
 the concepts of the core in `structures`, and `session_environment`, the one merge of the variables
@@ -20,11 +17,7 @@ owner reads, of the mode `0700`, and `paths`, the fixed paths of the platform:
 `paths.graphical_session_program`, `/usr/libexec/cymenixos/graphical-session-services`, the program
 of the root of a flavor that a graphical session runs once it has started,
 `paths.runtime_directory`, `/run/user`, the directory below which every account has its runtime
-directory by its identifier, and `paths.home_environment`, `.local/state/cymenixos/home/environment`
-below the home of an account, the file of the variables of the sessions of the generation of the
-home the account runs now, which the login shell of the account reads, and `paths.home_services`,
-`.local/state/cymenixos/home/services`, the services of that generation, which the account
-services start for the account, and `paths.secrets`, the `directory` `/run/secrets` where the secrets of the
+directory by its identifier, and `paths.secrets`, the `directory` `/run/secrets` where the secrets of the
 machine land and the `account_directory` `home` below it where those of every account land, by
 its name, which the adapters of the secrets place and offer in their placement, so no consumer reads
 these paths. Two parts are what adapters of several ports share. The first,
@@ -91,16 +84,6 @@ of the platform reads.
 on a host without a generation of CymenixOS, is the `command` of `command_machine`, a directory of
 files of a configuration that `configuration` resolves, which selects the adapters whose offers that
 command takes, as `command/machine/README.md` states.
-
-`account` builds the homes an account owns, the successor of home-manager. It takes `machine`, the
-configuration of the machine, and `configuration`, the configuration of an account, which
-`configuration_errors` of `core.authority` checks: its authority is the account, and it states
-the entry of that account in `preferences` alone. The entry replaces the entry the machine states
-for that account, whole and never merged, and the machine with it is assembled as `machine`
-assembles it, so its roles and its checks are those of the machine. It yields its errors, those of
-the configuration or of the machine with the entry, or `homes`, the generation of the home of the
-account in every flavor, which the account switches to with `cymenixos home switch` without
-privilege.
 
 `memory_machine` assembles the system in memory into which `cymenixos deploy` brings a machine
 through kexec, from the files of its configuration and the values of the machine, as

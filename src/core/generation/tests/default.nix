@@ -27,11 +27,14 @@ in
     name = "every phase of an activation is a list of invocations";
     outcome = attrNames generation.structures.activation_phases.fields;
     expectation = [
+      "access"
       "boot"
       "completion"
       "home_activation"
       "preparation"
       "provisioning"
+      "release"
+      "rescue"
       "signature"
       "start"
       "transition"

@@ -1,9 +1,11 @@
 pub mod account_database;
+pub mod activity_log;
 pub mod card_reader;
 pub mod composition;
 pub mod error;
 pub mod file_system;
 pub mod generation_comparison;
+pub mod hash_function;
 pub mod package_store;
 pub mod privilege_elevation;
 pub mod profile_store;
@@ -38,8 +40,10 @@ use crate::machine_root::MachineRoot;
 use crate::transition::Transition;
 use crate::transition::parts::TransitionParts;
 use account_database::AccountDatabaseFixture;
+use activity_log::ActivityLogFixture;
 use composition::CompositionFixture;
 use file_system::FileSystemFixture;
+use hash_function::HashFunctionFixture;
 use package_store::PackageStoreFixture;
 use profile_store::ProfileStoreFixture;
 use program_runner::ProgramRunnerFixture;
@@ -182,6 +186,8 @@ pub fn rooted_transition_factory(
         program_runner: ProgramRunnerFixture::default(),
         volume_growth: VolumeGrowthFixture::default(),
         package_store: PackageStoreFixture::default(),
+        hash_function: HashFunctionFixture,
+        activity_log: ActivityLogFixture::default(),
         root,
     };
     Transition::from(parts)

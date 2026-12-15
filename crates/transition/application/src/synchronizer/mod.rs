@@ -1,14 +1,19 @@
+pub(crate) mod home_operations;
 pub(crate) mod parts;
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use transition_core_entry::content::Content;
 use transition_core_entry::entry::Entry;
 use transition_core_entry::expansion::Expansion;
 use transition_core_entry::expansion::parts::ExpansionParts;
 use transition_core_generation::cost::Cost;
+use transition_core_package::place::PackagePlace;
+use transition_core_package::places::PackagePlaces;
 
 use crate::Error;
+use crate::activation_occasion::ActivationOccasion;
 use crate::composition::Composition;
 use crate::current::generation::CurrentGeneration;
 use crate::entry_placement::EntryPlacement;
@@ -16,11 +21,18 @@ use crate::error::file_system_error;
 use crate::error::profile_error;
 use crate::error::record_error;
 use crate::error::state_error;
+use crate::package_materialization::PackageMaterialization;
+use crate::package_materialization::entry_sources;
+use crate::package_materialization::parts::PackageMaterializationParts;
+use crate::package_materialization::relocate_entry;
+use crate::package_materialization::summary::PackageSummary;
+use crate::package_materialization::summary::PackageSummaryParts;
 use crate::port::file_system::FileSystem;
 use crate::port::profile_store::ProfileStore;
 use crate::port::program_runner::ProgramRunner;
 use crate::port::record_reader::RecordReader;
 use crate::port::state_store::StateStore;
+use home_operations::SynchronizationOutcome;
 use parts::SynchronizerParts;
 
 pub(crate) struct Synchronizer<'ports, C: Composition> {
@@ -29,6 +41,9 @@ pub(crate) struct Synchronizer<'ports, C: Composition> {
     state_store: &'ports C::StateStore,
     profile_store: &'ports C::ProfileStore,
     program_runner: &'ports C::ProgramRunner,
+    package_store: &'ports C::PackageStore,
+    hash_function: &'ports C::HashFunction,
+    activity_log: &'ports C::ActivityLog,
 }
 
 impl<'ports, C: Composition> From<SynchronizerParts<'ports, C>> for Synchronizer<'ports, C> {
@@ -39,6 +54,9 @@ impl<'ports, C: Composition> From<SynchronizerParts<'ports, C>> for Synchronizer
             state_store,
             profile_store,
             program_runner,
+            package_store,
+            hash_function,
+            activity_log,
         } = parts;
         Self {
             file_system,
@@ -46,6 +64,9 @@ impl<'ports, C: Composition> From<SynchronizerParts<'ports, C>> for Synchronizer
             state_store,
             profile_store,
             program_runner,
+            package_store,
+            hash_function,
+            activity_log,
         }
     }
 }
@@ -62,18 +83,83 @@ impl<C: Composition> Synchronizer<'_, C> {
             .map_err(|error| record_error(&path, &error))
     }
 
-    pub(crate) fn try_synchronize_entries(&self, stated_entries: &[Entry]) -> Result<(), Error> {
-        let desired_entries = self.try_expand_entries(stated_entries)?;
+    pub(crate) fn try_synchronize_entries(
+        &self,
+        stated_entries: &[Entry],
+        generation: &str,
+        occasion: ActivationOccasion,
+        homes: &[String],
+    ) -> Result<SynchronizationOutcome, Error> {
+        let expanded_entries = self.try_expand_entries(stated_entries)?;
         let previous_entries = self
             .state_store
             .try_read_managed_entries()
             .map_err(|error| state_error(&error))?;
+        let previous_places = self
+            .state_store
+            .try_read_package_places()
+            .map_err(|error| state_error(&error))?;
+        let materialization = PackageMaterialization::<C>::from(PackageMaterializationParts {
+            file_system: self.file_system,
+            package_store: self.package_store,
+            hash_function: self.hash_function,
+            activity_log: self.activity_log,
+        });
+        let mut sources = entry_sources(&expanded_entries);
+        sources.push(generation.to_owned());
+        let current_places =
+            materialization.try_place_packages(&sources, &previous_places, occasion)?;
+        let placed_places = PackagePlaces::from(
+            previous_places
+                .places()
+                .iter()
+                .chain(current_places.places())
+                .map(|(source, place)| (source.clone(), place.clone()))
+                .collect::<BTreeMap<String, PackagePlace>>(),
+        );
+        self.state_store
+            .try_write_package_places(&placed_places)
+            .map_err(|error| state_error(&error))?;
+        let desired_entries: Vec<Entry> = expanded_entries
+            .iter()
+            .map(|entry| relocate_entry(entry, &current_places))
+            .collect();
         let managed_entries = desired_entries.clone();
         let placement = EntryPlacement::from(self.file_system);
-        placement.try_place_entries(desired_entries, previous_entries)?;
+        let home_operations =
+            placement.try_place_entries(desired_entries, previous_entries, homes)?;
         self.state_store
             .try_write_managed_entries(&managed_entries)
-            .map_err(|error| state_error(&error))
+            .map_err(|error| state_error(&error))?;
+        let (kept_places, package_removals) = match occasion {
+            ActivationOccasion::Start => {
+                let package_removals =
+                    materialization.try_remove_packages(&placed_places, &current_places)?;
+                (current_places.clone(), package_removals)
+            }
+            ActivationOccasion::Switch => (placed_places, 0),
+        };
+        let kept_paths = kept_place_paths(occasion, &previous_places, &current_places);
+        let undeclared_removals =
+            materialization.try_remove_undeclared_paths(&managed_entries, &kept_paths)?;
+        let removals = package_removals + undeclared_removals;
+        self.state_store
+            .try_write_package_places(&kept_places)
+            .map_err(|error| state_error(&error))?;
+        let placements = current_places
+            .places()
+            .keys()
+            .filter(|source| previous_places.maybe_place(source).is_none())
+            .count();
+        let package_summary = PackageSummary::from(PackageSummaryParts {
+            packages: current_places.places().len(),
+            placements,
+            removals,
+        });
+        Ok(SynchronizationOutcome {
+            package_summary,
+            home_operations,
+        })
     }
 
     pub(crate) fn try_mark_current_generation(&self, generation: &str) -> Result<(), Error> {
@@ -107,7 +193,14 @@ impl<C: Composition> Synchronizer<'_, C> {
         generation: &str,
         program_name: &str,
     ) -> Result<(), Error> {
-        let program_path = record_path(generation, program_name);
+        let store_path = record_path(generation, program_name);
+        let places = self
+            .state_store
+            .try_read_package_places()
+            .map_err(|error| state_error(&error))?;
+        let program_path = places
+            .maybe_hierarchy_path(&store_path)
+            .unwrap_or(store_path);
         let arguments = Vec::new();
         self.program_runner
             .try_complete_program(&program_path, &arguments)
@@ -167,5 +260,76 @@ impl<C: Composition> Synchronizer<'_, C> {
                 entry_names.insert(mirror.path().to_owned(), names);
             }
         }
+    }
+}
+
+fn kept_place_paths(
+    occasion: ActivationOccasion,
+    previous_places: &PackagePlaces,
+    current_places: &PackagePlaces,
+) -> BTreeSet<String> {
+    let current_paths = current_places.places().values().map(PackagePlace::path);
+    match occasion {
+        ActivationOccasion::Start => current_paths.collect(),
+        ActivationOccasion::Switch => previous_places
+            .places()
+            .values()
+            .map(PackagePlace::path)
+            .chain(current_paths)
+            .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use transition_core_package::digest::PackageDigest;
+    use transition_core_package::place::PackagePlaceParts;
+
+    const SOURCE: &str = "/nix/store/00000000000000000000000000000001-polkit-127";
+
+    fn places_factory(digest_byte: u8) -> PackagePlaces {
+        let place = PackagePlace::from(PackagePlaceParts {
+            digest: PackageDigest::from(&[digest_byte; 32]),
+            name: "polkit-127".to_owned(),
+        });
+        PackagePlaces::from(BTreeMap::from([(SOURCE.to_owned(), place)]))
+    }
+
+    fn place_path(places: &PackagePlaces) -> String {
+        places
+            .places()
+            .values()
+            .map(PackagePlace::path)
+            .next()
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_switch_keeps_the_previous_place_of_a_package_whose_place_changed() {
+        let previous_places = places_factory(1);
+        let current_places = places_factory(2);
+
+        let kept_paths = kept_place_paths(
+            ActivationOccasion::Switch,
+            &previous_places,
+            &current_places,
+        );
+
+        assert_eq!(
+            kept_paths,
+            BTreeSet::from([place_path(&previous_places), place_path(&current_places)])
+        );
+    }
+
+    #[test]
+    fn a_start_keeps_only_the_current_place_of_every_package() {
+        let previous_places = places_factory(1);
+        let current_places = places_factory(2);
+
+        let kept_paths =
+            kept_place_paths(ActivationOccasion::Start, &previous_places, &current_places);
+
+        assert_eq!(kept_paths, BTreeSet::from([place_path(&current_places)]));
     }
 }

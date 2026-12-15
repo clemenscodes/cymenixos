@@ -1651,6 +1651,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_activity_log_standard_error"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
 name = "transition_adapter_card_notice_pinentry"
 version = "0.1.0"
 dependencies = [
@@ -1680,6 +1687,7 @@ dependencies = [
  "rustix",
  "transition_application",
  "transition_core_entry",
+ "transition_core_package",
 ]
 
 [[package]]
@@ -1690,10 +1698,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_hash_function_secure_hash_algorithm"
+version = "0.1.0"
+dependencies = [
+ "sha2 0.10.9",
+ "transition_application",
+]
+
+[[package]]
 name = "transition_adapter_package_store_nix_daemon"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "transition_application",
+ "transition_core_package",
 ]
 
 [[package]]
@@ -1820,6 +1838,7 @@ dependencies = [
  "transition_application",
  "transition_core_account",
  "transition_core_entry",
+ "transition_core_package",
 ]
 
 [[package]]
@@ -1996,6 +2015,7 @@ dependencies = [
  "transition_core_entry",
  "transition_core_generation",
  "transition_core_menu",
+ "transition_core_package",
  "transition_core_permission",
  "transition_core_reference",
  "transition_core_storage_declaration",
@@ -2028,6 +2048,10 @@ dependencies = [
 
 [[package]]
 name = "transition_core_menu"
+version = "0.1.0"
+
+[[package]]
+name = "transition_core_package"
 version = "0.1.0"
 
 [[package]]
@@ -2133,10 +2157,12 @@ dependencies = [
  "lighting_presentation_command_line",
  "serde_json",
  "transition_adapter_account_database_etc_files",
+ "transition_adapter_activity_log_standard_error",
  "transition_adapter_card_notice_pinentry",
  "transition_adapter_card_reader_libfido2",
  "transition_adapter_file_system_standard",
  "transition_adapter_generation_comparison_nvd",
+ "transition_adapter_hash_function_secure_hash_algorithm",
  "transition_adapter_package_store_nix_daemon",
  "transition_adapter_privilege_elevation_sudo",
  "transition_adapter_profile_store_nix_profile",

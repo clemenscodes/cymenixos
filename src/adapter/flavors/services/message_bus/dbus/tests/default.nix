@@ -347,17 +347,19 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "D-Bus creates its directory before the activation, then its identifier and the reload";
+    name =
+      "D-Bus creates its directory and reloads its configuration before every other phase,"
+      + " then places its identifier";
     outcome = {
       preparation = map invocation_program root_work.phases.preparation;
       transition = map invocation_program root_work.phases.transition;
     };
     expectation = {
-      preparation = [ "mkdir" ];
-      transition = [
-        "dbus-uuidgen"
+      preparation = [
+        "mkdir"
         "bus-reload"
       ];
+      transition = [ "dbus-uuidgen" ];
     };
   }
   {

@@ -1,13 +1,19 @@
 use core::cell::RefCell;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use transition_core_entry::content::Content;
 use transition_core_entry::entry::Entry;
+use transition_core_entry::operation::Operation;
 use transition_core_entry::presence::Presence;
+use transition_core_package::source::node::SourceNode;
 
 use crate::fixture::error::FixtureError;
 use crate::fixture::error::absence_error;
 use crate::port::file_system::FileSystem;
+use crate::port::file_system::copy_currency::CopyCurrency;
+use crate::port::file_system::entry_owner::EntryOwner;
+use crate::port::file_system::package_file::PackageFile;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct FileSystemFixture {
@@ -18,9 +24,24 @@ pub struct FileSystemFixture {
     copies: RefCell<Vec<String>>,
     sizes: RefCell<BTreeMap<String, u64>>,
     available_byte_counts: RefCell<Vec<u64>>,
+    source_nodes: BTreeMap<String, Vec<SourceNode>>,
+    source_bytes: BTreeMap<String, Vec<u8>>,
+    package_files: RefCell<Vec<PackageFile>>,
 }
 
 impl FileSystemFixture {
+    pub fn insert_source_nodes(&mut self, path: &str, nodes: Vec<SourceNode>) {
+        self.source_nodes.insert(path.to_owned(), nodes);
+    }
+
+    pub fn insert_source_bytes(&mut self, path: &str, data: &[u8]) {
+        self.source_bytes.insert(path.to_owned(), data.to_vec());
+    }
+
+    pub fn package_files(&self) -> Vec<PackageFile> {
+        self.package_files.borrow().clone()
+    }
+
     pub fn insert_entry(&self, entry: Entry) {
         let path = entry.path().to_owned();
         self.entries.borrow_mut().insert(path, entry);
@@ -95,26 +116,6 @@ impl FileSystem for FileSystemFixture {
         Ok(())
     }
 
-    fn try_place_record_link(&self, path: &str, target: &str) -> Result<(), Self::Error> {
-        let content = Content::Link {
-            target: target.to_owned(),
-        };
-        let parts = transition_core_entry::entry::parts::EntryParts {
-            path: path.to_owned(),
-            content,
-        };
-        self.try_place_entry(&Entry::from(parts))
-    }
-
-    fn try_read_link_target(&self, path: &str) -> Result<Option<String>, Self::Error> {
-        let entries = self.entries.borrow();
-        let maybe_target = match entries.get(path).map(Entry::content) {
-            Some(Content::Link { target }) => Some(target.clone()),
-            Some(_) | None => None,
-        };
-        Ok(maybe_target)
-    }
-
     fn try_read_canonical_path(&self, path: &str) -> Result<Option<String>, Self::Error> {
         Ok(Some(path.to_owned()))
     }
@@ -130,12 +131,44 @@ impl FileSystem for FileSystemFixture {
         Ok(())
     }
 
+    fn try_conduct_owned_operations(
+        &self,
+        owner: &EntryOwner,
+        operations: &[Operation],
+    ) -> Result<(), Self::Error> {
+        for operation in operations {
+            let line = match operation {
+                Operation::Placement { entry } => {
+                    self.insert_entry(entry.clone());
+                    format!("place as {} {}", owner.user_identifier(), entry.path())
+                }
+                Operation::Removal { path } => {
+                    self.entries.borrow_mut().remove(path);
+                    format!("remove as {} {path}", owner.user_identifier())
+                }
+            };
+            self.operations.borrow_mut().push(line);
+        }
+        Ok(())
+    }
+
     fn try_read_entry_names(&self, directory: &str) -> Result<Vec<String>, Self::Error> {
-        self.entry_names
+        if let Some(names) = self.entry_names.borrow().get(directory) {
+            return Ok(names.clone());
+        }
+        let prefix = format!("{directory}/");
+        let child_names: BTreeSet<String> = self
+            .entries
             .borrow()
-            .get(directory)
-            .cloned()
-            .ok_or_else(|| absence_error(directory))
+            .keys()
+            .filter_map(|path| path.strip_prefix(&prefix))
+            .filter_map(|remainder| remainder.split('/').next())
+            .map(str::to_owned)
+            .collect();
+        if child_names.is_empty() {
+            return Err(absence_error(directory));
+        }
+        Ok(child_names.into_iter().collect())
     }
 
     fn try_read_text(&self, path: &str) -> Result<String, Self::Error> {
@@ -204,5 +237,37 @@ impl FileSystem for FileSystemFixture {
             _ => byte_counts.remove(0),
         };
         Ok(byte_count)
+    }
+
+    fn try_read_source_nodes(&self, path: &str) -> Result<Vec<SourceNode>, Self::Error> {
+        self.source_nodes
+            .get(path)
+            .cloned()
+            .ok_or_else(|| absence_error(path))
+    }
+
+    fn try_read_bytes(&self, path: &str) -> Result<Vec<u8>, Self::Error> {
+        self.source_bytes
+            .get(path)
+            .cloned()
+            .ok_or_else(|| absence_error(path))
+    }
+
+    fn try_read_copy_currency(&self, _: &str, path: &str) -> Result<CopyCurrency, Self::Error> {
+        let is_placed = self
+            .package_files
+            .borrow()
+            .iter()
+            .any(|package_file| package_file.path() == path);
+        Ok(if is_placed {
+            CopyCurrency::Current
+        } else {
+            CopyCurrency::Stale
+        })
+    }
+
+    fn try_write_package_file(&self, package_file: &PackageFile) -> Result<(), Self::Error> {
+        self.package_files.borrow_mut().push(package_file.clone());
+        Ok(())
     }
 }

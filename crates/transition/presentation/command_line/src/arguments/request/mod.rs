@@ -3,7 +3,6 @@ pub mod deployment_arguments;
 pub mod enrollment_arguments;
 pub mod explanation_arguments;
 pub mod generation_source;
-pub mod home_request;
 pub mod installation_arguments;
 
 use clap::Subcommand;
@@ -13,7 +12,6 @@ use deployment_arguments::DeploymentArguments;
 use enrollment_arguments::EnrollmentArguments;
 use explanation_arguments::ExplanationArguments;
 use generation_source::GenerationSource;
-use home_request::HomeRequest;
 use installation_arguments::InstallationArguments;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Subcommand)]
@@ -38,17 +36,10 @@ pub enum Request {
         account: Option<String>,
     },
     RollBack,
+    Start,
     Next {
         flavor: String,
         generation: Option<usize>,
-    },
-    Place {
-        home_generation: String,
-        state_directory: String,
-    },
-    Home {
-        #[command(subcommand)]
-        request: HomeRequest,
     },
     Rights {
         #[arg(required_unless_present = "resource", conflicts_with = "resource")]

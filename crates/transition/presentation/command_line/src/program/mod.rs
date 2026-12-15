@@ -20,10 +20,6 @@ use transition_application::card::roll::NamedCard;
 use transition_application::explanation::Explanation;
 use transition_application::explanation::explanation_request::ExplanationRequest;
 use transition_application::explanation::parts::ExplanationParts;
-use transition_application::home::placement::HomePlacement;
-use transition_application::home::placement::parts::HomePlacementParts;
-use transition_application::home::transition::HomeTransition;
-use transition_application::home::transition::parts::HomeTransitionParts;
 use transition_application::key_admission::KeyAdmission;
 use transition_application::key_admission::parts::KeyAdmissionParts;
 use transition_application::machine_root::MachineRoot;
@@ -98,17 +94,14 @@ use crate::arguments::request::deployment_arguments::DeploymentArguments;
 use crate::arguments::request::enrollment_arguments::EnrollmentArguments;
 use crate::arguments::request::explanation_arguments::ExplanationArguments;
 use crate::arguments::request::generation_source::GenerationSource;
-use crate::arguments::request::home_request::HomeRequest;
 use crate::arguments::request::installation_arguments::InstallationArguments;
 use crate::composition::Composition;
 use crate::explanation_lines;
 use crate::report_lines::activation_line;
 use crate::report_lines::boot_line;
-use crate::report_lines::home_activation_line;
-use crate::report_lines::home_return_line;
-use crate::report_lines::home_switch_line;
 use crate::report_lines::installation_line;
 use crate::report_lines::machine_generation;
+use crate::report_lines::package_line;
 use crate::report_lines::selection_line;
 use crate::report_lines::switch_line;
 use transition_adapter_card_notice_pinentry::CardNotice;
@@ -130,8 +123,6 @@ pub struct Program {
     request: Request,
     transition: Transition<Composition>,
     rights: Rights<Composition>,
-    home_placement: HomePlacement<Composition>,
-    home_transition: HomeTransition<Composition>,
     storage: StorageService<Composition>,
     deployment: Deployment<Composition>,
     remote_deployment: RemoteDeployment<Composition>,
@@ -154,9 +145,8 @@ impl From<Request> for Program {
             Request::Activate { .. }
             | Request::Switch { .. }
             | Request::RollBack
+            | Request::Start
             | Request::Next { .. }
-            | Request::Place { .. }
-            | Request::Home { .. }
             | Request::Rights { .. }
             | Request::Install { .. }
             | Request::Deploy(_)
@@ -185,6 +175,8 @@ impl From<Request> for Program {
             program_runner: program_root.into(),
             volume_growth: ().into(),
             package_store: ().into(),
+            hash_function: ().into(),
+            activity_log: ().into(),
             root,
         };
         let transition = Transition::from(parts);
@@ -193,17 +185,6 @@ impl From<Request> for Program {
             state_store: ().into(),
         };
         let rights = Rights::from(rights_parts);
-        let home_placement_parts = HomePlacementParts {
-            file_system: ().into(),
-            record_reader: ().into(),
-        };
-        let home_placement = HomePlacement::from(home_placement_parts);
-        let home_transition_parts = HomeTransitionParts {
-            file_system: ().into(),
-            package_store: ().into(),
-            program_runner: MachineRoot::Running.into(),
-        };
-        let home_transition = HomeTransition::from(home_transition_parts);
         let storage = storage_service(&request_closure_source(&request));
         let deployment_parts = DeploymentParts {
             transition: running_transition(),
@@ -228,8 +209,6 @@ impl From<Request> for Program {
             request,
             transition,
             rights,
-            home_placement,
-            home_transition,
             storage,
             deployment,
             remote_deployment,
@@ -260,6 +239,8 @@ fn running_transition() -> Transition<Composition> {
         program_runner: program_root.into(),
         volume_growth: ().into(),
         package_store: ().into(),
+        hash_function: ().into(),
+        activity_log: ().into(),
         root,
     };
     Transition::from(parts)
@@ -365,9 +346,8 @@ fn card_reader(request: &Request) -> CardReader<PassphraseSource, CardNotice> {
         | Request::Boot { .. }
         | Request::Switch { .. }
         | Request::RollBack
+        | Request::Start
         | Request::Next { .. }
-        | Request::Place { .. }
-        | Request::Home { .. }
         | Request::Rights { .. }
         | Request::Install { .. }
         | Request::Deploy(_)
@@ -431,9 +411,8 @@ fn decryption_reach(request: &Request) -> DecryptionReach {
         | Request::Boot { .. }
         | Request::Switch { .. }
         | Request::RollBack
+        | Request::Start
         | Request::Next { .. }
-        | Request::Place { .. }
-        | Request::Home { .. }
         | Request::Rights { .. }
         | Request::Install { .. }
         | Request::Deploy(_)
@@ -522,6 +501,8 @@ fn installation_transition() -> Transition<Composition> {
         program_runner: program_root.into(),
         volume_growth: ().into(),
         package_store: ().into(),
+        hash_function: ().into(),
+        activity_log: ().into(),
         root,
     };
     Transition::from(transition_parts)
@@ -562,8 +543,6 @@ fn storage_service(closure_source: &ClosureSource) -> StorageService<Composition
     StorageService::from(parts)
 }
 
-const STATE_PATH: &str = ".local/state/cymenixos";
-
 const ABSENCE_STATUS: u8 = 4;
 const CONTRADICTION_STATUS: u8 = 5;
 const MIGRATION_STATUS: u8 = 7;
@@ -599,9 +578,9 @@ fn error_code(error: &Error) -> ExitCode {
         | Error::FlavorAbsence { .. }
         | Error::EnvironmentAbsence
         | Error::EnvironmentSize { .. }
-        | Error::PreviousHomeAbsence
-        | Error::HomeAbsence { .. }
         | Error::PackageStore { .. }
+        | Error::PackageClosure { .. }
+        | Error::PackagePlace { .. }
         | Error::CurrentGenerationAbsence
         | Error::DefaultFlavorAbsence { .. }
         | Error::FlavorGenerationForm { .. }
@@ -625,9 +604,8 @@ fn deployment_account(request: &Request) -> String {
         Request::Activate { .. }
         | Request::Boot { .. }
         | Request::RollBack
+        | Request::Start
         | Request::Next { .. }
-        | Request::Place { .. }
-        | Request::Home { .. }
         | Request::Rights { .. }
         | Request::Install { .. }
         | Request::Explain(_)
@@ -678,15 +656,6 @@ fn try_resolve_store_path(path: &str) -> Result<String, Error> {
     Ok(store_path_text)
 }
 
-fn try_read_state_directory() -> Result<String, Error> {
-    let home = env::var("HOME").map_err(|source| Error::FileSystem {
-        path: "HOME".to_owned(),
-        description: source.to_string(),
-    })?;
-    let state_directory = format!("{home}/{STATE_PATH}");
-    Ok(state_directory)
-}
-
 fn try_resolve_generation(entry: &str) -> Result<String, Error> {
     let entry_path = Path::new(entry);
     let metadata = fs::metadata(entry_path).map_err(|source| Error::FileSystem {
@@ -717,17 +686,10 @@ impl Program {
                 .transition
                 .try_roll_back()
                 .map(|_cost| vec!["rolled back".to_owned()]),
+            Request::Start => return self.start_exit_code(),
             Request::Next { flavor, generation } => {
                 return self.next_exit_code(flavor, *generation);
             }
-            Request::Place {
-                home_generation,
-                state_directory,
-            } => self
-                .home_placement
-                .try_place_home(home_generation, state_directory)
-                .map(|()| Vec::new()),
-            Request::Home { request } => self.try_transition_home(request),
             Request::Rights { account, resource } => {
                 let account_name = account.as_deref();
                 let resource_name = resource.as_deref();
@@ -810,7 +772,9 @@ impl Program {
         let ordinal = self
             .transition
             .try_read_generation_ordinal(machine_generation(&generation))?;
-        Ok(vec![activation_line(&generation, ordinal)])
+        let mut lines = self.package_lines();
+        lines.push(activation_line(&generation, ordinal));
+        Ok(lines)
     }
 
     fn boot_exit_code(&self, source: &GenerationSource, root: Option<&str>) -> ExitCode {
@@ -854,9 +818,29 @@ impl Program {
             let ordinal = self
                 .transition
                 .try_read_generation_ordinal(&store_generation)?;
-            Ok(vec![switch_line(ordinal)])
+            let mut lines = self.package_lines();
+            lines.push(switch_line(ordinal));
+            Ok(lines)
         });
         outcome_exit_code(outcome)
+    }
+
+    fn package_lines(&self) -> Vec<String> {
+        self.transition
+            .maybe_package_summary()
+            .filter(|summary| summary.placements() > 0 || summary.removals() > 0)
+            .map(|summary| {
+                package_line(summary.packages(), summary.placements(), summary.removals())
+            })
+            .into_iter()
+            .collect()
+    }
+
+    fn start_exit_code(&self) -> ExitCode {
+        match self.transition.try_start() {
+            Ok(never) => match never {},
+            Err(error) => error_exit_code(&error),
+        }
     }
 
     fn try_renew_boot_code(&self, store_generation: &str) -> Result<(), Error> {
@@ -1121,33 +1105,6 @@ impl Program {
                 report_exit_code(&storage_report)
             }
             Err(error) => error_exit_code(&error),
-        }
-    }
-
-    fn try_transition_home(&self, request: &HomeRequest) -> Result<Vec<String>, Error> {
-        let state_directory = try_read_state_directory()?;
-        match request {
-            HomeRequest::Activate { home_generation } => {
-                let store_generation = try_resolve_store_path(home_generation)?;
-                self.home_transition
-                    .try_activate_home(&store_generation, &state_directory)?;
-                Ok(vec![home_activation_line(&account_name())])
-            }
-            HomeRequest::Switch { store_path } => {
-                self.home_transition
-                    .try_switch_home(store_path, &state_directory)?;
-                let ordinal = self
-                    .home_transition
-                    .try_read_home_ordinal(&state_directory)?;
-                Ok(vec![home_switch_line(&account_name(), ordinal)])
-            }
-            HomeRequest::RollBack => {
-                self.home_transition.try_roll_back_home(&state_directory)?;
-                let ordinal = self
-                    .home_transition
-                    .try_read_home_ordinal(&state_directory)?;
-                Ok(vec![home_return_line(&account_name(), ordinal)])
-            }
         }
     }
 

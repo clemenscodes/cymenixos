@@ -1617,31 +1617,22 @@ removes the managed paths the new generation no longer states, as "Managed entri
 
 ### Homes
 
-The environment of an account, the successor of home-manager, is either declared by the machine
-or owned by the account, through the same ports: the entry of the account in `preferences.(user)`
-and the roles of its flavor. Only who builds a generation of the home and who activates it differs.
+The environment of an account, the successor of home-manager, is declared by the machine alone,
+through the entry of the account in `preferences.(user)` and the roles of its flavor. There is no
+home of its own: the owner stated on 2026-12-15 "es gibt kein home placement. wir haben keinen home
+manager. es gibt nur ein system". Every file, link and directory a role offers below the home of
+an account is an entry of the system, in the `configuration.json` of the generation and in the
+record of the managed entries, and a switch places and removes it like every entry of `/etc`. The
+activation places the entries below a home after it realized the accounts, with the rights of
+the account, in a thread that has taken the identity of the account, so root never follows a
+link an account placed; before that it hands the home and every directory on the way to an entry
+to the account without following a link.
 
-| Home | Built by | Placed by |
-|---|---|---|
-| the home of the machine | the generation of the machine, at `homes/<name>` of every flavor | `cymenixos home activate` at every activation, with the rights of the account |
-| a home of the account | `platform.account` from a configuration of the account, realised through the package store with the grant `package_store.use` | `cymenixos home switch` and `cymenixos home roll-back`, run by the account without privilege |
-
-A configuration of an account has the authority of that account and states its own entry of
-`preferences` alone, never a port of the machine and never the entry of another account. Its
-entry replaces the entry of the machine whole, and the machine with it is assembled as the machine
-is, so the roles and the checks are those of the machine. The home of the machine stays the
-default: the activation of the machine places it only while the account runs no generation of its
-own, and the account returns to it with a roll back past its first generation.
-
-The state directory of the home, `.local/state/cymenixos`, keeps the profile of the homes of the
-account in `homes`, each generation of the account a link the package store roots, and the link
-`home` to the generation placed last. The variables of the sessions of an account come from that
-generation alone: `/etc/profile` reads its file `environment` with the rights of the account, for
-its login shells, greetd and the account services, and only where the account owns its home, so no process of
-root ever reads a file an account can change, and the stack of authentication reads no home.
-
-The services of the sessions of an account follow the same generation: the account services name
-the directory of the services of every user in their interface, every generation of a home links
-it as `services`, and the account services, running as the account, start the services of the generation
-the account runs now, and those of `/etc/account-services/account/<user>` only while no generation of a
-home is placed for the account yet.
+The programs the roles of a home offer are programs of the machine in `/usr/bin` and
+`/usr/share`; no account has a directory of programs. The variables of the sessions of an account
+are a file of its shell, at the path the adapter of that shell offers as
+`session.environment_path`, such as `.config/zsh/environment`, which the profile of that shell
+reads; `/etc/profile` reads no home. Every service of an account reads its configuration at its
+own XDG path, and the account services start the services of `/etc/account-services/account/<user>`.
+The invocations the roles offer for a home are one program per account that the activation runs
+with the rights of the account after the transition.

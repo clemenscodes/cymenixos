@@ -27,14 +27,6 @@ map, such as those of a rootless engine of containers; the range follows from th
 transition keeps for the account, so it never changes.
 
 Every account the setting `accounts` states has a home in every flavor, which the platform builds
-from the preferences of the account. After every other phase of an activation, so the accounts are
-realized and every secret of an account is placed and its own, an invocation of the phase
-`home_activation` for every account runs `cymenixos home activate` with the home of the account in the
-current generation, the path `machine_home` names, with the rights of the account, its group and
-its groups, and the environment of the account, `HOME`, `USER`, `LOGNAME`, `SHELL` and `PATH`,
-through `setpriv`, so no variable of root reaches it. The home of the machine is the default of
-the account: where the account has switched its home to a generation of its own, the invocation
-places
-that generation again, and the home of the machine waits until the account rolls back to it.
+from the preferences of the account.
 
 For every flavor, it offers the probe `login_shells` in the channel `probes`, which expects every account with a shell to have that login shell in `/etc/passwd`.

@@ -9,7 +9,9 @@ offers in the channel `name_resolution` of the interface `linux`, with `rc-manag
 it writes `/etc/resolv.conf` itself. NetworkManager reads the path of that program only as it is
 built, through its option `resolvconf` of Meson, so where a resolution is present the adapter
 builds its NetworkManager with that option set to the `resolvconf_program`, and knows no adapter of
-the resolution. Its configuration is `/etc/NetworkManager/NetworkManager.conf`.
+the resolution. Its configuration is `/etc/NetworkManager/NetworkManager.conf`. It sets
+`keep-configuration=no`, so it activates the profile the machine states on an interface that the
+initramfs already raised, and the network that unlocked the machine never goes down.
 
 The adapter builds its own NetworkManager from the one the platform hands it, which already reads
 the firmware below `/usr/lib/firmware` and calls the agent helper of polkit at

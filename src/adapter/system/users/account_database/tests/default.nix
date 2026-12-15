@@ -44,7 +44,6 @@ let
         cymenixos = "/cymenixos";
       };
       account_home = name: if name == "root" then "/root" else "/home/${name}";
-      machine_home = name: "/generation/homes/${name}";
     };
   };
   zsh = {
@@ -252,34 +251,6 @@ in
     name = "the shell of an account becomes a program of the root";
     outcome = map (program: program.outPath) (value { inherit alice; }).programs;
     expectation = [ "/zsh" ];
-  }
-  {
-    name =
-      "the home of every account is activated after the machine "
-      + "with the rights and the environment of the account";
-    outcome = (value { inherit alice; }).phases.home_activation;
-    expectation = [
-      {
-        program = "/util-linux/bin/setpriv";
-        arguments = map cymenixos.process.argument.text [
-          "--reuid"
-          "alice"
-          "--regid"
-          "alice"
-          "--init-groups"
-          "--reset-env"
-          "/cymenixos/bin/cymenixos"
-          "home"
-          "activate"
-          "/generation/homes/alice"
-        ];
-      }
-    ];
-  }
-  {
-    name = "root has no home of preferences";
-    outcome = (value { }).phases.home_activation;
-    expectation = [ ];
   }
   {
     name = "an account without a shell takes the login shell of each userland";

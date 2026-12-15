@@ -1,8 +1,10 @@
 use crate::composition::Composition;
 use crate::fixture::account_database::AccountDatabaseFixture;
+use crate::fixture::activity_log::ActivityLogFixture;
 use crate::fixture::card_reader::CardReaderFixture;
 use crate::fixture::file_system::FileSystemFixture;
 use crate::fixture::generation_comparison::GenerationComparisonFixture;
+use crate::fixture::hash_function::HashFunctionFixture;
 use crate::fixture::package_store::PackageStoreFixture;
 use crate::fixture::privilege_elevation::PrivilegeElevationFixture;
 use crate::fixture::profile_store::ProfileStoreFixture;
@@ -30,6 +32,8 @@ impl Composition for CompositionFixture {
     type ProfileStore = ProfileStoreFixture;
     type ProgramRunner = ProgramRunnerFixture;
     type PackageStore = PackageStoreFixture;
+    type HashFunction = HashFunctionFixture;
+    type ActivityLog = ActivityLogFixture;
     type VolumeGrowth = VolumeGrowthFixture;
     type RemoteHost = RemoteHostFixture;
     type WakeSender = WakeSenderFixture;

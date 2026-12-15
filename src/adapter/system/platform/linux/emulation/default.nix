@@ -1313,8 +1313,8 @@ let
                   return 1
                 fi
                 sleep 1
-                if ! running_generation=$(${remote_command} readlink --canonicalize \
-                  /run/cymenixos/generation 2>> shell.log); then
+                if ! running_generation=$(${remote_command} cat \
+                  /run/cymenixos/current_generation 2>> shell.log); then
                   running_generation=""
                 fi
               done

@@ -2,6 +2,7 @@ use core::cell::RefCell;
 use std::collections::BTreeMap;
 
 use crate::fixture::error::FixtureError;
+use crate::fixture::error::absence_error;
 use crate::port::program_runner::ProgramRunner;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
@@ -55,6 +56,13 @@ impl ProgramRunner for ProgramRunnerFixture {
 
     fn try_complete_program(&self, path: &str, arguments: &[String]) -> Result<(), Self::Error> {
         self.try_record_program(path, arguments)
+    }
+
+    fn try_replace_program(&self, path: &str, arguments: &[String]) -> Self::Error {
+        match self.try_record_program(path, arguments) {
+            Ok(()) => absence_error(path),
+            Err(error) => error,
+        }
     }
 
     fn try_read_program_output(

@@ -49,12 +49,14 @@ pub enum Error {
         size: usize,
         length: usize,
     },
-    PreviousHomeAbsence,
-    HomeAbsence {
-        path: String,
-    },
     PackageStore {
         store_path: String,
+        description: String,
+    },
+    PackageClosure {
+        description: String,
+    },
+    PackagePlace {
         description: String,
     },
     CurrentGenerationAbsence,
@@ -228,12 +230,13 @@ impl fmt::Display for Error {
                 formatter,
                 "{path}: environment of {length} bytes fills no block of {size} bytes"
             ),
-            Self::PreviousHomeAbsence => formatter.write_str("no previous home generation"),
-            Self::HomeAbsence { path } => write!(formatter, "{path}: no home generation"),
             Self::PackageStore {
                 store_path: _,
                 description,
             } => write!(formatter, "build failed: {description}"),
+            Self::PackageClosure { description } | Self::PackagePlace { description } => {
+                formatter.write_str(description)
+            }
             Self::CurrentGenerationAbsence => formatter.write_str("no current generation"),
             Self::DefaultFlavorAbsence {
                 default_flavor,
@@ -310,9 +313,9 @@ impl Error {
             | Self::FlavorAbsence { .. }
             | Self::EnvironmentAbsence
             | Self::EnvironmentSize { .. }
-            | Self::PreviousHomeAbsence
-            | Self::HomeAbsence { .. }
             | Self::PackageStore { .. }
+            | Self::PackageClosure { .. }
+            | Self::PackagePlace { .. }
             | Self::CurrentGenerationAbsence
             | Self::DefaultFlavorAbsence { .. }
             | Self::FlavorGenerationForm { .. }

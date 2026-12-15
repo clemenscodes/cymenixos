@@ -373,11 +373,11 @@ adapter {
               }
             ];
             phases = {
-              preparation = [ directory_invocation ];
-              transition = [
-                (identifier_invocation machine_identifier)
+              preparation = [
+                directory_invocation
                 reload_invocation
               ];
+              transition = [ (identifier_invocation machine_identifier) ];
             };
           }
         ];

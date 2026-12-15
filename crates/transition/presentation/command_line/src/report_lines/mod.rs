@@ -36,6 +36,11 @@ pub fn boot_line(ordinal: Option<u64>) -> String {
 }
 
 #[must_use]
+pub fn package_line(packages: usize, placements: usize, removals: usize) -> String {
+    format!("{packages} packages in /usr/lib, {placements} placed, {removals} removed")
+}
+
+#[must_use]
 pub fn switch_line(ordinal: Option<u64>) -> String {
     format!("switched to {}", generation_text(ordinal))
 }
@@ -57,28 +62,6 @@ pub fn selection_line(flavor: &str, ordinal: Option<usize>, selection: &str) -> 
         ""
     };
     format!("flavor {flavor} of {generation_text} starts at the next boot{firmware_text}")
-}
-
-#[must_use]
-pub fn home_activation_line(account: &str) -> String {
-    format!("home of {account} activated")
-}
-
-#[must_use]
-pub fn home_switch_line(account: &str, ordinal: Option<u64>) -> String {
-    format!("home of {account} switched to {}", home_text(ordinal))
-}
-
-#[must_use]
-pub fn home_return_line(account: &str, ordinal: Option<u64>) -> String {
-    format!("home of {account} rolled back to {}", home_text(ordinal))
-}
-
-fn home_text(ordinal: Option<u64>) -> String {
-    ordinal.map_or_else(
-        || "the home of the machine".to_owned(),
-        |ordinal| format!("generation {ordinal}"),
-    )
 }
 
 #[cfg(test)]
@@ -152,22 +135,9 @@ mod tests {
     }
 
     #[test]
-    fn a_home_names_its_account_and_its_generation() {
-        let lines = [
-            home_activation_line("alice"),
-            home_switch_line("carol", Some(2)),
-            home_return_line("carol", Some(1)),
-            home_return_line("carol", None),
-        ];
+    fn a_package_line_counts_the_packages_in_the_hierarchy_and_every_change() {
+        let line = package_line(2099, 14, 3);
 
-        assert_eq!(
-            lines,
-            [
-                "home of alice activated",
-                "home of carol switched to generation 2",
-                "home of carol rolled back to generation 1",
-                "home of carol rolled back to the home of the machine",
-            ]
-        );
+        assert_eq!(line, "2099 packages in /usr/lib, 14 placed, 3 removed");
     }
 }

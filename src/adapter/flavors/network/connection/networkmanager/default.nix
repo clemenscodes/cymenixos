@@ -425,6 +425,7 @@ adapter {
           "wifi.cloned-mac-address" = address_values.${address.wifi};
         };
         device = {
+          keep-configuration = "no";
           "wifi.scan-rand-mac-address" = address.scan_randomization;
           "wifi.backend" = "wpa_supplicant";
         };

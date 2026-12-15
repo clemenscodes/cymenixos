@@ -48,6 +48,7 @@ adapter {
       root = type.realizations "root" channels.root;
       userland = type.realizations "userland" channels.userland;
       bootloader = type.realizations "bootloader" channels.bootloader;
+      home = type.realizations "home" channels.home;
     };
   };
   implementation =
@@ -63,6 +64,7 @@ adapter {
         offers = dependencies.realizations.root;
         inherit userland;
         bootloader_offers = dependencies.realizations.bootloader;
+        home_offers = dependencies.realizations.home;
         init_program = program;
       };
     in

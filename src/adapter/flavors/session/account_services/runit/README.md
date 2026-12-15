@@ -62,10 +62,8 @@ may also keep
 services of its own, each a directory with `run` at `$HOME/.config/service/<name>`. The program
 `account-services`, which `account-session` runs, builds the directory of the session from all
 three, those of the
-machine, those of the account and those of the home, in that order, where the services of the
-account are those of the generation of the home the account runs now, at
-`paths.home_services` of the platform, and those below `/etc/account-services/account/<user>` only
-while no generation of a home is placed for the account yet, such as before its first activation:
+machine, those of the account below `/etc/account-services/account/<user>` and those of the home,
+in that order:
 a link to the
 `run` of every service, a link to its `finish` where it has one, and a link `supervise` into the
 runtime directory, so the store stays read only. Every service of the machine and of the home has

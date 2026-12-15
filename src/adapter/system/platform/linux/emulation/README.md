@@ -196,7 +196,7 @@ spare, it copies them with `nix copy --no-check-sigs --to ssh-ng://` and the rem
 nix-daemon`, whose daemon trusts root and so takes the paths the host built without a signature, and
 which copies exactly the paths the machine lacks. It then runs `sudo cymenixos switch` with the generation,
 and, where the switch refuses since the change costs more than an activation, `sudo cymenixos
-boot` and `sudo reboot`. It waits until `/run/cymenixos/generation` of the machine is the default
+boot` and `sudo reboot`. It waits until `/run/cymenixos/current_generation` of the machine is the default
 flavor of the new generation, records the generation and hands the window to the owner. Where the
 paths do not fit, it ends QEMU, writes the disk anew and starts it again. An error of the
 deployment leaves the machine running its generation and the record as it was, so the next start

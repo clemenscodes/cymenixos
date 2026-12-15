@@ -408,7 +408,6 @@ let
   };
   environment_sockets = {
     machine = "unix:/tmp/carol-machine";
-    account = "unix:/tmp/carol-account";
   };
   carol_terminal = socket: {
     adapter = [ "kitty" ];
@@ -469,20 +468,8 @@ let
     ;
   flavored_machine =
     flavor: platform.machine (replacement (machine_configuration flavor));
-  carol_account = platform.account {
-    machine = replacement (machine_configuration desktop_flavor);
-    configuration = {
-      authority = core.authority.account "carol";
-      preferences.carol.applications = {
-        terminal = carol_terminal environment_sockets.account;
-        text.search.adapter = [ "ripgrep" ];
-        keys.agent.adapter = [ "gnupg" ];
-      };
-    };
-  };
   environment = packages.callPackage ./probes/environment {
     inherit core emulation platform;
-    account_home = carol_account.homes.desktop;
   };
   login_machine = flavored_machine desktop_flavor;
   login_interface =

@@ -9,16 +9,21 @@ use std::process::Stdio;
 use transition_application::port::package_store;
 use transition_application::port::package_store::ConfigurationOutput;
 use transition_application::port::package_store::ConfigurationRequest;
+use transition_core_package::closure::Closure;
+use transition_core_package::package::Package;
+use transition_core_package::package::PackageParts;
 
 pub use error::Error;
 use error::parts::ErrorParts;
 
-const PROGRAM_NAME: &str = "nix-store";
 const STORE_DIRECTORY: &str = "/nix/store/";
 const BUILD_PROGRAM_NAME: &str = "nom";
 const LOCATION_VARIABLE: &str = "FLAKE";
 const HOST_NAME_PATH: &str = "/etc/hostname";
 const ATTRIBUTE_SEPARATOR: char = '#';
+const CLOSURE_PROGRAM_NAME: &str = "nix";
+const HASH_LENGTH: usize = 32;
+const NAME_SEPARATOR: char = '-';
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct PackageStore;
@@ -27,11 +32,6 @@ impl From<()> for PackageStore {
     fn from((): ()) -> Self {
         Self
     }
-}
-
-fn compose_arguments(store_path: &str, root: &str) -> Vec<String> {
-    let arguments = ["--realise", store_path, "--add-root", root];
-    arguments.into_iter().map(str::to_owned).collect()
 }
 
 fn compose_reference(location: &str, host_name: &str) -> String {
@@ -108,6 +108,67 @@ fn try_read_reference(configuration: &ConfigurationRequest) -> Result<String, Er
     Ok(format!("{reference}{suffix}"))
 }
 
+fn package_name(store_path: &str) -> String {
+    let base_name = store_path
+        .strip_prefix(STORE_DIRECTORY)
+        .unwrap_or(store_path);
+    base_name
+        .get(HASH_LENGTH + 1..)
+        .unwrap_or(base_name)
+        .to_owned()
+}
+
+fn package_version(name: &str) -> String {
+    name.match_indices(NAME_SEPARATOR)
+        .find_map(|(index, _)| {
+            let remainder = name.get(index + 1..)?;
+            let is_version = remainder
+                .chars()
+                .next()
+                .is_some_and(|character| !character.is_alphabetic());
+            is_version.then(|| remainder.to_owned())
+        })
+        .unwrap_or_default()
+}
+
+fn store_path(path: &str) -> String {
+    if path.starts_with(STORE_DIRECTORY) {
+        path.to_owned()
+    } else {
+        format!("{STORE_DIRECTORY}{path}")
+    }
+}
+
+fn try_read_packages(document: &str) -> Result<Vec<Package>, Error> {
+    let value: serde_json::Value = serde_json::from_str(document)
+        .map_err(|source| error_factory(CLOSURE_PROGRAM_NAME, &source))?;
+    let serde_json::Value::Object(paths) = value else {
+        return Err(error_factory(CLOSURE_PROGRAM_NAME, &"no object of paths"));
+    };
+    let mut packages = Vec::with_capacity(paths.len());
+    for (path, information) in paths {
+        let source = store_path(&path);
+        let references = information
+            .get("references")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| error_factory(&source, &"no references"))?
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .map(store_path)
+            .collect();
+        let name = package_name(&source);
+        let version = package_version(&name);
+        packages.push(Package::from(PackageParts {
+            source,
+            name,
+            version,
+            licenses: Vec::new(),
+            references,
+        }));
+    }
+    Ok(packages)
+}
+
 fn try_read_link_target(link: &str) -> Result<String, Error> {
     let target = fs::read_link(link).map_err(|source| error_factory(link, &source))?;
     let generation = target.display().to_string();
@@ -119,21 +180,6 @@ impl package_store::PackageStore for PackageStore {
 
     fn store_directory(&self) -> &'static str {
         STORE_DIRECTORY
-    }
-
-    fn try_realise_generation(&self, store_path: &str, root: &str) -> Result<String, Self::Error> {
-        let arguments = compose_arguments(store_path, root);
-        let mut command = Command::new(PROGRAM_NAME);
-        command.args(arguments);
-        command.env("NIX_REMOTE", "daemon");
-        let output = command
-            .output()
-            .map_err(|source| error_factory(store_path, &source))?;
-        if !output.status.success() {
-            let description = status_description(PROGRAM_NAME, &output);
-            return Err(error_factory(store_path, &description));
-        }
-        try_read_link_target(root)
     }
 
     fn try_realise_configuration(
@@ -162,6 +208,28 @@ impl package_store::PackageStore for PackageStore {
         fs::remove_file(&link_path).map_err(|source| error_factory(&link, &source))?;
         Ok(generation)
     }
+
+    fn try_read_closure(&self, paths: &[String]) -> Result<Closure, Self::Error> {
+        let mut command = Command::new(CLOSURE_PROGRAM_NAME);
+        command.args([
+            "--extra-experimental-features",
+            "nix-command",
+            "path-info",
+            "--json",
+            "--recursive",
+        ]);
+        command.args(paths);
+        let output = command
+            .output()
+            .map_err(|source| error_factory(CLOSURE_PROGRAM_NAME, &source))?;
+        if !output.status.success() {
+            let description = status_description(CLOSURE_PROGRAM_NAME, &output);
+            return Err(error_factory(CLOSURE_PROGRAM_NAME, &description));
+        }
+        let document = String::from_utf8_lossy(&output.stdout);
+        let packages = try_read_packages(&document)?;
+        Ok(Closure::from(packages))
+    }
 }
 
 #[cfg(test)]
@@ -169,21 +237,41 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_build_realises_the_store_path_and_roots_it_at_the_link() {
-        let store_path = "/nix/store/c-home-alice.drv";
-        let root = "/home/alice/.local/state/cymenixos/homes/home-1-link";
+    fn the_version_of_a_package_starts_at_the_first_dash_before_no_letter() {
+        let names = [
+            "gcc-16.2.0-libgcc",
+            "linux-pam-1.7.2",
+            "etc-profile",
+            "db-4.8.30",
+        ];
 
-        let arguments = compose_arguments(store_path, root);
+        let versions: Vec<String> = names.iter().map(|name| package_version(name)).collect();
 
+        assert_eq!(versions, ["16.2.0-libgcc", "1.7.2", "", "4.8.30"]);
+    }
+
+    #[test]
+    fn a_closure_document_yields_every_path_with_its_name_and_references() -> Result<(), Error> {
+        let document = r#"{"/nix/store/00fs4zz9c0jjcvs62wg39b91dydz7zqb-libidn2-2.3.8":
+            {"references":["/nix/store/00fs4zz9c0jjcvs62wg39b91dydz7zqb-libidn2-2.3.8",
+            "bx7jdvkba26sy20ryr4l617qqmzj9hff-libunistring-1.4.2"]}}"#;
+
+        let packages = try_read_packages(document)?;
+
+        let package = packages.first();
+        assert_eq!(package.map(Package::name), Some("libidn2-2.3.8"));
+        assert_eq!(package.map(Package::version), Some("2.3.8"));
         assert_eq!(
-            arguments,
-            vec![
-                "--realise".to_owned(),
-                store_path.to_owned(),
-                "--add-root".to_owned(),
-                root.to_owned(),
-            ]
+            package.map(Package::references),
+            Some(
+                [
+                    "/nix/store/00fs4zz9c0jjcvs62wg39b91dydz7zqb-libidn2-2.3.8".to_owned(),
+                    "/nix/store/bx7jdvkba26sy20ryr4l617qqmzj9hff-libunistring-1.4.2".to_owned(),
+                ]
+                .as_slice()
+            )
         );
+        Ok(())
     }
 
     #[test]

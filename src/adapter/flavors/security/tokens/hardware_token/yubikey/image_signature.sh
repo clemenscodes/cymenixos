@@ -68,13 +68,22 @@ token_signature() {
   token_label="$2"
   token_directory="$worker_directory/token.$token_serial"
   install --directory --mode 0700 "$token_directory"
-  pin_reply=$(setpriv --reuid="${SUDO_UID-0}" --regid="${SUDO_GID-0}" --clear-groups \
-    gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
-    "GET_PASSPHRASE --data X X PIN PIN+of+the+card+$token_serial+in+$card_machine+for+the+boot+of+$HOSTNAME" \
-    /bye < /dev/null)
-  if ! pin_line=$(grep --max-count 1 '^D ' <<< "$pin_reply"); then
-    return 1
-  fi
+  pin_error=X
+  while :; do
+    pin_reply=$(setpriv --reuid="${SUDO_UID-0}" --regid="${SUDO_GID-0}" --clear-groups \
+      gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+      "GET_PASSPHRASE --data X $pin_error PIN PIN+of+the+card+$token_serial+in+$card_machine+for+the+boot+of+$HOSTNAME" \
+      /bye < /dev/null)
+    if pin_line=$(grep --max-count 1 '^D ' <<< "$pin_reply"); then
+      break
+    fi
+    if [[ "$pin_reply" != *"ERR 83886142"* ]]; then
+      echo "error: yubikey: the agent in $card_machine gave no PIN for the card $token_serial" >&2
+      return 1
+    fi
+    echo "yubikey: the window in $card_machine closed after its time ran out; it asks again" >&2
+    pin_error="The+window+closed+after+its+time+ran+out.+Enter+the+PIN+again."
+  done
   encoded_pin="${pin_line:2}"
   printf -v pin_text '%b' "${encoded_pin//%/\\x}"
   (umask 0077 && printf '%s\n' "$pin_text" > "$token_directory/pin")

@@ -19,6 +19,7 @@ let
     glibc_loader
     lib
     iproute2
+    nix
     util-linux
     writeShellApplication
     writeText
@@ -80,12 +81,18 @@ let
         "-C"
         "/etc/ld.so.cache"
       ];
+  start_invocation =
+    process.invocation "${cymenixos.packages.cymenixos}/bin/cymenixos"
+      [
+        "start"
+      ];
   activation_invocation = {
     program = "${cymenixos.packages.cymenixos}/bin/cymenixos";
     arguments = [
       (process.argument.text "activate")
       (process.argument.kernel_parameter "init")
     ];
+    environment.PATH = "${nix}/bin";
   };
   operand_invocation =
     command: operands:
@@ -165,8 +172,38 @@ let
       userland,
       init_program,
       bootloader_offers,
+      home_offers ? [ ],
     }:
     let
+      home_programs = field_values [ "programs" ] (
+        cymenixos.linux.offer_values home_offers
+      );
+      home_user_names = unique (map (offer: offer.entry_names.user) home_offers);
+      user_home =
+        user_name:
+        cymenixos.linux.home {
+          inherit user_name;
+          offers = filter (offer: offer.entry_names.user == user_name) home_offers;
+        };
+      homes = map user_home home_user_names;
+      home_entries = concatMap (home: home.entries) homes;
+      home_activation_invocation =
+        user_name:
+        let
+          inherit (user_home user_name) activation;
+        in
+        optionals (activation != null) [
+          (process.invocation "${util-linux}/bin/setpriv" [
+            "--reuid"
+            user_name
+            "--regid"
+            user_name
+            "--init-groups"
+            "--reset-env"
+            "${activation}"
+          ])
+        ];
+      home_activation_invocations = concatMap home_activation_invocation home_user_names;
       bootloader =
         if bootloader_offers == [ ] then null else (head bootloader_offers).value;
       init_offers =
@@ -201,12 +238,8 @@ let
       session_variable_names = attrNames environment_value.variables;
       session_lines = concatMapStrings environment_line session_variable_names;
       session_environment = writeText "environment" session_lines;
-      home_environment = "$HOME/${cymenixos.linux.paths.home_environment}";
       shell_profile = writeText "profile" ''
         export PATH="/usr/local/bin:/usr/bin"
-        if [ -O "$HOME" ] && [ -r "${home_environment}" ]; then
-          . "${home_environment}"
-        fi
       '';
       library_configuration = writeText "ld.so.conf" ''
         /usr/lib
@@ -216,7 +249,8 @@ let
       stated_programs =
         standard_hierarchy.programs ++ userland.packages ++ [ machine_command ];
       programs = system_programs {
-        paths = stated_programs ++ field_values [ "programs" ] receptions;
+        paths =
+          stated_programs ++ field_values [ "programs" ] receptions ++ home_programs;
         outputs = unique (field_values [ "package_outputs" ] receptions);
         caches = unique (field_values [ "program_caches" ] receptions);
         directories = standard_hierarchy.program_directories;
@@ -270,7 +304,8 @@ let
         ++ map mirror_entry standard_hierarchy.program_directories
         ++ map (file_entry "0644") configuration_files
         ++ map privileged_entry userland.privileged_programs
-        ++ map privileged_entry privileged_offers;
+        ++ map privileged_entry privileged_offers
+        ++ home_entries;
       service_accounts = field_values [ "service_accounts" ] receptions;
       service_record = service_account_record shell.refusal;
       service_account_records = map service_record service_accounts;
@@ -312,26 +347,45 @@ let
         library_cache_invocation
       ]
       ++ phase_invocations "transition";
+      rescue_access_invocations = phase_invocations "rescue";
+      rescue_access = invocation_program.executable {
+        name = "rescue-access";
+        invocations = rescue_access_invocations;
+      };
+      rescue_program =
+        if rescue_access_invocations == [ ] then
+          cymenixos.linux.rescue_shell.program
+        else
+          cymenixos.linux.rescue_shell.accessible_program "${rescue_access}";
+      rescue_invocation = process.invocation rescue_program [ ];
       activation = invocation_program.executable {
         name = "activation";
         invocations =
           system_invocations
+          ++ phase_invocations "access"
           ++ phase_invocations "preparation"
-          ++ [ activation_invocation ]
-          ++ concatMap mount_invocations mounts
+          ++ [ activation_invocation ];
+        handoff = start_invocation;
+        rescue = rescue_invocation;
+      };
+      start = invocation_program.executable {
+        name = "start";
+        invocations =
+          concatMap mount_invocations mounts
           ++ phase_invocations "start"
           ++ transition_invocations
-          ++ phase_invocations "home_activation"
-          ++ phase_invocations "completion";
+          ++ (phase_invocations "home_activation" ++ home_activation_invocations)
+          ++ phase_invocations "completion"
+          ++ phase_invocations "release";
         handoff = process.invocation init_program [ ];
-        rescue = process.invocation cymenixos.linux.rescue_shell.program [ ];
+        rescue = rescue_invocation;
       };
       switch = invocation_program.executable {
         name = "switch";
         invocations =
           phase_invocations "preparation"
           ++ transition_invocations
-          ++ phase_invocations "home_activation"
+          ++ (phase_invocations "home_activation" ++ home_activation_invocations)
           ++ phase_invocations "completion";
       };
       boot = invocation_program.executable {
@@ -353,6 +407,7 @@ let
       inherit (environment_value) errors;
       entries = [
         (generation_entry "activation" activation)
+        (generation_entry "start" start)
         (generation_entry "switch" switch)
         (generation_entry "configuration.json" (
           writeText "configuration.json" (toJSON entries)

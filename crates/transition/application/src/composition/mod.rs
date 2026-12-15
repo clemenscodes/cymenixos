@@ -1,7 +1,9 @@
 use crate::port::account_database::AccountDatabase;
+use crate::port::activity_log::ActivityLog;
 use crate::port::card_reader::CardReader;
 use crate::port::file_system::FileSystem;
 use crate::port::generation_comparison::GenerationComparison;
+use crate::port::hash_function::HashFunction;
 use crate::port::package_store::PackageStore;
 use crate::port::privilege_elevation::PrivilegeElevation;
 use crate::port::profile_store::ProfileStore;
@@ -26,6 +28,8 @@ pub trait Composition {
     type ProfileStore: ProfileStore;
     type ProgramRunner: ProgramRunner;
     type PackageStore: PackageStore;
+    type HashFunction: HashFunction;
+    type ActivityLog: ActivityLog;
     type VolumeGrowth: VolumeGrowth;
     type RemoteHost: RemoteHost;
     type WakeSender: WakeSender;

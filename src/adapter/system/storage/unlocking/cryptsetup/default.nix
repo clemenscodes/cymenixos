@@ -1109,6 +1109,20 @@ adapter {
                 fi
               fi
               exec 3<> "$pipe"
+              (
+                while [ ! -r ${unlocking_key} ]; do
+                  sleep 0.2
+                done
+                printf 'opened\n' >&3
+              ) &
+              key_watcher=$!
+              stop_key_watcher() {
+                if [ -d "/proc/$key_watcher" ] && ! kill "$key_watcher" &&
+                  [ -d "/proc/$key_watcher" ]; then
+                  printf 'error: unlocker: watcher %s of the key not stopped\n' "$key_watcher" >&2
+                fi
+              }
+              trap stop_key_watcher EXIT
               attempt=0
               while [ "$attempt" -lt 3 ]; do
                 (
@@ -1128,6 +1142,15 @@ adapter {
                   printf 'error: unlocker: echo of the console not restored\n' >&2
                 fi
                 if [ -z "$phrase" ]; then
+                  continue
+                fi
+                if [ "$phrase" = opened ]; then
+                  phrase=$(cat ${unlocking_key})
+                  if open_copies; then
+                    exec 3>&-
+                    rm -f "$pipe" ${unlocking_challenge}
+                    exit 0
+                  fi
                   continue
                 fi
                 case "$phrase" in

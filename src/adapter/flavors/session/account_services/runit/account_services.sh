@@ -11,9 +11,6 @@ account_name=$(id --user --name)
 account_record=$(getent passwd "$(id --user)")
 account_home=$(cut --delimiter : --fields 6 <<< "$account_record")
 account_directory="$account_root/$account_name"
-if [ -d "$account_home/$home_services" ]; then
-  account_directory="$account_home/$home_services"
-fi
 session_environment=""
 if [ -d "$XDG_RUNTIME_DIR/session_environment" ]; then
   session_environment="$XDG_RUNTIME_DIR/session_environment"

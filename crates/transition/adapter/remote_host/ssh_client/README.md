@@ -20,8 +20,8 @@ deployment, where the system in memory lacks that directory and `ExitOnForwardFa
 end the session. Where `ssh -G` fails, the session reads the configuration itself and `ssh` names
 its error.
 
-- The presence of an image asks the host once as root for the link `/run/cymenixos/generation`,
-  with known hosts of its own that accept the key of the first answer. Where that link names the
+- The presence of an image asks the host once as root for the file `/run/cymenixos/current_generation`,
+  with known hosts of its own that accept the key of the first answer. Where that file names the
   generation of the file `generation` beside `memory.tar`, the system of that image runs there,
   such as one an earlier deployment started or one a stick of `platform.memory_stick` booted, and
   the deployment continues there with those known hosts, without a new image. Where another

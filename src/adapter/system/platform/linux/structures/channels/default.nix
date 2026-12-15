@@ -50,6 +50,7 @@ let
   );
   home_session = structure "home session" {
     variables = list_field session_variable;
+    environment_path = field (type.option type.text) { default = null; };
     inherit (core.services.structures.work.account.fields) services;
   };
   home_persistence = structure "home persistence" {

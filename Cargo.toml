@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
   "crates/domain_driven_design/core",
+  "crates/transition/core/package",
   "crates/transition/core/storage/size",
   "crates/transition/core/storage/partition",
   "crates/transition/core/storage/disk",
@@ -25,6 +26,8 @@ members = [
   "crates/transition/adapter/generation_comparison/nvd",
   "crates/transition/adapter/privilege_elevation/sudo",
   "crates/transition/adapter/program_runner/child_process",
+  "crates/transition/adapter/hash_function/secure_hash_algorithm",
+  "crates/transition/adapter/activity_log/standard_error",
   "crates/transition/adapter/volume_growth/child_process",
   "crates/transition/adapter/remote_host/ssh_client",
   "crates/transition/adapter/secret/decryption/pkcs11",
@@ -104,6 +107,8 @@ transition_adapter_package_store_nix_daemon = { path = "crates/transition/adapte
 transition_adapter_generation_comparison_nvd = { path = "crates/transition/adapter/generation_comparison/nvd" }
 transition_adapter_privilege_elevation_sudo = { path = "crates/transition/adapter/privilege_elevation/sudo" }
 transition_adapter_program_runner_child_process = { path = "crates/transition/adapter/program_runner/child_process" }
+transition_adapter_hash_function_secure_hash_algorithm = { path = "crates/transition/adapter/hash_function/secure_hash_algorithm" }
+transition_adapter_activity_log_standard_error = { path = "crates/transition/adapter/activity_log/standard_error" }
 transition_adapter_volume_growth_child_process = { path = "crates/transition/adapter/volume_growth/child_process" }
 transition_adapter_remote_host_ssh_client = { path = "crates/transition/adapter/remote_host/ssh_client" }
 transition_adapter_secret_decryption_pkcs11 = { path = "crates/transition/adapter/secret/decryption/pkcs11" }
@@ -139,6 +144,7 @@ transition_application = { path = "crates/transition/application" }
 transition_core_account = { path = "crates/transition/core/account" }
 transition_core_generation = { path = "crates/transition/core/generation" }
 transition_core_entry = { path = "crates/transition/core/entry" }
+transition_core_package = { path = "crates/transition/core/package" }
 transition_core_menu = { path = "crates/transition/core/menu" }
 transition_core_permission = { path = "crates/transition/core/permission" }
 transition_core_reference = { path = "crates/transition/core/reference" }

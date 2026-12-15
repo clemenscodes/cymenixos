@@ -46,6 +46,9 @@ let
     provisioning = list_field invocation;
     boot = list_field invocation;
     signature = list_field invocation;
+    rescue = list_field invocation;
+    access = list_field invocation;
+    release = list_field invocation;
   };
   manifest_record = manifest_entry: {
     instance_path = key_text manifest_entry.path;

@@ -63,10 +63,11 @@ Its invocation of the phase `completion` ends `tcpsvd` at the completion of the 
 to the root, so no process of the initramfs keeps the port of SSH from the SSH server of the system,
 and ends a dropbear only where a session is still open. A dropbear that runs as a daemon writes
 `Early exit: Terminated by signal` to the log of the kernel at every such end, while `tcpsvd` ends
-without an error and every dropbear of a session ends with its session. The invocation also flushes the
-addresses of every wired interface the endpoint configured and sets it down, so the network of the
-system configures that interface itself: NetworkManager otherwise assumes the address of the
-initramfs as an external connection and never activates the profile the machine states.
+without an error and every dropbear of a session ends with its session. The network stays up, so
+the machine stays reachable while the activation runs and its rescue shell answers at once where
+the activation fails. The endpoint never takes an address away: NetworkManager starts with
+`keep-configuration=no` and activates the profile the machine states on the interface the
+initramfs raised, instead of assuming its address as an external connection.
 
 Where the unlocking waits for a passphrase together with a card, `/bin/unlock` first prints every
 line of the challenge beside the pipe, `challenge: <relying party> <salt>`, so `cymenixos unlock`
@@ -81,3 +82,12 @@ setting `sealing_index` on, 0x13C0000 by default in the range of the owner.
 It offers in the channel `probes` of the interface `linux` the probe `endpoint_host_key`, the
 program `endpoint-host-key-probe`, which finds the host key of the endpoint at its source, owned by
 root, readable by root alone and containing a private key.
+
+In the channel root it also offers the phase `rescue`, which the rescue shell of the activation
+runs before its shell: it raises the network as the endpoint raised it in the initramfs, a fixed
+address where a wired connection states one and DHCP otherwise, writes the authorized keys of the
+endpoint to `/etc/rescue/authorized_keys`, below no directory that every account may write, as
+dropbear demands, adds its shell to `/etc/shells`, converts the host key of `host_key_source` for dropbear,
+or creates one where that key is missing, and starts dropbear on the port of the endpoint with
+logins by key alone. Where the activation fails before the accounts exist, it writes a
+`/etc/passwd` with root alone, so the owner reaches the rescue shell from the network.

@@ -1,5 +1,6 @@
 use transition_core_account::allocation::Allocation;
 use transition_core_entry::entry::Entry;
+use transition_core_package::places::PackagePlaces;
 
 use crate::current::generation::CurrentGeneration;
 
@@ -17,4 +18,8 @@ pub trait StateStore {
     fn try_read_current_generation(&self) -> Result<CurrentGeneration, Self::Error>;
 
     fn try_mark_current_generation(&self, path: &str) -> Result<(), Self::Error>;
+
+    fn try_read_package_places(&self) -> Result<PackagePlaces, Self::Error>;
+
+    fn try_write_package_places(&self, places: &PackagePlaces) -> Result<(), Self::Error>;
 }

@@ -18,6 +18,8 @@ use transition_application::port::source::passphrase;
 use transition_application::window_heading::headed_prompt_text;
 use transition_application::window_heading::headed_repetition_text;
 
+const TIMEOUT_REPLY: &str = "ERR 83886142";
+const TIMEOUT_TEXT: &str = "The window closed after its time ran out. Enter it again.";
 const PROGRAM_VARIABLE: &str = "PINENTRY_PROGRAM";
 
 #[derive(Debug)]
@@ -25,7 +27,6 @@ pub enum Error {
     ProgramAbsence,
     Exchange { cause: io::Error },
     Refusal { line: String },
-    Difference,
 }
 
 impl fmt::Display for Error {
@@ -34,7 +35,6 @@ impl fmt::Display for Error {
             Self::ProgramAbsence => write!(formatter, "pinentry: {PROGRAM_VARIABLE} names none"),
             Self::Exchange { cause } => write!(formatter, "pinentry: {cause}"),
             Self::Refusal { line } => write!(formatter, "pinentry: {line}"),
-            Self::Difference => write!(formatter, "pinentry: the passphrases differ"),
         }
     }
 }
@@ -111,6 +111,24 @@ impl PassphraseSource {
     }
 
     fn try_read_headed_answer(&self, prompt: &str, label: &str) -> Result<String, Error> {
+        let mut maybe_error_text = None;
+        loop {
+            match self.try_read_attempt(prompt, label, maybe_error_text) {
+                Err(Error::Refusal { line }) if line.starts_with(TIMEOUT_REPLY) => {
+                    eprintln!("cymenixos: the window closed after its time ran out; it asks again");
+                    maybe_error_text = Some(TIMEOUT_TEXT);
+                }
+                outcome => return outcome,
+            }
+        }
+    }
+
+    fn try_read_attempt(
+        &self,
+        prompt: &str,
+        label: &str,
+        maybe_error_text: Option<&str>,
+    ) -> Result<String, Error> {
         let program = env::var(PROGRAM_VARIABLE).map_err(|_| Error::ProgramAbsence)?;
         let mut child = Command::new(&program)
             .stdin(Stdio::piped())
@@ -119,7 +137,7 @@ impl PassphraseSource {
             .map_err(|cause| Error::Exchange { cause })?;
         let request = Pid::from_child(&child);
         self.requests().push(request);
-        let reply = try_exchange(&mut child, prompt, label);
+        let reply = try_exchange(&mut child, prompt, label, maybe_error_text);
         let ending = child.wait();
         self.requests().retain(|running| *running != request);
         let reply = reply?;
@@ -140,14 +158,17 @@ impl passphrase::PassphraseSource for PassphraseSource {
     }
 
     fn try_read_new_passphrase(&self, prompt: &str) -> Result<String, Self::Error> {
-        let passphrase = self.try_read_passphrase(prompt)?;
-        let repetition = self.try_read_headed_answer(
-            &headed_repetition_text("Enter the passphrase again."),
-            "Passphrase",
-        )?;
-        if passphrase != repetition {
-            return Err(Error::Difference);
-        }
+        let mut repetition_text = "Enter the passphrase again.";
+        let passphrase = loop {
+            let passphrase = self.try_read_passphrase(prompt)?;
+            let repetition = self
+                .try_read_headed_answer(&headed_repetition_text(repetition_text), "Passphrase")?;
+            if passphrase == repetition {
+                break passphrase;
+            }
+            eprintln!("cymenixos: the two passphrases differ; it asks again");
+            repetition_text = "The two passphrases differed. Enter the passphrase again.";
+        };
         Ok(passphrase)
     }
 
@@ -163,9 +184,17 @@ impl passphrase::PassphraseSource for PassphraseSource {
     }
 }
 
-fn try_exchange(child: &mut Child, prompt: &str, label: &str) -> Result<String, Error> {
+fn try_exchange(
+    child: &mut Child,
+    prompt: &str,
+    label: &str,
+    maybe_error_text: Option<&str>,
+) -> Result<String, Error> {
+    let error_request = maybe_error_text
+        .map(|error_text| format!("SETERROR {}\n", escaped_text(error_text)))
+        .unwrap_or_default();
     let requests = format!(
-        "SETDESC {}\nSETPROMPT {label}\nGETPIN\nBYE\n",
+        "SETDESC {}\nSETPROMPT {label}\n{error_request}GETPIN\nBYE\n",
         escaped_text(prompt.trim_end())
     );
     if let Some(mut input) = child.stdin.take() {

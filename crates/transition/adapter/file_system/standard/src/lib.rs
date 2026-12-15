@@ -2,16 +2,26 @@ mod error;
 
 use std::fs;
 use std::io::ErrorKind;
+use std::os::unix::fs::MetadataExt as _;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
+use rustix::fs::Gid;
+use rustix::fs::Uid;
 use rustix::fs::XattrFlags;
 use transition_application::port::file_system;
+use transition_application::port::file_system::copy_currency::CopyCurrency;
+use transition_application::port::file_system::entry_owner::EntryOwner;
+use transition_application::port::file_system::package_file::PackageFile;
 use transition_core_entry::capabilities::Capabilities;
 use transition_core_entry::content::Content;
 use transition_core_entry::entry::Entry;
+use transition_core_entry::operation::Operation;
 use transition_core_entry::presence::Presence;
+use transition_core_package::source::node::SourceNode;
+use transition_core_package::source::node::SourceNodeParts;
+use transition_core_package::source::node::kind::SourceKind;
 
 pub use error::Error;
 use error::parts::ErrorParts;
@@ -19,6 +29,7 @@ use error::parts::ErrorParts;
 const TREE_DIRECTORY_MODE: u32 = 0o755;
 const TREE_EXECUTABLE_MODE: u32 = 0o755;
 const TREE_FILE_MODE: u32 = 0o644;
+const HOME_DIRECTORY_MODE: u32 = 0o700;
 const OWNER_EXECUTION_BIT: u32 = 0o100;
 const PERMISSION_BITS: u32 = 0o7777;
 const STORE_DIRECTORY: &str = "/nix/store/";
@@ -238,19 +249,60 @@ fn followed_link_metadata(link_path: &Path) -> Option<fs::Metadata> {
     Some(metadata)
 }
 
-fn try_copy_tree(source: &Path, target: &Path) -> Result<(), Error> {
+fn try_copy_current_file(
+    source: &Path,
+    target: &Path,
+    metadata: &fs::Metadata,
+) -> Result<(), Error> {
     let target_text = target.display().to_string();
-    fs::create_dir(target).map_err(|error| path_error(&target_text, &error))?;
-    try_set_mode(target, TREE_DIRECTORY_MODE)?;
+    let source_text = source.display().to_string();
+    if entry_copy_currency(&target_text, &source_text, metadata) {
+        return Ok(());
+    }
+    let temporary_path = format!("{target_text}.cymenixos-entry");
+    try_remove_path(&temporary_path)?;
+    fs::copy(source, &temporary_path).map_err(|error| path_error(&source_text, &error))?;
+    try_set_mode(Path::new(&temporary_path), copy_mode(metadata))?;
+    let modification = metadata
+        .modified()
+        .map_err(|error| path_error(&source_text, &error))?;
+    fs::File::options()
+        .write(true)
+        .open(&temporary_path)
+        .and_then(|file| file.set_modified(modification))
+        .map_err(|error| removal_error(&temporary_path, path_error(&temporary_path, &error)))?;
+    try_remove_directory(&target_text)?;
+    fs::rename(&temporary_path, target).map_err(|error| path_error(&target_text, &error))
+}
+
+fn try_place_tree_directory(target: &Path) -> Result<(), Error> {
+    let target_text = target.display().to_string();
+    let is_directory = fs::symlink_metadata(target).is_ok_and(|metadata| metadata.is_dir());
+    if !is_directory {
+        try_remove_path(&target_text)?;
+        fs::create_dir(target).map_err(|error| path_error(&target_text, &error))?;
+    }
+    try_set_mode(target, TREE_DIRECTORY_MODE)
+}
+
+fn try_synchronize_tree(source: &Path, target: &Path) -> Result<(), Error> {
+    try_place_tree_directory(target)?;
+    let mut source_paths = std::collections::BTreeSet::new();
     let mut pending_paths = try_read_relative_children(source, Path::new(""))?;
     while let Some(relative_path) = pending_paths.pop() {
         let source_path = source.join(&relative_path);
         let source_text = source_path.display().to_string();
         let target_path = target.join(&relative_path);
         let target_path_text = target_path.display().to_string();
+        source_paths.insert(relative_path.clone());
         let link_metadata =
             fs::symlink_metadata(&source_path).map_err(|error| path_error(&source_text, &error))?;
-        let followed_metadata = if link_metadata.is_symlink() {
+        let is_hierarchy_link = link_metadata.is_symlink()
+            && fs::read_link(&source_path)
+                .is_ok_and(|link_target| !link_target.starts_with(STORE_DIRECTORY));
+        let followed_metadata = if is_hierarchy_link {
+            None
+        } else if link_metadata.is_symlink() {
             followed_link_metadata(&source_path)
         } else {
             Some(link_metadata)
@@ -258,27 +310,87 @@ fn try_copy_tree(source: &Path, target: &Path) -> Result<(), Error> {
         let Some(metadata) = followed_metadata else {
             let link_target =
                 fs::read_link(&source_path).map_err(|error| path_error(&source_text, &error))?;
-            symlink(&link_target, &target_path)
-                .map_err(|error| path_error(&target_path_text, &error))?;
+            let is_current =
+                fs::read_link(&target_path).is_ok_and(|present| present == link_target);
+            if !is_current {
+                try_remove_path(&target_path_text)?;
+                symlink(&link_target, &target_path)
+                    .map_err(|error| path_error(&target_path_text, &error))?;
+            }
             continue;
         };
         if metadata.is_dir() {
-            fs::create_dir(&target_path).map_err(|error| path_error(&target_path_text, &error))?;
-            try_set_mode(&target_path, TREE_DIRECTORY_MODE)?;
+            try_place_tree_directory(&target_path)?;
             let children = try_read_relative_children(source, &relative_path)?;
             pending_paths.extend(children);
         } else {
-            fs::copy(&source_path, &target_path)
-                .map_err(|error| path_error(&source_text, &error))?;
-            let mode = if metadata.permissions().mode() & OWNER_EXECUTION_BIT == 0 {
-                TREE_FILE_MODE
-            } else {
-                TREE_EXECUTABLE_MODE
-            };
-            try_set_mode(&target_path, mode)?;
+            try_copy_current_file(&source_path, &target_path, &metadata)?;
+        }
+    }
+    let mut pending_targets = try_read_relative_children(target, Path::new(""))?;
+    while let Some(relative_path) = pending_targets.pop() {
+        let target_path = target.join(&relative_path);
+        let target_path_text = target_path.display().to_string();
+        if !source_paths.contains(&relative_path) {
+            try_remove_path(&target_path_text)?;
+            continue;
+        }
+        let is_directory =
+            fs::symlink_metadata(&target_path).is_ok_and(|metadata| metadata.is_dir());
+        if is_directory {
+            pending_targets.extend(try_read_relative_children(target, &relative_path)?);
         }
     }
     Ok(())
+}
+
+fn try_transfer_directory(path: &Path, user: Uid, group: Gid) -> Result<(), Error> {
+    let path_text = path.display().to_string();
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() && metadata.uid() == 0 => {}
+        Ok(_) => return Ok(()),
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            fs::create_dir_all(path).map_err(|source| path_error(&path_text, &source))?;
+            try_set_mode(path, HOME_DIRECTORY_MODE)?;
+        }
+        Err(error) => return Err(path_error(&path_text, &error)),
+    }
+    let directory = rustix::fs::open(
+        path,
+        rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::NOFOLLOW,
+        rustix::fs::Mode::empty(),
+    )
+    .map_err(|source| path_error(&path_text, &std::io::Error::from(source)))?;
+    rustix::fs::fchown(&directory, Some(user), Some(group))
+        .map_err(|source| path_error(&path_text, &std::io::Error::from(source)))
+}
+
+fn try_transfer_ancestors(home: &str, path: &str, user: Uid, group: Gid) -> Result<(), Error> {
+    let Some(relative_path) = path.strip_prefix(home) else {
+        return Ok(());
+    };
+    let mut ancestor = std::path::PathBuf::from(home);
+    let components: Vec<&str> = relative_path
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    for component in components.iter().take(components.len().saturating_sub(1)) {
+        ancestor.push(component);
+        let is_directory = fs::symlink_metadata(&ancestor).is_ok_and(|metadata| metadata.is_dir());
+        if !is_directory {
+            return Ok(());
+        }
+        try_transfer_directory(&ancestor, user, group)?;
+    }
+    Ok(())
+}
+
+fn try_assume_owner(home: &str, user: Uid, group: Gid) -> Result<(), Error> {
+    let identity_error =
+        |source: rustix::io::Errno| path_error(home, &std::io::Error::from(source));
+    rustix::thread::set_thread_groups(&[group]).map_err(identity_error)?;
+    rustix::thread::set_thread_res_gid(group, group, group).map_err(identity_error)?;
+    rustix::thread::set_thread_res_uid(user, user, user).map_err(identity_error)
 }
 
 fn copy_mode(metadata: &fs::Metadata) -> u32 {
@@ -287,6 +399,45 @@ fn copy_mode(metadata: &fs::Metadata) -> u32 {
     } else {
         TREE_EXECUTABLE_MODE
     }
+}
+
+fn try_read_source_kind(path: &Path) -> Result<SourceKind, Error> {
+    let path_text = path.display().to_string();
+    let metadata = fs::symlink_metadata(path).map_err(|source| path_error(&path_text, &source))?;
+    if metadata.file_type().is_symlink() {
+        let target = fs::read_link(path).map_err(|source| path_error(&path_text, &source))?;
+        let target_text = target.into_os_string().into_string().map_err(|raw| {
+            Error::from(ErrorParts {
+                path: path_text.clone(),
+                description: format!("link target {} not UTF-8", raw.display()),
+            })
+        })?;
+        return Ok(SourceKind::Link {
+            target: target_text,
+        });
+    }
+    if metadata.is_dir() {
+        return Ok(SourceKind::Directory);
+    }
+    if metadata.permissions().mode() & OWNER_EXECUTION_BIT == 0 {
+        Ok(SourceKind::PlainFile)
+    } else {
+        Ok(SourceKind::ExecutableFile)
+    }
+}
+
+fn try_read_relative_text(relative_path: &Path) -> Result<String, Error> {
+    relative_path.to_str().map(str::to_owned).ok_or_else(|| {
+        Error::from(ErrorParts {
+            path: relative_path.display().to_string(),
+            description: "name not UTF-8".to_owned(),
+        })
+    })
+}
+
+fn entry_copy_currency(path: &str, source: &str, source_metadata: &fs::Metadata) -> bool {
+    copy_currency(path, source_metadata)
+        && fs::read(path).is_ok_and(|present_bytes| fs::read(source).ok() == Some(present_bytes))
 }
 
 fn copy_currency(path: &str, source_metadata: &fs::Metadata) -> bool {
@@ -318,7 +469,7 @@ impl FileSystem {
         if metadata.is_dir() {
             return Self::try_place_tree(path, source, &temporary_path);
         }
-        if copy_currency(path, &metadata) {
+        if entry_copy_currency(path, source, &metadata) {
             return Ok(());
         }
         fs::copy(source, &temporary_path).map_err(|error| path_error(source, &error))?;
@@ -354,7 +505,27 @@ impl FileSystem {
             }
             return Self::try_place_tree(path, source, &temporary_path);
         }
+        let is_current = maybe_capabilities.is_none()
+            && fs::symlink_metadata(path).is_ok_and(|present| {
+                present.is_file()
+                    && present.len() == metadata.len()
+                    && present.permissions().mode() & PERMISSION_BITS == mode
+                    && present.modified().ok() == metadata.modified().ok()
+            })
+            && fs::read(path)
+                .is_ok_and(|present_bytes| fs::read(source).ok() == Some(present_bytes));
+        if is_current {
+            return Ok(());
+        }
         fs::copy(source, &temporary_path).map_err(|error| path_error(source, &error))?;
+        let modification = metadata
+            .modified()
+            .map_err(|error| path_error(source, &error))?;
+        fs::File::options()
+            .write(true)
+            .open(&temporary_path)
+            .and_then(|file| file.set_modified(modification))
+            .map_err(|error| removal_error(&temporary_path, path_error(&temporary_path, &error)))?;
         let installation = Self::try_install_file(path, &temporary_path, mode, maybe_capabilities);
         installation.map_err(|error| removal_error(&temporary_path, error))
     }
@@ -374,16 +545,8 @@ impl FileSystem {
     }
 
     fn try_place_tree(path: &str, source: &str, temporary_path: &str) -> Result<(), Error> {
-        let previous_path = format!("{path}.cymenixos-previous");
-        try_copy_tree(Path::new(source), Path::new(temporary_path))?;
-        try_remove_path(&previous_path)?;
-        match fs::symlink_metadata(path) {
-            Ok(_) => fs::rename(path, &previous_path).map_err(|error| path_error(path, &error))?,
-            Err(error) if error.kind() == ErrorKind::NotFound => {}
-            Err(error) => return Err(path_error(path, &error)),
-        }
-        fs::rename(temporary_path, path).map_err(|error| path_error(path, &error))?;
-        try_remove_path(&previous_path)
+        try_remove_path(temporary_path)?;
+        try_synchronize_tree(Path::new(source), Path::new(path))
     }
 
     fn try_place_directory(path: &str, mode: u32) -> Result<(), Error> {
@@ -403,6 +566,68 @@ impl FileSystem {
 impl file_system::FileSystem for FileSystem {
     type Error = Error;
 
+    fn try_read_source_nodes(&self, path: &str) -> Result<Vec<SourceNode>, Self::Error> {
+        let root = Path::new(path);
+        let mut nodes = Vec::new();
+        let mut pending_paths = vec![std::path::PathBuf::new()];
+        while let Some(relative_path) = pending_paths.pop() {
+            let node_path = if relative_path.as_os_str().is_empty() {
+                root.to_path_buf()
+            } else {
+                root.join(&relative_path)
+            };
+            let kind = try_read_source_kind(&node_path)?;
+            if kind == SourceKind::Directory {
+                pending_paths.extend(try_read_relative_children(root, &relative_path)?);
+            }
+            nodes.push(SourceNode::from(SourceNodeParts {
+                path: try_read_relative_text(&relative_path)?,
+                kind,
+            }));
+        }
+        nodes.sort();
+        Ok(nodes)
+    }
+
+    fn try_read_bytes(&self, path: &str) -> Result<Vec<u8>, Self::Error> {
+        fs::read(path).map_err(|source| path_error(path, &source))
+    }
+
+    fn try_read_copy_currency(
+        &self,
+        source: &str,
+        path: &str,
+    ) -> Result<CopyCurrency, Self::Error> {
+        let metadata = fs::metadata(source).map_err(|error| path_error(source, &error))?;
+        Ok(if copy_currency(path, &metadata) {
+            CopyCurrency::Current
+        } else {
+            CopyCurrency::Stale
+        })
+    }
+
+    fn try_write_package_file(&self, package_file: &PackageFile) -> Result<(), Self::Error> {
+        let path = package_file.path();
+        let source = package_file.source();
+        let metadata = fs::metadata(source).map_err(|error| path_error(source, &error))?;
+        let temporary_path = format!("{path}.cymenixos-entry");
+        try_remove_path(&temporary_path)?;
+        fs::write(&temporary_path, package_file.data())
+            .map_err(|error| path_error(&temporary_path, &error))?;
+        let mode = copy_mode(&metadata);
+        try_set_mode(Path::new(&temporary_path), mode)?;
+        let modification = metadata
+            .modified()
+            .map_err(|error| path_error(source, &error))?;
+        fs::File::options()
+            .write(true)
+            .open(&temporary_path)
+            .and_then(|file| file.set_modified(modification))
+            .map_err(|error| removal_error(&temporary_path, path_error(&temporary_path, &error)))?;
+        try_remove_directory(path)?;
+        fs::rename(&temporary_path, path).map_err(|error| path_error(path, &error))
+    }
+
     fn try_read_presence(&self, path: &str) -> Result<Presence, Self::Error> {
         let metadata = match fs::symlink_metadata(path) {
             Ok(metadata) => metadata,
@@ -418,28 +643,6 @@ impl file_system::FileSystem for FileSystem {
             return Ok(Presence::Entry);
         }
         Ok(Presence::Link { target })
-    }
-
-    fn try_place_record_link(&self, path: &str, target: &str) -> Result<(), Self::Error> {
-        try_create_parent(path)?;
-        let temporary_path = format!("{path}.cymenixos-entry");
-        try_remove_path(&temporary_path)?;
-        symlink(target, &temporary_path).map_err(|source| path_error(&temporary_path, &source))?;
-        try_remove_directory(path)?;
-        fs::rename(&temporary_path, path).map_err(|source| path_error(path, &source))
-    }
-
-    fn try_read_link_target(&self, path: &str) -> Result<Option<String>, Self::Error> {
-        match fs::read_link(path) {
-            Ok(target) => Ok(Some(target.display().to_string())),
-            Err(source)
-                if source.kind() == ErrorKind::NotFound
-                    || source.kind() == ErrorKind::InvalidInput =>
-            {
-                Ok(None)
-            }
-            Err(source) => Err(path_error(path, &source)),
-        }
     }
 
     fn try_read_canonical_path(&self, path: &str) -> Result<Option<String>, Self::Error> {
@@ -470,6 +673,42 @@ impl file_system::FileSystem for FileSystem {
 
     fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error> {
         try_remove_path(path)
+    }
+
+    fn try_conduct_owned_operations(
+        &self,
+        owner: &EntryOwner,
+        operations: &[Operation],
+    ) -> Result<(), Self::Error> {
+        let user = Uid::from_raw(owner.user_identifier());
+        let group = Gid::from_raw(owner.group_identifier());
+        let home = owner.home();
+        try_transfer_directory(Path::new(home), user, group)?;
+        for operation in operations {
+            let path = match operation {
+                Operation::Placement { entry } => entry.path(),
+                Operation::Removal { path } => path.as_str(),
+            };
+            try_transfer_ancestors(home, path, user, group)?;
+        }
+        std::thread::scope(|scope| {
+            let worker = scope.spawn(|| -> Result<(), Error> {
+                try_assume_owner(home, user, group)?;
+                for operation in operations {
+                    match operation {
+                        Operation::Placement { entry } => self.try_place_entry(entry)?,
+                        Operation::Removal { path } => try_remove_path(path)?,
+                    }
+                }
+                Ok(())
+            });
+            worker.join().unwrap_or_else(|_| {
+                Err(Error::from(ErrorParts {
+                    path: home.to_owned(),
+                    description: "the worker of the owner ended without a result".to_owned(),
+                }))
+            })
+        })
     }
 
     fn try_read_entry_names(&self, directory: &str) -> Result<Vec<String>, Self::Error> {
@@ -549,6 +788,7 @@ mod tests {
     use file_system::FileSystem as _;
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
+    use transition_application::port::file_system::package_file::PackageFileParts;
     use transition_core_entry::entry::parts::EntryParts;
     use transition_core_entry::mode::Mode;
 
@@ -690,19 +930,6 @@ mod tests {
     }
 
     #[test]
-    fn a_record_link_replaces_a_directory_at_its_path() -> Result<(), Box<dyn core::error::Error>> {
-        let root = fixture::try_create_root("record_link")?;
-        let path = format!("{root}/homes/machine_home");
-        fixture::try_place_text(&format!("{path}/activation"), "copied generation")?;
-
-        FileSystem.try_place_record_link(&path, "/nix/store/a-home")?;
-        let target = fs::read_link(&path)?;
-
-        assert_eq!(target.display().to_string(), "/nix/store/a-home");
-        Ok(())
-    }
-
-    #[test]
     fn a_link_replaces_another_link() -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("link_replacing_link")?;
         let path = format!("{root}/bin");
@@ -819,6 +1046,29 @@ mod tests {
     }
 
     #[test]
+    fn a_file_whose_source_changed_its_bytes_but_not_its_size_or_time_is_copied_again()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("file_with_changed_bytes")?;
+        let source = format!("{root}/usr/lib/configuration/system.conf");
+        fixture::try_place_text(&source, "/usr/lib///aaaa-polkit")?;
+        let path = format!("{root}/etc/system.conf");
+        let entry = fixture::file_factory(&path, &source, 0o644);
+        FileSystem.try_place_entry(&entry)?;
+        let modification = fs::metadata(&source)?.modified()?;
+        fs::write(&source, "/usr/lib///bbbb-polkit")?;
+        fs::File::options()
+            .write(true)
+            .open(&source)?
+            .set_modified(modification)?;
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(fs::read_to_string(&path)?, "/usr/lib///bbbb-polkit");
+        Ok(())
+    }
+
+    #[test]
     fn a_file_is_written_beside_its_path_and_renamed_over_it()
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("file_renamed_in_place")?;
@@ -866,7 +1116,12 @@ mod tests {
         let previous_path = format!("{path}.cymenixos-previous");
         let temporary_path = format!("{path}.cymenixos-entry");
         assert_eq!(outcome, Ok(()));
-        assert_eq!(alias_presence, Ok(Presence::Entry));
+        assert_eq!(
+            alias_presence,
+            Ok(Presence::Link {
+                target: text_source.clone()
+            })
+        );
         assert_eq!(fs::read_to_string(&alias_path)?, "plain");
         assert_eq!(fixture::try_read_mode(&format!("{path}/text"))?, 0o644);
         assert_eq!(
@@ -1201,6 +1456,108 @@ mod tests {
             fs::read_to_string(format!("{target}/cymenixos/files/kernel"))?,
             "kernel"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn the_nodes_of_a_package_name_its_root_its_directories_files_and_links()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("package_nodes")?;
+        let package = format!("{root}/package");
+        fixture::try_place_text(&format!("{package}/bin/tool"), "tool")?;
+        fs::set_permissions(
+            format!("{package}/bin/tool"),
+            fs::Permissions::from_mode(0o555),
+        )?;
+        fixture::try_place_text(&format!("{package}/share/text"), "text")?;
+        symlink("../bin/tool", format!("{package}/share/tool"))?;
+
+        let nodes = FileSystem.try_read_source_nodes(&package)?;
+
+        let summary: Vec<(String, SourceKind)> = nodes
+            .iter()
+            .map(|node| (node.path().to_owned(), node.kind().clone()))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                (String::new(), SourceKind::Directory),
+                ("bin".to_owned(), SourceKind::Directory),
+                ("bin/tool".to_owned(), SourceKind::ExecutableFile),
+                ("share".to_owned(), SourceKind::Directory),
+                ("share/text".to_owned(), SourceKind::PlainFile),
+                (
+                    "share/tool".to_owned(),
+                    SourceKind::Link {
+                        target: "../bin/tool".to_owned()
+                    }
+                ),
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_tree_keeps_a_link_into_the_hierarchy_as_a_link_and_copies_nothing_behind_it()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("tree_hierarchy_link")?;
+        let program = format!("{root}/usr/lib/package/bin/program");
+        fixture::try_place_text(&program, "program")?;
+        let source = format!("{root}/programs");
+        try_create_parent(&format!("{source}/bin/program"))?;
+        symlink(&program, format!("{source}/bin/program"))?;
+        let path = format!("{root}/home/profile");
+        let entry = fixture::file_factory(&path, &source, 0o755);
+
+        FileSystem.try_place_entry(&entry)?;
+
+        let target = fs::read_link(format!("{path}/bin/program"))?;
+        assert_eq!(target.display().to_string(), program);
+        Ok(())
+    }
+
+    #[test]
+    fn a_package_of_a_single_file_is_one_node_at_its_root()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("package_single_file")?;
+        let package = format!("{root}/logind.conf");
+        fixture::try_place_text(&package, "[Login]")?;
+
+        let nodes = FileSystem.try_read_source_nodes(&package)?;
+
+        let summary: Vec<(String, SourceKind)> = nodes
+            .iter()
+            .map(|node| (node.path().to_owned(), node.kind().clone()))
+            .collect();
+        assert_eq!(summary, [(String::new(), SourceKind::PlainFile)]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_package_file_is_writable_with_its_data_and_is_current_until_it_changes()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("package_file")?;
+        let source = format!("{root}/source/tool");
+        let path = format!("{root}/usr/lib/package/tool");
+        fixture::try_place_text(&source, "#!/nix/store/a/bin/sh")?;
+        fs::set_permissions(&source, fs::Permissions::from_mode(0o555))?;
+        try_create_parent(&path)?;
+        let package_file = PackageFile::from(PackageFileParts {
+            path: path.clone(),
+            data: b"#!/usr/lib///a/bin/sh".to_vec(),
+            source: source.clone(),
+        });
+
+        let stale_currency = FileSystem.try_read_copy_currency(&source, &path)?;
+        FileSystem.try_write_package_file(&package_file)?;
+        let current_currency = FileSystem.try_read_copy_currency(&source, &path)?;
+        fs::write(&path, "#!/usr/lib///b/bin/sh")?;
+        let changed_currency = FileSystem.try_read_copy_currency(&source, &path)?;
+
+        assert_eq!(stale_currency, CopyCurrency::Stale);
+        assert_eq!(current_currency, CopyCurrency::Current);
+        assert_eq!(changed_currency, CopyCurrency::Stale);
+        assert_eq!(fixture::try_read_mode(&path)?, 0o755);
         Ok(())
     }
 }

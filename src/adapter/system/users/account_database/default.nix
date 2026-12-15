@@ -15,15 +15,13 @@ let
     account_home
     adapter
     error
-    machine_home
     packages
     ports
     structure
     type
     ;
-  inherit (packages) lib util-linux;
+  inherit (packages) lib;
   inherit (lib) unique;
-  inherit (cymenixos.process) invocation;
   inherit (cymenixos.linux.structures) channels;
   inherit (ports.flavors.session) shell;
   root_login = {
@@ -51,21 +49,6 @@ let
   };
   shell_presence = login: login.shell != null;
   login_shell = login: login.shell;
-  setpriv = "${util-linux}/bin/setpriv";
-  home_invocation =
-    name:
-    invocation setpriv [
-      "--reuid"
-      name
-      "--regid"
-      name
-      "--init-groups"
-      "--reset-env"
-      "${packages.cymenixos}/bin/cymenixos"
-      "home"
-      "activate"
-      (machine_home name)
-    ];
 in
 adapter {
   port = ports.system.users;
@@ -231,7 +214,6 @@ adapter {
           {
             accounts = map (flavor_record flavor) names;
             programs = unique (shells ++ flavor_shell_packages flavor);
-            phases.home_activation = map home_invocation (attrNames node.accounts);
           }
         ];
       };

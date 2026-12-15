@@ -389,8 +389,8 @@ in
   }
   {
     name =
-      "runit offers no channel and reads the channels bootloader, logging, root, services and"
-      + " userland";
+      "runit offers no channel and reads the channels bootloader, home, logging, root, services"
+      + " and userland";
     outcome = {
       inherit (adapter) realizations kernel_interfaces;
       channels = attrNames adapter.dependencies.realizations;
@@ -400,6 +400,7 @@ in
       kernel_interfaces = [ "linux" ];
       channels = [
         "bootloader"
+        "home"
         "logging"
         "root"
         "services"

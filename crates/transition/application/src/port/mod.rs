@@ -1,8 +1,10 @@
 pub mod account_database;
+pub mod activity_log;
 pub mod card_notice;
 pub mod card_reader;
 pub mod file_system;
 pub mod generation_comparison;
+pub mod hash_function;
 pub mod package_store;
 pub mod privilege_elevation;
 pub mod profile_store;

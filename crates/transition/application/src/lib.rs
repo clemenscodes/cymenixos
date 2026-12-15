@@ -1,4 +1,5 @@
 pub mod account_kind;
+pub mod activation_occasion;
 pub mod boot;
 pub mod card;
 pub mod composition;
@@ -25,6 +26,7 @@ mod entry_placement;
 mod error;
 #[cfg(test)]
 mod fixture;
+pub mod package_materialization;
 mod synchronizer;
 
 pub use error::Error;

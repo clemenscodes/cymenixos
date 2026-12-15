@@ -1,5 +1,7 @@
 pub mod parts;
 
+use core::cell::Cell;
+use core::convert::Infallible;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
@@ -19,6 +21,7 @@ use transition_core_menu::menu::parts::MenuParts;
 
 use crate::Error;
 use crate::account_kind::AccountKind;
+use crate::activation_occasion::ActivationOccasion;
 use crate::boot::record::BootRecord;
 use crate::boot::record::files::Files;
 use crate::boot::space::BootSpaceDecision;
@@ -40,8 +43,11 @@ use crate::flavor::generation::parts::FlavorGenerationParts;
 use crate::flavor::record::FlavorRecord;
 use crate::home::owner::HomeOwner;
 use crate::machine_root::MachineRoot;
+use crate::package_materialization::summary::PackageSummary;
 use crate::port::account_database::AccountDatabase;
 use crate::port::file_system::FileSystem;
+use crate::port::file_system::entry_owner::EntryOwner;
+use crate::port::file_system::entry_owner::EntryOwnerParts;
 use crate::port::package_store::PackageStore;
 use crate::port::profile_store::ProfileStore;
 use crate::port::program_runner::ProgramRunner;
@@ -55,6 +61,8 @@ use crate::synchronizer::record_path;
 use parts::TransitionParts;
 
 const KEPT_GENERATION_COUNT: usize = 2;
+const START_NAME: &str = "start";
+const HOME_ROOT: &str = "/home/";
 const BOOT_SNAPSHOT_DIRECTORY: &str = "/run/cymenixos/boot_snapshot";
 
 pub struct Transition<C: Composition> {
@@ -66,7 +74,10 @@ pub struct Transition<C: Composition> {
     program_runner: C::ProgramRunner,
     volume_growth: C::VolumeGrowth,
     package_store: C::PackageStore,
+    hash_function: C::HashFunction,
+    activity_log: C::ActivityLog,
     root: MachineRoot,
+    package_summary: Cell<Option<PackageSummary>>,
 }
 
 struct BootPlacement {
@@ -87,6 +98,8 @@ impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
             program_runner,
             volume_growth,
             package_store,
+            hash_function,
+            activity_log,
             root,
         } = parts;
         Self {
@@ -98,7 +111,10 @@ impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
             program_runner,
             volume_growth,
             package_store,
+            hash_function,
+            activity_log,
             root,
+            package_summary: Cell::new(None),
         }
     }
 }
@@ -176,11 +192,86 @@ fn menu_relative_path(system_path: &str, mount_point: &str) -> String {
 
 impl<C: Composition> Transition<C> {
     pub fn try_activate(&self, generation: &str) -> Result<(), Error> {
+        self.try_activate_on(generation, ActivationOccasion::Start)
+    }
+
+    fn try_activate_on(&self, generation: &str, occasion: ActivationOccasion) -> Result<(), Error> {
         let synchronizer = self.synchronizer();
         let stated_entries = synchronizer.try_read_stated_entries(generation)?;
-        synchronizer.try_synchronize_entries(&stated_entries)?;
+        let accounts_path = record_path(generation, "accounts");
+        let accounts = self
+            .record_reader
+            .try_read_accounts(&accounts_path)
+            .map_err(|error| record_error(&accounts_path, &error))?;
+        let homed_accounts: Vec<&Account> = accounts
+            .iter()
+            .filter(|account| account.home().starts_with(HOME_ROOT))
+            .collect();
+        let homes: Vec<String> = homed_accounts
+            .iter()
+            .map(|account| account.home().to_owned())
+            .collect();
+        let outcome =
+            synchronizer.try_synchronize_entries(&stated_entries, generation, occasion, &homes)?;
+        self.package_summary.replace(Some(outcome.package_summary));
         self.try_realize_accounts(generation)?;
+        let allocation = self
+            .state_store
+            .try_read_allocation()
+            .map_err(|error| state_error(&error))?;
+        for account in homed_accounts {
+            let Some(operations) = outcome.home_operations.get(account.home()) else {
+                continue;
+            };
+            let identifier = allocation.maybe_identifier(account.name()).ok_or_else(|| {
+                Error::IdentifierAbsence {
+                    account_name: account.name().to_owned(),
+                }
+            })?;
+            let owner = EntryOwner::from(EntryOwnerParts {
+                home: account.home().to_owned(),
+                user_identifier: identifier,
+                group_identifier: identifier,
+            });
+            self.file_system
+                .try_conduct_owned_operations(&owner, operations)
+                .map_err(|error| file_system_error(account.home(), &error))?;
+        }
         synchronizer.try_mark_current_generation(generation)
+    }
+
+    pub fn try_start(&self) -> Result<Infallible, Error> {
+        let current = self.synchronizer().try_read_current_generation()?;
+        let CurrentGeneration::Presence { path } = current else {
+            return Err(Error::CurrentGenerationAbsence);
+        };
+        let store_path = record_path(&path, START_NAME);
+        let places = self
+            .state_store
+            .try_read_package_places()
+            .map_err(|error| state_error(&error))?;
+        let arguments = Vec::new();
+        let hierarchy_description = match places.maybe_hierarchy_path(&store_path) {
+            Some(hierarchy_path) => {
+                let error = self
+                    .program_runner
+                    .try_replace_program(&hierarchy_path, &arguments);
+                format!("{hierarchy_path}: {error}, ")
+            }
+            None => String::new(),
+        };
+        let error = self
+            .program_runner
+            .try_replace_program(&store_path, &arguments);
+        Err(Error::Program {
+            path: store_path,
+            description: format!("{hierarchy_description}{error}"),
+        })
+    }
+
+    #[must_use]
+    pub fn maybe_package_summary(&self) -> Option<PackageSummary> {
+        self.package_summary.get()
     }
 
     pub fn try_read_generation_ordinal(
@@ -609,7 +700,7 @@ impl<C: Composition> Transition<C> {
                 cost: cost.to_string(),
             });
         }
-        self.try_activate(&generation)?;
+        self.try_activate_on(&generation, ActivationOccasion::Switch)?;
         self.try_boot(machine_generation)?;
         synchronizer.try_complete_program(&generation, "switch")?;
         Ok(cost)
@@ -640,6 +731,9 @@ impl<C: Composition> Transition<C> {
             state_store: &self.state_store,
             profile_store: &self.profile_store,
             program_runner: &self.program_runner,
+            package_store: &self.package_store,
+            hash_function: &self.hash_function,
+            activity_log: &self.activity_log,
         };
         Synchronizer::from(parts)
     }
@@ -891,6 +985,10 @@ mod tests {
     use super::*;
     use transition_core_entry::content::Content;
     use transition_core_entry::entry::Entry;
+    use transition_core_package::digest::PackageDigest;
+    use transition_core_package::place::PackagePlace;
+    use transition_core_package::place::PackagePlaceParts;
+    use transition_core_package::places::PackagePlaces;
 
     use crate::boot::record::BootRecord;
     use crate::boot::record::files::Files;
@@ -956,6 +1054,27 @@ mod tests {
             Some("$y$hash")
         );
         assert_eq!(current.as_deref(), Some("/nix/store/a-generation"));
+    }
+
+    #[test]
+    fn an_entry_below_the_home_of_an_account_is_placed_with_the_rights_of_that_account() {
+        let mut records = fixture::records_factory("/nix/store/a-generation", "a");
+        records.insert_entries(
+            "/nix/store/a-generation/configuration",
+            vec![
+                fixture::link_factory("/etc/hostname", "/nix/store/a-generation/hostname"),
+                fixture::link_factory("/home/clemens/.config/kitty.conf", "/nix/store/a-kitty"),
+            ],
+        );
+        let transition = fixture::transition_factory(records);
+
+        let outcome = transition.try_activate("/nix/store/a-generation");
+
+        let operations = transition.file_system.operations();
+        assert_eq!(outcome, Ok(()));
+        assert!(operations.contains(&"place /etc/hostname".to_owned()));
+        assert!(operations.contains(&"place as 1000 /home/clemens/.config/kitty.conf".to_owned()));
+        assert!(!operations.contains(&"place /home/clemens/.config/kitty.conf".to_owned()));
     }
 
     #[test]
@@ -1132,6 +1251,90 @@ mod tests {
         ];
         assert_eq!(outcome, Ok(()));
         assert_eq!(copies, expectation);
+    }
+
+    #[test]
+    fn a_start_replaces_itself_with_the_start_of_the_current_generation_in_usr_lib()
+    -> Result<(), Error> {
+        let records = RecordReaderFixture::default();
+        let transition = fixture::rooted_transition_factory(records, MachineRoot::Running);
+        let place = PackagePlace::from(PackagePlaceParts {
+            digest: PackageDigest::from(&[0_u8; 32]),
+            name: "generation".to_owned(),
+        });
+        let places = PackagePlaces::from(BTreeMap::from([(
+            "/nix/store/a-generation".to_owned(),
+            place,
+        )]));
+        transition
+            .state_store
+            .try_write_package_places(&places)
+            .map_err(|error| state_error(&error))?;
+        transition
+            .state_store
+            .try_mark_current_generation("/nix/store/a-generation/flavors/desktop")
+            .map_err(|error| state_error(&error))?;
+
+        let outcome = transition.try_start();
+
+        assert!(outcome.is_err());
+        assert_eq!(
+            transition.program_runner.programs(),
+            vec![
+                "/usr/lib/00000000000000000000000000000000-generation/flavors/desktop/start"
+                    .to_owned(),
+                "/nix/store/a-generation/flavors/desktop/start".to_owned(),
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_boot_starts_the_activation_from_the_store_and_its_programs_from_the_hierarchy()
+    -> Result<(), Error> {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        let maybe_path = Some("/mnt".to_owned());
+        let root = MachineRoot::from(maybe_path);
+        let transition = fixture::rooted_transition_factory(records, root);
+        let place = PackagePlace::from(PackagePlaceParts {
+            digest: PackageDigest::from(&[0_u8; 32]),
+            name: "generation".to_owned(),
+        });
+        let places = PackagePlaces::from(BTreeMap::from([(
+            "/nix/store/a-generation".to_owned(),
+            place,
+        )]));
+        transition
+            .state_store
+            .try_write_package_places(&places)
+            .map_err(|error| state_error(&error))?;
+
+        transition.try_boot("/nix/store/a-generation")?;
+
+        let menu = transition
+            .file_system
+            .texts()
+            .get("/mnt/boot/grub/grub.cfg")
+            .cloned();
+        let place_path = "/usr/lib/00000000000000000000000000000000-generation";
+        assert_eq!(
+            menu,
+            Some(
+                "set timeout=1\n\
+                 entry cymenixos 1 desktop /boot/cymenixos/files/a-generation-flavors-desktop-kernel init=/nix/store/a-generation/flavors/desktop/activation\n\
+                 entry cymenixos 1 gaming /boot/cymenixos/files/a-generation-flavors-gaming-kernel init=/nix/store/a-generation/flavors/gaming/activation\n"
+                    .to_owned()
+            )
+        );
+        assert_eq!(
+            transition.program_runner.programs(),
+            vec![
+                format!("{place_path}/flavors/desktop/boot"),
+                format!("{place_path}/flavors/desktop/signature"),
+            ]
+        );
+        Ok(())
     }
 
     #[test]

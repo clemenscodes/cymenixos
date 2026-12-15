@@ -65,11 +65,12 @@ of that message.
 The service names the configuration by its path in `/etc`, never by its path in the store, so a
 generation that changes a policy, such as a grant of the authorization, leaves the service as it
 is and a switch never restarts the bus, which every service of the bus would lose. The program
-`bus-reload` in the phase `transition` asks the running bus through `ReloadConfig` to read its
-configuration anew once the activation placed it; at a start, before the bus runs, its socket does
-not exist and the program does nothing.
+`bus-reload` in the phase `preparation` asks the running bus through `ReloadConfig` to read its
+configuration anew once the activation placed it, before any program of a later phase, such as the
+profiles of NetworkManager, calls a service of the bus; at a start, before the bus runs, its socket
+does not exist and the program does nothing.
 
 It reads the providers, the accesses and the services of the session the selected adapters offer in
 the channel `bus` of the interface `linux`. It offers
-its programs, its configuration, its account and its invocations in the channel `root`: the directory of the bus in
-the phase `preparation`, the machine identifier and the reload in the phase `transition`.
+its programs, its configuration, its account and its invocations in the channel `root`: the directory of the bus and the reload in
+the phase `preparation`, the machine identifier in the phase `transition`.

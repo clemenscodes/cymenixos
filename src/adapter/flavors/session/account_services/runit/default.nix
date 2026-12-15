@@ -282,7 +282,6 @@ let
       "runtime_root=${cymenixos.linux.paths.runtime_directory}"
       "machine_root=${definition_directories.machine}"
       "account_root=${definition_directories.account}"
-      "home_services=${cymenixos.linux.paths.home_services}"
       "home_definitions=${definition_directories.home}"
       (readFile ./account_services.sh)
     ];

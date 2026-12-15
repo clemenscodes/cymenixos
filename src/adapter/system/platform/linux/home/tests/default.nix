@@ -1,12 +1,6 @@
 { core, platform }:
 let
-  inherit (builtins)
-    attrNames
-    elemAt
-    head
-    length
-    match
-    ;
+  inherit (builtins) match;
   inherit (core) process;
   inherit (platform) home;
   kitty_file = {
@@ -14,17 +8,12 @@ let
     source = "/kitty.conf";
     mode = "0644";
   };
-  profile_line =
-    user:
-    let
-      profile = "/home/${user}/.local/state/cymenixos/profile";
-    in
-    {
-      search = "export PATH=\"${profile}/bin:\${PATH}\"\n";
-      data = "export XDG_DATA_DIRS=\"${profile}/share:/usr/local/share:/usr/share\"\n";
-    };
-  alice_lines = profile_line "alice";
-  bob_lines = profile_line "bob";
+  session_lines = {
+    search = "export PATH=\"\${PATH}\"\n";
+    data = "export XDG_DATA_DIRS=\"/usr/local/share:/usr/share\"\n";
+  };
+  alice_lines = session_lines;
+  bob_lines = session_lines;
   keys_invocation = process.invocation "/sops" [ "--decrypt" ];
   offer_record = value: {
     path = [
@@ -90,10 +79,6 @@ let
     inherit (entry) path kind;
     mode = entry.mode or null;
   };
-  argument_text = argument: argument.text;
-  placement_invocation = head alice_home.invocations;
-  unit_directories = "\"[$]out/lib/systemd\" \"[$]out/share/systemd\" \"[$]out/etc/systemd\"";
-  unit_pattern = ".*rm --recursive --force ${unit_directories}.*";
 in
 [
   {
@@ -111,11 +96,6 @@ in
         mode = null;
       }
       {
-        path = "/home/alice/.local/state/cymenixos/profile";
-        kind = "link";
-        mode = null;
-      }
-      {
         path = "/home/alice/.config/kitty/kitty.conf";
         kind = "file";
         mode = "0644";
@@ -123,52 +103,8 @@ in
     ];
   }
   {
-    name =
-      "the activation of a home places its entries, and then runs the"
-      + " invocations of its roles";
-    outcome = elemAt alice_home.invocations 1;
-    expectation = keys_invocation;
-  }
-  {
-    name =
-      "the placement hands the record of the home and its state directory"
-      + " to cymenixos place";
-    outcome =
-      let
-        inherit (placement_invocation) program;
-        arguments = map argument_text placement_invocation.arguments;
-        program_pattern = "/nix/store/.*/bin/cymenixos";
-        record_pattern = "/nix/store/.*-home-alice-record";
-        record_path = elemAt arguments 1;
-      in
-      {
-        program = match program_pattern program != null;
-        request = elemAt arguments 0;
-        record = match record_pattern record_path != null;
-        state_directory = elemAt arguments 2;
-        invocation_count = length alice_home.invocations;
-      };
-    expectation = {
-      program = true;
-      request = "place";
-      record = true;
-      state_directory = "/home/alice/.local/state/cymenixos";
-      invocation_count = 2;
-    };
-  }
-  {
-    name = "the generation of a home contains the variables of the sessions of its user";
-    outcome = attrNames alice_home.generation.entries;
-    expectation = [
-      "activation"
-      "configuration.json"
-      "environment"
-      "profile"
-    ];
-  }
-  {
-    name = "the profile leaves out every unit of systemd the programs bring";
-    outcome = match unit_pattern alice_home.profile.postBuild != null;
+    name = "the invocations the roles offer for a home are one program of that home";
+    outcome = match ".*-home-alice-activation.*" "${alice_home.activation}" != null;
     expectation = true;
   }
   {
@@ -222,15 +158,5 @@ in
       .session_environment;
     expectation =
       "export EDITOR=\"print \\\"hi\\\"\"\n" + bob_lines.search + bob_lines.data;
-  }
-  {
-    name = "a home links the services the account services define for its user";
-    outcome =
-      (home {
-        user_name = "bob";
-        offers = [ ];
-        service_directory = "/account-services-bob";
-      }).generation.entries.services;
-    expectation = "/account-services-bob";
   }
 ]

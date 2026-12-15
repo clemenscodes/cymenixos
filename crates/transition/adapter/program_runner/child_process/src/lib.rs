@@ -1,5 +1,6 @@
 mod error;
 
+use std::os::unix::process::CommandExt as _;
 use std::process::Command;
 use std::process::ExitStatus;
 use std::process::Stdio;
@@ -71,6 +72,15 @@ impl program_runner::ProgramRunner for ProgramRunner {
             path: path.to_owned(),
             description: status_description(status),
         }))
+    }
+
+    fn try_replace_program(&self, path: &str, arguments: &[String]) -> Self::Error {
+        let mut command = self.compose_command(path, arguments);
+        let source = command.exec();
+        Error::from(ErrorParts {
+            path: path.to_owned(),
+            description: source.to_string(),
+        })
     }
 
     fn try_read_program_output(

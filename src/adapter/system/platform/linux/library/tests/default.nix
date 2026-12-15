@@ -120,15 +120,6 @@ let
       console = flavor "linux";
     };
   };
-  account_outcome =
-    configuration:
-    platform.account {
-      machine = role_configuration;
-      inherit configuration;
-    };
-  alice_authority = core.authority.account "alice";
-  generation_path = generation: "${generation}";
-  machine_home_path = generation_path role_machine.homes.console.alice.generation;
   service_flavor =
     let
       base_flavor = flavor "linux";
@@ -395,7 +386,6 @@ in
       alice = true;
       kitty = true;
       bob = [
-        "/home/bob/.local/state/cymenixos/profile"
         "/home/bob/.config/kitty/kitty.conf"
       ];
     };
@@ -435,54 +425,6 @@ in
       in
       kitty_source "alice" == kitty_source "bob";
     expectation = false;
-  }
-  {
-    name = "a configuration of alice that restates her entry builds the machine home";
-    outcome =
-      generation_path
-        (account_outcome {
-          authority = alice_authority;
-          inherit (role_configuration) preferences;
-        }).homes.console;
-    expectation = machine_home_path;
-  }
-  {
-    name = "a configuration of alice replaces her entry and builds a home of her own";
-    outcome =
-      let
-        account_home =
-          (account_outcome {
-            authority = alice_authority;
-            preferences.alice.applications.terminal.adapters.kitty.shell = "bash";
-          }).homes.console;
-      in
-      generation_path account_home == machine_home_path;
-    expectation = false;
-  }
-  {
-    name = "a configuration of alice with the authority of the machine builds no home";
-    outcome =
-      map core.error.description
-        (account_outcome {
-          authority = core.authority.machine;
-          preferences.alice = { };
-        }).errors;
-    expectation = [
-      (
-        "authority: expected the authority of an account, "
-        + "found the authority machine"
-      )
-    ];
-  }
-  {
-    name = "an error of the machine with her entry is an error of her configuration";
-    outcome =
-      map (error: error.variant)
-        (account_outcome {
-          authority = alice_authority;
-          preferences.alice.applications.terminal.adapter = [ "zed" ];
-        }).errors;
-    expectation = [ "adapter_absence" ];
   }
   {
     name =

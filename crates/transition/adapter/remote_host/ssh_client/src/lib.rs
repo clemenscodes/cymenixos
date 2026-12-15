@@ -79,7 +79,7 @@ const START_CARD_SOCKET: &str = "card.socket";
 const START_AGENT_SOCKET: &str = "agent.socket";
 const AGENT_SOCKET_VARIABLE: &str = "CARD_AGENT_SOCKET";
 const FIRMWARE_MEASUREMENTS: &str = "/sys/kernel/security/tpm0/binary_bios_measurements";
-const GENERATION_LINK: &str = "/run/cymenixos/generation";
+const GENERATION_PATH: &str = "/run/cymenixos/current_generation";
 const RUNTIME_VARIABLE: &str = "XDG_RUNTIME_DIR";
 const AGENT_SOCKET: &str = "gnupg/S.gpg-agent";
 const FORWARDED_CARD_DIRECTORY: &str = "p11-kit-remote";
@@ -1045,7 +1045,7 @@ impl RemoteHost {
             .map_err(|error| command_error(&expected_file.display().to_string(), &error))?;
         let output = self
             .session(address, HostKind::Image)
-            .arg(format!("readlink {GENERATION_LINK}"))
+            .arg(format!("cat {GENERATION_PATH}"))
             .stdin(Stdio::null())
             .output()
             .map_err(|error| command_error("ssh", &error))?;
@@ -1321,7 +1321,7 @@ impl remote_host::RemoteHost for RemoteHost {
             .args(["-o", "StrictHostKeyChecking=accept-new"])
             .args(self.host_options(&address.host, address.port))
             .arg(format!("{ROOT_ACCOUNT}@{}", address.host))
-            .arg(format!("readlink {GENERATION_LINK}"))
+            .arg(format!("cat {GENERATION_PATH}"))
             .stdin(Stdio::null())
             .output()
             .map_err(|error| command_error("ssh", &error))?;

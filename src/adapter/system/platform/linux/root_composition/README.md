@@ -23,7 +23,8 @@ The programs of the generation are one environment of the loader of the platform
 of the userland of its flavor, of the program `cymenixos`, which `command_composition` of the
 platform wraps with every `programs` and `variables` of the `command` the adapters offer, so
 `/usr/bin/cymenixos` switches, boots and rolls back the machine from the shell of an administrator,
-and of every offered program, with the programs of `sbin` joined to those of `bin` under their own
+of every program the roles of a home offer, `home_offers`, since a home has no programs of its
+own, and of every offered program, with the programs of `sbin` joined to those of `bin` under their own
 names, and with every offered package output beside the usual outputs of each program. Every
 program of the `program_caches` it receives runs once, after every program is in the environment,
 with the path of the environment as its first argument, so the adapter that knows a cache, such as
@@ -47,10 +48,7 @@ The accounts of the generation are the records the root receives, root among the
 
 The root adds `/etc/nsswitch.conf`, which names the files of the accounts, `/etc/ld.so.conf`,
 which names `/usr/lib` and `/usr/local/lib`, `/etc/profile`, which sets the `PATH` of every login
-shell to `/usr/local/bin` and `/usr/bin` and then, only where the account owns its home, reads the
-variables of the generation of the home it runs now at `paths.home_environment` of the platform, so
-a login shell, greetd and the account services take them with the rights of the account and root
-never reads a file an account can change, `/etc/shells`, which names the login shells of the
+shell to `/usr/local/bin` and `/usr/bin` and reads no home, `/etc/shells`, which names the login shells of the
 userland and the shell of every account, and `/etc/environment` with every session variable it
 receives, one line for each name: where several offers state the same name, such as
 `LD_LIBRARY_PATH` from the scanner, the sound server and the graphics, the line joins their values

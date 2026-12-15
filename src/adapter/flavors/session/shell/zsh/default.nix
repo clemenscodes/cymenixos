@@ -346,7 +346,15 @@ adapter {
           ]
           (foreign_text "zshenv");
       environment_file = writeText "zshenv" environment_text;
-      profile = writeText "zprofile" settings.initialization.login;
+      environment_path = "${configuration_directory}/environment";
+      profile = writeText "zprofile" (
+        ''
+          if [ -r "$HOME/${environment_path}" ]; then
+            . "$HOME/${environment_path}"
+          fi
+        ''
+        + settings.initialization.login
+      );
     in
     {
       interface = {
@@ -354,7 +362,9 @@ adapter {
         realization.home = [
           {
             programs = [ package ];
-            session.variables = variables;
+            session = {
+              inherit variables environment_path;
+            };
             files = [
               {
                 path = ".zshenv";

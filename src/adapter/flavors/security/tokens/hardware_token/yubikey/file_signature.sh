@@ -185,6 +185,7 @@ touch_text+="%0A%0AA single touch signs all files."
 touch_text+="%0AAny other blinking card stops by itself after its timeout."
 touch_text+=" You don't need to touch it."
 wrong_pin_text="Wrong PIN. Each wrong PIN costs the card a try."
+timeout_text="The window closed after its time ran out. Enter the PIN again."
 sign_pending() {
   worker_name="$1"
   worker_home="$2"
@@ -199,7 +200,7 @@ sign_pending() {
   while IFS= read -r -d "" file; do
     target="$staging/$worker_name$file.sig"
     mkdir --parents "$(dirname "$target")"
-    if ! GNUPGHOME="$worker_home" gpg --batch --yes "${pin_flags[@]}" \
+    if ! LC_ALL=C GNUPGHOME="$worker_home" gpg --batch --yes "${pin_flags[@]}" \
       "${key_flags[@]}" --detach-sign --output "$target" "$file" 3<<< "$card_pin" \
       < /dev/null 2> "$error_file"; then
       cat "$error_file" >&2
@@ -315,6 +316,11 @@ sign_here() {
   pin_error=""
   while :; do
     local_pin "$pin_error"
+    if [ -z "$card_pin" ] && [[ "$pin_reply" == *"ERR 83886142"* ]]; then
+      echo "yubikey: the window for the cards here closed after its time ran out; it asks again" >&2
+      pin_error="$timeout_text"
+      continue
+    fi
     if [ -z "$card_pin" ]; then
       echo "error: yubikey: the agent gave no PIN for the cards here" >&2
       return 1
@@ -376,6 +382,11 @@ sign_there() {
       "GET_PASSPHRASE --data X $pin_error PIN $(plus_text "$pin_text")" /bye < /dev/null)
     decode_pin "$pin_reply"
     card_pin="$decoded_pin"
+    if [ -z "$card_pin" ] && [[ "$pin_reply" == *"ERR 83886142"* ]]; then
+      echo "yubikey: the window of $remote_name closed after its time ran out; it asks again" >&2
+      pin_error=$(plus_text "$timeout_text")
+      continue
+    fi
     if [ -z "$card_pin" ]; then
       echo "error: yubikey: the agent of $remote_name gave no PIN" >&2
       return 1

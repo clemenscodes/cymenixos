@@ -1,11 +1,11 @@
 mod entry_document;
 mod error;
+mod place_document;
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::io::Write;
-use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
 use serde::Deserialize;
@@ -14,8 +14,17 @@ use transition_application::current::generation::CurrentGeneration;
 use transition_application::port::state_store;
 use transition_core_account::allocation::Allocation;
 use transition_core_entry::entry::Entry;
+use transition_core_package::place::PackagePlace;
+use transition_core_package::places::PackagePlaces;
+use transition_core_package::places::PackagePlacesParts;
 
 use entry_document::EntryDocument;
+use place_document::PlaceDocument;
+use place_document::PlacesDocument;
+
+const PACKAGE_DOCUMENT_NAME: &str = "packages.json";
+const ORIGINAL_REVISION: u32 = 1;
+const GENERATION_FILE_NAME: &str = "current_generation";
 pub use error::Error;
 use error::parts::ErrorParts;
 
@@ -54,6 +63,9 @@ impl StateStore {
             Err(source) if source.kind() == ErrorKind::NotFound => return Ok(T::default()),
             Err(source) => return Err(path_error(&path, &source)),
         };
+        if text.trim().is_empty() {
+            return Ok(T::default());
+        }
         serde_json::from_str(&text).map_err(|source| path_error(&path, &source))
     }
 
@@ -73,7 +85,15 @@ impl StateStore {
         temporary_file
             .sync_all()
             .map_err(|source| path_error(&temporary_path, &source))?;
-        fs::rename(&temporary_path, &path).map_err(|source| path_error(&path, &source))?;
+        match fs::rename(&temporary_path, &path) {
+            Ok(()) => {}
+            Err(source) if source.kind() == ErrorKind::ResourceBusy => {
+                fs::write(&path, bytes).map_err(|source| path_error(&path, &source))?;
+                fs::remove_file(&temporary_path)
+                    .map_err(|source| path_error(&temporary_path, &source))?;
+            }
+            Err(source) => return Err(path_error(&path, &source)),
+        }
         let directory = fs::File::open(&self.state_directory)
             .map_err(|source| path_error(&self.state_directory, &source))?;
         directory
@@ -107,29 +127,52 @@ impl state_store::StateStore for StateStore {
     }
 
     fn try_read_current_generation(&self) -> Result<CurrentGeneration, Self::Error> {
-        let path = self.runtime_directory.join("generation");
-        match fs::read_link(&path) {
-            Ok(target) => {
-                let target_text = target.display().to_string();
-                Ok(CurrentGeneration::Presence { path: target_text })
-            }
+        let path = self.runtime_directory.join(GENERATION_FILE_NAME);
+        match fs::read_to_string(&path) {
+            Ok(text) => Ok(CurrentGeneration::Presence {
+                path: text.trim_end().to_owned(),
+            }),
             Err(source) if source.kind() == ErrorKind::NotFound => Ok(CurrentGeneration::Absence),
             Err(source) => Err(path_error(&path, &source)),
         }
     }
 
     fn try_mark_current_generation(&self, path: &str) -> Result<(), Self::Error> {
-        let link_path = self.runtime_directory.join("generation");
-        let temporary_path = self.runtime_directory.join("generation.cymenixos-link");
+        let file_path = self.runtime_directory.join(GENERATION_FILE_NAME);
+        let temporary_path = self
+            .runtime_directory
+            .join(format!("{GENERATION_FILE_NAME}.cymenixos-state"));
         fs::create_dir_all(&self.runtime_directory)
             .map_err(|source| path_error(&self.runtime_directory, &source))?;
-        match fs::remove_file(&temporary_path) {
-            Ok(()) => {}
-            Err(source) if source.kind() == ErrorKind::NotFound => {}
-            Err(source) => return Err(path_error(&temporary_path, &source)),
+        fs::write(&temporary_path, format!("{path}\n"))
+            .map_err(|source| path_error(&temporary_path, &source))?;
+        fs::rename(&temporary_path, &file_path).map_err(|source| path_error(&file_path, &source))
+    }
+
+    fn try_read_package_places(&self) -> Result<PackagePlaces, Self::Error> {
+        let document: PlacesDocument = self.try_read_document(PACKAGE_DOCUMENT_NAME)?;
+        let (revision, documents) = match document {
+            PlacesDocument::Revised { revision, places } => (revision, places),
+            PlacesDocument::Original(places) => (ORIGINAL_REVISION, places),
+        };
+        let mut places = BTreeMap::new();
+        for (source, place_document) in documents {
+            places.insert(source, PackagePlace::try_from(place_document)?);
         }
-        symlink(path, &temporary_path).map_err(|source| path_error(&temporary_path, &source))?;
-        fs::rename(&temporary_path, &link_path).map_err(|source| path_error(&link_path, &source))
+        Ok(PackagePlaces::from(PackagePlacesParts { revision, places }))
+    }
+
+    fn try_write_package_places(&self, places: &PackagePlaces) -> Result<(), Self::Error> {
+        let documents: BTreeMap<String, PlaceDocument> = places
+            .places()
+            .iter()
+            .map(|(source, place)| (source.clone(), PlaceDocument::from(place)))
+            .collect();
+        let document = PlacesDocument::Revised {
+            revision: places.revision(),
+            places: documents,
+        };
+        self.try_write_document(PACKAGE_DOCUMENT_NAME, &document)
     }
 }
 
@@ -223,6 +266,20 @@ mod tests {
             serde_json::json!([{"path": "/root", "kind": "directory", "mode": "0700"}]);
         assert_eq!(writing, Ok(()));
         assert_eq!(value, expectation);
+        Ok(())
+    }
+
+    #[test]
+    fn an_empty_file_of_the_packages_is_a_state_without_packages() -> Result<(), Error> {
+        let store = fixture::try_create_store("empty_packages")?;
+        let path = store.state_directory.join(PACKAGE_DOCUMENT_NAME);
+        fs::create_dir_all(&store.state_directory)
+            .map_err(|source| path_error(&store.state_directory, &source))?;
+        fs::write(&path, "").map_err(|source| path_error(&path, &source))?;
+
+        let places = state_store::StateStore::try_read_package_places(&store)?;
+
+        assert_eq!(places, PackagePlaces::default());
         Ok(())
     }
 

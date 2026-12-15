@@ -39,7 +39,8 @@ impl<F: FileSystem> EntryPlacement<'_, F> {
         &self,
         desired_entries: Vec<Entry>,
         previous_entries: Vec<Entry>,
-    ) -> Result<(), Error> {
+        homes: &[String],
+    ) -> Result<BTreeMap<String, Vec<Operation>>, Error> {
         let desired_entries = self.try_link_within_hierarchy(desired_entries)?;
         let mut presences = BTreeMap::new();
         for entry in &desired_entries {
@@ -58,10 +59,25 @@ impl<F: FileSystem> EntryPlacement<'_, F> {
             presences,
         };
         let synchronization = Synchronization::from(parts);
+        let mut home_operations: BTreeMap<String, Vec<Operation>> = BTreeMap::new();
         for operation in synchronization.operations() {
-            self.try_conduct_operation(operation)?;
+            let path = match operation {
+                Operation::Placement { entry } => entry.path(),
+                Operation::Removal { path } => path.as_str(),
+            };
+            let maybe_home = homes.iter().find(|home| {
+                path.strip_prefix(home.as_str())
+                    .is_some_and(|remainder| remainder.starts_with('/'))
+            });
+            match maybe_home {
+                Some(home) => home_operations
+                    .entry(home.clone())
+                    .or_default()
+                    .push(operation.clone()),
+                None => self.try_conduct_operation(operation)?,
+            }
         }
-        Ok(())
+        Ok(home_operations)
     }
 
     fn try_link_within_hierarchy(&self, desired_entries: Vec<Entry>) -> Result<Vec<Entry>, Error> {

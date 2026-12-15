@@ -1,3 +1,5 @@
+use transition_core_package::closure::Closure;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ConfigurationOutput {
     Generation,
@@ -17,10 +19,10 @@ pub trait PackageStore {
 
     fn store_directory(&self) -> &str;
 
-    fn try_realise_generation(&self, store_path: &str, root: &str) -> Result<String, Self::Error>;
-
     fn try_realise_configuration(
         &self,
         configuration: &ConfigurationRequest,
     ) -> Result<String, Self::Error>;
+
+    fn try_read_closure(&self, paths: &[String]) -> Result<Closure, Self::Error>;
 }

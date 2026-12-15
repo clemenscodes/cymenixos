@@ -17,6 +17,7 @@ let
   file_text = readFile ../file_signature.sh;
   reader_line = "printf 'disable-ccid\\npcsc-shared\\nreader-port %s\\n' \"$reader_index\"";
   image_text = readFile ../image_signature.sh;
+  cancellation_line = "echo \"error: yubikey: the agent of $remote_name gave no PIN\"";
   yubikey =
     cymenixos.tree.nodes."flavors/security/tokens/hardware_token".adapters.yubikey;
   served =
@@ -454,6 +455,24 @@ in
       again = true;
       error = true;
       remote = true;
+    };
+  }
+  {
+    name =
+      "a window for the PIN that closes after its time ran out asks again with that error,"
+      + " here, in every other machine and for the boot files, while a cancelled window ends"
+      + " the request";
+    outcome = {
+      here = hasInfix "      pin_error=\"$timeout_text\"\n      continue" file_text;
+      remote = hasInfix "    pin_error=$(plus_text \"$timeout_text\")\n      continue" file_text;
+      image = hasInfix "    if [[ \"$pin_reply\" != *\"ERR 83886142\"* ]]; then" image_text;
+      cancellation = hasInfix cancellation_line file_text;
+    };
+    expectation = {
+      here = true;
+      remote = true;
+      image = true;
+      cancellation = true;
     };
   }
   {

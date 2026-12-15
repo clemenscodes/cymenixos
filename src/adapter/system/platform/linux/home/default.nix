@@ -1,10 +1,7 @@
 {
-  core,
   packages,
   invocation_program,
   account_home,
-  state_path,
-  profile_path,
   session_environment,
   field_values,
   offer_values,
@@ -12,32 +9,13 @@
 {
   user_name,
   offers,
-  service_directory ? null,
 }:
 let
-  inherit (builtins) attrNames toJSON;
-  inherit (packages)
-    buildEnv
-    cymenixos
-    lib
-    linkFarm
-    writeText
-    ;
-  inherit (lib) concatMapStrings optional;
-  inherit (core) process;
+  inherit (builtins) attrNames filter map;
+  inherit (packages) lib writeText;
+  inherit (lib) concatMapStrings;
   home = account_home user_name;
   home_path = path: "${home}/${path}";
-  profile = buildEnv {
-    name = "home-${user_name}-programs";
-    paths = field_values [ "programs" ] home_values;
-    postBuild = ''
-      rm --recursive --force "$out/lib/systemd" "$out/share/systemd" "$out/etc/systemd"
-    '';
-  };
-  profile_link = {
-    path = profile_path;
-    target = "${profile}";
-  };
   home_values = offer_values offers;
   variable_record = offer: {
     inherit (offer) path;
@@ -49,17 +27,9 @@ let
         ]
         [ offer.value ];
   };
-  profile_directory = home_path profile_path;
   search_variable = name: value: {
     inherit name value;
     separator = ":";
-  };
-  profile_record = {
-    path = [ "profile" ];
-    variables = [
-      (search_variable "PATH" "${profile_directory}/bin")
-      (search_variable "XDG_DATA_DIRS" "${profile_directory}/share")
-    ];
   };
   platform_record = {
     path = [ "platform" ];
@@ -69,7 +39,7 @@ let
     ];
   };
   environment_value = session_environment (
-    [ profile_record ] ++ map variable_record offers ++ [ platform_record ]
+    map variable_record offers ++ [ platform_record ]
   );
   variable_line =
     name:
@@ -99,60 +69,33 @@ let
   directory_entries = map directory_entry (
     field_values [ "directories" ] home_values
   );
-  links = field_values [ "links" ] home_values ++ [ profile_link ];
+  environment_path = value: value.session.environment_path or null;
+  environment_paths = filter (path: path != null) (
+    map environment_path home_values
+  );
+  environment_file = path: {
+    inherit path;
+    source = "${environment}";
+    mode = "0644";
+  };
+  environment_files = map environment_file environment_paths;
+  links = field_values [ "links" ] home_values;
   link_entries = map link_entry links;
-  files = field_values [ "files" ] home_values;
+  files = field_values [ "files" ] home_values ++ environment_files;
   file_entries = map file_entry files;
   entries = directory_entries ++ link_entries ++ file_entries;
-  configuration_record = writeText "configuration.json" (toJSON entries);
-  record_entry = {
-    name = "configuration.json";
-    path = configuration_record;
-  };
-  record = linkFarm "home-${user_name}-record" [ record_entry ];
-  state_directory = home_path state_path;
-  placement_invocation = process.invocation "${cymenixos}/bin/cymenixos" [
-    "place"
-    "${record}"
-    state_directory
-  ];
-  invocations = [
-    placement_invocation
-  ]
-  ++ field_values [ "activation" ] home_values;
-  activation = invocation_program.executable {
-    name = "activation";
-    inherit invocations;
-  };
-  service_entry = {
-    name = "services";
-    path = service_directory;
-  };
-  service_entries = optional (service_directory != null) service_entry;
-  generation_entries = [
-    {
-      name = "activation";
-      path = activation;
-    }
-    record_entry
-    {
-      name = "profile";
-      path = profile;
-    }
-    {
-      name = "environment";
-      path = environment;
-    }
-  ]
-  ++ service_entries;
+  activation_invocations = field_values [ "activation" ] home_values;
+  activation =
+    if activation_invocations == [ ] then
+      null
+    else
+      invocation_program.executable {
+        name = "home-${user_name}-activation";
+        invocations = activation_invocations;
+      };
 in
 {
-  inherit
-    entries
-    profile
-    invocations
-    ;
+  inherit entries activation;
   session_environment = session_environment_text;
   inherit (environment_value) errors;
-  generation = linkFarm "home-${user_name}" generation_entries;
 }

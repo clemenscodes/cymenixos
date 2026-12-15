@@ -321,6 +321,7 @@ adapter {
       logging = type.realizations "logging" channels.logging;
       userland = type.realizations "userland" channels.userland;
       bootloader = type.realizations "bootloader" channels.bootloader;
+      home = type.realizations "home" channels.home;
     };
   };
   implementation =
@@ -448,6 +449,7 @@ adapter {
         offers = dependencies.realizations.root;
         inherit init_offer;
         bootloader_offers = dependencies.realizations.bootloader;
+        home_offers = dependencies.realizations.home;
         userland = (head dependencies.realizations.userland).value;
         init_program = program;
       };

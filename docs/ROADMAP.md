@@ -491,7 +491,31 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-12-15) A machine without an endpoint is still deployed from afar, and only the
   unlock after the restart happens at the machine: "remote unlock brauch ich nicht, aber remote
   deploy schon".
+- (owner, 2026-12-15) The store is the source of the declared state and nothing else; between two
+  switches every file in the hierarchy may be changed like in every Linux of the FHS, and a switch
+  writes the bytes of its source again, without a backup: "nach und vor switch darf die deployte
+  version beliebig mutiert werden, so wie in jedem normalen FHS linux. das erlaubt dass nutzer
+  allgemeine linux install scripts bei sich laufen lassen können (sudo make install zb)", and
+  "ändert jemand etwas an den dateien schreibt der switch wieder die quellbytes, ohne backup". A
+  link inside the hierarchy is allowed only where it points to a real, writable file: "innerhalb
+  von FHS dürfen links liegen, zb. /bin nach /usr/bin oder andersrum. aber nur wenn der link auf
+  die schreibbare datei zeigt".
+- (owner, 2026-12-15) The hierarchy is a normal FHS: "einfach normales FHS". Every package keeps a
+  directory of its own below `/usr/lib`, named by a digest, its name and its version, since the
+  digest tells patched builds apart: "der hash is wichtig für patches. es sollte aber ein content
+  addressed hash sein, in den lizenz, name, version und inhalt einfließen". The digest is SHA-256
+  over the licenses, the name, the version and the tree of the content, shortened to 160 bits:
+  "160 bit sind immernoch kollisionssicher. das is ok".
+- (owner, 2026-12-15) An activation knows no ailment of an older one: "eine aktivierung kennt keine
+  altkrankheiten". A fix of a mistake that an older generation left on a machine is no part of
+  the activation.
+- (owner, 2026-12-15) The switch of the machine is the switch of every home, and an account
+  switches no home of its own: "was für home? cymenixos switch is automatisch home". No profile of
+  Nix keeps a generation: "wir nutzen keine profiles. das is verbotener verbannter nixos garbage".
 
 ## Open
 
-No question is open.
+- The licenses of a package are missing from its digest. They belong to it, as the owner decided
+  on 2026-12-15, and stay out for now: "für cymenixos lassen wir mal die lizenzen erstmal weg. das
+  aber als klares todo. sie gehören eigentlich dazu". `nix path-info` states no license, so the
+  generation has to state the licenses of every package of its closure.

@@ -2,6 +2,7 @@ use core::cell::RefCell;
 
 use transition_core_account::allocation::Allocation;
 use transition_core_entry::entry::Entry;
+use transition_core_package::places::PackagePlaces;
 
 use crate::current::generation::CurrentGeneration;
 use crate::fixture::error::FixtureError;
@@ -12,6 +13,7 @@ pub struct StateStoreFixture {
     managed_entries: RefCell<Vec<Entry>>,
     allocation: RefCell<Allocation>,
     current_generation: RefCell<Option<String>>,
+    package_places: RefCell<PackagePlaces>,
 }
 
 impl StateStoreFixture {
@@ -69,6 +71,17 @@ impl StateStore for StateStoreFixture {
     fn try_mark_current_generation(&self, path: &str) -> Result<(), Self::Error> {
         let current_generation = Some(path.to_owned());
         self.current_generation.replace(current_generation);
+        Ok(())
+    }
+
+    fn try_read_package_places(&self) -> Result<PackagePlaces, Self::Error> {
+        let places = self.package_places.borrow().clone();
+        Ok(places)
+    }
+
+    fn try_write_package_places(&self, places: &PackagePlaces) -> Result<(), Self::Error> {
+        let stored_places = places.clone();
+        self.package_places.replace(stored_places);
         Ok(())
     }
 }

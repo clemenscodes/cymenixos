@@ -125,25 +125,13 @@ adapter {
           user_presence =
             offer:
             flavor_presence flavor offer && (offer.entry_names.user or null) == user_name;
-          account_services = dependencies.account_services.${flavor} or null;
-          service_directories =
-            if account_services == null then { } else account_services.service_directories;
         in
         home {
           inherit user_name;
           offers = filter user_presence realizations.home;
-          service_directory = service_directories.${user_name} or null;
         };
       flavor_homes = flavor: genAttrs user_names (user_home flavor);
-      home_link = flavor: user_name: {
-        name = "homes/${user_name}";
-        path = (user_home flavor user_name).generation;
-      };
-      flavor_entries =
-        flavor:
-        startup_entries flavor
-        ++ [ (manifest_entry flavor) ]
-        ++ map (home_link flavor) user_names;
+      flavor_entries = flavor: startup_entries flavor ++ [ (manifest_entry flavor) ];
       flavor_generation = flavor: linkFarm "flavor-${flavor}" (flavor_entries flavor);
       printable_reference = printable_value reference;
       flavors_record = writeText "flavors.json" (toJSON {

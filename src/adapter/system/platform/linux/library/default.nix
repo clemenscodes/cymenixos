@@ -86,8 +86,6 @@ let
   paths = {
     graphical_session_program = "/usr/libexec/cymenixos/graphical-session-services";
     runtime_directory = "/run/user";
-    home_environment = "${state_path}/home/environment";
-    home_services = "${state_path}/home/services";
     secrets = {
       directory = "/run/secrets";
       account_directory = "home";
@@ -124,21 +122,12 @@ let
   account_home =
     account_name:
     if account_name == "root" then "/root" else "/home/${account_name}";
-  state_path = ".local/state/cymenixos";
-  profile_path = "${state_path}/profile";
-  account_path = path: account_name: "${account_home account_name}/${path}";
-  account_profile = account_path profile_path;
-  generation_link = "/run/cymenixos/generation";
-  machine_home = account_name: "${generation_link}/homes/${account_name}";
   inherit (core.authority) machine_roots account_roots;
   home = import ../home {
     inherit packages;
     inherit
-      core
       invocation_program
       account_home
-      state_path
-      profile_path
       session_environment
       field_values
       offer_values
@@ -202,8 +191,6 @@ let
         crate_families
         capability_wrapper
         account_home
-        account_profile
-        machine_home
         ;
       inherit packages;
     };
@@ -443,34 +430,6 @@ let
           command
           ;
       };
-  account_error = errors: {
-    inherit errors;
-    inherit (machine_error errors) homes;
-  };
-  account_value =
-    { machine, configuration }:
-    let
-      configuration_errors = core.authority.configuration_errors configuration;
-      inherit (configuration.authority) account_name;
-      entry = configuration.preferences.${account_name} or { };
-      machine_preferences = machine.preferences or { };
-      preferences = machine_preferences // {
-        ${account_name} = entry;
-      };
-      account_machine = machine_value (machine // { inherit preferences; });
-      flavor_names = attrNames account_machine.homes;
-      flavor_home =
-        flavor: account_machine.homes.${flavor}.${account_name}.generation;
-    in
-    if configuration_errors != [ ] then
-      account_error configuration_errors
-    else if account_machine.errors != [ ] then
-      account_error account_machine.errors
-    else
-      {
-        errors = [ ];
-        homes = genAttrs flavor_names flavor_home;
-      };
   machine_reference =
     { directory, self }:
     reference_page
@@ -486,8 +445,6 @@ let
       offer_page
       reference_page
       account_home
-      account_profile
-      machine_home
       home
       structures
       session_environment
@@ -503,7 +460,6 @@ let
     inherit emulation;
     disk_image = disk_image.image;
     inherit memory_stick;
-    account = account_value;
     inherit packages;
     extension = platform_extension;
   };

@@ -96,8 +96,10 @@ let
           words = concatStringsSep " " (invocation_words invocation);
         in
         ''
-          ${parameters}if ${words}; then
-            true
+          ${parameters}step_start="''${EPOCHREALTIME//[!0-9]/}"
+          step_announce ${escapeShellArg (baseNameOf invocation.program)}
+          if ${words}; then
+            step_report ${escapeShellArg (baseNameOf invocation.program)} "$step_start"
           else
             error_report "$?" ${command_description invocation}
           fi
@@ -116,6 +118,18 @@ let
       '';
       error_presence = every_invocation != [ ];
       error_text = optionalString error_presence ''
+        step_announce() {
+          if [ -w /dev/kmsg ]; then
+            printf '%s: %s started\n' ${escapeShellArg name} "$1" > /dev/kmsg
+          fi
+        }
+        step_report() {
+          step_time=$(((''${EPOCHREALTIME//[!0-9]/} - $2) / 100000))
+          if [ "$step_time" -ge 10 ]; then
+            printf '%s: %s (%s.%ss)\n' ${escapeShellArg name} "$1" "$((step_time / 10))" \
+              "$((step_time % 10))" >&2
+          fi
+        }
         error_report() {
           printf 'error: %s: %s ended with status %s\n' ${escapeShellArg name} "$2" "$1" >&2
           ${rescue_text}exit "$1"
@@ -126,14 +140,14 @@ let
           interval="$1"
           time_bound="$2"
           shift 2
-          start_time="''${EPOCHREALTIME/./}"
+          start_time="''${EPOCHREALTIME//[!0-9]/}"
           while true; do
             if "$@"; then
               return 0
             else
               status="$?"
             fi
-            elapsed_time=$(((''${EPOCHREALTIME/./} - start_time) / 1000))
+            elapsed_time=$(((''${EPOCHREALTIME//[!0-9]/} - start_time) / 1000))
             if [ "$elapsed_time" -ge "$time_bound" ]; then
               return "$status"
             fi

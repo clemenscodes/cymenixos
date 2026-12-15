@@ -7,6 +7,7 @@ let
     concatStringsSep
     filter
     head
+    replaceStrings
     toFile
     toString
     ;
@@ -115,7 +116,7 @@ let
           continue
         fi
         ip link set "$name" up
-        ip -4 address add ${fixed.address} dev "$name"
+        ip -4 address replace ${fixed.address} dev "$name"
         ip -4 route replace default via ${fixed.gateway} dev "$name"
       done
     '';
@@ -149,18 +150,58 @@ let
     if [ -n "$(pidof dropbear)" ]; then
       killall dropbear
     fi
-    for interface_path in /sys/class/net/*; do
-      name="''${interface_path##*/}"
-      if [ "$name" = lo ] || [ -e "$interface_path/wireless" ]; then
-        continue
-      fi
-      ip address flush dev "$name"
-      ip link set "$name" down
-    done
   '';
   passwd = writeText "passwd" ''
     root:x:0:0:root:/root:/bin/sh
   '';
+  rescue_directory = "/etc/rescue";
+  access_end_text = ''
+    if [ -n "$(pidof dropbear)" ]; then
+      killall dropbear
+    fi
+  '';
+  rescue_shell = "${busybox}/bin/sh";
+  rescue_passwd = writeText "rescue-passwd" ''
+    root:x:0:0:root:/:${rescue_shell}
+  '';
+  rescue_lease_script = writeScript "rescue-lease" (
+    "#!${shell} sh\n"
+    + ''
+      export PATH=${busybox}/bin
+      case "$1" in
+      bound | renew)
+        ip address replace "$ip/$mask" dev "$interface"
+        if [ -n "$router" ]; then
+          ip route add default via "$router" dev "$interface"
+        fi
+        ;;
+      esac
+    ''
+  );
+  rescue_session_text =
+    port: keys: host_key_source:
+    path_line
+    + ''
+      if [ -n "$(pidof dropbear)" ]; then
+        exit 0
+      fi
+      mkdir -p -m 0755 /etc
+      mkdir -p -m 0700 ${rescue_directory}
+      cp ${keys} ${rescue_directory}/authorized_keys
+      chmod 0600 ${rescue_directory}/authorized_keys
+      if [ ! -e /etc/passwd ]; then
+        cp ${rescue_passwd} /etc/passwd
+      fi
+      if [ ! -e /etc/shells ] || ! grep -qx ${rescue_shell} /etc/shells; then
+        echo ${rescue_shell} >> /etc/shells
+      fi
+      if ! ${dropbear}/bin/dropbearconvert openssh dropbear ${host_key_source} \
+        ${rescue_directory}/host_key; then
+        ${dropbear}/bin/dropbearkey -t ed25519 -f ${rescue_directory}/host_key
+      fi
+      ${dropbear}/bin/dropbear -s -D ${rescue_directory} -r ${rescue_directory}/host_key \
+        -p ${toString port}
+    '';
   unlock_script =
     pipe:
     writeScript "unlock" (
@@ -185,7 +226,10 @@ let
           stty echo
           printf '\n'
         fi
-        printf '%s\n' "$phrase" > "$pipe"
+        if ! printf '%s\n' "$phrase" | timeout 10 sh -c 'cat > "$1"' unlock "$pipe"; then
+          echo "unlock: nothing took the key within 10 seconds" >&2
+          exit 1
+        fi
       ''
     );
   sealing_program =
@@ -294,6 +338,27 @@ adapter {
         "-c"
         (session_text node.port key_text)
       ];
+      rescue_network_invocation = process.invocation shell [
+        "sh"
+        "-c"
+        (
+          if fixed_addresses == [ ] then
+            replaceStrings [ "/etc/udhcpc.script" ] [ "${rescue_lease_script}" ]
+              network_text
+          else
+            fixed_network_text (head fixed_addresses)
+        )
+      ];
+      rescue_session_invocation = process.invocation shell [
+        "sh"
+        "-c"
+        (rescue_session_text node.port keys host_key_source)
+      ];
+      access_end_invocation = process.invocation shell [
+        "sh"
+        "-c"
+        (path_line + access_end_text)
+      ];
       end_invocation = process.invocation shell [
         "sh"
         "-c"
@@ -393,7 +458,19 @@ adapter {
               ];
             }
           ];
-          root = [ { phases.transition = [ host_key_invocation ]; } ];
+          root = [
+            {
+              phases = {
+                transition = [ host_key_invocation ];
+                rescue = [
+                  rescue_network_invocation
+                  rescue_session_invocation
+                ];
+                access = [ rescue_session_invocation ];
+                release = [ access_end_invocation ];
+              };
+            }
+          ];
           boot = [
             (
               if sealing_presence then
