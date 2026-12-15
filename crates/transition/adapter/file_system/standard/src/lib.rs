@@ -425,6 +425,7 @@ impl file_system::FileSystem for FileSystem {
         let temporary_path = format!("{path}.cymenixos-entry");
         try_remove_path(&temporary_path)?;
         symlink(target, &temporary_path).map_err(|source| path_error(&temporary_path, &source))?;
+        try_remove_directory(path)?;
         fs::rename(&temporary_path, path).map_err(|source| path_error(path, &source))
     }
 
@@ -685,6 +686,19 @@ mod tests {
 
         assert_eq!(text, "entry");
         assert!(!link_presence);
+        Ok(())
+    }
+
+    #[test]
+    fn a_record_link_replaces_a_directory_at_its_path() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("record_link")?;
+        let path = format!("{root}/homes/machine_home");
+        fixture::try_place_text(&format!("{path}/activation"), "copied generation")?;
+
+        FileSystem.try_place_record_link(&path, "/nix/store/a-home")?;
+        let target = fs::read_link(&path)?;
+
+        assert_eq!(target.display().to_string(), "/nix/store/a-home");
         Ok(())
     }
 
