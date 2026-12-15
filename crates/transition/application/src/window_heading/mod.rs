@@ -64,6 +64,13 @@ pub fn headed_prompt_text(text: &str) -> String {
 }
 
 #[must_use]
+pub fn headed_repetition_text(text: &str) -> String {
+    let headed = headed_text(text, 1);
+    PIN_PRESENCE.store(true, Ordering::SeqCst);
+    headed
+}
+
+#[must_use]
 pub fn headed_notice_text(text: &str) -> String {
     let offset = usize::from(PIN_PRESENCE.load(Ordering::SeqCst));
     headed_text(text, offset)
@@ -83,6 +90,7 @@ pub struct DeploymentWindows {
     pub enrollment: usize,
     pub installation: usize,
     pub unlock: usize,
+    pub typed_passphrase: bool,
 }
 
 impl DeploymentWindows {
@@ -105,6 +113,11 @@ impl DeploymentWindows {
     #[must_use]
     pub fn heading(&self, host: &str, part: DeploymentPart, index: usize) -> WindowHeading {
         let purpose = match part {
+            DeploymentPart::Passphrase if self.typed_passphrase => format!(
+                "{host} now runs a temporary system from memory, so its disks can be erased and \
+                 set up from scratch.\nThe new disks will be encrypted with the passphrase you \
+                 type here. You enter it twice, so a typing error cannot lock you out."
+            ),
             DeploymentPart::Passphrase => format!(
                 "{host} now runs a temporary system from memory, so its disks can be erased and \
                  set up from scratch.\nThe new disks will be encrypted with a passphrase, which is \
@@ -143,6 +156,7 @@ mod tests {
             enrollment: 1,
             installation: 2,
             unlock: 2,
+            typed_passphrase: false,
         };
         let without_signature = DeploymentWindows {
             installation: 0,

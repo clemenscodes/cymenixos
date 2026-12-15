@@ -16,6 +16,7 @@ pub struct Unlocking {
     key_source: Option<KeySource>,
     overhead: Overhead,
     enrollment: Option<Enrollment>,
+    remote_unlock: bool,
 }
 
 impl Layer for Unlocking {
@@ -31,12 +32,14 @@ impl From<UnlockingParts> for Unlocking {
             key_source,
             overhead,
             enrollment,
+            remote_unlock,
         } = parts;
         Self {
             tools,
             key_source,
             overhead,
             enrollment,
+            remote_unlock,
         }
     }
 }
@@ -55,6 +58,11 @@ impl Unlocking {
     #[must_use]
     pub fn overhead(&self) -> Overhead {
         self.overhead
+    }
+
+    #[must_use]
+    pub const fn remote_unlock(&self) -> bool {
+        self.remote_unlock
     }
 
     #[must_use]
@@ -84,6 +92,7 @@ mod tests {
             key_source: Some(KeySource::from("/var/lib/unlocking/key")),
             overhead: Overhead::from(33_554_432),
             enrollment: None,
+            remote_unlock: false,
         };
 
         let unlocking = Unlocking::from(parts);

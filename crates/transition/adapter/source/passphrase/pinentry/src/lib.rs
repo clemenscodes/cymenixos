@@ -16,6 +16,7 @@ use rustix::process::Signal;
 use rustix::process::kill_process;
 use transition_application::port::source::passphrase;
 use transition_application::window_heading::headed_prompt_text;
+use transition_application::window_heading::headed_repetition_text;
 
 const PROGRAM_VARIABLE: &str = "PINENTRY_PROGRAM";
 
@@ -106,6 +107,10 @@ fn passphrase_line(reply: &str) -> Result<String, Error> {
 
 impl PassphraseSource {
     fn try_read_answer(&self, prompt: &str, label: &str) -> Result<String, Error> {
+        self.try_read_headed_answer(&headed_prompt_text(prompt), label)
+    }
+
+    fn try_read_headed_answer(&self, prompt: &str, label: &str) -> Result<String, Error> {
         let program = env::var(PROGRAM_VARIABLE).map_err(|_| Error::ProgramAbsence)?;
         let mut child = Command::new(&program)
             .stdin(Stdio::piped())
@@ -114,7 +119,7 @@ impl PassphraseSource {
             .map_err(|cause| Error::Exchange { cause })?;
         let request = Pid::from_child(&child);
         self.requests().push(request);
-        let reply = try_exchange(&mut child, &headed_prompt_text(prompt), label);
+        let reply = try_exchange(&mut child, prompt, label);
         let ending = child.wait();
         self.requests().retain(|running| *running != request);
         let reply = reply?;
@@ -136,7 +141,10 @@ impl passphrase::PassphraseSource for PassphraseSource {
 
     fn try_read_new_passphrase(&self, prompt: &str) -> Result<String, Self::Error> {
         let passphrase = self.try_read_passphrase(prompt)?;
-        let repetition = self.try_read_passphrase("Enter the passphrase again.")?;
+        let repetition = self.try_read_headed_answer(
+            &headed_repetition_text("Enter the passphrase again."),
+            "Passphrase",
+        )?;
         if passphrase != repetition {
             return Err(Error::Difference);
         }

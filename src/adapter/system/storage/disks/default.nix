@@ -36,6 +36,7 @@ port {
     );
     subpools = type.map (type.adapter partitions.subpool);
     unlocking = type.option (type.adapter ports.system.storage.unlocking);
+    endpoint = type.option (type.adapter ports.system.storage.unlocking.endpoint);
     swap = type.option (type.adapter ports.system.storage.swap);
     persistence = type.option (type.adapter ports.system.storage.persistence);
     bootloader = type.adapter ports.system.startup.bootloader;

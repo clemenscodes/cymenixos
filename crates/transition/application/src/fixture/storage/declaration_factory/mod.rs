@@ -263,6 +263,7 @@ pub fn encrypted_volume_declaration_factory() -> Declaration {
         key_source: None,
         overhead: Overhead::from(0),
         enrollment: None,
+        remote_unlock: false,
     };
     let unlocking = Unlocking::from(unlocking_parts);
     let partition = disk_partition_layer(disk_container);
@@ -299,6 +300,7 @@ pub fn enrolled_declaration_factory(enrollment: Enrollment) -> Declaration {
         key_source: None,
         overhead: Overhead::from(0),
         enrollment: Some(enrollment),
+        remote_unlock: true,
     };
     let unlocking = Unlocking::from(unlocking_parts);
     partition_declaration_factory(root_partition_layer(), Some(unlocking))

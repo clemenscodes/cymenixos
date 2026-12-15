@@ -5,7 +5,7 @@ the pools with their partitions and file systems, the root, the boot files and t
 bootloader, and the generation of every flavor, or the real disks the machine has, brought to that
 storage on the machine itself. It reads the root of the storage, the disks of the machine by their
 roles, the interface of every pool, of the file system of every partition and of every subpool and
-volume, of the unlocking where the machine encrypts, of the swap and of the persistence, of the
+volume, of the unlocking where the machine encrypts, of the endpoint where it is unlocked from afar, of the swap and of the persistence, of the
 bootloader, of the kernel and of the initramfs of every flavor, and the collection of the flavors
 with its default flavor, and knows no format itself.
 

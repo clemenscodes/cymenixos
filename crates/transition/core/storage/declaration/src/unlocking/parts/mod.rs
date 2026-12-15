@@ -13,6 +13,7 @@ pub struct UnlockingParts {
     pub key_source: Option<KeySource>,
     pub overhead: Overhead,
     pub enrollment: Option<Enrollment>,
+    pub remote_unlock: bool,
 }
 
 impl Layer for UnlockingParts {

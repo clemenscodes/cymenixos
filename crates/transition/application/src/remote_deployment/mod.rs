@@ -55,6 +55,7 @@ use transition_core_reference::reference_instance::ReferenceInstance;
 use transition_core_reference::setting_value::SettingValue;
 use transition_core_storage_declaration::declaration::Declaration;
 use transition_core_storage_declaration::enrollment::Enrollment;
+use transition_core_storage_declaration::unlocking::Unlocking;
 
 const ATTRIBUTE_SEPARATOR: char = '#';
 const IMAGE_FILE: &str = "memory.tar";
@@ -412,17 +413,20 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         generation: &str,
     ) -> DeploymentWindows {
         let file_passphrase = request.passphrase_file.is_some() || request.key_file.is_some();
+        let remote_unlock = maybe_declaration
+            .and_then(Declaration::maybe_unlocking)
+            .is_some_and(Unlocking::remote_unlock);
         let maybe_enrollment = maybe_declaration
             .and_then(declared_enrollment)
             .filter(|_| !file_passphrase);
         let (passphrase, enrollment, unlock) = match maybe_enrollment {
             Some(enrollment) => {
-                let passphrase = if enrollment.maybe_passphrase().is_some() {
-                    2
-                } else {
-                    1
-                };
-                (passphrase, enrollment.cards().len(), 2)
+                let passphrase = 2;
+                (
+                    passphrase,
+                    enrollment.cards().len(),
+                    usize::from(remote_unlock) * 2,
+                )
             }
             None => (0, 0, 0),
         };
@@ -431,11 +435,14 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         } else {
             0
         };
+        let typed_passphrase =
+            maybe_enrollment.is_some_and(|enrollment| enrollment.maybe_passphrase().is_none());
         DeploymentWindows {
             passphrase,
             enrollment,
             installation,
             unlock,
+            typed_passphrase,
         }
     }
 
@@ -605,7 +612,12 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             self.deployment_windows(request, maybe_declaration.as_ref(), &artifacts.generation);
         let passphrase =
             self.try_choose_passphrase(request, maybe_declaration.as_ref(), &windows)?;
-        let card_unlock = matches!(passphrase, Some(InstallationPassphrase::Keys { .. }));
+        let remote_unlock = maybe_declaration
+            .as_ref()
+            .and_then(Declaration::maybe_unlocking)
+            .is_some_and(Unlocking::remote_unlock);
+        let card_unlock =
+            remote_unlock && matches!(passphrase, Some(InstallationPassphrase::Keys { .. }));
         let overwrites = maybe_declaration
             .as_ref()
             .map(declared_serials)

@@ -173,6 +173,7 @@ let
             tools = tools unlocking.installation;
             inherit (unlocking.installation) key_source enrollment;
             overhead = if unlocking.writer == null then 0 else unlocking.writer.overhead;
+            remote_unlock = (dependencies.endpoint or null) != null;
           }
         else
           null;

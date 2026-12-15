@@ -18,6 +18,8 @@ pub struct UnlockingDocument {
     key_source: Option<String>,
     overhead: u64,
     enrollment: Option<EnrollmentDocument>,
+    #[serde(default)]
+    remote_unlock: bool,
 }
 
 impl From<UnlockingDocument> for Unlocking {
@@ -27,12 +29,14 @@ impl From<UnlockingDocument> for Unlocking {
             key_source,
             overhead,
             enrollment,
+            remote_unlock,
         } = document;
         let parts = UnlockingParts {
             tools: Tools::from(tools),
             key_source: key_source.map(KeySource::from),
             overhead: Overhead::from(overhead),
             enrollment: enrollment.map(Enrollment::from),
+            remote_unlock,
         };
         Self::from(parts)
     }

@@ -483,6 +483,14 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   alike. The fixed address belongs to the machine in that network: it is on the cable while a
   cable is connected, and on the wifi otherwise, and the wifi connects only while no cable is
   connected.
+- (owner, 2026-12-15) A deployment never depends on the firmware, and the unlocker in the flash
+  never depends on the disk: "der deploy kann nicht von der firmware abhängen", "der unlocker darf
+  nicht von der platte abhänggen." A flash that is protected against writing opens every later
+  installation, so the unlocker contains only what is its own, the public keys of the cards and the
+  tools, and finds the encrypted disk, its layers and its signed menu by itself.
+- (owner, 2026-12-15) A machine without an endpoint is still deployed from afar, and only the
+  unlock after the restart happens at the machine: "remote unlock brauch ich nicht, aber remote
+  deploy schon".
 
 ## Open
 

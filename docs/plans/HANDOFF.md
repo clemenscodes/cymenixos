@@ -139,7 +139,37 @@ on the tree.
    the start of oro races its own card and `ssh amaru cymenixos card secret ...`, authenticated by
    the host key oro unseals from its TPM, which amaru admits only for that forced command. It needs
    the owner's yes, since amaru then trusts the host key of oro.
-10. **Open: nani** builds with this tree (`packages.x86_64-linux.nani`), no deploy.
+10. **Blocked: nani is not deployed until its flash is written with a programmer.** Measured on
+    2026-12-15, read only: nani starts from the GRUB of the coreboot flash, which reads the plain
+    ext4 `/boot` on `sda1` (LVM `boot-boot`), and its vault is LUKS on `sda2`. `BIOS_CNTL` of the
+    LPC bridge reads `0x2a`, BLE and SMM_BWP set and BIOSWE clear, so the flash was built with
+    `lock = true`, which an agent armed and later took out of the declaration again; only SMM
+    writes the flash, and only a programmer reaches it, which needs the whole machine taken apart.
+    The declaration of nani since `bef2fbf` describes the target, the `linux_unlocker` in the
+    flash and the whole disk encrypted, which the GRUB in the flash cannot start, so a deployment
+    of it would lock the owner out. The next flash uses an image without `lock`, which keeps the
+    flash writable from the running system, and only then is the unlocker tried. A deployment
+    no longer waits for an endpoint where none is declared (`remote_unlock` in `storage.json`), so nani is
+    waits for an endpoint where none is declared (`remote_unlock` in `storage.json`), so nani is
+    deployed from afar and unlocked at the machine once its flash allows it. The owner decided on 2026-12-15 that a deployment never depends on the firmware and the
+    unlocker never depends on the disk. The `linux_unlocker` in the flash today still contains the
+    challenge of the cards, the factors, the layers and the mount of `/boot` of the disk it was
+    built for, so a deployment of nani works only while those stay as they were at the flash.
+    Plan of the unlocker that depends on no disk:
+    1. Every LUKS2 container gets a token `cymenixos-unlocking` at its installation: the lines of
+       the challenge of the cards, the relying party and the salts, and the factors of the policy,
+       such as `firmware /dev/mtd0`. The unlocker reads the token of every container, asks the
+       cards and derives the key as today, sha256 over passphrase, card secret and digest of the
+       flash.
+    2. After the opening it activates every group of LVM and imports every pool of ZFS read only,
+       mounts every block device and every dataset read only at `/boot`, the top of btrfs with
+       `subvolid=5`, and takes the first `unlocker/menu` whose signature verifies. Its kernel
+       builds in ext4, btrfs, xfs, vfat and ZFS. Before kexec it exports the pools, deactivates the
+       groups and closes the containers.
+    3. Its build reads nothing of the disk any more: no `early_opening`, no `layers`, no
+       `early_mount`, only the platform and the public keys of the signature.
+    Proven in `libreboot_installation` with two layouts for one flash, then flashed on nani with
+    the programmer.
 11. **Done: a place exists only while it answers.** A forwarded socket of `gnupg-remote` or
     `p11-kit-remote` that accepts no connection makes no place, for FIDO2 and for PIV.
 12. **Done: `deploy_rehearsal` is green**, the first time on this tree: the deployment starts the

@@ -21,7 +21,8 @@ opening of an encrypted volume by the key of its place in the unlocking, the `su
 whose volumes nest the same way to any depth, its `file_system` and its `shrinkage`. The document
 nests the subpools by reading them from one table of every subpool by its place, so no function
 recurses; the unlocking
-with its tools, the source of its key and the overhead of its header; the swap and the persistence
+with its tools, the source of its key, the overhead of its header and `remote_unlock`, true where
+an endpoint unlocks it from afar, so a deployment waits for that endpoint after the restart; the swap and the persistence
 as the layers below the root; and the code of the bootloader with the mount point of its boot files:
 its `disk`, the program with the pool and the BIOS boot partition it fills, and its `efi_system`,
 the tree with the pool and the EFI system partition it fills, each the place the bootloader names.
