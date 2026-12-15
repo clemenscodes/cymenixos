@@ -29,5 +29,14 @@ in {
     xdg.portal.extraPortals = lib.mkForce [
       inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland
     ];
+    # The Hyprland portal keeps its PipeWire connection for its whole life. When
+    # PipeWire restarts underneath it, every ScreenCast stream times out, no
+    # restore token is ever handed out and each request brings up the share
+    # picker again. The portal therefore goes down and comes back with PipeWire.
+    systemd.user.services.xdg-desktop-portal-hyprland = {
+      bindsTo = ["pipewire.service"];
+      after = ["pipewire.service"];
+      wantedBy = ["pipewire.service"];
+    };
   };
 }
