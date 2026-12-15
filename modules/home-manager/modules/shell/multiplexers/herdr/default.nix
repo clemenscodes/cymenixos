@@ -1,4 +1,5 @@
 {
+  inputs,
   pkgs,
   lib,
   ...
@@ -62,6 +63,18 @@ in {
         };
       };
       packages = [herdr herdr-ls];
+      # herdr has no setting for the height split of the sidebar between
+      # machines and agents. Dragging the divider stores the ratio per client
+      # below .local/state/herdr/client-shell, and that wins over the default
+      # of 50/50. Every switch drops it, so the sidebar is split in half again.
+      # A running client keeps its ratio until it is restarted.
+      activation.herdrSidebarSectionSplit = inputs.home-manager.lib.hm.dag.entryAfter ["writeBoundary"] ''
+        for preferences in "${config.xdg.stateHome}"/herdr/client-shell/*.json; do
+          [ -f "$preferences" ] || continue
+          updated=$(${pkgs.jq}/bin/jq 'del(.sidebar_section_split)' "$preferences")
+          printf '%s\n' "$updated" > "$preferences"
+        done
+      '';
     };
     programs = {
       zsh = {
