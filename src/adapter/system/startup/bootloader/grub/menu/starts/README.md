@@ -3,7 +3,8 @@
 The part `starts` of the menu of GRUB of the platform, `boot-starts`: the program that names every
 start of the menu, which a measured program receives, as the README of `src/core/startup` states.
 It knows the menu and nothing of a TPM. It takes the mount point of the boot files, the path of the
-menu and the path of the GRUB the firmware starts, `EFI/BOOT/BOOTX64.EFI` of the installation of the
+menu as the system sees it, such as `/boot/grub/grub.cfg` on a file system of its own as well, and
+the path of the GRUB the firmware starts, `EFI/BOOT/BOOTX64.EFI` of the installation of the
 bootloader, and prints one line per start, its fields separated by tabulators. A start of GRUB
 loads that GRUB and the kernel and hands the stub the command line `BOOT_IMAGE=<kernel>
 <parameters>` with its terminating zero; a start of the firmware loads the kernel alone and hands it

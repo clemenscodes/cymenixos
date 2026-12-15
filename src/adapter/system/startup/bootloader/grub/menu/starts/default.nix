@@ -35,10 +35,10 @@ writeShellApplication {
     util-linux
   ];
   text = load_option.text + ''
-    menu="${mount_point}${menu_path}"
+    menu="${menu_path}"
     case "''${1-}" in
     directory)
-      printf '%s\n' "${mount_point}${dirOf menu_path}"
+      printf '%s\n' "${dirOf menu_path}"
       exit 0
       ;;
     default)
@@ -88,7 +88,7 @@ writeShellApplication {
     declare -A listed_flavors=()
     firmware_lines=""
     older_firmware_lines=""
-    firmware_list="${mount_point}${firmware_list_path}"
+    firmware_list="${firmware_list_path}"
     if [ "''${#firmware_flavors[@]}" -gt 0 ] && [ -f "$firmware_list" ]; then
       boot_location=""
       file_system_root="${file_root}"
