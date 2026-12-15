@@ -32,6 +32,14 @@ impl SocketForwarding {
     }
 
     #[must_use]
+    pub fn machine_presence(&self, machine: &str) -> bool {
+        self.local
+            .iter()
+            .nth(1)
+            .is_some_and(|component| component == machine)
+    }
+
+    #[must_use]
     pub fn argument(&self, runtime_directory: &Path) -> String {
         let local = runtime_directory.join(&self.local);
         format!("{}:{}", self.remote, local.display())
@@ -52,6 +60,14 @@ mod tests {
             forwarding.argument(Path::new("/run/user/1000")),
             "/run/user/0/p11-kit-remote/oro/pkcs11:/run/user/1000/p11-kit-remote/oro/pkcs11"
         );
+    }
+
+    #[test]
+    fn a_forwarded_socket_names_the_machine_of_its_card() {
+        let forwarding = SocketForwarding::from(Path::new("p11-kit-remote/oro/pkcs11"));
+
+        assert!(forwarding.machine_presence("oro"));
+        assert!(!forwarding.machine_presence("amaru"));
     }
 
     #[test]

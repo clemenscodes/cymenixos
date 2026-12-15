@@ -1,3 +1,4 @@
+use crate::port::card_reader::CardRoute;
 use crate::storage::secret_placement::SecretPlacement;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -31,9 +32,9 @@ pub struct RemoteInstallation {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Sealing {
-    pub name: String,
-    pub document: String,
+pub struct DeploymentPreparation {
+    pub generation: String,
+    pub closure: String,
 }
 
 pub trait RemoteHost {
@@ -57,7 +58,13 @@ pub trait RemoteHost {
 
     fn try_await_image(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
 
-    fn try_send_closure(&self, address: &RemoteAddress, closure: &str) -> Result<(), Self::Error>;
+    fn try_reach_image_cards(&self, address: &RemoteAddress) -> Result<CardRoute, Self::Error>;
+
+    fn try_send_preparation(
+        &self,
+        address: &RemoteAddress,
+        preparation: &DeploymentPreparation,
+    ) -> Result<(), Self::Error>;
 
     fn try_send_copy(
         &self,
@@ -71,6 +78,14 @@ pub trait RemoteHost {
         installation: &RemoteInstallation,
     ) -> Result<(), Self::Error>;
 
+    fn try_send_generation(
+        &self,
+        address: &RemoteAddress,
+        generation: &str,
+    ) -> Result<(), Self::Error>;
+
+    fn try_switch(&self, address: &RemoteAddress, generation: &str) -> Result<(), Self::Error>;
+
     fn try_restart(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
 
     fn try_power_off(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
@@ -78,8 +93,6 @@ pub trait RemoteHost {
     fn try_admit_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error>;
 
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error>;
-
-    fn try_read_sealings(&self, address: &RemoteAddress) -> Result<Vec<Sealing>, Self::Error>;
 
     fn try_read_firmware_digest(
         &self,

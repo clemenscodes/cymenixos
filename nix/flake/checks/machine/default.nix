@@ -267,19 +267,26 @@ let
   };
   bob_ledger = "/run/login-probe-failures";
   bob_login_program = login_program "bob" "tty3";
+  bob_records = [
+    {
+      invocation = head bob_login_program.invocations;
+      expectation = "login service on the bus";
+      retry_bound = 15000;
+    }
+    {
+      invocation = last bob_login_program.invocations;
+      expectation = "sessions of the login service listed before bob logs in";
+      retry_bound = 0;
+    }
+  ];
   bob_step =
-    invocation: expectation: retry_bound:
+    stated:
     emulation.probe_step {
       ledger = bob_ledger;
-      inherit invocation expectation retry_bound;
+      inherit (stated) invocation expectation retry_bound;
     };
   bob_login = bob_login_program // {
-    invocations = [
-      (bob_step (head bob_login_program.invocations) "login service on the bus" 15000)
-      (bob_step (last bob_login_program.invocations)
-        "sessions of the login service listed before bob logs in"
-        0
-      )
+    invocations = map bob_step bob_records ++ [
       (emulation.probe_summary bob_ledger)
     ];
   };
@@ -495,8 +502,25 @@ let
     configuration = machine_configuration probed_flavor;
     scenario = {
       probes = scenario_probes;
-      prerequisite_reports =
-        preferences.reports ++ session.reports ++ environment.reports;
+      services = [
+        {
+          name = "preferences";
+          inherit (preferences) ledger records;
+        }
+        {
+          name = "session";
+          inherit (session) ledger records;
+        }
+        {
+          name = "environment";
+          inherit (environment) ledger records;
+        }
+        {
+          name = "login of bob";
+          ledger = bob_ledger;
+          records = bob_records;
+        }
+      ];
       report_tag = "machine";
       error_commands = session_output_commands "machine" session_log;
       error_reports = [

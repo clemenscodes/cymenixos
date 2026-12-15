@@ -199,7 +199,8 @@ let
     }
   ];
   ledger = "/run/machine-probe-failures";
-  probe_retry_bound = probe: if probe.repetition then 15000 else 0;
+  probe_retry_bound =
+    probe: probe.retry_bound or (if probe.repetition then 15000 else 0);
   probe_invocations = probe: [
     (probe_step {
       inherit ledger;

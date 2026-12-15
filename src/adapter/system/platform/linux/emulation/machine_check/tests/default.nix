@@ -81,6 +81,10 @@ let
       flash_image = _: "/flash";
       test_card = "/card";
       boot_signing = null;
+      deploy_rehearsal = {
+        access_public_key = "ssh-ed25519 rehearsal";
+        gate = arguments: arguments;
+      };
     };
   configuration = {
     system = {
@@ -129,7 +133,19 @@ let
     inherit configuration;
     scenario = {
       probes = [ ];
-      prerequisite_reports = [ "probe: scenario" ];
+      services = [
+        {
+          name = "environment";
+          ledger = "/run/environment-probe-failures";
+          records = [
+            {
+              invocation = invocation "/switch";
+              expectation = "home switched";
+              retry_bound = 0;
+            }
+          ];
+        }
+      ];
       error_reports = [ "unable to start greeter" ];
     };
   };
@@ -261,9 +277,12 @@ in
     };
     expectation = {
       boot_source = "uefi";
-      prerequisite_reports = [ "probe: scenario" ];
+      prerequisite_reports = [ "probe: home switched" ];
       greeter = true;
-      checks = [ "machine" ];
+      checks = [
+        "deploy_rehearsal"
+        "machine"
+      ];
     };
   }
   {

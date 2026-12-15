@@ -11,6 +11,7 @@
   flash_image,
   test_card,
   boot_signing,
+  deploy_rehearsal,
 }:
 {
   configuration,
@@ -19,6 +20,7 @@
 let
   inherit (builtins)
     attrNames
+    attrValues
     concatMap
     concatStringsSep
     elem
@@ -32,6 +34,7 @@ let
     nameValuePair
     optionalAttrs
     recursiveUpdate
+    unique
     ;
   inherit (emulation)
     power_off_invocation
@@ -50,9 +53,12 @@ let
     name: name != "default_flavor" && isAttrs configuration.flavors.${name}
   ) (attrNames configuration.flavors);
   inherit (secret_replacement { inherit configuration; }) secrets replacement;
-  base_configuration = recursiveUpdate (replacement configuration) {
-    system.startup.bootloader.menu.timeout = 0;
-  };
+  prepared_configuration =
+    stated_configuration:
+    recursiveUpdate (replacement stated_configuration) {
+      system.startup.bootloader.menu.timeout = 0;
+    };
+  base_configuration = prepared_configuration configuration;
   form = emulated_form base_configuration;
   probe_service = handoff: invocations: {
     adapter = "shell";
@@ -61,27 +67,48 @@ let
     rescue = rest_invocation;
   };
   flavor_override =
-    invocations: name:
+    handoff: invocations: name:
     nameValuePair name {
       virtualization.hardware.adapter = [ "qemu" ];
-      services.programs.machine_probe = probe_service power_off_invocation invocations;
+      services.programs.machine_probe = probe_service handoff invocations;
     };
-  test_configuration =
-    { refusal, invocations }:
-    recursiveUpdate (form.configuration { inherit refusal; }) {
-      flavors = listToAttrs (map (flavor_override invocations) flavor_names);
+  form_configuration =
+    stated_form:
+    {
+      refusal,
+      invocations,
+      handoff,
+    }:
+    recursiveUpdate (stated_form.configuration { inherit refusal; }) {
+      flavors = listToAttrs (map (flavor_override handoff invocations) flavor_names);
     };
+  test_configuration = form_configuration form;
   assembled_machine =
     stated_configuration: machine_value (replacement stated_configuration);
+  scenario_services = scenario.services or [ ];
+  service_report = stated: "probe: ${stated.expectation}";
+  service_reports = concatMap (
+    service: map service_report service.records
+  ) scenario_services;
+  completion_probe = service: {
+    inherit (service) name;
+    expectation = "every probe of the ${service.name} finished";
+    repetition = true;
+    readiness = false;
+    retry_bound = 100000;
+    invocation = emulation.probe_completion service.ledger;
+  };
+  completion_probes = map completion_probe scenario_services;
   persisted_directories =
     configuration.system.storage.persistence.directories or [ ];
   tested_probes = probe_sequence {
     machine = assembled_machine (test_configuration {
       refusal = false;
       invocations = [ ];
+      handoff = power_off_invocation;
     });
     flavor = flavor_name;
-    scenario_probes = scenario.probes or [ ];
+    scenario_probes = completion_probes ++ scenario.probes or [ ];
     inherit account secrets persisted_directories;
   };
   tested_machine =
@@ -89,6 +116,7 @@ let
     assembled_machine (test_configuration {
       inherit refusal;
       inherit (tested_probes) invocations;
+      handoff = power_off_invocation;
     });
   installer =
     stated_machine:
@@ -129,7 +157,7 @@ let
     probe_bound_seconds = 120;
     inherit (tested_probes) success_report;
     error_reports = console_error_reports ++ (scenario.error_reports or [ ]);
-    prerequisite_reports = scenario.prerequisite_reports or [ ];
+    prerequisite_reports = service_reports;
   };
   rescue_boot = machine_boot // {
     console_inputs = passphrase_inputs ++ form.rescue.inputs;
@@ -225,6 +253,13 @@ let
       disks = stated_machine.outcome.interfaces."system.storage.disks" or { };
     in
     if (disks.storage or null) == null then storage_refusal else stated_machine;
+  installation_error_reports = [
+    "error: cymenixos: "
+    "error: check_children"
+    "error: authentication error"
+    "error: access denied"
+    "error: invalid passphrase"
+  ];
   installation_gate =
     {
       name,
@@ -250,13 +285,7 @@ let
       boot_report = "probe: installer ready";
       success_report = "probe: installed";
       probe_bound_seconds = 3600;
-      error_reports = [
-        "error: cymenixos: "
-        "error: check_children"
-        "error: authentication error"
-        "error: access denied"
-        "error: invalid passphrase"
-      ];
+      error_reports = installation_error_reports;
       error_commands = console_logs + (scenario.error_commands or "");
       success_commands = console_logs;
     }
@@ -296,8 +325,93 @@ let
       };
     };
   window_machine = assembled_machine window_configuration;
+  rehearsal_scenario = scenario.deploy_rehearsal or { };
+  rehearsal_endpoint = configuration.system.storage.unlocking.endpoint or { };
+  rehearsal_account = rehearsal_endpoint.account or "root";
+  shell_presence =
+    name:
+    (configuration.flavors.${name}.network.remote.shell.adapter or null) != null;
+  access_keys =
+    name:
+    let
+      shell = configuration.flavors.${name}.network.remote.shell;
+    in
+    unique (
+      (shell.authorized_keys.${rehearsal_account} or [ ])
+      ++ [ deploy_rehearsal.access_public_key ]
+    );
+  access_override =
+    name:
+    nameValuePair name {
+      network.remote.shell.authorized_keys.${rehearsal_account} = access_keys name;
+    };
+  access_configuration =
+    stated_configuration:
+    recursiveUpdate stated_configuration {
+      flavors = listToAttrs (
+        map access_override (filter shell_presence flavor_names)
+      );
+    };
+  rehearsal_form =
+    stated_configuration:
+    emulated_form (
+      access_configuration (prepared_configuration stated_configuration)
+    );
+  rehearsal_source = rehearsal_scenario.old_configuration or configuration;
+  new_rehearsal = assembled_machine (
+    form_configuration (rehearsal_form configuration) {
+      refusal = false;
+      inherit (tested_probes) invocations;
+      handoff = power_off_invocation;
+    }
+  );
+  old_rehearsal = assembled_machine (
+    form_configuration (rehearsal_form rehearsal_source) {
+      refusal = false;
+      invocations = [ ];
+      handoff = rest_invocation;
+    }
+  );
+  discovery_domain =
+    (flavor.network.names.discovery.domains or { }).name or "local";
+  network_interfaces = attrValues (
+    configuration.system.hardware.network_interfaces or { }
+  );
+  hardware_address =
+    if network_interfaces == [ ] then
+      "52:54:00:00:00:01"
+    else
+      (head network_interfaces).hardware_address;
+  firmware_refusal_text = throw (
+    "error: machine_check: ${report_tag}: the deployment rehearsal starts a machine"
+    + " through UEFI alone, and the firmware of this machine starts ${firmware_start}"
+  );
+  rehearsed_machine =
+    if firmware_start == "efi_application" then
+      driven_machine (installed_machine new_rehearsal)
+    else
+      firmware_refusal_text;
+  rehearsal = seq rehearsed_machine deploy_rehearsal.gate {
+    name = "deploy_rehearsal";
+    report_tag = scenario.report_tag or report_tag;
+    installer = installer old_rehearsal;
+    target = new_rehearsal;
+    blank_disks = map blank_disk disk_names;
+    inherit passphrase hardware_address;
+    inherit (form) passphrase_prompts;
+    host_name = "${report_tag}.${discovery_domain}";
+    flake_attribute = report_tag;
+    account = rehearsal_account;
+    memory = rehearsal_scenario.memory or "4096";
+    inherit (tested_probes) success_report;
+    prerequisite_reports = service_reports;
+    target_error_reports = console_error_reports ++ (scenario.error_reports or [ ]);
+    installer_error_reports = installation_error_reports ++ [ "error: probe:" ];
+    deployer_error_reports = console_error_reports;
+  };
 in
 {
+  deploy_rehearsal = rehearsal;
   machine = installation_gate {
     name = "machine";
     stated_machine = tested_machine false;

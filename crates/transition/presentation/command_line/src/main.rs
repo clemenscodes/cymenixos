@@ -1,4 +1,5 @@
 mod arguments;
+mod closure_supply_choice;
 mod composition;
 mod explanation_lines;
 mod program;

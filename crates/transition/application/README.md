@@ -101,11 +101,15 @@ The module `storage` is the bounded context of the storage of a machine, built w
 blocks of `domain_driven_design_core` on the concepts below `crates/transition/core/storage`. The
 `StorageService`, an application service, handles three commands and one query: the
 `InstallationRequest`, which installs the storage a generation declares in `storage.json` on the
-real disks, mounts it below `/mnt`, copies the closure, places the key and boots the generation
+real disks, mounts it below `/mnt`, reads the paths `/mnt/nix/store` lacks from the
+closure store, has the closure supply of its `ClosureSource` fill them, the running store, the
+socket of a deployment or the network, registers the closure, and joins that store to its own until
+it is placed where the paths did not come from its own store, places the key and boots the generation
 there through a `Transition` rooted at `/mnt`; the `MigrationRequest`, which performs the
 migrations a storage report waits for once the account confirms them; the `TableRequest`, which writes the
 table of a description onto an empty disk or image, and writes nothing where the disk itself is
-its partition; and the `InspectionRequest`, the query that
+its partition; and the
+`InspectionRequest`, the query that
 walks every layer, yields the `StorageReport`, and changes nothing.
 
 Every request walks the layers of the declaration in the order of the tree, the disks of every
@@ -144,17 +148,29 @@ of them beside the ports of the transition.
 `CardAccess` serves the request `cymenixos card`: it makes a credential, reads the secrets of the
 cards for a challenge and decrypts a secret, through the ports `card_reader` and
 `secret::decryption`, whose adapters the presentation chooses for the cards here alone, so another
-machine that races its cards against this one asks this one through it.
+machine that races its cards against this one asks this one through it. Its sealing asks the
+passphrase of a machine through the program of decryption its `PassphraseSecret` names, as the
+enrollment does, and every card of every place for the secret of
+its factor and the secret of the sealing in one touch through `try_read_secret_pairs`, derives the
+sealing key of each card as the start of the machine does, `derived_key` of the passphrase, the
+sealing secret and the digest of the firmware where the machine names one, and yields the
+fingerprint of each card with the recipient that `secret::encryption` derives from that key. Its
+reseal reads the coverage of every file through `secret::encryption` for the recipients of the
+cards and the requested ones, refuses before any decryption where a file would lose a recipient,
+decrypts every file in one request and encrypts each for the recipients its coverage keeps and every
+requested one.
 
 `SecretRetrieval` serves the request `cymenixos extract`: it opens one value of a document of
 secrets with the key a card unsealed, through the port `secret::extraction`, which returns the
 value as bytes, as the port `secret::decryption` returns the content of a sealed file. `RemoteUnlock`
-reads the sealed keys of the files of secrets of a machine through the port `remote_host`, lets the
-cards of the owner unseal all of them at once through `secret::decryption`, and sends them on a
-line of their own, `sealed:` and a word `<sealing>:<key in hexadecimal>` for each, before the line
-that opens the disks: `key:` and the derived keys where the challenge names cards, else the
-passphrase alone. A sealing no card unseals is a note of the outcome, never a failure, since the
-start of the machine then asks a card for it.
+sends the line that opens the disks: `key:` and the derived keys where the challenge names cards,
+else the passphrase alone. A line of the challenge is the relying party, the salt and, where the
+card also seals the secrets of the machine, the salt of the sealing. For such a card it asks the
+card for both secrets in one touch through `try_read_secret_pairs` and sends, before the line of
+the keys, a line `sealed:` with a word `<fingerprint>:<sealing key>` for every card, which the
+machine keeps in its keyring, so it opens its secrets without a further touch. The fingerprint is the first 16 hexadecimal digits of the SHA-256 of the secret,
+and the sealing key is derived from the passphrase and the sealing secret as the key is derived
+from the passphrase and the secret.
 
 `SecretDivision` serves the request `cymenixos card split`: it decrypts a sealed document through
 the port `secret::decryption`, reads every line `<group>_<kind>=<value>`, names the file of each

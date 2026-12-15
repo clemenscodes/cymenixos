@@ -67,7 +67,6 @@ let
     claim = claim_presence;
     decryption = "${card_decryption}/bin/card_decryption";
   };
-  sealing_directory = "/etc/cymenixos/sealings";
   command = cymenixos.linux.command_assembly { };
   card_decryption = writeShellApplication {
     name = "card_decryption";
@@ -185,7 +184,6 @@ adapter {
   realizations = [
     "probes"
     "root"
-    "early"
   ];
   required_realizations = [ "root" ];
   settings = structure "sops" {
@@ -311,10 +309,6 @@ adapter {
       ownership_invocations = map ownership_invocation (
         filter account_provision provisions
       );
-      sealing_file = stated_file: {
-        path = "${sealing_directory}/${sealing_name stated_file}";
-        source = document stated_file;
-      };
       invalid_secrets = filter (secret: !(path_validity secret.path)) every_secret;
       name_error =
         secret:
@@ -387,11 +381,6 @@ adapter {
                 provisioning = map provisioning_invocation provisions;
               };
             };
-            early = [
-              {
-                files = map sealing_file sources;
-              }
-            ];
           };
         };
       };

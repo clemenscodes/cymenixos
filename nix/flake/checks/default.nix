@@ -108,6 +108,9 @@ let
     inherit emulation platform;
   };
   minimal = callPackage ./minimal { inherit emulation platform; };
+  deploy_rehearsal = callPackage ./deploy_rehearsal {
+    inherit core emulation packages;
+  };
   libreboot_installation_set = callPackage ./libreboot_installation {
     inherit emulation platform;
   };
@@ -120,7 +123,7 @@ in
   evaluation = callPackage ./evaluation {
     directories = map directory_record case_directories;
   };
-  inherit machine minimal;
+  inherit deploy_rehearsal machine minimal;
   nixos_paths = callPackage ./nixos_paths { inherit (machine) generation; };
   systemd = callPackage ./systemd { inherit (machine) generation; };
   flash_protection = callPackage ./flash_protection {

@@ -350,6 +350,7 @@ in
   };
   sealed_keys = structure "sealed keys work" {
     keyring_prefix = field type.text { };
+    recipients = list_field type.text;
   };
   name_resolution = structure "name resolution work" {
     resolvconf_program = field type.text { };

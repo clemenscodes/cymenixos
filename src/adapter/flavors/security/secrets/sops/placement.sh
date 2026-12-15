@@ -79,7 +79,7 @@ if [ "$PPID" -eq 1 ]; then
   start_arguments=(--start)
 fi
 if [ "${#pending_documents[@]}" -gt 0 ]; then
-  if ! "$DECRYPTION_PROGRAM" "${start_arguments[@]}" \
+  if ! "$DECRYPTION_PROGRAM" "${start_arguments[@]}" --purpose "the secrets of the machine" \
     "${pending_documents[@]}" "${pending_outputs[@]}"; then
     echo "place_secrets: the decryption of the machine opened none of the keys" >&2
     exit 1

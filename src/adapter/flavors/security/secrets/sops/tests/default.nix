@@ -89,7 +89,6 @@ let
     };
   yielded_outcome = implementation filled { };
   root_work = head yielded_outcome.interface.realization.root;
-  initramfs = head yielded_outcome.interface.realization.early;
   with_account =
     head
       (implementation filled {
@@ -238,10 +237,9 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "sops offers its realization in the channels root, early and probes";
+    name = "sops offers its realization in the channels root and probes, and nothing to the initramfs";
     outcome = attrNames yielded_outcome.interface.realization;
     expectation = [
-      "early"
       "probes"
       "root"
     ];
@@ -411,11 +409,6 @@ in
       hardware_token = "flavors.(flavor).security.tokens.hardware_token";
       ports = [ "hardware_token" ];
     };
-  }
-  {
-    name = "the initramfs contains the sealed key of every file for an unlock from afar";
-    outcome = map (file: file.path) initramfs.files;
-    expectation = [ "/etc/cymenixos/sealings/${machine_sealing}" ];
   }
   {
     name = "sops offers the root the program sops, for the owner who edits a file";

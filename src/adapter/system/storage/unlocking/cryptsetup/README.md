@@ -58,13 +58,15 @@ which `dm_crypt` needs, requests the cipher `cbc(aes)` while it loads, and the k
 through `modprobe` of the image.
 
 Its `installation` states `luks-probe`, which finds a header of LUKS through `signature-probe` and,
-where the format states an identifier, compares it, and where the install names a key, a contradiction
-in every header that key does not open, so an install with consent encrypts anew a volume another
+where the format states an identifier, compares it, and where the install names a key file, a
+contradiction in every header that neither the whole file nor any of its lines as a key of its own
+opens, so a header that the key of one card of a passphrase file opens agrees, and an install with consent encrypts anew a volume another
 key locks, such as one an earlier install encrypted with another passphrase, `luks-creation`, which formats the device in
 the `format` of the volume with the key file it receives at the least cost of derivation the format
 admits, since that key is random, and adds every line of the file it receives as a slot of its
 own at the full cost of its derivation, such as the key of each card `cymenixos enroll` wrote, `luks-opening`, which opens the device as
-`/dev/mapper/<name>` with the key file it receives or the passphrase cryptsetup requests, and
+`/dev/mapper/<name>` with the key file it receives, the whole file first and then every line of it
+as a key of its own, or the passphrase cryptsetup requests, and
 `luks-closing`, `luks-addition`, the `addition` of its `enrollment`, which reads keys from its
 standard input, one per line, and for every open volume of LUKS, which `/sys/block/dm-*/dm/uuid`
 names with `CRYPT-LUKS`, on every device below it, finds a key that opens the device with
@@ -97,13 +99,14 @@ session of the endpoint, and gives it to cryptsetup for every copy, once for all
 key asks again, and after three keys that open nothing the factor fails. A typed key alone writes an
 empty challenge, `/run/cymenixos/unlocking.challenge`, beside the pipe, so a client tells it from an
 endpoint that waits for nothing yet, and every such program removes the challenge with the pipe. A line `sealed:` followed
-by words `<sealing>:<key>` is no key of a disk and spends no attempt: each word is the key of a file
-of secrets, in hexadecimal, which a client unsealed with its card from
-`/etc/cymenixos/sealings/<sealing>` of the initramfs, and `keyctl` of keyutils places it in the
-keyring of root in the kernel as `cymenixos:sealed:<sealing>`, the `keyring_prefix` it offers in the channel
-`sealed_keys` of the interface `linux`, followed by the sealing, for an hour at most, where the secrets
+by words `<fingerprint>:<key>` is no key of a disk and spends no attempt: each word is the key of the
+sealing of a card, in hexadecimal, which a client derived from the same touch as the keys of the
+disks, and `keyctl` of keyutils places it in the keyring of root in the kernel as
+`cymenixos:sealed:<fingerprint>`, the `keyring_prefix` it offers in the channel `sealed_keys` of the
+interface `linux`, followed by the fingerprint of the card, for an hour at most, where the secrets
 of the system that starts find it, since the keyring outlives the switch to the root and the key
-touches no file system. The opening of a place first waits for the device of every copy, by
+touches no file system. An invocation of the phase `completion` of the root, `sealing-key-removal`,
+unlinks every such key once every placement of the secrets has read it. The opening of a place first waits for the device of every copy, by
 invocations of `test -e` that repeat for the retry of the devices of the storage, and ends once
 every copy is open, so a subpool that spans the copies, such as a pool of ZFS, starts after all of
 them. The phase `devices` creates the directory of the locks of cryptsetup, `/run/cryptsetup`,
@@ -124,7 +127,13 @@ of a card: for a factor `fido2`, every device of hidraw of FIDO that answers wit
 the README of that factor states. The key of a slot is the SHA-256 of the passphrase, a newline and
 each secret in base64, and where the conjunction names a factor `firmware`, a newline and the
 SHA-256 of its image in hexadecimal, in hexadecimal, so the passphrase alone opens nothing, and
-neither does a card. A line `key:` followed by keys, which a client derived with its own card,
+neither does a card. Where the card states a `sealing`, its assertion answers a second secret in the
+same touch, and the key of the sealing is derived from it as the key of the slot is from the first;
+once the key of a card opens the place, the attempt places the key of the sealing of that card in
+the keyring as a line `sealed:` does, by the fingerprint of the card, the first 16 hexadecimal
+digits of the SHA-256 of its first secret in base64, so the start opens the secrets of the machine
+without a further touch and without a PIN. The channel `sealed_keys` states beside the prefix the
+`recipients` every card of a conjunction names in its `sealing`. A line `key:` followed by keys, which a client derived with its own card,
 opens the volume with those keys directly. The initramfs then contains the `contents` of every
 assertion and loads the `modules` of every factor of the conjunction, such as `usbhid`,
 `hid_generic`, `xhci_pci` and `ehci_pci` of a card and `spi_intel_pci` of the firmware, so the card
@@ -137,8 +146,10 @@ asking the console for a touch for `the disk`, and defines `open_places`, which 
 three times at most, and for every key tries every device of `/sys/class/block` that has a header
 of LUKS, dumps its volume key with `luksDump` into `/run/cymenixos/volume/<identifier>.key` below
 the directory it receives, opens the device as `unlocker<number>` with that volume key, and
-succeeds where it opened one. The initramfs of the machine then opens every copy with the volume key
-it finds there and asks nothing. Its `programs` are `cryptsetup` of its part `early_programs` and
+succeeds where it opened one, writing the key of the sealing of the card that opened it to
+`/run/cymenixos/sealing/<fingerprint>` below the same directory. The initramfs of the machine then
+opens every copy with the volume key it finds there, places every key of the sealing it finds there
+in the keyring, and asks nothing. Its `programs` are `cryptsetup` of its part `early_programs` and
 the `programs` of every assertion, and its `kernel` the device mapper, dm-crypt and the ciphers and
 digests that cryptsetup asks the cryptography of the kernel for, with the `kernel` of every factor
 of the conjunction.

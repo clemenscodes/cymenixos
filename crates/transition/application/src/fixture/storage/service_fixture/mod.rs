@@ -61,6 +61,7 @@ impl From<ServiceFixtureParts> for ServiceFixture {
             consent_source: fake(),
             key_store: fake(),
             closure_store: fake(),
+            closure_supply: fake(),
             mount_table: fake(),
             tree_placement: fake(),
             report_sink: fake(),

@@ -168,28 +168,27 @@ let
         retry_bound
         ;
     };
-  probe_invocations = [
-    (step registration_invocation "home of carol registered in the store" 0)
-    (step socket_probe "socket of the store ready" 15000)
-    (step login_service_wait "login service on the bus" 15000)
-    (step login_service_probe "sessions of the login service listed" 0)
-    (step machine_session_invocation machine_text 15000)
-    (step switch_invocation switch_text 0)
-    (step account_session_invocation account_text 0)
-    (step rollback_invocation rollback_text 0)
-    (step session_end_invocation "session of carol ended" 15000)
-    (step machine_session_invocation success_text 0)
-    (probe_summary ledger)
+  record = invocation: expectation: retry_bound: {
+    inherit invocation expectation retry_bound;
+  };
+  records = [
+    (record registration_invocation "home of carol registered in the store" 0)
+    (record socket_probe "socket of the store ready" 15000)
+    (record login_service_wait "login service on the bus" 15000)
+    (record login_service_probe "sessions of the login service listed" 0)
+    (record machine_session_invocation machine_text 15000)
+    (record switch_invocation switch_text 0)
+    (record account_session_invocation account_text 0)
+    (record rollback_invocation rollback_text 0)
+    (record session_end_invocation "session of carol ended" 15000)
+    (record machine_session_invocation success_text 0)
   ];
+  record_step =
+    stated: step stated.invocation stated.expectation stated.retry_bound;
+  probe_invocations = map record_step records ++ [ (probe_summary ledger) ];
 in
 {
-  reports = map (text: "probe: ${text}") [
-    machine_text
-    switch_text
-    account_text
-    rollback_text
-    success_text
-  ];
+  inherit ledger records;
   program = {
     adapter = "shell";
     output = "console";

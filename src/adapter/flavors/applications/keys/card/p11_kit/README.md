@@ -19,3 +19,9 @@ and the card asks for its touch where it is plugged in.
 
 It supports the interface `linux` of the system and offers its realization in the channel `home` of
 that interface.
+
+Its setting `server_scope` states who runs the server: `account`, the default, the service
+`card_server` of every login as above, or `machine`, the same server as a service of the machine in
+the channel `services`, run as root on `/run/user/0/p11-kit/pkcs11`, and no service of a login, for
+a machine on which no account logs in, such as the system in memory of a deployment, whose client
+reaches the card plugged into that machine through that socket.

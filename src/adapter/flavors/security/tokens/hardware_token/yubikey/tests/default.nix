@@ -126,7 +126,10 @@ in
       remote = hasInfix "sign_pending \"$remote_name\" \"$remote_home\" \"$card_pin\"" file_text;
       reader = hasInfix "disable-ccid\\npcsc-shared" file_text;
       race =
-        match ".*sign_here &.*sign_there \"[$]remote_name\" &.*wait -n -p finished.*" file_text
+        match (
+          ".*sign_pending \"local[.][$]signer_index\".*&.*sign_there \"[$]remote_name\" &.*"
+          + "wait -n -p finished.*"
+        ) file_text
         != null;
     };
     expectation = {
@@ -142,13 +145,36 @@ in
   }
   {
     name =
+      "the card here takes its PIN from the agent of the account, the forwarded one in a"
+      + " deployment, and never from a terminal";
+    outcome =
+      let
+        agent_line =
+          "agent_socket=\"\${CARD_AGENT_SOCKET:-"
+          + "$runtime_directory/gnupg/S.gpg-agent}\"";
+      in
+      {
+        agent = hasInfix agent_line file_text;
+        request = hasInfix "--raw-socket \"$agent_socket\"" file_text;
+        terminal = hasInfix "GPG_TTY" file_text || hasInfix "stty" file_text;
+        without_pin = hasInfix "gave no PIN for the cards here" file_text;
+      };
+    expectation = {
+      agent = true;
+      request = true;
+      terminal = false;
+      without_pin = true;
+    };
+  }
+  {
+    name =
       "the images of EFI are signed by the card here and every forwarded card, side by side,"
       + " each with the PIN from the agent of the machine of its card";
     outcome = {
       local_presence = hasInfix "card_presence \"$CARD_MODULE\"" image_text;
       forwarded_presence = hasInfix "\"$runtime_directory\"/p11-kit-remote/*/pkcs11" image_text;
       pin = hasInfix "GET_PASSPHRASE" image_text;
-      provider = hasInfix "osslsigncode sign -key \"$signer_key\"" image_text;
+      provider = hasInfix "osslsigncode sign -key \"$token_key\"" image_text;
       race = match ".*card_worker .*&.*wait -n -p finished_pid.*" image_text != null;
     };
     expectation = {
@@ -157,6 +183,27 @@ in
       pin = true;
       provider = true;
       race = true;
+    };
+  }
+  {
+    name =
+      "every card of a reader that several cards share signs in turn, addressed by its own token"
+      + " for its certificate and its key, never by the first slot";
+    outcome = {
+      tokens = hasInfix "card_tokens \"$worker_module\"" image_text;
+      certificate = hasInfix "--token-label \"$token_label\" --read-object --type cert" image_text;
+      key = hasInfix "token_key=\"$signer_key;serial=$token_serial\"" image_text;
+      signing = hasInfix "osslsigncode sign -key \"$token_key\"" image_text;
+      turn =
+        match ".*while read -r token_serial token_label.*token_signature .*done.*" image_text
+        != null;
+    };
+    expectation = {
+      tokens = true;
+      certificate = true;
+      key = true;
+      signing = true;
+      turn = true;
     };
   }
   {
@@ -373,5 +420,18 @@ in
       in
       builtins.filter cycle_presence chain_machine.errors;
     expectation = [ ];
+  }
+  {
+    name =
+      "every card plugged in here races with its own signing key under one PIN, so the card"
+      + " touched first signs every boot file";
+    outcome = {
+      learning = hasInfix "\"SCD SWITCHCARD $serial\"" file_text;
+      own_key = hasInfix "key_flags=(--local-user \"$card_signer!\")" file_text;
+    };
+    expectation = {
+      learning = true;
+      own_key = true;
+    };
   }
 ]

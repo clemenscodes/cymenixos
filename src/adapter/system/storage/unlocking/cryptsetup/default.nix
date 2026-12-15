@@ -5,6 +5,7 @@ let
   inherit (builtins)
     all
     attrNames
+    attrValues
     concatMap
     concatStringsSep
     elemAt
@@ -102,6 +103,7 @@ let
   keyring_prefix = "cymenixos:sealed:";
   unlocking_key = "/run/cymenixos/unlocking.key";
   volume_directory = "/run/cymenixos/volume";
+  sealing_directory = "/run/cymenixos/sealing";
   volume_key = "/run/cymenixos/volume.key";
   key_keeping = ''
     (umask 0277; printf '%s' "$phrase" > ${unlocking_key})
@@ -151,10 +153,11 @@ let
       firmware = stated_key.firmware or null;
       firmware_image = if firmware == null then null else firmware.key.source;
       key_text =
+        card_secret:
         if firmware_image == null then
-          ''printf '%s\n%s' "$1" "$secret"''
+          ''printf '%s\n%s' "$1" "${card_secret}"''
         else
-          ''printf '%s\n%s\n%s' "$1" "$secret" "$firmware_digest"'';
+          ''printf '%s\n%s\n%s' "$1" "${card_secret}" "$firmware_digest"'';
       assertion_texts = unique (
         map (assertion: assertion.text) (card_assertions stated_key)
       );
@@ -164,8 +167,15 @@ let
     + ''
       card_keys() {
         card_secrets ${challenge_file} ${escapeShellArg subject} |
-          while read -r secret; do
-            ${key_text} | sha256sum | cut -d " " -f 1
+          while read -r secret sealing_secret; do
+            unlocking_key=$(${key_text "$secret"} | sha256sum | cut -d " " -f 1)
+            if [ -z "$sealing_secret" ]; then
+              printf '%s\n' "$unlocking_key"
+              continue
+            fi
+            fingerprint=$(printf '%s' "$secret" | sha256sum | cut -c 1-16)
+            sealing_key=$(${key_text "$sealing_secret"} | sha256sum | cut -d " " -f 1)
+            printf '%s:%s:%s\n' "$unlocking_key" "$fingerprint" "$sealing_key"
           done
       }
     '';
@@ -239,6 +249,15 @@ let
           done
           return "$opened"
         }
+        hand_sealing_key() {
+          case "$1" in
+          *:*)
+            sealing_word=''${1#*:}
+            mkdir -p "$2"
+            (umask 0277; printf '%s' "''${sealing_word#*:}" > "$2/''${sealing_word%%:*}")
+            ;;
+          esac
+        }
         open_places() {
           attempt=0
           while [ "$attempt" -lt 3 ]; do
@@ -249,7 +268,8 @@ let
             stty echo
             printf '\n'
             for candidate in $(card_keys "$phrase"); do
-              if open_devices "$candidate" "$1"; then
+              if open_devices "''${candidate%%:*}" "$1"; then
+                hand_sealing_key "$candidate" "$1${sealing_directory}"
                 return 0
               fi
             done
@@ -270,6 +290,22 @@ let
     value = unlocking.devices;
   };
   key_protection_modules = [ "cbc" ];
+  sealing_key_removal = writeShellApplication {
+    name = "sealing-key-removal";
+    runtimeInputs = [ keyutils ];
+    text = ''
+      for key_identifier in $(keyctl rlist @u); do
+        if ! description=$(keyctl rdescribe "$key_identifier"); then
+          continue
+        fi
+        case "''${description##*;}" in
+        ${keyring_prefix}*)
+          keyctl unlink "$key_identifier" @u > /dev/null
+          ;;
+        esac
+      done
+    '';
+  };
   format_probe = writeShellApplication {
     name = "cryptsetup-probe";
     runtimeInputs = [
@@ -457,11 +493,22 @@ let
             exit "$probe_status"
           fi
           ${identifier_check}key_file="''${2-}"
-          if [ -n "$key_file" ] &&
-            ! cryptsetup open --test-passphrase --key-file "$key_file" "$device"; then
-            echo "luks-probe: no key of the installation opens $device"
-            exit ${toString status.contradiction}
+          if [ -z "$key_file" ]; then
+            exit 0
           fi
+          if cryptsetup open --test-passphrase --key-file "$key_file" "$device"; then
+            exit 0
+          fi
+          while IFS= read -r key || [ -n "$key" ]; do
+            if [ -z "$key" ]; then
+              continue
+            fi
+            if cryptsetup open --test-passphrase --key-file <(printf '%s' "$key") "$device"; then
+              exit 0
+            fi
+          done < "$key_file"
+          echo "luks-probe: no key of the installation opens $device"
+          exit ${toString status.contradiction}
         '';
       };
       creation = writeShellApplication {
@@ -497,13 +544,27 @@ let
           if [ -e "/dev/mapper/$name" ]; then
             exit 0
           fi
-          key_arguments=()
-          if [ -n "$key_file" ]; then
-            key_arguments=(--key-file "$key_file")
+          opening_arguments=(${concatStringsSep " " opening_arguments})
+          if [ -z "$key_file" ]; then
+            DM_DISABLE_UDEV=1 cryptsetup open --type luks "''${opening_arguments[@]}" \
+              "$device" "$name"
+            exit 0
           fi
-          DM_DISABLE_UDEV=1 cryptsetup open --type luks \
-            ${concatStringsSep " " opening_arguments} "''${key_arguments[@]}" \
-            "$device" "$name"
+          if DM_DISABLE_UDEV=1 cryptsetup open --type luks "''${opening_arguments[@]}" \
+            --key-file "$key_file" "$device" "$name"; then
+            exit 0
+          fi
+          while IFS= read -r key || [ -n "$key" ]; do
+            if [ -z "$key" ]; then
+              continue
+            fi
+            if DM_DISABLE_UDEV=1 cryptsetup open --type luks "''${opening_arguments[@]}" \
+              --key-file <(printf '%s' "$key") "$device" "$name"; then
+              exit 0
+            fi
+          done < "$key_file"
+          echo "error: luks-opening: no key of $key_file opens $device" >&2
+          exit 2
         '';
       };
       closing = writeShellApplication {
@@ -800,10 +861,24 @@ adapter {
         ++ realization_errors
         ++ concatMap card_errors policies
         ++ identifier_errors;
+      card_sealing = card: card.key.sealing or null;
+      enrollment_sealing =
+        card:
+        if card_sealing card == null then
+          null
+        else
+          { inherit (card_sealing card) salt; };
       enrollment_card = card: {
         inherit (card.key) relying_party salt;
         card_fingerprints = card.key.card_fingerprints or { };
+        sealing = enrollment_sealing card;
       };
+      sealed_cards = filter (card: card_sealing card != null) (
+        concatMap (record: record.key.cards) conjunction_records
+      );
+      sealing_recipients = unique (
+        concatMap (card: attrValues (card_sealing card).recipients) sealed_cards
+      );
       first_conjunction_key =
         if conjunction_records == [ ] then null else (head conjunction_records).key;
       enrollment =
@@ -945,8 +1020,11 @@ adapter {
                     ;;
                   esac
                   for candidate in $candidates; do
-                    phrase=$candidate
+                    phrase=''${candidate%%:*}
                     if open_copies; then
+                      case "$candidate" in
+                      *:*) keep_sealing_key "''${candidate#*:}" ;;
+                      esac
                       ${key_keeping}
                       exec 3>&-
                       rm -f "$pipe" ${unlocking_challenge}
@@ -989,6 +1067,12 @@ adapter {
             in
             ''
               export PATH=${busybox}/bin
+              keep_sealing_key() {
+                key_identifier=$(printf '%s' "''${1#*:}" |
+                  ${keyctl} padd user "${keyring_prefix}''${1%%:*}" @u)
+                ${keyctl} setperm "$key_identifier" 0x3f3f0000
+                ${keyctl} timeout "$key_identifier" 3600
+              }
             ''
             + preparation
             + ''
@@ -1009,6 +1093,12 @@ adapter {
               }
               if volume_copies; then
                 rm -rf ${volume_directory}
+                for sealing_file in ${sealing_directory}/*; do
+                  if [ -f "$sealing_file" ]; then
+                    keep_sealing_key "''${sealing_file##*/}:$(cat "$sealing_file")"
+                  fi
+                done
+                rm -rf ${sealing_directory}
                 exit 0
               fi
               if [ -r ${unlocking_key} ]; then
@@ -1042,11 +1132,7 @@ adapter {
                 case "$phrase" in
                 sealed:*)
                   for word in ''${phrase#sealed:}; do
-                    sealing_name=''${word%%:*}
-                    key_identifier=$(printf '%s' "''${word#*:}" |
-                      ${keyctl} padd user "${keyring_prefix}$sealing_name" @u)
-                    ${keyctl} setperm "$key_identifier" 0x3f3f0000
-                    ${keyctl} timeout "$key_identifier" 3600
+                    keep_sealing_key "$word"
                   done
                   continue
                   ;;
@@ -1180,9 +1266,21 @@ adapter {
                 }
               ];
             };
-            sealed_keys = [ { inherit keyring_prefix; } ];
+            sealed_keys = [
+              {
+                inherit keyring_prefix;
+                recipients = sealing_recipients;
+              }
+            ];
             drivers = [ { modules.refusals = firewire_modules; } ];
-            root = [ { programs = [ cryptsetup ]; } ];
+            root = [
+              {
+                programs = [ cryptsetup ];
+                phases.completion = optional (sealed_cards != [ ]) (
+                  process.invocation "${sealing_key_removal}/bin/sealing-key-removal" [ ]
+                );
+              }
+            ];
             early = [
               {
                 modules.demand = key_protection_modules;

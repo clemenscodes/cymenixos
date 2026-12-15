@@ -41,7 +41,8 @@ partition or a volume, as the chain of growth of a volume runs it,
 with a key file where it receives one, or none where the format cannot grow, and the `migration`,
 which encrypts a device that contains a plaintext file system in place, once that file system gave
 up the `overhead` of the writer at its end, and its `enrollment`, none unless a policy joins a
-passphrase with cards: the `cards`, each its `relying_party`, its `salt` and its `card_fingerprints`,
+passphrase with cards: the `cards`, each its `relying_party`, its `salt`, its `card_fingerprints` and its `sealing`, none
+or the `salt` of the second secret from which the client derives the key of the sealing of the card,
 the names of the cards that answer it with their fingerprints, the
 `passphrase`, none or the secret the factor of the passphrase names, with its `source`, its `name`
 and the `decryption` of the adapter of the secrets that claims it, the program that `deploy` and

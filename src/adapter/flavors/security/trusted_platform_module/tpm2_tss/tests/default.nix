@@ -166,8 +166,9 @@ in
   }
   {
     name =
-      "the unsealing of tpm2_tss brings its program, tpm2 and the device transmission"
-      + " into the initramfs and loads efivarfs on demand";
+      "the unsealing of tpm2_tss brings its program, tpm2 under the name tpm2, which its"
+      + " multi-call program needs to read a subcommand, and the device transmission into the"
+      + " initramfs and loads efivarfs on demand";
     outcome = {
       program = yielded.interface.unsealing.program == head unsealing.contents;
       contents = map content_name unsealing.contents;
@@ -177,7 +178,7 @@ in
       program = true;
       contents = [
         "measurement-unsealing"
-        ".tpm2-wrapped"
+        "tpm2-command"
         "libtss2-tcti-device.so.0"
       ];
       modules = [ "efivarfs" ];

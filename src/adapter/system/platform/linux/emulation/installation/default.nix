@@ -28,7 +28,13 @@
   environment_volume ? null,
 }:
 let
-  inherit (builtins) attrValues concatStringsSep head;
+  inherit (builtins)
+    attrValues
+    concatStringsSep
+    head
+    unsafeDiscardOutputDependency
+    unsafeDiscardStringContext
+    ;
   inherit (core) process;
   inherit (lib)
     concatMapStringsSep
@@ -157,18 +163,58 @@ let
       done
     done
   '';
+  command =
+    name: text:
+    writeShellApplication {
+      inherit name text;
+      runtimeInputs = command_inputs;
+    };
+  entry_command = command "boot_entry" ''
+    efi_variables=/sys/firmware/efi/efivars
+    if ! mountpoint --quiet "$efi_variables"; then
+      mount -t efivarfs efivarfs "$efi_variables"
+    fi
+    system_type=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+    ${disk_links}
+    for link in "''${disk_links[@]}"; do
+      disk=$(readlink --canonicalize "$link")
+      while read -r partition_path partition_type; do
+        if [ "$partition_type" = "$system_type" ]; then
+          partition_name="''${partition_path##*/}"
+          partition_index=$(cat "/sys/class/block/$partition_name/partition")
+          efibootmgr --quiet --create --disk "$disk" --part "$partition_index" \
+            --loader '\EFI\BOOT\BOOTX64.EFI' --label cymenixos
+        fi
+      done < <(lsblk --noheadings --raw --output PATH,PARTTYPE "$disk")
+    done
+    efibootmgr
+  '';
+  next_entry_command = command "next_entry" ''
+    lvm_configuration='activation { udev_sync = 0 udev_rules = 0 } '
+    lvm_configuration+='devices { obtain_device_list_from_udev = 0 }'
+    lvm vgchange --quiet --config "$lvm_configuration" --activate y
+    lvm vgmknodes --quiet --config "$lvm_configuration"
+    mkdir --parents /run/next_entry
+    mount ${escapeShellArg environment_volume} /run/next_entry
+    text=$'# GRUB Environment Block\nnext_entry=default\n'
+    {
+      printf '%s' "$text"
+      head --bytes $((1024 - ''${#text})) /dev/zero | tr '\0' '#'
+    } | dd of=/run/next_entry/grub/grubenv conv=notrunc status=none
+    umount /run/next_entry
+    lvm vgchange --quiet --config "$lvm_configuration" --activate n
+    echo "cymenixos installation: next_entry names default"
+  '';
+  command_entry = derivation: {
+    inherit (derivation) name;
+    path = getExe derivation;
+  };
   commands =
     installed_target:
     let
       cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
       inherit (installed_target) generation;
       closure = closureInfo { rootPaths = [ generation ]; };
-      command =
-        name: text:
-        writeShellApplication {
-          inherit name text;
-          runtimeInputs = command_inputs;
-        };
       report_command = command "storage_report" ''
         exec ${cymenixos} install --report ${generation} "$@"
       '';
@@ -228,46 +274,6 @@ let
         fi
         echo "cymenixos installation: every driver is in the initramfs"
       '';
-      entry_command = command "boot_entry" ''
-        efi_variables=/sys/firmware/efi/efivars
-        if ! mountpoint --quiet "$efi_variables"; then
-          mount -t efivarfs efivarfs "$efi_variables"
-        fi
-        system_type=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
-        ${disk_links}
-        for link in "''${disk_links[@]}"; do
-          disk=$(readlink --canonicalize "$link")
-          while read -r partition_path partition_type; do
-            if [ "$partition_type" = "$system_type" ]; then
-              partition_name="''${partition_path##*/}"
-              partition_index=$(cat "/sys/class/block/$partition_name/partition")
-              efibootmgr --quiet --create --disk "$disk" --part "$partition_index" \
-                --loader '\EFI\BOOT\BOOTX64.EFI' --label cymenixos
-            fi
-          done < <(lsblk --noheadings --raw --output PATH,PARTTYPE "$disk")
-        done
-        efibootmgr
-      '';
-      next_entry_command = command "next_entry" ''
-        lvm_configuration='activation { udev_sync = 0 udev_rules = 0 } '
-        lvm_configuration+='devices { obtain_device_list_from_udev = 0 }'
-        lvm vgchange --quiet --config "$lvm_configuration" --activate y
-        lvm vgmknodes --quiet --config "$lvm_configuration"
-        mkdir --parents /run/next_entry
-        mount ${escapeShellArg environment_volume} /run/next_entry
-        text=$'# GRUB Environment Block\nnext_entry=default\n'
-        {
-          printf '%s' "$text"
-          head --bytes $((1024 - ''${#text})) /dev/zero | tr '\0' '#'
-        } | dd of=/run/next_entry/grub/grubenv conv=notrunc status=none
-        umount /run/next_entry
-        lvm vgchange --quiet --config "$lvm_configuration" --activate n
-        echo "cymenixos installation: next_entry names default"
-      '';
-      command_entry = derivation: {
-        inherit (derivation) name;
-        path = getExe derivation;
-      };
       command_set = [
         report_command
         install_command
@@ -277,19 +283,57 @@ let
       ++ optional environment_presence next_entry_command;
     in
     linkFarm "installation" (map command_entry command_set);
+  minimal_texts =
+    installed_target:
+    let
+      cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
+      inherit (installed_target) generation outcome;
+      generation_text = unsafeDiscardStringContext "${generation}";
+      derivation = unsafeDiscardOutputDependency generation.drvPath;
+      storage_document = outcome.interfaces."system.storage.disks".storage;
+      declaration = linkFarm "storage-declaration" [
+        {
+          name = "storage.json";
+          path = storage_document;
+        }
+      ];
+    in
+    {
+      report = ''
+        exec ${cymenixos} install --report ${generation_text} \
+          --declaration ${declaration} "$@"
+      '';
+      install = ''
+        exec ${cymenixos} install ${generation_text} --declaration ${declaration} \
+          --closure-network ${derivation} "$@"
+      '';
+    };
+  minimal_commands =
+    installed_target:
+    let
+      texts = minimal_texts installed_target;
+      command_set = [
+        (command "storage_report" texts.report)
+        (command "install" texts.install)
+      ]
+      ++ optional uefi_presence entry_command
+      ++ optional environment_presence next_entry_command;
+    in
+    linkFarm "minimal-installation" (map command_entry command_set);
   stick_machine =
     {
       installed_target,
       base_flavor,
       login_terminal,
       console_terminal,
+      command_set ? commands,
     }:
     let
       command_link = process.invocation "${coreutils}/bin/ln" [
         "--symbolic"
         "--force"
         "--no-dereference"
-        "${commands installed_target}"
+        "${command_set installed_target}"
         "/run/installation"
       ];
       root_login = process.invocation "${util-linux}/bin/agetty" [
@@ -325,6 +369,13 @@ let
     login_terminal = "tty2";
     console_terminal = "tty1";
   };
+  minimal_stick = stick_machine {
+    installed_target = target;
+    base_flavor = flavor;
+    login_terminal = "tty2";
+    console_terminal = "tty1";
+    command_set = minimal_commands;
+  };
   rehearsal_stick = stick_machine {
     installed_target = rehearsal_target;
     base_flavor = rehearsal_flavor;
@@ -355,8 +406,10 @@ let
   };
 in
 {
-  inherit stick target;
+  inherit stick minimal_stick target;
   image = disk_image stick;
+  minimal_image = disk_image minimal_stick;
+  inherit minimal_texts;
   rehearsal = gate {
     inherit name;
     machine = rehearsal_stick;

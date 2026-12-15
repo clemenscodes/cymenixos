@@ -38,27 +38,48 @@ and the endpoint of the unlocking admit root alone, and every session there is r
   places the system in memory where the firmware starts it once through `BootNext` and restarts the
   machine through its init, or, without EFI variables, loads it with `kexec` and restarts through
   the init as well, whose stop starts the loaded kernel, as the README of the part `memory_start`
-  of the platform states. It removes the file of the known hosts of the system in memory before,
-  since every start of that system creates a host key of its own.
+  of the platform states. It removes the file of the known hosts of the system in memory before.
+  Before the start it creates a host key of ed25519 for the system in memory with `ssh-keygen`,
+  appends the private key to the seed of the image as an archive of its own, at the file that
+  `host-key-path` beside `memory.tar` names, removes both files of the key on the client at once,
+  and writes the public key as the one known host of the system in memory, under the name that
+  `host-name` beside `memory.tar` names, such as `oro.local`, with the port where it is not 22.
 - The wait asks `ssh-keyscan` alone for the host key of ed25519, which needs no login and so no
-  touch of a card, over one connection, since dropbear limits connections without a login. Before
+  touch of a card, over one connection, since dropbear limits connections without a login.
+  `ssh-keyscan` reads no configuration of ssh, so the adapter first resolves the host once through
+  `ssh -G -p <port> <host>`, its `hostname`, its `port` and its `addressfamily`, resolves that host
+  name to its addresses of that family, and asks `ssh-keyscan` at each address in turn, as `ssh`
+  tries them, until one answers with a key; the address that answered goes first in every later
+  scan. So an alias of the configuration of the account, such as `oro` with `HostName
+  192.168.178.250`, or a name such as `oro.local` whose address of IPv6 no sshd answers, reaches the
+  same machine as every session of `ssh`, which keeps the alias, and an error names every address
+  and port it scanned. Before
   the start it keeps the host key of the running system, after up to three attempts, in a file
   below `cymenixos/deployment`. It waits until the host shows another key or none, at most two
-  minutes, or else reports that the running system never stopped, and then until the host shows a key
-  again, at most ten minutes. One session
-  then logs into the system in memory, whose host key lands in a file of its own below
-  `cymenixos/deployment` in the temporary directory of the account, named by the host and the port,
-  and every later session of the deployment verifies it against that file alone, never against the
-  global known hosts, where the address of the machine names the host key of its running system.
-- The closure is sent with a line of progress every ten seconds on standard error: the gigabytes
-  sent of the `total-nar-size` of the closure, the rate and the minutes left.
+  minutes, or else reports that the running system never stopped. It then logs in every two
+  seconds, at most ten minutes, into the system in memory under the name it announces through
+  multicast DNS, never at the address of the running system, since its lease may give it another
+  one, and admits it only with the host key it seeded, so a machine that announces the same name
+  with another key is refused, and an error names the last answer of `ssh`. Every later session of
+  the deployment reaches the system in memory under that name and verifies it against that file
+  alone, below `cymenixos/deployment` in the temporary directory of the account, named by the host
+  and the port, never against the global known hosts, where the address of the machine names the
+  host key of its running system. A system in memory that already runs, which the presence of an
+  image finds, is reached at the address of the machine with the known hosts of that presence.
 - After the unlock, the shell waits up to five minutes until the running system admits the
   `source_account` with the known hosts of the account, then opens an interactive session there.
 - After the restart, the deployment waits for the endpoint of the unlocking up to fifteen
   minutes, reading its challenge every two seconds, and reports the error of the last attempt
   where none answers.
-- The closure is every path of `store-paths` of the closure and the closure itself, sent as one
-  archive of `tar` to `/` of the system in memory, whose store then loads its `registration`.
+- The preparation is the generation, the closures of its `storage.json` and its `cymenixos`, and the
+  closure directory with its `store-paths` and `registration`, sent as one archive of `tar` to `/`
+  of the system in memory. It is a few megabytes, whatever the size of the closure.
+- The installation serves the closure from a unix socket beside the known hosts of the host, which
+  the session forwards to `/run/cymenixos/deployment/closure.socket` of the system in memory and
+  names in `--closure-socket`. The installation writes the paths it lacks, one on a line, and an
+  empty line; the server refuses any path that is not in `store-paths` of the closure and answers
+  with one archive of `tar` of exactly those paths, with a line of progress every ten seconds on
+  standard error: the gigabytes sent and the rate. The server ends with the session.
 - The installation sends the file of a key and the file of a passphrase with the mode 0600 below
   `/run/cymenixos/deployment` of the system in memory, or the keys `deploy` derived with the cards
   of the account, written through the standard input of the session into the same file without a
@@ -80,9 +101,48 @@ and the endpoint of the unlocking admit root alone, and every session there is r
   an earlier session left, and the installation receives `XDG_RUNTIME_DIR=/run/user/0`, so a
   provision and the signature of the boot race every card of every machine of the owner, each
   asking for its PIN on the machine of its card.
+- Once the system in memory answers, the cards plugged into it join the race of the cards of the
+  client: the adapter adds to the session of the system in memory, through `ssh -O forward -L`, the
+  socket `/run/user/0/p11-kit/pkcs11` of its server of the card, which the card `p11_kit` runs there
+  as a service of the machine, at `p11-kit-remote/<host>/pkcs11` below the `XDG_RUNTIME_DIR` of the
+  account, a directory of mode 0700 it creates and whose old socket it removes, and which it removes with
+that socket once it restarts or powers off the system in memory, so the decryption
+  of PKCS#11 reaches that card as `the card in <host>`, exactly as a card that a running machine
+  forwards. It yields the route of that session, `ssh` with the options of the session of the system
+  in memory, its control socket and its known hosts, and `root@<host>`, through which the reader of
+  FIDO2 runs its request on that host. The installation forwards no card of the host it installs
+  back to that host. Where the agent of GnuPG of the account answers at `gnupg/S.gpg-agent`, the
+  PIN of such a card reaches the owner where the deployment runs: the adapter links
+  `gnupg-remote/<host>/S.gpg-agent` to that agent, so the decryption asks it for the PIV PIN of the
+  card in that host, and forwards the agent to `/run/cymenixos/deployment/card-agent.socket` of the
+  system in memory through `ssh -O forward -R`, and the route runs every request with
+  `CARD_AGENT_SOCKET` set to that socket, so the pinentry there asks it for the FIDO2 PIN.
 - The restart runs `reboot` a second later in the background, so the session returns first, its
   output on the console, since a file it kept open would keep the root of the system in memory busy
   while it stops.
+
+Every session of a step that runs a program afar, the unpacking of the image, the seed, the import
+of the start program, the start, the closure, the installation, an admission and every other
+command, relays the standard output and the standard error of that program to those of the
+deployment while it runs, through the part `output_relay`, and keeps their last forty lines, so a
+program that fails afar, such as `cymenixos install`, names in the error of the deployment its
+status and those lines, even where its output never reached a terminal.
+
+A switch of another machine copies the generation with `nix copy --to ssh-ng://<account>@<host>`,
+whose sessions take the options of the switch through `NIX_SSHOPTS`, so only the paths the host
+lacks travel. The switch itself runs in a connection of its own, without the shared connection,
+with `ExitOnForwardFailure=yes` and `StreamLocalBindUnlink=yes`, and admits the host only with the
+key the known hosts of the account state under the name of the host, through
+`StrictHostKeyChecking=yes`, `HostKeyAlias=<host>` and `CheckHostIP=no`, so a stale entry of its
+address never decides. It first creates, on the host, the directory of every socket it forwards
+below `/run/user/<identifier>` of the account and reads that directory, then forwards with `-R`
+the agent `gnupg/S.gpg-agent` of the account to `gnupg-remote/<machine>/S.gpg-agent` there, the
+socket `p11-kit/pkcs11` of its server of the cards to `p11-kit-remote/<machine>/pkcs11`, where
+`<machine>` is the name in `/etc/hostname` here, and every socket below `p11-kit-remote` and
+`gnupg-remote` here under its own path, except those of the host itself, each only where a
+connection to it succeeds right now, so a socket a former session or deployment left behind never
+reaches the host, whose race would otherwise ask a card that is gone. It asks for no terminal, so every PIN reaches the owner through pinentry, and relays the
+output of `cymenixos switch` on the host while it runs.
 
 Every step reports on the standard error once it is done, such as `cymenixos: deployment: closure
 sent (41s)`, with the seconds it took, so an account sees how far a deployment has come.
@@ -96,8 +156,4 @@ For an unlock from afar, it reads the challenge of the initramfs of the machine 
 `/bin/unlock` of the endpoint in another, both as the sessions of the running system, whose
 known hosts are those of the account. An admission of keys runs `cymenixos accept` on the running
 system as its account, through `sudo -n` for an account beside root, and writes the keys to its
-standard input, so no key lands in a file. It reads the sealed keys of the files of
-secrets with `ls -1` of `/etc/cymenixos/sealings` of the initramfs, where that directory exists,
-and `cat` of each, refuses a name of other characters than letters, digits, `_` and `-`, and
-copies each into `$XDG_RUNTIME_DIR/cymenixos/sealings` of the client, a directory of mode `0700`,
-whose files contain only what the cards seal.
+standard input, so no key lands in a file.

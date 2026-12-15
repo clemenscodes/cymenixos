@@ -83,7 +83,12 @@ plugged in here and the agent forwarded below `/run/user/<id>/gnupg-remote/<mach
 of that machine, so the pinentry appears next to the card, writes the PIN into a file of the mode
 0600 below `/run/cymenixos/token_signature/image` that its own configuration of the provider names,
 reads the certificate of the key of the URI from its card, and signs every program with it into a
-directory of its own, so each card signs with its own key of `db`. The first worker that signed
+directory of its own, so each card signs with its own key of `db`. A place may offer several cards
+through one reader, such as two YubiKeys behind the pcscd that a deployment forwards: the worker of
+that place lists every token of a YubiKey with `pkcs11-tool --list-token-slots` and lets each sign
+in turn, with a PIN of its own, the certificate read from that token by its `--token-label` and the
+key of the URI narrowed to that token by `serial=<serial>`, so the certificate and the key always
+come from the same card and never from the first slot, until one card signed every program. The first worker that signed
 every program wins: its programs take the place of the unsigned ones, the other workers stop, and
 the program removes every PIN and copy again. No PIN of a card ever comes from a terminal.
 

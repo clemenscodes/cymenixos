@@ -29,6 +29,7 @@ let
     optional = condition: element: if condition then [ element ] else [ ];
     optionals = condition: elements: if condition then elements else [ ];
     optionalString = condition: text: if condition then text else "";
+    inherit (cymenixos.packages.lib) unique;
   };
   packages = {
     inherit lib;
@@ -267,10 +268,15 @@ in
   }
   {
     name =
-      "the keys of sealed files land in the keyring under the prefix it offers "
-      + "in the channel sealed_keys";
+      "the keys of the sealing land in the keyring under the prefix it offers in the channel"
+      + " sealed_keys, with no recipient where no card seals";
     outcome = (outcome key_policy null).interface.realization.sealed_keys;
-    expectation = [ { keyring_prefix = "cymenixos:sealed:"; } ];
+    expectation = [
+      {
+        keyring_prefix = "cymenixos:sealed:";
+        recipients = [ ];
+      }
+    ];
   }
   {
     name = "an encrypted partition opens as /dev/mapper/<pool>-<partition>, keyed by its place";
@@ -477,6 +483,28 @@ in
     };
   }
   {
+    name =
+      "the probe tests the whole passphrase file and then every line of it as a key of its own,"
+      + " so a header that one card of the file opens agrees";
+    outcome =
+      let
+        inherit ((outcome key_policy null).interface) installation;
+        line_pattern =
+          ".*while IFS= read -r key.*--test-passphrase"
+          + " --key-file <[(]printf '%s' \"[$]key\"[)].*";
+      in
+      {
+        file =
+          match ".*--test-passphrase --key-file \"[$]key_file\".*" installation.probe
+          != null;
+        lines = match line_pattern installation.probe != null;
+      };
+    expectation = {
+      file = true;
+      lines = true;
+    };
+  }
+  {
     name = "the probe of an encrypted partition with an identifier compares its header";
     outcome =
       let
@@ -616,27 +644,33 @@ in
     ];
   }
   {
-    name = "an installation opens without the keyring, so the growth resizes without a key";
+    name =
+      "an installation opens without the keyring, tries every line of a passphrase file as a key"
+      + " of its own, and the growth resizes without a key";
     outcome =
       let
         inherit ((outcome key_policy null).interface) installation;
+        line_pattern = ".*while IFS= read -r key.*--key-file <[(]printf '%s' \"[$]key\"[)].*";
       in
       {
         opening =
-          match ".*cryptsetup open --type luks [\\]\n *--disable-keyring .*" installation.opening
+          match ".*opening_arguments=[(]--disable-keyring[)].*" installation.opening
           != null;
+        lines = match line_pattern installation.opening != null;
         growth =
           match ".*cryptsetup resize .*\"[$]name\".*" installation.growth != null;
       };
     expectation = {
       opening = true;
+      lines = true;
       growth = true;
     };
   }
   {
     name =
       "a passphrase with a card and the firmware asks the card through its assertion, mixes in"
-      + " the digest of the firmware, and opens the places in an image of its own as well";
+      + " the digest of the firmware, opens the places in an image of its own as well, and"
+      + " hands the key of the sealing of the card that opened them to the keyring";
     outcome =
       let
         platform_cryptsetup = import ../. {
@@ -678,10 +712,17 @@ in
                 path = null;
                 relying_party = "nani";
                 salt = "salt";
+                sealing = {
+                  salt = "sealing";
+                  recipients = {
+                    matcha = "age1matcha";
+                    sequwitie = "age1sequwitie";
+                  };
+                };
                 modules = [ "usbhid" ];
               };
               assertion = {
-                challenge = "nani salt\n";
+                challenge = "nani salt sealing\n";
                 text = "card_secrets() {\n  :\n}\n";
                 contents = [ "/libfido2/bin/fido2-assert" ];
                 programs = [ "/early/bin/fido2-assert" ];
@@ -704,6 +745,8 @@ in
         };
         early = result.interface.early_opening;
         initramfs = head result.interface.realization.early;
+        inherit (result.interface.realization) root sealed_keys;
+        unlock_text = builtins.toJSON initramfs.phases.block_device;
       in
       {
         errors = result.errors or [ ];
@@ -711,8 +754,28 @@ in
         contents = map baseNameOf initramfs.contents;
         firmware = match ".*sha256sum < /dev/mtd0.*" early.text != null;
         challenge =
-          match ".*printf '%s' 'nani salt\n' > /run/unlocker.challenge.*" early.text
+          match ".*printf '%s' 'nani salt sealing\n' > /run/unlocker.challenge.*" early.text
           != null;
+        derivation =
+          match (
+            ".*read -r secret sealing_secret.*"
+            + "printf '%s:%s:%s.n' \"[$]unlocking_key\" \"[$]fingerprint\" \"[$]sealing_key\".*"
+          ) early.text != null;
+        handing =
+          match ".*hand_sealing_key \"[$]candidate\" \"[$]1/run/cymenixos/sealing\".*" early.text
+          != null;
+        keeping =
+          match (
+            ".*keep_sealing_key.*keyctl padd user .*cymenixos:sealed:.*"
+            + "/run/cymenixos/sealing/.*keep_sealing_key .*"
+          ) unlock_text != null;
+        inherit sealed_keys;
+        removal =
+          map (invocation: baseNameOf invocation.program)
+            (head root).phases.completion;
+        sealing = map (
+          card: card.sealing
+        ) result.interface.installation.enrollment.cards;
         opening =
           match ".*open_places[(][)].*card_keys \"[$]phrase\".*" early.text != null;
         programs = map baseNameOf early.programs;
@@ -737,6 +800,20 @@ in
       ];
       firmware = true;
       challenge = true;
+      derivation = true;
+      handing = true;
+      keeping = true;
+      sealed_keys = [
+        {
+          keyring_prefix = "cymenixos:sealed:";
+          recipients = [
+            "age1matcha"
+            "age1sequwitie"
+          ];
+        }
+      ];
+      removal = [ "sealing-key-removal" ];
+      sealing = [ { salt = "sealing"; } ];
       opening = true;
       programs = [
         "cryptsetup"

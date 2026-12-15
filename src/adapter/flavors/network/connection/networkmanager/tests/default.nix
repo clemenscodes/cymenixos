@@ -228,6 +228,55 @@ let
     in
     (elemAt invocations 4).program;
   wired_pattern = pattern: match pattern wired_program != null;
+  dispatcher_path = "/etc/NetworkManager/dispatcher.d/cable-precedence";
+  precedence_outcome =
+    networks:
+    script_adapter.implementation {
+      node = connection_node {
+        managed_device_kinds = [
+          "wifi"
+          "ethernet"
+        ];
+        wifi = { inherit networks; };
+        ethernet.networks.wired.priority = 30;
+      };
+      settings = filled_settings;
+      dependencies = {
+        secrets = fixture.secret_placements;
+        realizations.name_resolution = [ ];
+        network_interfaces = null;
+      };
+      collection = { };
+      entries.flavor = "desktop";
+    };
+  dispatcher_files =
+    networks:
+    let
+      files =
+        (realization_value (precedence_outcome networks) "root").configuration_files;
+      dispatcher_presence = file: file.path == dispatcher_path;
+    in
+    filter dispatcher_presence files;
+  yielding_network = home_network // {
+    cable_precedence = true;
+  };
+  yielding_files = dispatcher_files {
+    home = yielding_network;
+    alt_home = home_network // {
+      cable_precedence = true;
+      automatic_connection = false;
+    };
+    guest = home_network;
+  };
+  dispatcher_pattern =
+    pattern: match pattern (head yielding_files).source != null;
+  yielding_program =
+    let
+      invocations =
+        (realization_value (precedence_outcome { home = yielding_network; }) "root")
+        .phases.transition;
+    in
+    (elemAt invocations 4).program;
   secret_outcome =
     passphrase:
     script_adapter.implementation {
@@ -753,6 +802,60 @@ in
     expectation = {
       ssid = true;
       errors = [ "type_mismatch" ];
+    };
+  }
+  {
+    name =
+      "a wifi network that yields to the cable gives NetworkManager an executable"
+      + " dispatcher program, and without one there is none";
+    outcome = {
+      yielding = map (file: file.mode) yielding_files;
+      concurrent = dispatcher_files { home = home_network; };
+    };
+    expectation = {
+      yielding = [ "0755" ];
+      concurrent = [ ];
+    };
+  }
+  {
+    name =
+      "while an ethernet device is connected, the dispatcher program takes every yielding"
+      + " network down and keeps it from connecting, and without a cable it restores its"
+      + " automatic connection";
+    outcome = {
+      cable = dispatcher_pattern ".*--line-regexp \"ethernet:connected\".*";
+      home = dispatcher_pattern ".*\narrange_profile \"home\" \"yes\"\n.*";
+      alt_home = dispatcher_pattern ".*\narrange_profile \"alt_home\" \"no\"\n.*";
+      guest = dispatcher_pattern ".*\"guest\".*";
+      down = dispatcher_pattern ".*nmcli connection down id \"[$]profile_name\".*";
+      modification = dispatcher_pattern (
+        ".*nmcli connection modify --temporary id \"[$]profile_name\" [\\]\n"
+        + " *\"[$]connection_field\" \"[$]profile_connection\"\n.*"
+      );
+    };
+    expectation = {
+      cable = true;
+      home = true;
+      alt_home = true;
+      guest = false;
+      down = true;
+      modification = true;
+    };
+  }
+  {
+    name =
+      "the profiles of a networkmanager yield to the cable again after every reload,"
+      + " which restores their automatic connection";
+    outcome = {
+      yielding =
+        match ".*nmcli connection reload\n.*cable-precedence.*" yielding_program
+        != null;
+      concurrent =
+        match ".*cable-precedence.*" (profile_program home_network) != null;
+    };
+    expectation = {
+      yielding = true;
+      concurrent = false;
     };
   }
 ]

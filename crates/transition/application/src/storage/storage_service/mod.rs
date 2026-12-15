@@ -17,6 +17,7 @@ use transition_core_storage_report::storage_report::StorageReport;
 use crate::Error;
 use crate::error::storage_error;
 use crate::port::storage::closure_store::ClosureStore;
+use crate::port::storage::closure_supply::ClosureSupply;
 use crate::port::storage::consent_source::ConsentSource;
 use crate::port::storage::content_reader::ContentReader;
 use crate::port::storage::declaration_source::DeclarationSource;
@@ -28,6 +29,7 @@ use crate::port::storage::report_sink::ReportSink;
 use crate::port::storage::tree_placement::CopyOwnership;
 use crate::port::storage::tree_placement::TreePlacement;
 use crate::storage::boot_code_request::BootCodeRequest;
+use crate::storage::closure_source::ClosureSource;
 use crate::storage::composition::StorageComposition;
 use crate::storage::confirmation::Confirmation;
 use crate::storage::declaration_presence::DeclarationPresence;
@@ -65,6 +67,7 @@ pub struct StorageService<C: StorageComposition> {
     consent_source: C::ConsentSource,
     key_store: C::KeyStore,
     closure_store: C::ClosureStore,
+    closure_supply: C::ClosureSupply,
     mount_table: C::MountTable,
     tree_placement: C::TreePlacement,
     report_sink: C::ReportSink,
@@ -89,6 +92,7 @@ impl<C: StorageComposition> From<StorageServiceParts<C>> for StorageService<C> {
             consent_source,
             key_store,
             closure_store,
+            closure_supply,
             mount_table,
             tree_placement,
             report_sink,
@@ -104,6 +108,7 @@ impl<C: StorageComposition> From<StorageServiceParts<C>> for StorageService<C> {
             consent_source,
             key_store,
             closure_store,
+            closure_supply,
             mount_table,
             tree_placement,
             report_sink,
@@ -374,7 +379,11 @@ impl<C: StorageComposition> StorageService<C> {
     }
 
     fn try_install(&self, request: &InstallationRequest) -> Result<StorageReport, Error> {
-        let declaration = self.try_read_declaration(&request.generation)?;
+        let declaration_place = request
+            .declaration_directory
+            .as_deref()
+            .unwrap_or(&request.generation);
+        let declaration = self.try_read_declaration(declaration_place)?;
         let mut consents = request.consents.clone();
         let encryption_creation =
             self.try_confirm_report(&declaration, &request.key_choice, &mut consents)?;
@@ -400,16 +409,58 @@ impl<C: StorageComposition> StorageService<C> {
         walk.try_walk_layers()?;
         walk.try_mount_file_systems()?;
         walk.try_settle_root_layers()?;
-        let copy_count = self
+        let supply_line = match request.closure_source {
+            ClosureSource::Store | ClosureSource::Socket { .. } => {
+                self.try_supply_listed_paths(request)?
+            }
+            ClosureSource::Network { .. } => {
+                self.closure_supply
+                    .try_supply_paths(&[], INSTALLATION_ROOT)
+                    .map_err(|error| storage_error("closure supply", &error))?;
+                String::from("supplied the closure from the network")
+            }
+        };
+        self.report_sink.record_line(&supply_line);
+        match request.closure_source {
+            ClosureSource::Store => self.try_place_installation(walk, declaration, request),
+            ClosureSource::Socket { .. } | ClosureSource::Network { .. } => {
+                self.mount_table
+                    .try_join_store(INSTALLATION_ROOT)
+                    .map_err(|error| storage_error("mount table", &error))?;
+                let placement_result = self.try_place_installation(walk, declaration, request);
+                let leaving_result = self
+                    .mount_table
+                    .try_leave_store()
+                    .map_err(|error| storage_error("mount table", &error));
+                placement_result?;
+                leaving_result
+            }
+        }
+    }
+
+    fn try_supply_listed_paths(&self, request: &InstallationRequest) -> Result<String, Error> {
+        let closure_directory = request.closure_directory.as_deref();
+        let absent_paths = self
             .closure_store
-            .try_copy_closure(
-                &request.generation,
-                request.closure_directory.as_deref(),
-                INSTALLATION_ROOT,
-            )
+            .try_read_absent_paths(&request.generation, closure_directory, INSTALLATION_ROOT)
             .map_err(|error| storage_error("closure store", &error))?;
-        let copy_line = format!("copied {copy_count} paths");
-        self.report_sink.record_line(&copy_line);
+        if !absent_paths.is_empty() {
+            self.closure_supply
+                .try_supply_paths(&absent_paths, INSTALLATION_ROOT)
+                .map_err(|error| storage_error("closure supply", &error))?;
+        }
+        self.closure_store
+            .try_register_closure(&request.generation, closure_directory, INSTALLATION_ROOT)
+            .map_err(|error| storage_error("closure store", &error))?;
+        Ok(format!("supplied {} paths", absent_paths.len()))
+    }
+
+    fn try_place_installation(
+        &self,
+        walk: &mut Walk<'_, C>,
+        declaration: &Declaration,
+        request: &InstallationRequest,
+    ) -> Result<(), Error> {
         self.try_place_key(declaration, &request.key_choice)?;
         self.try_place_secrets(&request.secrets)?;
         self.try_place_copies(&request.generation, &request.copies)?;
@@ -598,10 +649,76 @@ mod tests {
             generation: STORAGE_GENERATION.to_owned(),
             key_choice: KeyChoice::default(),
             closure_directory: None,
+            closure_source: ClosureSource::Store,
+            declaration_directory: None,
             consents: Vec::new(),
             secrets: Vec::new(),
             copies: Vec::new(),
         }
+    }
+
+    #[test]
+    fn an_installation_from_the_store_supplies_its_absent_paths_and_joins_no_store() {
+        let fixture = fixture_factory(StorageWorld::default());
+
+        let outcome = fixture.service.dispatch_command(installation_request());
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        assert_eq!(
+            fixture.journal.borrow().stores,
+            vec![
+                String::from("supplied /nix/store/a-absent into /mnt"),
+                String::from("closure registered in /mnt"),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_installation_from_a_socket_supplies_the_mounted_root_and_joins_its_store_until_it_is_placed()
+     {
+        let fixture = fixture_factory(StorageWorld::default());
+        let request = InstallationRequest {
+            closure_source: ClosureSource::Socket {
+                path: String::from("/run/closure.socket"),
+            },
+            ..installation_request()
+        };
+
+        let outcome = fixture.service.dispatch_command(request);
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        assert_eq!(
+            fixture.journal.borrow().stores,
+            vec![
+                String::from("supplied /nix/store/a-absent into /mnt"),
+                String::from("closure registered in /mnt"),
+                String::from("store joined with /mnt"),
+                String::from("store left"),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_installation_from_the_network_realises_the_paths_whose_registration_comes_with_them() {
+        let fixture = fixture_factory(StorageWorld::default());
+        let request = InstallationRequest {
+            closure_source: ClosureSource::Network {
+                derivation: String::from("/nix/store/a-generation.drv"),
+            },
+            ..installation_request()
+        };
+
+        let outcome = fixture.service.dispatch_command(request);
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        assert_eq!(
+            fixture.journal.borrow().stores,
+            vec![
+                String::from("supplied what /mnt lacks"),
+                String::from("store joined with /mnt"),
+                String::from("store left"),
+            ]
+        );
     }
 
     #[test]

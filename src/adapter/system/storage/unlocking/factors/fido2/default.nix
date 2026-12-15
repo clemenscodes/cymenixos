@@ -16,8 +16,11 @@ let
     type
     ;
   inherit (packages) lib libfido2;
+  inherit (lib) genAttrs;
   salt_pattern = "[A-Za-z0-9+/]{43}=";
   fingerprint_pattern = "[0-9a-f]{16}";
+  recipient_pattern = "age1[02-9ac-hj-np-z]{58}";
+  sealing_salt = "KG6BYUy8TcrtQz5WM4l670zvx/poQWDnemOEJ5JmgZ8=";
   client_data_hash = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
   early_programs = packages.callPackage ./early_programs {
     inherit (cymenixos.linux) early_program;
@@ -55,13 +58,26 @@ let
       printf 'No card is plugged into the machine.\n' > /dev/console
       return 1
     }
+    first_half() {
+      printf '%s' "$1" | base64 -d | head -c 32 | base64 | tr -d '\n'
+    }
+    second_half() {
+      printf '%s' "$1" | base64 -d | tail -c 32 | base64 | tr -d '\n'
+    }
     card_secrets() {
       card_devices | while read -r card_device; do
-        while read -r relying_party salt; do
+        while read -r relying_party salt sealing_salt; do
           printf 'Touch the card for %s.\n' "$2" > /dev/console
-          if answer=$(printf '%s\n' ${client_data_hash} "$relying_party" "$salt" |
+          salts=$({
+            printf '%s' "$salt" | base64 -d
+            printf '%s' "$sealing_salt" | base64 -d
+          } | base64 | tr -d '\n')
+          if answer=$(printf '%s\n' ${client_data_hash} "$relying_party" "$salts" |
             fido2-assert -G -r -h "$card_device"); then
-            printf '%s\n' "$answer" | awk 'NR % 6 == 0'
+            printf '%s\n' "$answer" | awk 'NR % 6 == 0' | while read -r card_secret; do
+              printf '%s %s\n' "$(first_half "$card_secret")" \
+                "$(second_half "$card_secret")"
+            done
           fi
         done < "$1"
       done
@@ -69,6 +85,10 @@ let
   '';
   card = structure "fido2 card" {
     fingerprint = structure.field type.text { cost = cost.activation; };
+    recipient = structure.field (type.option type.text) {
+      default = null;
+      cost = cost.activation;
+    };
   };
   fingerprint_error =
     name: fingerprint:
@@ -80,6 +100,17 @@ let
       ];
       expectation = "16 hexadecimal digits in lowercase";
       finding = fingerprint;
+    };
+  recipient_error =
+    name: recipient:
+    error.mismatch.type {
+      path = [
+        "cards"
+        name
+        "recipient"
+      ];
+      expectation = "a recipient of age of X25519";
+      finding = recipient;
     };
   salt_error =
     salt:
@@ -123,9 +154,21 @@ adapter {
       fingerprint_errors = map (
         name: fingerprint_error name (fingerprint name)
       ) deviant_names;
+      recipient = name: settings.cards.${name}.recipient;
+      recipient_names = filter (name: recipient name != null) (
+        attrNames settings.cards
+      );
+      recipient_conformity = name: match recipient_pattern (recipient name) != null;
+      deviant_recipient_names = filter (
+        name: !(recipient_conformity name)
+      ) recipient_names;
+      recipient_errors = map (
+        name: recipient_error name (recipient name)
+      ) deviant_recipient_names;
+      recipients = genAttrs recipient_names recipient;
     in
     {
-      errors = salt_errors ++ fingerprint_errors;
+      errors = salt_errors ++ fingerprint_errors ++ recipient_errors;
       interface = {
         realization.root = [ { command.programs = [ libfido2 ]; } ];
         key = {
@@ -133,10 +176,14 @@ adapter {
           path = null;
           inherit (settings) relying_party salt;
           card_fingerprints = mapAttrs (_: card: card.fingerprint) settings.cards;
+          sealing = {
+            salt = sealing_salt;
+            inherit recipients;
+          };
           modules = card_modules;
         };
         assertion = {
-          challenge = "${settings.relying_party} ${settings.salt}\n";
+          challenge = "${settings.relying_party} ${settings.salt} ${sealing_salt}\n";
           text = assertion_text;
           contents = [ "${lib.getBin libfido2}/bin/fido2-assert" ];
           programs = [ early_programs.assertion ];

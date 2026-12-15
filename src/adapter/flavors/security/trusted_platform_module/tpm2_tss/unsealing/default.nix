@@ -2,12 +2,12 @@
   busybox,
   firmware_attempt,
   slot_count,
-  tpm2-tools,
+  tpm2_command,
   tpm2-tss,
   writeScript,
 }:
 let
-  tpm2 = "${tpm2-tools}/bin/.tpm2-wrapped";
+  tpm2 = "${tpm2_command}/bin/tpm2";
   device_transmission = "${tpm2-tss}/lib/libtss2-tcti-device.so.0:/dev/tpmrm0";
   global_variable_guid = "8be4df61-93ca-11d0-aa0d-00e098032b8c";
   script_header = "#!${busybox}/bin/sh\n";

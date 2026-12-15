@@ -13,10 +13,10 @@
 let
   inherit (builtins) concatStringsSep;
   key_list = writeText "test-secret-keys" (
-    concatStringsSep "\n" (map key_line keys) + "\n"
+    concatStringsSep "" (map key_line keys)
   );
   pairing_identifier = "00000000-0000-0000-0000-000000000000";
-  key_line = record: "${record.key} ${record.name}";
+  key_line = record: "${record.key} ${record.name}\n";
 in
 stdenvNoCC.mkDerivation {
   name = "test-secrets";
@@ -31,6 +31,7 @@ stdenvNoCC.mkDerivation {
     yq-go
   ];
   buildPhase = ''
+    mkdir plain encrypted
     age-keygen --output identity.txt
     recipient=$(age-keygen -y identity.txt)
     ssh-keygen -q -t ed25519 -N "" -C test -f ssh_key

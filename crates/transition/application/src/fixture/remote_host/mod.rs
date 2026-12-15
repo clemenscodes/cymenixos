@@ -1,12 +1,13 @@
 use core::cell::RefCell;
 
 use crate::fixture::error::FixtureError;
+use crate::port::card_reader::CardRoute;
+use crate::port::remote_host::DeploymentPreparation;
 use crate::port::remote_host::ImagePresence;
 use crate::port::remote_host::InstallationPassphrase;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
-use crate::port::remote_host::Sealing;
 use crate::storage::secret_placement::SecretPlacement;
 
 pub const FIRMWARE_DIGEST: &str =
@@ -17,7 +18,6 @@ pub struct RemoteHostFixture {
     error_phase: RefCell<Option<String>>,
     requests: RefCell<Vec<String>>,
     challenge: RefCell<String>,
-    sealings: RefCell<Vec<Sealing>>,
     unlock_lines: RefCell<Vec<String>>,
     image_presence: RefCell<Option<ImagePresence>>,
 }
@@ -33,10 +33,6 @@ impl RemoteHostFixture {
 
     pub fn requests(&self) -> Vec<String> {
         self.requests.borrow().clone()
-    }
-
-    pub fn set_sealings(&self, sealings: &[Sealing]) {
-        *self.sealings.borrow_mut() = sealings.to_vec();
     }
 
     pub fn set_challenge(&self, challenge: &str) {
@@ -107,9 +103,26 @@ impl RemoteHost for RemoteHostFixture {
         self.try_record("session", format!("session {}", address_text(address)))
     }
 
-    fn try_send_closure(&self, address: &RemoteAddress, closure: &str) -> Result<(), Self::Error> {
-        let description = format!("closure {closure} to {}", address_text(address));
-        self.try_record("closure", description)
+    fn try_reach_image_cards(&self, address: &RemoteAddress) -> Result<CardRoute, Self::Error> {
+        self.try_record("cards", format!("cards of {}", address_text(address)))?;
+        Ok(CardRoute {
+            name: address.host.clone(),
+            program: "ssh".to_owned(),
+            arguments: vec![format!("root@{}", address.host)],
+        })
+    }
+
+    fn try_send_preparation(
+        &self,
+        address: &RemoteAddress,
+        preparation: &DeploymentPreparation,
+    ) -> Result<(), Self::Error> {
+        let description = format!(
+            "preparation {} to {}",
+            preparation.generation,
+            address_text(address)
+        );
+        self.try_record("preparation", description)
     }
 
     fn try_send_copy(
@@ -147,6 +160,20 @@ impl RemoteHost for RemoteHostFixture {
         self.try_record("admission", description)
     }
 
+    fn try_send_generation(
+        &self,
+        address: &RemoteAddress,
+        generation: &str,
+    ) -> Result<(), Self::Error> {
+        let description = format!("generation {generation} to {}", address_text(address));
+        self.try_record("generation", description)
+    }
+
+    fn try_switch(&self, address: &RemoteAddress, generation: &str) -> Result<(), Self::Error> {
+        let description = format!("switch {} to {generation}", address_text(address));
+        self.try_record("switch", description)
+    }
+
     fn try_restart(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
         self.try_record("restart", format!("restart {}", address_text(address)))
     }
@@ -158,11 +185,6 @@ impl RemoteHost for RemoteHostFixture {
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
         self.try_record("challenge", format!("challenge {}", address_text(address)))?;
         Ok(self.challenge.borrow().clone())
-    }
-
-    fn try_read_sealings(&self, address: &RemoteAddress) -> Result<Vec<Sealing>, Self::Error> {
-        self.try_record("sealings", format!("sealings {}", address_text(address)))?;
-        Ok(self.sealings.borrow().clone())
     }
 
     fn try_read_firmware_digest(

@@ -16,7 +16,6 @@ let
     concatMap
     elem
     filter
-    hashString
     head
     length
     match
@@ -65,8 +64,16 @@ let
     claim = claim_presence;
     decryption = "${card_decryption}/bin/card_decryption";
   };
-  sealing_directory = "/etc/cymenixos/sealings";
   command = cymenixos.linux.command_assembly { };
+  identity_decryption =
+    identity_file:
+    writeShellApplication {
+      name = "identity_decryption";
+      runtimeInputs = [ command ];
+      text = ''
+        exec cymenixos card decryption --identity ${identity_file} "$1"
+      '';
+    };
   card_decryption = writeShellApplication {
     name = "card_decryption";
     runtimeInputs = [ command ];
@@ -77,6 +84,7 @@ let
   placement_program = writeShellApplication {
     name = "place_secrets";
     runtimeInputs = [
+      age
       coreutils
       secret_publication.program
       command
@@ -102,7 +110,6 @@ let
     hardware_tokens = structure.field type.boolean { default = false; };
     identity_file = structure.field (type.option type.text) { default = null; };
   };
-  sealing_name = source: "secret_${substring 0 16 (hashString "sha256" source)}";
   segment_pattern = "[[:print:]]+";
   segment_validity =
     segment:
@@ -170,7 +177,6 @@ adapter {
   realizations = [
     "probes"
     "root"
-    "early"
   ];
   required_realizations = [ "root" ];
   settings = structure "age" {
@@ -238,7 +244,6 @@ adapter {
       );
       secret_arguments = secret: [
         "--secret"
-        (sealing_name secret.source)
         secret.source
         (relative_path secret.path)
         secret.mode
@@ -292,11 +297,6 @@ adapter {
       ownership_invocations = map ownership_invocation (
         filter account_provision provisions
       );
-      sealed_sources = unique (map (secret: secret.source) every_secret);
-      sealing_file = source: {
-        path = "${sealing_directory}/${sealing_name source}";
-        inherit source;
-      };
       invalid_secrets = filter (secret: !(path_validity secret.path)) every_secret;
       name_error =
         secret:
@@ -357,8 +357,16 @@ adapter {
         ++ map duplicate_error (duplicates secret_paths)
         ++ map nesting_error (unique (enclosing_paths ++ private_collisions))
         ++ optionals work_presence stated_decryption_errors;
+      replaced_placement =
+        if replacement_presence then
+          placement
+          // {
+            decryption = "${identity_decryption replacement.identity_file}/bin/identity_decryption";
+          }
+        else
+          placement;
       outcome = {
-        interface = placement // {
+        interface = replaced_placement // {
           realization = {
             probes = optional work_presence { probes = [ placement_probe ]; };
             root = optional work_presence {
@@ -369,18 +377,13 @@ adapter {
                 provisioning = map provisioning_invocation provisions;
               };
             };
-            early = [
-              {
-                files = map sealing_file sealed_sources;
-              }
-            ];
           };
         };
       };
     in
     {
       inherit errors;
-      interface = placement // {
+      interface = replaced_placement // {
         realization = if errors == [ ] then outcome.interface.realization else { };
       };
     };

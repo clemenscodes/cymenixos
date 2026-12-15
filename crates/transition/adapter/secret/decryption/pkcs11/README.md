@@ -22,11 +22,19 @@ of the port `SecretExtraction` opens the values with. The reach `Identity` decry
 kind with the keys of age of a file of identities in place of a card, for a machine without one,
 such as a gate. Every secret is bytes, so a key that is no text passes unchanged.
 
+A request states its purpose, such as `the sealed keys of oro`, beside its files, and every line
+a card prints for it names that purpose and nothing else: the race, `cymenixos: PIV of the card
+here, the card in nani race for <purpose>`, the request for the PIN, `PIN of the PIV of <place> for
+<purpose>`, the request for the touch, `cymenixos: PIV of <place>: touch for <purpose>`, and once
+the race has a winner, the one line `cymenixos: <place> decrypted <purpose>`. No line lists the
+files of the request or names a path of the store. A request without a purpose names its file
+without its directory and the digest of the store.
+
 Every card races, as the signature of the boot does: the card plugged in here through the module
 that `PKCS11_MODULE` names, `libykcs11` of yubico-piv-tool, and every card forwarded below
 `$XDG_RUNTIME_DIR/p11-kit-remote/<machine>/pkcs11` through the module that `PKCS11_CLIENT_MODULE`
 names, `p11-kit-client.so`, each in a worker of its own, the program itself as `cymenixos card
-decryption <file> --place <place>`, where the place is `here` or the name of the machine, since
+decryption <file> --place <place> --purpose <purpose>`, where the place is `here` or the name of the machine, since
 p11-kit reads the socket of its server from `P11_KIT_SERVER_ADDRESS` once per process. A worker
 finds the key whose tag the file names among the public keys of every token without a PIN, so a
 machine whose card keeps no such key ends without a prompt. Only then it asks for the PIV PIN,
@@ -48,7 +56,33 @@ The recipients of the cards come from the same places. In the race, every place 
 PIN, and prints a line `<serial> <recipient>` for every public key of elliptic curve in a retired
 slot of PIV, whose identifier of PKCS#11 is 5 to 24, the slots of `age-plugin-yubikey`. The
 recipient is the compressed point of that key in Bech32 after `age1yubikey`, and the serial is
-that of the token. The race waits for every worker, prints the messages of each worker
-once it ends, notes a place whose socket answers without a token as `cymenixos: <place>: no card`,
-which is no error, notes every place whose worker fails, and keeps every recipient once. With an identity file, the recipients are the public keys of its
+that of the token. The race prints the messages of every worker as they arrive,
+notes every place whose worker fails, keeps every recipient once, and ends as its request needs,
+as the paragraph below states. With an identity file, the recipients are the public keys of its
 identities, each with the serial `identity`.
+
+No place holds a race up, and no place is skipped for its silence. A worker whose place has no card
+yet prints `cymenixos: <place>: waiting for a card` once and waits until a card appears there, so a
+card plugged in only once the request is on the screen joins the race and can win. The places run in
+parallel, the race of the recipients names once every place it waits on, `cymenixos: waiting for a
+card here, in nani, in oro`, and a request ends as soon as the cards that answered give it what it
+needs: a decryption with the first card that decrypts, a request for the recipients with the first
+place whose cards name any, and a reseal once the recipients cover every card its files name. At
+that moment the worker of every other place is stopped, its process group receives `SIGTERM`, and
+nothing waits on it any more.
+
+Every card of one place races too. A worker reads the public keys of every token of its place
+without a PIN and takes every token that keeps a key of a file of the request; it asks for the PIV
+PIN once for its place and logs in with it on each of those tokens one after another, so a refused
+PIN stops before a second card spends an attempt. Then every token decrypts every file in a thread
+of its own, the first token that decrypts them all wins, and the worker ends with its answer, which
+ends the threads of every other token and closes their cards. Each card asks for its touch once,
+`cymenixos: PIV of <place>: touch for <purpose>`, however many files it opens, since its policy of
+the touch caches the touch.
+
+A place whose module of PKCS#11 does not start, such as `CKR_DEVICE_ERROR` from a forwarded socket
+of p11-kit whose far side has no card, or whose module lists no token, waits for a card exactly as
+a place without a card does, and names the cause once. A worker whose standard input is a pipe
+ends its whole process group once that pipe closes, and the race holds the pipe of every worker
+until it ends, so no worker outlives its race, whether the race ended with a winner, with an error
+or because the request itself ended.

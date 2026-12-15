@@ -469,6 +469,20 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-12-14) Everything in the FHS is writable, and the system behaves like every normal
   Linux of the FHS: "alles was im fhs liegt ist auch schreibbar. das system verhält sich wie jedes
   normale fhs linux. der einzige schreibschutz is das permission system. kein readonly mount".
+- (owner, 2026-12-14) The start of a machine asks for its passphrase and one touch of a card,
+  nothing else: "der unlock is passphrase + touch. keine pin. ein einziger touch." No PIN is
+  asked at a start, and the secrets of the machine open without a further touch of a card.
+- (owner, 2026-12-14) An installation never sends the whole system through memory: "schlimm
+  is, dass 26GB übertragen werden und in den ram muss. wenn der installer minimal ist kann der ins
+  ram, dann schreibt er die disks. wenn die disks geschrieben sind mountet er sie und zieht dann
+  von da direkt auf die frische disk den rest und führt dort die install fort". The same is true of
+  a local installation from a stick: "dann muss alles auf den stick passen. oder man sagt, das
+  hier is das minimal closure das auf den stick passt und der rest wird nach den disks dann auf
+  den disks mit netz gebaut."
+- (owner, 2026-12-14) A machine has one address in a network it reaches by cable and by wifi
+  alike. The fixed address belongs to the machine in that network: it is on the cable while a
+  cable is connected, and on the wifi otherwise, and the wifi connects only while no cable is
+  connected.
 
 ## Open
 

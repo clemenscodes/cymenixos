@@ -55,4 +55,27 @@ in
     outcome = errors { key.path = "/luks.key"; };
     expectation = [ "field_absence" ];
   }
+  {
+    name = "a key of a card states the salt of its sealing and the recipients of its cards";
+    outcome = errors {
+      key = {
+        origin = "card";
+        sealing = {
+          salt = "KG6BYUy8TcrtQz5WM4l670zvx/poQWDnemOEJ5JmgZ8=";
+          recipients.matcha = "age1recipient";
+        };
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a sealing without its salt misses a field";
+    outcome = errors {
+      key = {
+        origin = "card";
+        sealing.recipients = { };
+      };
+    };
+    expectation = [ "field_absence" ];
+  }
 ]

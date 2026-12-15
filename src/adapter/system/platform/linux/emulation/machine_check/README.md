@@ -8,9 +8,14 @@ starts, through what its firmware platform starts, and tests everything in that 
 starts a kernel directly, since no real machine takes that path. What every start probes is what the
 adapters of the machine offer about themselves, as `probes/README.md` states. `scenario` adds what
 a gate checks of its own configuration to the same starts: its `probes`, which run after the
-offered ones, its `prerequisite_reports` and `error_reports`, its `error_commands` and its
-`report_tag`, so the gate `machine` of CymenixOS is the check `machine` of its configuration with
-the probes of its scenario.
+offered ones, its `services`, every service of probes the configuration runs beside `machine_probe`
+with its `name`, its `ledger` and its `records`, each the `invocation`, the `expectation` and the
+`retry_bound` of one of its steps, its `error_reports`, its `error_commands` and its `report_tag`.
+The report of every record of a service is a report the start must show, so no required report can
+name a text no step reports, and `machine_probe` waits up to 100 seconds for the end of every
+service, its `<ledger>.done`, before its own summary, so the machine never powers off while a
+service still probes. The gate `machine` of CymenixOS is the check `machine` of its configuration
+with its scenario.
 
 `machine` starts an installer through its kernel, enrolls the test card of the emulation with the
 passphrase `test-passphrase` and the firmware image an adapter offers, installs the machine onto
@@ -43,3 +48,14 @@ bound after it.
 
 The starts fail on any line of their console that `console_error_reports` names, and every start,
 the installer included, fails on an error of `cymenixos`.
+
+`deploy_rehearsal` rehearses `cymenixos deploy` of the machine through `emulation.deploy_rehearsal`,
+as `../deploy_rehearsal/README.md` states, for a machine whose firmware starts an EFI application;
+every other start is an error of the evaluation. The new generation is the machine of `machine`
+with the same probes, the old generation the machine of `old_configuration` of the
+`deploy_rehearsal` of the scenario, the configuration itself by default, whose service of probes
+runs nothing and rests. Both add the key of the deployer to the authorized keys of the account of
+the endpoint of the unlocking, `root` where it names none, in every remote shell. The scenario
+states the `memory` of the target, 4096 MiB by default, and the deployment reaches the target as
+its host name in the domain of its discovery, `local` by default, and builds the attribute of that
+host name.

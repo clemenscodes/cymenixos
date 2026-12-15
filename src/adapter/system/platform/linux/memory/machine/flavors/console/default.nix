@@ -1,5 +1,6 @@
 { cymenixos, system, ... }:
 cymenixos.lib.${system}.ports.flavors {
+  applications = ./applications;
   base = ./base;
   hardware = ./hardware;
   identity = ./identity;

@@ -59,10 +59,18 @@ in
 adapter {
   port = ports.flavors.applications.keys.card;
   name = "p11_kit";
-  realizations = [ "home" ];
+  realizations = [
+    "home"
+    "services"
+  ];
+  required_realizations = [ "services" ];
   kernel_interfaces = [ "linux" ];
   settings = structure "p11_kit" {
     provider = option_field type.text;
+    server_scope = structure.field (type.enumeration [
+      "account"
+      "machine"
+    ]) { default = "account"; };
   };
   implementation =
     {
@@ -88,6 +96,13 @@ adapter {
         name = "card_forwarded_directories";
         invocation = process.invocation (getExe forwarded_directories) forwarded_cards;
       };
+      machine_scope = settings.server_scope == "machine";
+      login_services = optionals (!machine_scope) (
+        [ server_service ] ++ optional (forwarded_cards != [ ]) directory_service
+      );
+      machine_service = server_service // {
+        log.name = "card_server";
+      };
     in
     {
       interface.sockets = {
@@ -95,14 +110,10 @@ adapter {
         forwarding_directory = "p11-kit-remote";
       };
       interface.realization = {
-        home = [
-          {
-            session.services.login = [
-              server_service
-            ]
-            ++ optional (forwarded_cards != [ ]) directory_service;
-          }
-        ];
+        home = optional (login_services != [ ]) {
+          session.services.login = login_services;
+        };
+        services = optional machine_scope { services = [ machine_service ]; };
       };
     };
 }

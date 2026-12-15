@@ -17,5 +17,8 @@ port through the channel `firewall` of the interface `linux`.
 Every activation creates the host key at the `file` of the `host_key` of the port, or at
 `/etc/dropbear/dropbear_ed25519_host_key` where the port names none, if it is absent or empty, with
 `dropbearkey`, so a system that lives in memory has a host key of its own at every start, which no
-other host shares. It offers its services in the channel `services` and its program, files and the
+other host shares. Where that file contains a private key in the format of OpenSSH, such as the key a
+deployment seeds into the system in memory so it knows the key it admits, the activation converts
+it to the format of dropbear with `dropbearconvert`, and dropbear presents that key. Dropbear
+listens on its ports on every address of IPv4 and IPv6 alike, since it names no address. It offers its services in the channel `services` and its program, files and the
 invocation of the phase `transition` that creates the key in the channel `root` of the interface `linux`.

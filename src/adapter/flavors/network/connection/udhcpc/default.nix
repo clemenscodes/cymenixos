@@ -1,7 +1,15 @@
 { cymenixos, ... }:
 let
   network_wake = cymenixos.tree.families."flavors/network/connection/wake";
-  inherit (builtins) attrNames elem;
+  inherit (builtins)
+    attrNames
+    attrValues
+    concatStringsSep
+    elem
+    filter
+    head
+    sort
+    ;
   inherit (cymenixos)
     adapter
     error
@@ -114,6 +122,37 @@ let
       "-c"
       (client_text name_resolution interval)
     ];
+  name_server_line = name_server: "nameserver ${name_server}";
+  fixed_text =
+    fixed:
+    path_line
+    + ''
+      printf '%s\n' ${
+        concatStringsSep " " (map (server: "'${name_server_line server}'") fixed.name_servers)
+      } > /etc/resolv.conf
+      while true; do
+        for interface_path in /sys/class/net/*; do
+          name="''${interface_path##*/}"
+          if [ "$name" = lo ] || [ -e "$interface_path/wireless" ]; then
+            continue
+          fi
+          ip link set "$name" up
+          if ! ip -4 address show dev "$name" | grep -q "inet ${fixed.address} "; then
+            ip -4 address flush dev "$name"
+            ip -4 address add ${fixed.address} dev "$name"
+            ip -4 route replace default via ${fixed.gateway} dev "$name"
+          fi
+        done
+        sleep 5
+      done
+    '';
+  fixed_invocation =
+    fixed:
+    process.invocation shell [
+      "sh"
+      "-c"
+      (fixed_text fixed)
+    ];
   discovery = structure "udhcpc discovery" {
     interval = structure.field duration { default.milliseconds = 5000; };
   };
@@ -131,8 +170,10 @@ let
       "ethernet"
       "networks"
     ];
-    expectation = "no profile, since udhcpc joins every wired network through DHCP";
-    finding = "a profile of a wired network";
+    expectation =
+      "a wired network only with a fixed address, since udhcpc joins every other wired"
+      + " network through DHCP";
+    finding = "a profile of a wired network without a fixed address";
   };
 in
 adapter {
@@ -158,16 +199,25 @@ adapter {
     let
       wake = network_wake.wake dependencies.network_interfaces;
       ethernet_presence = elem "ethernet" node.managed_device_kinds;
+      fixed = cymenixos.network.wired_fixed_address node.ethernet.networks;
       client_service = {
         name = "udhcpc";
         log.name = "udhcpc";
-        invocation = client_invocation dependencies.name_resolution settings.discovery.interval;
+        invocation =
+          if fixed == null then
+            client_invocation dependencies.name_resolution settings.discovery.interval
+          else
+            fixed_invocation fixed;
       };
+      dynamic_networks = filter (network: !cymenixos.network.fixed_address_presence network) (
+        attrValues node.ethernet.networks
+      );
     in
     {
       errors =
         optional (attrNames node.wifi.networks != [ ]) wifi_error
-        ++ optional (attrNames node.ethernet.networks != [ ]) ethernet_error;
+        ++ optional (dynamic_networks != [ ]) ethernet_error;
+      interface.wired_fixed_address = fixed;
       interface.realization = {
         services = [
           {

@@ -41,8 +41,7 @@ let
   package_fixes = _: previous: import ../packages { packages = previous; };
   command_wrapper = import ../command/wrapper { inherit packages; };
   command_assembly =
-    arguments:
-    command_wrapper ({ program = crate_families.transition; } // arguments);
+    arguments: command_wrapper ({ program = crate_families.transition; } // arguments);
   command_composition = import ../command/composition {
     inherit lib command_assembly field_values;
   };
@@ -65,8 +64,7 @@ let
       };
     in
     build // { inherit (editor) source; };
-  editor_packages =
-    if editor != null then { cymenixvim = editor_build editor; } else { };
+  editor_packages = if editor != null then { cymenixvim = editor_build editor; } else { };
   packages =
     nixpkgs.appendOverlays [ package_fixes ]
     // {
@@ -121,9 +119,7 @@ let
     inherit (packages) cymenixos;
   };
   i686_layout = drivers: callPackage ../i686_layout { inherit drivers; };
-  account_home =
-    account_name:
-    if account_name == "root" then "/root" else "/home/${account_name}";
+  account_home = account_name: if account_name == "root" then "/root" else "/home/${account_name}";
   state_path = ".local/state/cymenixos";
   profile_path = "${state_path}/profile";
   account_path = path: account_name: "${account_home account_name}/${path}";
@@ -224,11 +220,9 @@ let
       port_instance_presence = instance: instance.port_key == port.key;
     in
     filter port_instance_presence (attrValues outcome.instances);
-  instance_interface =
-    outcome: instance: outcome.interfaces.${key_text instance.path};
+  instance_interface = outcome: instance: outcome.interfaces.${key_text instance.path};
   first_interface =
-    outcome: instances:
-    if instances == [ ] then null else instance_interface outcome (head instances);
+    outcome: instances: if instances == [ ] then null else instance_interface outcome (head instances);
   flavor_interface =
     outcome: port: flavor:
     let
@@ -247,8 +241,7 @@ let
         ;
       sources = sources ++ consumer_sources;
     };
-  resolution_text =
-    errors: concatStringsSep "\n" (map core.error.description errors);
+  resolution_text = errors: concatStringsSep "\n" (map core.error.description errors);
   configuration =
     { directory, self }:
     let
@@ -264,10 +257,7 @@ let
       };
       result = configuration_constructors.resolution file_arguments directory;
     in
-    if result.errors == [ ] then
-      result.configuration
-    else
-      throw (resolution_text result.errors);
+    if result.errors == [ ] then result.configuration else throw (resolution_text result.errors);
   load =
     {
       directory,
@@ -284,9 +274,7 @@ let
   machine_error =
     errors:
     let
-      evaluation_error = throw (
-        concatStringsSep "\n" (map core.error.description errors)
-      );
+      evaluation_error = throw (concatStringsSep "\n" (map core.error.description errors));
     in
     {
       inherit errors;
@@ -336,9 +324,7 @@ let
       endpoint_presence = (endpoint.adapter or null) != null;
       endpoint_account = endpoint.account or null;
       shell_keys =
-        flavor:
-        (configuration.flavors.${flavor}.network.remote.shell or { }).authorized_keys
-          or { };
+        flavor: (configuration.flavors.${flavor}.network.remote.shell or { }).authorized_keys or { };
       endpoint_keys =
         flavor:
         if !endpoint_presence then
@@ -348,23 +334,30 @@ let
         else
           (shell_keys flavor).${endpoint_account} or [ ];
       memory_keys = flavor: endpoint_keys flavor ++ (shell_keys flavor).root or [ ];
+      default_configuration = configuration.flavors.${default_flavor} or { };
+      default_discovery = (default_configuration.network or { }).names.discovery or { };
       memory_settings = {
         processor = configuration.system.hardware.processor or null;
+        host_name = (default_configuration.identity or { }).host_name.name or null;
+        discovery_domain = (default_discovery.domains or { }).name or "local";
         authorized_keys = unique (concatMap memory_keys flavor_names);
         terminals = [ "tty1" ];
         network_interfaces = configuration.system.hardware.network_interfaces or { };
+        ethernet = ((default_configuration.network or { }).connection or { }).ethernet or { };
       };
-      memory_archive = disk_image.image (
-        machine_value (memory_machine memory_settings)
+      memory_configuration = memory_machine memory_settings;
+      memory_console = memory_configuration.flavors.console;
+      memory_host_name = writeText "host-name" (
+        memory_console.identity.host_name.name + "." + memory_console.network.names.discovery.domains.name
       );
+      memory_shell = memory_console.network.remote.shell;
+      memory_host_key_path = writeText "host-key-path" memory_shell.host_key.file;
+      memory_archive = disk_image.image (machine_value memory_configuration);
       system_code = bootloader.installation.efi_system or null;
-      init_interface =
-        flavor_interface outcome ports.flavors.startup.init
-          default_flavor;
+      init_interface = flavor_interface outcome ports.flavors.startup.init default_flavor;
       memory_start_program = memory_start {
         signature = bootloader.efi_signature or null;
-        system_directory =
-          if system_code == null then null else system_code.mount_point;
+        system_directory = if system_code == null then null else system_code.mount_point;
         boot_directory = bootloader.files.mount_point;
         kernel_restart_probe = init_interface.kernel_restart_probe or null;
       };
@@ -381,6 +374,14 @@ let
         {
           name = "start";
           path = memory_start_file;
+        }
+        {
+          name = "host-name";
+          path = memory_host_name;
+        }
+        {
+          name = "host-key-path";
+          path = memory_host_key_path;
         }
         {
           name = "start-closure";
@@ -431,8 +432,7 @@ let
       };
       account_machine = machine_value (machine // { inherit preferences; });
       flavor_names = attrNames account_machine.homes;
-      flavor_home =
-        flavor: account_machine.homes.${flavor}.${account_name}.generation;
+      flavor_home = flavor: account_machine.homes.${flavor}.${account_name}.generation;
     in
     if configuration_errors != [ ] then
       account_error configuration_errors
@@ -449,9 +449,7 @@ let
       (machine_value (configuration {
         inherit directory self;
       })).reference;
-  offer_page = reference_page (
-    printable_value (core.module_system.reference.offer tree)
-  );
+  offer_page = reference_page (printable_value (core.module_system.reference.offer tree));
   platform = {
     inherit
       tree

@@ -43,7 +43,7 @@ this map, so a channel that a machine offers but no selected adapter reads still
 | `login` | `login work` | the `device_marker` through which the login hands a device to the active session, and its `runtime_directory_creation`, whether it creates the runtime directories of the accounts |
 | `applications` | `linux application` of `applications` | the `command`, the `desktop_entry` and the `window_class` of an application |
 | `elevation` | `elevation work` | the `identifier_variable`, the variable of the environment in which an elevation hands a program the identifier of the account that asked for it |
-| `sealed_keys` | `sealed keys work` | the `keyring_prefix`, the prefix of the description of every key the unlocking seals into the keyring of the kernel for the secrets |
+| `sealed_keys` | `sealed keys work` | the `keyring_prefix`, the prefix of the description of every key of the sealing that the unlocking derives from a card and hands to the keyring of the kernel for the secrets, and the `recipients`, the recipients of age of the cards whose keys of the sealing open the sealed copies of the secrets |
 | `name_resolution` | `name resolution work` | the `resolvconf_program`, a program that speaks the command line of resolvconf, for a tool that hands its nameservers to resolvconf by itself |
 | `notifications` | `notifications work` | the `sender` of a service of notifications of a user, which a center of notifications or a panel that serves them offers and the token reads to decide on the notification of a touch |
 | `secrets` | `secrets work` | the `secrets` of the machine, each an `offer` of `src/core/secrets` that the adapter of the secrets that claims its source places |

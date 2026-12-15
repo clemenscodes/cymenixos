@@ -57,8 +57,9 @@ impl<C: Composition> SecretSealing<C> {
             .passphrase_source
             .try_read_new_passphrase("Passphrase: ")
             .map_err(|error| sealing_error(&error))?;
+        let secret = passphrase.as_bytes();
         self.secret_encryption
-            .try_encrypt_secret(&passphrase, &request.recipients, &request.encrypted_file)
+            .try_encrypt_secret(secret, &request.recipients, &request.encrypted_file)
             .map_err(|error| sealing_error(&error))
     }
 
@@ -78,8 +79,9 @@ impl<C: Composition> SecretSealing<C> {
             }
             let secret_path = format!("{}/{}", request.directory, secret.name);
             let encrypted_file = self.secret_encryption.encrypted_file(&secret_path);
+            let text = secret.text.as_bytes();
             self.secret_encryption
-                .try_encrypt_secret(&secret.text, &request.recipients, &encrypted_file)
+                .try_encrypt_secret(text, &request.recipients, &encrypted_file)
                 .map_err(|error| sealing_error(&error))?;
             encrypted_files.push(encrypted_file);
         }

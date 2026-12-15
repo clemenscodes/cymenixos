@@ -30,6 +30,12 @@ pub enum Request {
     Switch {
         #[command(flatten)]
         source: GenerationSource,
+        #[arg(long, requires = "generation")]
+        host: Option<String>,
+        #[arg(long, default_value_t = 22, requires = "host")]
+        port: u16,
+        #[arg(long, requires = "host")]
+        account: Option<String>,
     },
     RollBack,
     Next {

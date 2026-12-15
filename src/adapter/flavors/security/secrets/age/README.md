@@ -38,10 +38,11 @@ account that owns a secret has an invocation of the phase `transition`, after th
 the placement of the secrets, which gives that account its secrets and its directory. The adapter offers
 its program and its invocations in the channel `root` of the interface `linux`.
 
-The adapter offers every file of age in the channel `early` of the interface `linux`, so the
-initramfs of the flavor contains it at `/etc/cymenixos/sealings/<sealing>`, so `cymenixos unlock` on a client reads it from the endpoint of
-the unlocking, decrypts it with the token of the owner there and sends the secret beside the keys
-of the disks, which places it in the keyring for the start.
+At a start the placement opens every secret with the sealing key that the one touch of the
+unlocking leaves in the keyring under `cymenixos:sealed:<fingerprint>` of the card: it turns that
+key into an identity of age through `cymenixos card identity`, so a start asks the card no further
+time and no PIN. A secret that no sealing key opens, such as one sealed for no card of the
+unlocking yet, falls back to the decryption of the machine through the tokens.
 
 Every secret that states a `provision_path` is a key of the machine that the machine needs before
 it runs, such as a host key of SSH: an invocation of the phase `provisioning`, `provision_secret`,
@@ -53,7 +54,9 @@ Where its setting `replacement`, none by default, states a check, every secret r
 `<directory>/<path>.age` of the replacement in place of its source, the path being where it is placed
 below the place of the secrets, such as `home/alice/gh/token`, and the `identity_file` of the
 replacement decrypts it, so a check of a machine replaces every secret of the machine with one of
-its own. An adapter that has no secret to place offers no work and needs no decryption.
+its own. An adapter that has no secret to place offers no work and needs no decryption. The `decryption`
+of its interface, which reads a secret of a setting such as the passphrase of the unlocking, then
+runs `cymenixos card decryption --identity` with that identity in place of the race of the cards.
 
 `age` is a program of the generation, for the owner who encrypts a secret.
 

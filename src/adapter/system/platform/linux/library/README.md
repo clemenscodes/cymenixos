@@ -110,7 +110,13 @@ parts of its deployment: `closure`, the closure of the generation, and `memory_i
 of the memory machine with the processor of the machine, its console on `tty1` and root admitted
 by the keys of the endpoint of its unlocking, where it has one, the keys its remote shells
 authorize for the `account` of the endpoint, or for every account where it names none, and by the keys of
-`root` of the remote shell of every flavor, so a machine without an unlocking deploys as well. `emulation` starts a machine in QEMU for the
+`root` of the remote shell of every flavor, so a machine without an unlocking deploys as well.
+The system in memory takes the host name of the default flavor and the domain of its discovery of
+names, `local` where it states none, and its image contains beside `memory.tar`, `generation`, `start`
+and `start-closure` the file `host-name`, the name it announces through multicast DNS, such as
+`oro.local`, and `host-key-path`, the file of the host key of its remote shell, so a deployment
+finds the system in memory by that name whatever address its lease gives it, seeds a host key of
+its own into that file and admits the system by that key alone. `emulation` starts a machine in QEMU for the
 gates and for the checks of a machine flake, as `../emulation/README.md` states.
 
 `extension` takes the `sources` of a consumer and yields the platform with the tree of CymenixOS

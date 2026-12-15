@@ -266,6 +266,19 @@ in
     expectation = true;
   }
   {
+    name =
+      "the image of the system in memory names the host name it announces and the file of"
+      + " its host key, so a deployment finds it and knows the key it seeds";
+    outcome = {
+      host_name = machine.generation.memory_image.entries."host-name".text;
+      host_key_path = machine.generation.memory_image.entries."host-key-path".text;
+    };
+    expectation = {
+      host_name = "cymenixos.local";
+      host_key_path = "/etc/ssh/ssh_host_ed25519_key";
+    };
+  }
+  {
     name = "a machine without a platform has no generation, at system.platform";
     outcome = map (machine_error: machine_error.path) unplatformed_machine.errors;
     expectation = [

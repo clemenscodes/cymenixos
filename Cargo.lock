@@ -1649,7 +1649,13 @@ dependencies = [
 name = "transition_adapter_card_reader_libfido2"
 version = "0.1.0"
 dependencies = [
+ "aes",
+ "base64",
+ "hmac",
+ "p256",
+ "rand_core",
  "rustix",
+ "sha2 0.10.9",
  "transition_application",
 ]
 
@@ -1737,6 +1743,13 @@ dependencies = [
 name = "transition_adapter_secret_encryption_age"
 version = "0.1.0"
 dependencies = [
+ "age",
+ "age-core",
+ "base64",
+ "bech32",
+ "p256",
+ "rand_core",
+ "sha2 0.10.9",
  "transition_application",
 ]
 
@@ -1797,6 +1810,30 @@ dependencies = [
 
 [[package]]
 name = "transition_adapter_storage_closure_store_nix_store"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_adapter_storage_closure_supply_network"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_adapter_storage_closure_supply_socket"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_adapter_storage_closure_supply_store"
 version = "0.1.0"
 dependencies = [
  "domain_driven_design_core",
@@ -2099,6 +2136,9 @@ dependencies = [
  "transition_adapter_source_reference_json_file",
  "transition_adapter_state_store_file_system",
  "transition_adapter_storage_closure_store_nix_store",
+ "transition_adapter_storage_closure_supply_network",
+ "transition_adapter_storage_closure_supply_socket",
+ "transition_adapter_storage_closure_supply_store",
  "transition_adapter_storage_consent_source_terminal",
  "transition_adapter_storage_content_reader_util_linux",
  "transition_adapter_storage_declaration_source_json_file",

@@ -17,6 +17,7 @@ let
     linkFarm
     coreutils
     findutils
+    gawk
     gnugrep
     gnupg
     gnused
@@ -25,7 +26,6 @@ let
     openssl
     osslsigncode
     p11-kit
-    pinentry-curses
     pinentry-gnome3
     pinentry-tty
     pkcs11-provider
@@ -96,6 +96,7 @@ let
     name = "yubikey_image_signature";
     runtimeInputs = [
       coreutils
+      gawk
       gnugrep
       gnupg
       gnused
@@ -120,7 +121,6 @@ let
       util-linux
     ];
     runtimeEnv = {
-      CURSES_PINENTRY = "${pinentry-curses}/bin/pinentry-curses";
       GRAPHICAL_PINENTRY = "${pinentry-gnome3}/bin/pinentry-gnome3";
     };
     text = readFile ./file_signature.sh;

@@ -1337,8 +1337,14 @@ and no request accepts an unknown host key instead.
 `cymenixos deploy <host> --flake <flake>#<machine>` installs a machine over SSH from a client in
 one request, as the owner decided on 2026-12-04. It builds the generation, its closure and its
 system in memory, starts that system through kexec from the running machine, or continues in it
-where a stick of `memory_stick` or an earlier deployment started it, sends the closure, installs,
-and restarts. With `--cold-start` it starts the installed system from a cold start instead: the
+where a stick of `memory_stick` or an earlier deployment started it, installs, and restarts. The
+closure never passes through the memory of the machine, as the owner decided: the system in memory
+receives only a minimal preparation, the generation, its declaration of the storage with the tools it
+names, the program `cymenixos` and the list of the paths of the closure. Its installation writes the
+disks, opens and mounts every layer that agrees with the declaration and creates every other one
+below `/mnt`, and only then asks the deployment, through a socket the session forwards, for the
+paths that `/mnt/nix/store` lacks, which the deployment streams straight onto the disk: none where
+the layers that contain the store agree, the whole closure on a first installation. With `--cold-start` it starts the installed system from a cold start instead: the
 system in memory, which arms the wake of the interfaces of the machine, powers off, and the
 deployment waits until it stops answering and sends the magic packet to the hardware address of
 each interface of `system.hardware.network_interfaces` that wakes by `magic_packet`, as
@@ -1403,7 +1409,7 @@ MiB, with amounts, shares, foreign partitions and the limits of MBR.
 | Request | What it does |
 |---|---|
 | `cymenixos install --report <generation>` | reports every layer as present, missing, incomplete, waiting for a migration, contradicting or locked, and changes nothing; it ends with 0 where every layer is there, 4 where one is missing, 7 where one waits for a migration and 5 where one contradicts |
-| `cymenixos install <generation>` | creates every missing layer, completes every incomplete one, opens every layer and mounts every file system below `/mnt`, copies the closure of the generation into `/mnt/nix/store` and registers it, places the key of the unlocking at the source of its factor `key_file`, writes the boot files and the menu below `/mnt` and runs the phase `boot` of the activation inside that root, fills the boot partitions of every disk of the pool of the root, and unmounts and closes everything; a pending migration refuses it with 7 before anything changes |
+| `cymenixos install <generation>` | creates every missing layer, completes every incomplete one, opens every layer and mounts every file system below `/mnt`, supplies every path of the closure that `/mnt/nix/store` lacks from one source, the store of the running system by default, the socket of a deployment with `--closure-socket <path>`, or the network with `--closure-network <derivation>`, which copies the derivation of the generation and its derivations into that store and builds it there, substituting what a cache offers, so a stick needs to contain only a minimal closure and the derivations, registers the closure there, and lays the store of the root over its own until the installation is placed where the paths did not come from its own store, places the key of the unlocking at the source of its factor `key_file`, writes the boot files and the menu below `/mnt` and runs the phase `boot` of the activation inside that root, fills the boot partitions of every disk of the pool of the root, and unmounts and closes everything; a pending migration refuses it with 7 before anything changes |
 | `cymenixos migrate <generation>` | where a layer waits for a migration, such as a partition that grows into the free space after it with the LUKS, the physical volume of LVM and the file system inside it, an ext4 that becomes btrfs through `btrfs-convert`, or a plaintext partition that becomes encrypted through `cryptsetup reencrypt`, shows the report, asks the account at the terminal to type `yes`, or takes `--confirmation`, and performs every migration; without a terminal and without `--confirmation` it ends with 2 and changes nothing |
 | `cymenixos migrate --report <generation>` | the report of `install --report` |
 | `cymenixos table <description> <disk>` | writes the partition table of a description onto an empty disk or the file of an image, which the writer of an image runs, and refuses a disk that has any signature |

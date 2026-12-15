@@ -1,6 +1,5 @@
 key_directory=/run/cymenixos/secrets
 generation_directory=/run/cymenixos/secret_generations
-secret_sealings=()
 secret_documents=()
 secret_paths=()
 secret_modes=()
@@ -8,11 +7,10 @@ private_directories=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
   --secret)
-    secret_sealings+=("$2")
-    secret_documents+=("$3")
-    secret_paths+=("$4")
-    secret_modes+=("$5")
-    shift 5
+    secret_documents+=("$2")
+    secret_paths+=("$3")
+    secret_modes+=("$4")
+    shift 4
     ;;
   --private)
     private_directories+=("$2")
@@ -35,43 +33,54 @@ flock 9
 (umask 0022 && mkdir --parents "$generation_directory/$SECRET_OWNER")
 generation=$(mktemp --directory "$generation_directory/$SECRET_OWNER/generation.XXXXXX")
 chmod 0751 "$generation"
-keyring_secret() {
-  local sealing=$1
-  local destination=$2
-  local key_identifier description
+sealing_keys() {
+  local key_identifier description name
   if [ -z "$KEYRING_PREFIX" ]; then
-    return 1
+    return 0
   fi
   for key_identifier in $(keyctl rlist @u); do
     description=$(keyctl rdescribe "$key_identifier") || continue
-    if [ "${description##*;}" = "$KEYRING_PREFIX$sealing" ]; then
-      if keyctl pipe "$key_identifier" | basenc --base16 --decode > "$destination"; then
-        if ! keyctl unlink "$key_identifier" @u > /dev/null; then
-          echo "error: place_secrets: the key of $sealing stays in the keyring" >&2
-        fi
-        return 0
+    name="${description##*;}"
+    case "${name#"$KEYRING_PREFIX"}" in
+    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])
+      if [ "$name" != "${name#"$KEYRING_PREFIX"}" ]; then
+        printf '%s\n' "$key_identifier"
       fi
-      rm --force "$destination"
-      return 1
+      ;;
+    esac
+  done
+}
+sealed_secret() {
+  local document=$1
+  local destination=$2
+  local key_identifier refusal=""
+  for key_identifier in "${sealing_identifiers[@]}"; do
+    if refusal=$(keyctl pipe "$key_identifier" | cymenixos card identity |
+      age --decrypt --identity /dev/stdin --output "$destination" "$document" 2>&1); then
+      return 0
     fi
   done
+  rm --force "$destination"
+  echo "place_secrets: the touch of the unlock opens not ${document##*-}: $refusal" >&2
   return 1
 }
+mapfile -t sealing_identifiers < <(sealing_keys)
 pending_documents=()
 pending_outputs=()
-arrivals=0
+sealed_openings=0
 for index in "${!secret_paths[@]}"; do
   destination="$generation/${secret_paths[$index]}"
   (umask 0022 && mkdir --parents "$(dirname "$destination")")
-  if (umask 0277 && keyring_secret "${secret_sealings[$index]}" "$destination"); then
-    arrivals=$((arrivals + 1))
+  if [ "${#sealing_identifiers[@]}" -gt 0 ] &&
+    (umask 0277 && sealed_secret "${secret_documents[$index]}" "$destination"); then
+    sealed_openings=$((sealed_openings + 1))
     continue
   fi
   pending_documents+=("${secret_documents[$index]}")
   pending_outputs+=(--output "$destination")
 done
-if [ "$arrivals" -gt 0 ]; then
-  echo "place_secrets: $arrivals secrets arrived with the unlock of this start"
+if [ "$sealed_openings" -gt 0 ]; then
+  echo "place_secrets: the touch of the unlock opened $sealed_openings secrets"
 fi
 start_arguments=()
 if [ "$PPID" -eq 1 ]; then
@@ -79,6 +88,7 @@ if [ "$PPID" -eq 1 ]; then
 fi
 if [ "${#pending_documents[@]}" -gt 0 ]; then
   if ! (umask 0277 && "$DECRYPTION_PROGRAM" "${start_arguments[@]}" \
+    --purpose "the secrets of the machine" \
     "${pending_documents[@]}" "${pending_outputs[@]}"); then
     echo "place_secrets: the decryption of the machine opened none of the secrets" >&2
     exit 1

@@ -5,8 +5,11 @@ util-linux. A path is a mount point where `mountpoint --quiet` ends with 0, and 
 the status is 32 or the path does not exist. The EFI system partition is mounted with
 `mount --types vfat` on a directory the adapter creates with the mode 0700 first. A single mount
 is released with `umount`, and a tree of mounts with `umount --recursive` where its root is a
-mount point. Every program that ends with an error yields an error with its invocation, its status
-and its standard error.
+mount point. To install from a socket, it joins the store of the root to its own: a read only overlay
+mounted at `/nix/store` whose lower layers are the store of the system in memory first and
+`<root>/nix/store` after it, so the programs of the generation run from the disk, and it leaves it with `umount
+/nix/store` before the root is unmounted. Every program that ends with an error yields an error
+with its invocation, its status and its standard error.
 
 Before an installation boots its generation below a root, it mounts efivarfs at
 `/sys/firmware/efi/efivars` of the running system where the firmware offers it, where

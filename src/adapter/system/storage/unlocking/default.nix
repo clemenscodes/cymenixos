@@ -20,10 +20,14 @@ let
     overhead = structure.field type.integer { };
     key_source = structure.field (type.option type.text) { default = null; };
   };
+  enrollment_sealing = structure "unlocking enrollment sealing" {
+    salt = structure.field type.text { };
+  };
   enrollment_card = structure "unlocking enrollment card" {
     relying_party = structure.field type.text { };
     salt = structure.field type.text { };
     card_fingerprints = structure.field (type.map type.text) { default = { }; };
+    sealing = structure.field (type.option enrollment_sealing) { default = null; };
   };
   enrollment_passphrase = structure "unlocking enrollment passphrase" {
     source = structure.field type.text { };

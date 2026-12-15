@@ -32,6 +32,7 @@ let
       expectation = "keys of root alone, the one account of a system that dropbear admits";
       finding = "keys of the account ${account}";
     };
+  openssh_marker = "-----BEGIN OPENSSH PRIVATE KEY-----";
   tcp_opening = port: {
     protocol = "transmission_control_protocol";
     inherit port;
@@ -112,6 +113,9 @@ adapter {
             mkdir --parents "${dirOf host_key_file}"
             dropbearkey -t ed25519 -f "${host_key_file}"
             sync --file-system "${host_key_file}"
+          elif [ "$(head --lines=1 "${host_key_file}")" = "${openssh_marker}" ]; then
+            dropbearconvert openssh dropbear "${host_key_file}" "${host_key_file}.dropbear"
+            mv "${host_key_file}.dropbear" "${host_key_file}"
           fi
         '';
       };

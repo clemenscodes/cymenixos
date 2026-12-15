@@ -14,6 +14,12 @@ pub struct InstallationArguments {
     pub passphrase_file: Option<String>,
     #[arg(long)]
     pub closure: Option<String>,
+    #[arg(long, conflicts_with = "closure_network")]
+    pub closure_socket: Option<String>,
+    #[arg(long, value_name = "DERIVATION")]
+    pub closure_network: Option<String>,
+    #[arg(long, value_name = "DIRECTORY")]
+    pub declaration: Option<String>,
     #[arg(long = "secret", value_name = "SOURCE:TARGET")]
     pub secrets: Vec<SecretPlacement>,
     #[arg(long = "copy", value_name = "SOURCE:TARGET")]

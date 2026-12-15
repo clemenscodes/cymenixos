@@ -64,4 +64,34 @@ in
       };
     };
   }
+  {
+    name =
+      "every request clears what an agent keeps of the race before it asks, so a PIN an agent"
+      + " kept never answers for a passphrase";
+    outcome = {
+      clearance = hasInfix "\"CLEAR_PASSPHRASE $race_cache\" \\\n" pinentry_text;
+      option = hasInfix "--clear" pinentry_text;
+    };
+    expectation = {
+      clearance = true;
+      option = false;
+    };
+  }
+  {
+    name =
+      "a request asks every agent at once, the account's own, every forwarded one and the agent"
+      + " of the place of the card, so a prompt opens at every machine";
+    outcome = {
+      own = hasInfix "agent_sockets=(\"/run/user/$account_identifier/gnupg/S.gpg-agent\")" pinentry_text;
+      forwarded = hasInfix "agent_sockets+=(\"\${remote_sockets[@]}\")" pinentry_text;
+      place = hasInfix "agent_sockets+=(\"$CARD_AGENT_SOCKET\")" pinentry_text;
+      exclusive = hasInfix "agent_sockets=(\"$CARD_AGENT_SOCKET\")" pinentry_text;
+    };
+    expectation = {
+      own = true;
+      forwarded = true;
+      place = true;
+      exclusive = false;
+    };
+  }
 ]

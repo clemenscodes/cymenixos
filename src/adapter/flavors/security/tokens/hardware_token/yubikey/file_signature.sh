@@ -29,7 +29,6 @@ local_home="$home/local"
 staging="$home/staging"
 pending="$home/pending"
 local_presence=""
-local_pid=""
 remote_names=()
 remote_links=()
 worker_pids=()
@@ -55,16 +54,14 @@ stop_worker() {
   fi
 }
 release() {
-  stop_worker "$local_pid"
   for worker_pid in "${worker_pids[@]}"; do
     stop_worker "$worker_pid"
   done
-  if [ -n "${GPG_TTY-}" ]; then
-    stty echo < "$GPG_TTY"
-  fi
-  if [ -d "$local_home" ]; then
-    GNUPGHOME="$local_home" gpgconf --kill all
-  fi
+  for gnupg_home in "$local_home" "$home/verification"; do
+    if [ -d "$gnupg_home" ]; then
+      GNUPGHOME="$gnupg_home" gpgconf --kill all
+    fi
+  done
   for remote_link in "${remote_links[@]}"; do
     rm --force "$remote_link"
   done
@@ -74,10 +71,17 @@ trap release EXIT
 rm --recursive --force "$home"
 mkdir --parents "$local_home" "$staging/local"
 chmod 0700 "$home" "$local_home"
-if tty_path=$(tty); then
-  export GPG_TTY="$tty_path"
-fi
 : > "$pending"
+verification_home="$home/verification"
+mkdir --parents "$verification_home"
+chmod 0700 "$verification_home"
+for public_key in "${public_keys[@]}"; do
+  gpg --homedir "$verification_home" --batch --quiet --import "$public_key"
+done
+signature_validity() {
+  [ -e "$1.sig" ] && [ "${#public_keys[@]}" -gt 0 ] &&
+    gpg --homedir "$verification_home" --batch --quiet --verify "$1.sig" "$1" > /dev/null 2>&1
+}
 for directory in "$@"; do
   if [ ! -d "$directory" ]; then
     continue
@@ -90,7 +94,7 @@ for directory in "$@"; do
     done
   find "$directory" -type f ! -name '*.sig' "${exclusions[@]}" -print0 |
     while IFS= read -r -d "" file; do
-      if [ ! -e "$file.sig" ] || [ "$file" -nt "$file.sig" ]; then
+      if ! signature_validity "$file"; then
         printf '%s\0' "$file" >> "$pending"
       fi
     done
@@ -103,12 +107,25 @@ import_keys() {
     gpg --batch --quiet --import "$public_key"
   done
 }
-printf 'pinentry-program %s\nallow-loopback-pinentry\n' \
-  "$CURSES_PINENTRY" > "$local_home/gpg-agent.conf"
+printf 'allow-loopback-pinentry\n' > "$local_home/gpg-agent.conf"
 printf 'disable-ccid\npcsc-shared\n' > "$local_home/scdaemon.conf"
+local_signers=()
 if GNUPGHOME="$local_home" gpg --batch --card-status > "$local_home/card"; then
   local_presence=yes
   GNUPGHOME="$local_home" import_keys
+  card_list=$(GNUPGHOME="$local_home" gpg-connect-agent "SCD GETINFO card_list" /bye)
+  while read -r status_word attribute serial; do
+    if [ "$status_word" != S ] || [ "$attribute" != SERIALNO ]; then
+      continue
+    fi
+    key_reply=$(GNUPGHOME="$local_home" gpg-connect-agent "SCD SWITCHCARD $serial" \
+      "LEARN --force" "SCD GETATTR KEY-FPR" /bye)
+    while read -r key_word key_attribute key_slot key_fingerprint; do
+      if [ "$key_word" = S ] && [ "$key_attribute" = KEY-FPR ] && [ "$key_slot" = 1 ]; then
+        local_signers+=("$key_fingerprint")
+      fi
+    done <<< "$key_reply"
+  done <<< "$card_list"
 else
   GNUPGHOME="$local_home" gpgconf --kill all
 fi
@@ -144,21 +161,21 @@ sign_pending() {
   worker_name="$1"
   worker_home="$2"
   card_pin="$3"
-  autostart_flags=()
-  if [ "$worker_name" != local ]; then
-    autostart_flags=(--no-autostart)
+  card_signer="${4-}"
+  pin_flags=(--pinentry-mode loopback --passphrase-fd 3)
+  if [ "${worker_name%%.*}" != local ]; then
+    pin_flags+=(--no-autostart)
   fi
+  key_flags=("${signer_flags[@]}")
+  if [ -n "$card_signer" ]; then
+    key_flags=(--local-user "$card_signer!")
+  fi
+  echo "yubikey: touch the card of $worker_name for the boot files whenever it blinks" >&2
   while IFS= read -r -d "" file; do
     target="$staging/$worker_name$file.sig"
     mkdir --parents "$(dirname "$target")"
-    if [ -n "$card_pin" ]; then
-      GNUPGHOME="$worker_home" gpg --batch --yes "${autostart_flags[@]}" \
-        --pinentry-mode loopback --passphrase-fd 3 "${signer_flags[@]}" --detach-sign \
-        --output "$target" "$file" 3<<< "$card_pin" < /dev/null
-    else
-      GNUPGHOME="$worker_home" gpg --batch --yes "${autostart_flags[@]}" \
-        "${signer_flags[@]}" --detach-sign --output "$target" "$file" < /dev/null
-    fi
+    GNUPGHOME="$worker_home" gpg --batch --yes "${pin_flags[@]}" \
+      "${key_flags[@]}" --detach-sign --output "$target" "$file" 3<<< "$card_pin" < /dev/null
   done < "$pending"
 }
 decode_pin() {
@@ -195,22 +212,29 @@ session_pin() {
       "$GRAPHICAL_PINENTRY")
   decode_pin "$pin_reply"
 }
-sign_here() {
-  session_pin
-  card_pin="$decoded_pin"
-  if [ -z "$card_pin" ] && [ -n "${GPG_TTY-}" ]; then
-    printf 'PIN of the card here for the boot files: ' > "$GPG_TTY"
-    stty -echo < "$GPG_TTY"
-    IFS= read -r card_pin < "$GPG_TTY"
-    stty echo < "$GPG_TTY"
-    printf '\n' > "$GPG_TTY"
+agent_pin() {
+  decoded_pin=""
+  runtime_directory="/run/user/${SUDO_UID-0}"
+  agent_socket="${CARD_AGENT_SOCKET:-$runtime_directory/gnupg/S.gpg-agent}"
+  if [ ! -S "$agent_socket" ]; then
+    return 0
   fi
-  sign_pending local "$local_home" "$card_pin"
+  pin_reply=$(env -u DISPLAY -u WAYLAND_DISPLAY -u TERM \
+    gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+    "GET_PASSPHRASE --data X X PIN Boot+files+of+$HOSTNAME" /bye < /dev/null)
+  decode_pin "$pin_reply"
+}
+local_pin() {
+  session_pin
+  if [ -z "$decoded_pin" ]; then
+    agent_pin
+  fi
+  card_pin="$decoded_pin"
 }
 sign_there() {
   remote_name="$1"
   remote_home="$home/remote.$remote_name"
-  pin_reply=$(env -u GPG_TTY -u DISPLAY -u WAYLAND_DISPLAY -u TERM \
+  pin_reply=$(env -u DISPLAY -u WAYLAND_DISPLAY -u TERM \
     GNUPGHOME="$remote_home" gpg-connect-agent --no-autostart \
     "GET_PASSPHRASE --data X X PIN Boot+files+of+$HOSTNAME" /bye < /dev/null)
   decode_pin "$pin_reply"
@@ -222,10 +246,21 @@ sign_there() {
   sign_pending "$remote_name" "$remote_home" "$card_pin"
 }
 if [ -n "$local_presence" ]; then
-  sign_here &
-  local_pid=$!
-  worker_pids+=("$local_pid")
-  worker_names+=(local)
+  local_pin
+  if [ -z "$card_pin" ]; then
+    echo "error: yubikey: the agent gave no PIN for the cards here" >&2
+  elif [ "${#local_signers[@]}" -eq 0 ]; then
+    sign_pending local "$local_home" "$card_pin" &
+    worker_pids+=("$!")
+    worker_names+=(local)
+  else
+    for signer_index in "${!local_signers[@]}"; do
+      sign_pending "local.$signer_index" "$local_home" "$card_pin" \
+        "${local_signers[$signer_index]}" &
+      worker_pids+=("$!")
+      worker_names+=("local.$signer_index")
+    done
+  fi
 fi
 for remote_name in "${remote_names[@]}"; do
   sign_there "$remote_name" &

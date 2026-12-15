@@ -13,6 +13,7 @@ pub mod machine_update;
 pub mod network_wake;
 pub mod port;
 pub mod remote_deployment;
+pub mod remote_switch;
 pub mod remote_unlock;
 pub mod rights;
 pub mod secret;

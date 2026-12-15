@@ -119,20 +119,27 @@ let
         retry_bound
         ;
     };
-  probe_invocations = [
-    (step hyprland_probe texts.hyprland 90000)
-    (step emulation.login_service_wait "login service on the bus" 15000)
-    (step elogind_probe texts.elogind 0)
-    (step state_probe texts.state 0)
-    (step authorization_probe texts.authorization 0)
-    (step action_probe texts.actions 0)
-    (step grant_probe texts.grant 0)
-    (step rights_probe texts.rights 0)
+  record = invocation: expectation: retry_bound: {
+    inherit invocation expectation retry_bound;
+  };
+  records = [
+    (record hyprland_probe texts.hyprland 90000)
+    (record emulation.login_service_wait "login service on the bus" 15000)
+    (record elogind_probe texts.elogind 0)
+    (record state_probe texts.state 0)
+    (record authorization_probe texts.authorization 0)
+    (record action_probe texts.actions 0)
+    (record grant_probe texts.grant 0)
+    (record rights_probe texts.rights 0)
+  ];
+  record_step =
+    stated: step stated.invocation stated.expectation stated.retry_bound;
+  probe_invocations = map record_step records ++ [
     (emulation.probe_summary ledger)
   ];
 in
 {
-  reports = map (text: "probe: ${text}") (builtins.attrValues texts);
+  inherit ledger records;
   program = {
     adapter = "shell";
     output = "console";

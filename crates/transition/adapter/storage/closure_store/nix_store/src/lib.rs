@@ -1,4 +1,3 @@
-mod copy_outcome;
 mod error;
 mod store_path_list;
 
@@ -17,12 +16,10 @@ use domain_driven_design_core::port::DrivenPort;
 use domain_driven_design_core::port::Port;
 use transition_application::port::storage::closure_store;
 
-use copy_outcome::CopyOutcome;
 pub use error::Error;
 use store_path_list::StorePathList;
 
 const NIX_STORE_PROGRAM: &str = "nix-store";
-const COPY_PROGRAM: &str = "cp";
 const STORE_DIRECTORY: &str = "nix/store";
 const ROOT_DIRECTORIES: [&str; 8] = [
     "nix/store",
@@ -38,7 +35,6 @@ const STORE_PATHS_FILE_NAME: &str = "store-paths";
 const REGISTRATION_FILE_NAME: &str = "registration";
 const REQUISITES_OPTIONS: [&str; 2] = ["--query", "--requisites"];
 const DUMP_OPTION: &str = "--dump-db";
-const ARCHIVE_OPTION: &str = "--archive";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct ClosureStore;
@@ -148,48 +144,61 @@ fn try_dump_registration(store_paths: &StorePathList) -> Result<Vec<u8>, Error> 
     try_capture_output(NIX_STORE_PROGRAM, &arguments, &[])
 }
 
-fn try_copy_store_path(store_path: &str, store_directory: &Path) -> Result<CopyOutcome, Error> {
+fn store_path_absence(store_directory: &Path, store_path: &str) -> Result<bool, Error> {
     let path = Path::new(store_path);
     let base_name = path.file_name().ok_or_else(|| Error::StorePath {
         path: store_path.to_owned(),
     })?;
     let target = store_directory.join(base_name);
     match fs::symlink_metadata(&target) {
-        Ok(_) => return Ok(CopyOutcome::Presence),
-        Err(source) if source.kind() == ErrorKind::NotFound => {}
-        Err(source) => return Err(file_error(&target, &source)),
+        Ok(_) => Ok(false),
+        Err(source) if source.kind() == ErrorKind::NotFound => Ok(true),
+        Err(source) => Err(file_error(&target, &source)),
     }
-    let store_directory_text = format!("{}/", store_directory.display());
-    let arguments = [ARCHIVE_OPTION, store_path, store_directory_text.as_str()];
-    try_capture_output(COPY_PROGRAM, &arguments, &[])?;
-    Ok(CopyOutcome::Copy)
+}
+
+fn try_read_closure_paths(
+    generation: &str,
+    closure_directory: Option<&str>,
+) -> Result<StorePathList, Error> {
+    match closure_directory {
+        Some(directory) => try_read_store_paths_file(directory),
+        None => try_query_requisites(generation),
+    }
 }
 
 impl closure_store::ClosureStore for ClosureStore {
     type Error = Error;
 
-    fn try_copy_closure(
+    fn try_read_absent_paths(
         &self,
         generation: &str,
         closure_directory: Option<&str>,
         root: &str,
-    ) -> Result<u64, Self::Error> {
+    ) -> Result<Vec<String>, Self::Error> {
         try_create_root_directories(root)?;
-        let store_paths = match closure_directory {
-            Some(directory) => try_read_store_paths_file(directory)?,
-            None => try_query_requisites(generation)?,
-        };
+        let store_paths = try_read_closure_paths(generation, closure_directory)?;
         let store_directory = Path::new(root).join(STORE_DIRECTORY);
-        let mut copy_count = 0;
+        let mut absent_paths = Vec::new();
         for store_path in store_paths.paths() {
-            match try_copy_store_path(store_path, &store_directory)? {
-                CopyOutcome::Copy => copy_count += 1,
-                CopyOutcome::Presence => {}
+            if store_path_absence(&store_directory, store_path)? {
+                absent_paths.push(store_path.clone());
             }
         }
-        let registration = match closure_directory {
-            Some(directory) => try_read_registration_file(directory)?,
-            None => try_dump_registration(&store_paths)?,
+        Ok(absent_paths)
+    }
+
+    fn try_register_closure(
+        &self,
+        generation: &str,
+        closure_directory: Option<&str>,
+        root: &str,
+    ) -> Result<(), Self::Error> {
+        let registration = if let Some(directory) = closure_directory {
+            try_read_registration_file(directory)?
+        } else {
+            let store_paths = try_query_requisites(generation)?;
+            try_dump_registration(&store_paths)?
         };
         let load_arguments = [
             "--store",
@@ -200,6 +209,6 @@ impl closure_store::ClosureStore for ClosureStore {
             "--load-db",
         ];
         try_capture_output(NIX_STORE_PROGRAM, &load_arguments, &registration)?;
-        Ok(copy_count)
+        Ok(())
     }
 }

@@ -4,11 +4,15 @@ pub mod error;
 pub mod key_agreement;
 pub mod parts;
 pub mod piv_stanza;
+pub mod place_recipients;
 pub mod race_decision;
 pub mod sealed_document;
+pub mod token_agreement;
 pub mod token_identity;
 pub mod token_place;
+pub mod token_probe;
 pub mod token_session;
+pub mod touch_announcement;
 pub mod worker_outcome;
 
 use std::env;
@@ -16,12 +20,14 @@ use std::fs;
 use std::io;
 use std::io::BufRead as _;
 use std::io::BufReader;
+use std::io::IsTerminal as _;
 use std::io::Read as _;
 use std::os::unix::fs::FileTypeExt as _;
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::process::Child;
 use std::process::ChildStderr;
+use std::process::ChildStdin;
 use std::process::Command;
 use std::process::Output;
 use std::process::Stdio;
@@ -36,18 +42,25 @@ use age::x25519;
 use rustix::io::Errno;
 use rustix::process::Pid;
 use rustix::process::Signal;
+use rustix::process::kill_current_process_group;
 use rustix::process::kill_process_group;
 use transition_application::port::secret::decryption;
 use transition_application::port::secret::decryption::card_recipient::CardRecipient;
+use transition_application::port::secret::decryption::decryption_request::DecryptionRequest;
+use transition_application::port::secret::decryption::recipient_need::RecipientNeed;
 use transition_application::port::source::passphrase::PassphraseSource;
 
 use decryption_reach::DecryptionReach;
 use error::Error;
+use key_agreement::KeyAgreement;
 use parts::SecretDecryptionParts;
+use place_recipients::PlaceRecipients;
 use race_decision::RaceDecision;
 use sealed_document::SealedDocument;
+use token_agreement::TokenAgreement;
 use token_identity::TokenIdentity;
 use token_place::TokenPlace;
+use token_probe::TokenProbe;
 use token_session::TokenSession;
 use token_session::parts::TokenSessionParts;
 use worker_outcome::WorkerOutcome;
@@ -56,6 +69,7 @@ const RUNTIME_VARIABLE: &str = "XDG_RUNTIME_DIR";
 const ACCOUNT_VARIABLE: &str = "SUDO_UID";
 const FORWARDED_DIRECTORY: &str = "p11-kit-remote";
 const FORWARDED_SOCKET: &str = "pkcs11";
+const CARD_POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
 pub struct SecretDecryption<P> {
     reach: DecryptionReach,
@@ -266,24 +280,95 @@ fn forward_lines(stream: ChildStderr) -> std::thread::JoinHandle<()> {
     })
 }
 
-fn print_lines(bytes: &[u8]) {
-    for line in String::from_utf8_lossy(bytes).lines() {
-        eprintln!("{line}");
+#[must_use]
+pub fn waiting_line(places: &[TokenPlace]) -> String {
+    let names: Vec<String> = places
+        .iter()
+        .map(|place| match place {
+            TokenPlace::Here => "here".to_owned(),
+            TokenPlace::Machine { name } => format!("in {name}"),
+        })
+        .collect();
+    format!("cymenixos: waiting for a card {}", names.join(", "))
+}
+
+pub fn gathered_recipients(
+    receiver: &mpsc::Receiver<PlaceRecipients>,
+    place_count: usize,
+    need: &dyn Fn(&[CardRecipient]) -> RecipientNeed,
+    stop_place: &mut dyn FnMut(usize),
+) -> Vec<CardRecipient> {
+    let mut gathered: Vec<CardRecipient> = Vec::new();
+    let mut answered_positions = Vec::new();
+    while need(&gathered) == RecipientNeed::Open && answered_positions.len() < place_count {
+        let Ok(place_recipients) = receiver.recv() else {
+            break;
+        };
+        answered_positions.push(place_recipients.position);
+        for card_recipient in place_recipients.recipients {
+            if !gathered.contains(&card_recipient) {
+                gathered.push(card_recipient);
+            }
+        }
+    }
+    for position in 0..place_count {
+        if !answered_positions.contains(&position) {
+            stop_place(position);
+        }
+    }
+    gathered
+}
+
+fn place_recipients(place: &TokenPlace, position: usize, worker: Child) -> PlaceRecipients {
+    let mut worker = worker;
+    let forwarding = worker.stderr.take().map(forward_lines);
+    let output = worker.wait_with_output();
+    if let Some(forwarding) = forwarding
+        && forwarding.join().is_err()
+    {
+        eprintln!("cymenixos: the messages of {place} ended early");
+    }
+    let recipients = match output {
+        Ok(output) if output.status.success() => {
+            let text = String::from_utf8_lossy(&output.stdout);
+            card_recipients(&text)
+        }
+        Ok(output) => {
+            eprintln!("cymenixos: {place} names no recipient: {}", output.status);
+            Vec::new()
+        }
+        Err(error) => {
+            eprintln!("error: cymenixos: {place}: {error}");
+            Vec::new()
+        }
+    };
+    PlaceRecipients {
+        position,
+        recipients,
     }
 }
 
-fn try_gather_card_recipients(program: &str) -> Result<Vec<CardRecipient>, Error> {
+fn try_gather_card_recipients(
+    program: &str,
+    need: &dyn Fn(&[CardRecipient]) -> RecipientNeed,
+) -> Result<Vec<CardRecipient>, Error> {
     let runtime_directory = try_read_runtime_directory()?;
     let places = try_read_places(&runtime_directory)?;
-    let mut workers = Vec::new();
+    if need(&[]) == RecipientNeed::Satisfied {
+        return Ok(Vec::new());
+    }
+    let waiting_text = waiting_line(&places);
+    eprintln!("{waiting_text}");
+    let mut workers: Vec<Child> = Vec::new();
     for place in &places {
         let worker = Command::new(program)
             .arg0("cymenixos")
             .args(["card", "recipients", "--place", place.argument()])
             .envs(place.environment(&runtime_directory))
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
+            .process_group(0)
             .spawn()
             .map_err(|error| Error::Worker {
                 place: place.to_string(),
@@ -291,28 +376,34 @@ fn try_gather_card_recipients(program: &str) -> Result<Vec<CardRecipient>, Error
             })?;
         workers.push(worker);
     }
-    let mut gathered: Vec<CardRecipient> = Vec::new();
-    for (place, worker) in places.iter().zip(workers) {
-        let output = worker.wait_with_output().map_err(|error| Error::Worker {
-            place: place.to_string(),
-            description: error.to_string(),
-        })?;
-        print_lines(&output.stderr);
-        if !output.status.success() {
-            eprintln!("cymenixos: {place} names no recipient");
-            continue;
+    let worker_groups: Vec<Pid> = workers.iter().map(Pid::from_child).collect();
+    let worker_inputs: Vec<Option<ChildStdin>> = workers
+        .iter_mut()
+        .map(|worker| worker.stdin.take())
+        .collect();
+    let (sender, receiver) = mpsc::channel();
+    let gathered = std::thread::scope(|scope| {
+        for (position, (worker, place)) in workers.into_iter().zip(&places).enumerate() {
+            let sender = sender.clone();
+            scope.spawn(move || {
+                let recipients = place_recipients(place, position, worker);
+                if sender.send(recipients).is_err() {
+                    eprintln!("cymenixos: the recipients of {place} arrived after the race");
+                }
+            });
         }
-        let text = String::from_utf8_lossy(&output.stdout);
-        let place_recipients = card_recipients(&text);
-        if place_recipients.is_empty() {
-            eprintln!("cymenixos: {place}: no card");
-        }
-        for card_recipient in place_recipients {
-            if !gathered.contains(&card_recipient) {
-                gathered.push(card_recipient);
+        drop(sender);
+        let mut stop_place = |position: usize| {
+            let Some(place) = places.get(position) else {
+                return;
+            };
+            if let Some(worker) = worker_groups.get(position) {
+                stop_worker(place, *worker);
             }
-        }
-    }
+        };
+        gathered_recipients(&receiver, places.len(), need, &mut stop_place)
+    });
+    drop(worker_inputs);
     Ok(gathered)
 }
 
@@ -393,10 +484,6 @@ pub fn maybe_plaintexts(text: &[u8]) -> Option<Vec<Vec<u8>>> {
     Some(plaintexts)
 }
 
-fn subject_text(encrypted_files: &[String]) -> String {
-    encrypted_files.join(", ")
-}
-
 const DIGEST_LENGTH: usize = 32;
 
 fn file_name(path: &str) -> &str {
@@ -420,80 +507,190 @@ pub fn readable_subject(encrypted_files: &[String]) -> String {
     names.join(", ")
 }
 
+fn purpose_text(request: &DecryptionRequest) -> String {
+    match &request.purpose {
+        Some(purpose) => purpose.clone(),
+        None => readable_subject(&request.encrypted_files),
+    }
+}
+
+fn race_line(places: &[TokenPlace], purpose: &str) -> String {
+    let names = place_names(places).join(", ");
+    format!("cymenixos: PIV of {names} race for {purpose}")
+}
+
+fn decryption_line(place: &TokenPlace, purpose: &str) -> String {
+    format!("cymenixos: {place} decrypted {purpose}")
+}
+
+fn worker_arguments(encrypted_files: &[String], place: &TokenPlace, purpose: &str) -> Vec<String> {
+    let mut arguments = vec!["card".to_owned(), "decryption".to_owned()];
+    arguments.extend(encrypted_files.iter().cloned());
+    arguments.extend([
+        "--place".to_owned(),
+        place.argument().to_owned(),
+        "--purpose".to_owned(),
+        purpose.to_owned(),
+    ]);
+    arguments
+}
+
+fn try_decrypt_files<A: KeyAgreement>(
+    agreement: &A,
+    encrypted_files: &[String],
+) -> Result<Vec<Vec<u8>>, Error> {
+    let mut plaintexts = Vec::new();
+    for encrypted_file in encrypted_files {
+        let identity = TokenIdentity::from(agreement);
+        let identities = [&identity as &dyn Identity];
+        let outcome = try_open_document(encrypted_file, &identities);
+        if let Some(token_error) = identity.maybe_error() {
+            return Err(token_error);
+        }
+        let Some(plaintext) = outcome? else {
+            return Err(Error::Token {
+                place: agreement.place(),
+                description: format!("no key of {encrypted_file}"),
+            });
+        };
+        plaintexts.push(plaintext);
+    }
+    Ok(plaintexts)
+}
+
+pub fn try_take_first_plaintexts(
+    receiver: &mpsc::Receiver<Result<Vec<Vec<u8>>, Error>>,
+    token_count: usize,
+) -> Result<Vec<Vec<u8>>, Error> {
+    let mut maybe_error = None;
+    for outcome in receiver.iter().take(token_count) {
+        match outcome {
+            Ok(plaintexts) => return Ok(plaintexts),
+            Err(error) => maybe_error = Some(error),
+        }
+    }
+    Err(maybe_error.unwrap_or_else(|| Error::Token {
+        place: "the race of the cards".to_owned(),
+        description: "no card answered".to_owned(),
+    }))
+}
+
+pub fn watch_input() {
+    if io::stdin().is_terminal() {
+        return;
+    }
+    std::thread::spawn(|| {
+        let mut input = Vec::new();
+        if let Err(error) = io::stdin().read_to_end(&mut input) {
+            eprintln!("cymenixos: standard input: {error}");
+        }
+        if let Err(error) = kill_current_process_group(Signal::TERM) {
+            eprintln!("cymenixos: process group not stopped: {error}");
+        }
+    });
+}
+
 impl<P: PassphraseSource> SecretDecryption<P> {
+    fn try_wait_session<'source>(
+        &'source self,
+        module: &'source str,
+        place: &'source TokenPlace,
+        subject: &'source str,
+    ) -> Result<TokenSession<'source, P>, Error> {
+        let mut announcement = RaceDecision::Open;
+        loop {
+            let parts = TokenSessionParts {
+                module,
+                place,
+                subject,
+                passphrase_source: &self.passphrase_source,
+            };
+            match TokenSession::try_from(parts) {
+                Err(Error::TokenAbsence { cause, .. }) => {
+                    if announcement == RaceDecision::Open {
+                        announcement = RaceDecision::Closed;
+                        eprintln!("cymenixos: {place}: waiting for a card ({cause})");
+                    }
+                    std::thread::sleep(CARD_POLL);
+                }
+                outcome => return outcome,
+            }
+        }
+    }
+
     fn try_read_token_recipients(&self, place: &TokenPlace) -> Result<Vec<CardRecipient>, Error> {
         let variable = place.module_variable();
         let module = env::var(variable).map_err(|_| Error::VariableAbsence {
             variable: variable.to_owned(),
         })?;
-        let parts = TokenSessionParts {
-            module: &module,
-            place,
-            subject: "the recipients of its keys",
-            passphrase_source: &self.passphrase_source,
-        };
-        match TokenSession::try_from(parts) {
-            Ok(session) => session.try_read_card_recipients(),
-            Err(Error::TokenAbsence { .. }) => Ok(Vec::new()),
-            Err(error) => Err(error),
-        }
+        let session = self.try_wait_session(&module, place, "the recipients of its keys")?;
+        session.try_read_card_recipients()
     }
 
     fn try_decrypt_with_token(
         &self,
         place: &TokenPlace,
         encrypted_files: &[String],
+        purpose: &str,
     ) -> Result<Vec<Vec<u8>>, Error> {
         let variable = place.module_variable();
         let module = env::var(variable).map_err(|_| Error::VariableAbsence {
             variable: variable.to_owned(),
         })?;
-        let subject = readable_subject(encrypted_files);
-        let parts = TokenSessionParts {
-            module: &module,
-            place,
-            subject: &subject,
-            passphrase_source: &self.passphrase_source,
-        };
-        let session = TokenSession::try_from(parts)?;
-        let mut plaintexts = Vec::new();
+        let session = self.try_wait_session(&module, place, purpose)?;
+        let probe = TokenProbe::from(&session);
         for encrypted_file in encrypted_files {
-            let identity = TokenIdentity::from(&session);
+            let identity = TokenIdentity::from(&probe);
             let identities = [&identity as &dyn Identity];
-            let outcome = try_open_document(encrypted_file, &identities);
-            if let Some(token_error) = identity.maybe_error() {
-                return Err(token_error);
-            }
-            let Some(plaintext) = outcome? else {
-                return Err(Error::Token {
-                    place: place.to_string(),
-                    description: format!("no key of {encrypted_file}"),
-                });
-            };
-            plaintexts.push(plaintext);
+            try_open_document(encrypted_file, &identities)?;
         }
-        Ok(plaintexts)
+        let tokens = probe.tokens();
+        if tokens.is_empty() {
+            let subject = readable_subject(encrypted_files);
+            return Err(Error::Token {
+                place: place.to_string(),
+                description: format!("no key of {subject}"),
+            });
+        }
+        let login_sessions = session.try_log_in_tokens(&tokens)?;
+        let (sender, receiver) = mpsc::channel();
+        for token in &tokens {
+            let parts = session.try_agreement_parts(*token)?;
+            let files = encrypted_files.to_vec();
+            let token_sender = sender.clone();
+            std::thread::spawn(move || {
+                let agreement = TokenAgreement::from(parts);
+                let outcome = try_decrypt_files(&agreement, &files);
+                if token_sender.send(outcome).is_err() {
+                    eprintln!("cymenixos: a card answered after the race");
+                }
+            });
+        }
+        drop(sender);
+        let plaintexts = try_take_first_plaintexts(&receiver, tokens.len());
+        drop(login_sessions);
+        plaintexts
     }
 }
 
-fn try_race(program: &str, encrypted_files: &[String]) -> Result<Vec<Vec<u8>>, Error> {
+fn try_race(
+    program: &str,
+    encrypted_files: &[String],
+    purpose: &str,
+) -> Result<Vec<Vec<u8>>, Error> {
     let runtime_directory = try_read_runtime_directory()?;
     let places = try_read_places(&runtime_directory)?;
-    let names = place_names(&places).join(", ");
-    let subject = subject_text(encrypted_files);
-    let readable = readable_subject(encrypted_files);
-    eprintln!("cymenixos: PIV of {names} race for {readable}");
-    let mut workers = Vec::new();
+    let race_text = race_line(&places, purpose);
+    eprintln!("{race_text}");
+    let mut workers: Vec<Child> = Vec::new();
     for place in &places {
         let environment = place.environment(&runtime_directory);
-        let argument = place.argument();
+        let arguments = worker_arguments(encrypted_files, place, purpose);
         let worker = Command::new(program)
             .arg0("cymenixos")
-            .args(["card", "decryption"])
-            .args(encrypted_files)
-            .args(["--place", argument])
+            .args(arguments)
             .envs(environment)
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .process_group(0)
@@ -505,9 +702,15 @@ fn try_race(program: &str, encrypted_files: &[String]) -> Result<Vec<Vec<u8>>, E
         workers.push(worker);
     }
     let worker_groups: Vec<Pid> = workers.iter().map(Pid::from_child).collect();
-    let outcomes = race_outcomes(&places, workers, &worker_groups)?;
+    let worker_inputs: Vec<Option<ChildStdin>> = workers
+        .iter_mut()
+        .map(|worker| worker.stdin.take())
+        .collect();
+    let race_outcome = race_outcomes(&places, workers, &worker_groups);
+    drop(worker_inputs);
+    let outcomes = race_outcome?;
     let refusal = Error::Refusal {
-        path: subject.clone(),
+        path: purpose.to_owned(),
         places: place_names(&places),
     };
     let Some(winner) = maybe_winner(&outcomes) else {
@@ -516,7 +719,8 @@ fn try_race(program: &str, encrypted_files: &[String]) -> Result<Vec<Vec<u8>>, E
     let Some(place) = places.get(winner.position) else {
         return Err(refusal);
     };
-    eprintln!("cymenixos: {place} decrypted {readable}");
+    let decryption_text = decryption_line(place, purpose);
+    eprintln!("{decryption_text}");
     winner.plaintexts.clone()
 }
 
@@ -585,41 +789,43 @@ fn race_outcomes(
 impl<P: PassphraseSource> decryption::SecretDecryption for SecretDecryption<P> {
     type Error = Error;
 
-    fn try_decrypt_secret(&self, encrypted_file: &str) -> Result<Vec<u8>, Self::Error> {
-        let encrypted_files = [encrypted_file.to_owned()];
-        let plaintexts = self.try_decrypt_secrets(&encrypted_files)?;
-        plaintexts
-            .into_iter()
-            .next()
-            .ok_or_else(|| decryption_error(encrypted_file, &"no plaintext"))
-    }
-
-    fn try_decrypt_secrets(&self, encrypted_files: &[String]) -> Result<Vec<Vec<u8>>, Self::Error> {
+    fn try_decrypt_secrets(
+        &self,
+        request: &DecryptionRequest,
+    ) -> Result<Vec<Vec<u8>>, Self::Error> {
+        let encrypted_files = &request.encrypted_files;
+        let purpose = purpose_text(request);
         let plaintexts = match &self.reach {
-            DecryptionReach::Race { program } => try_race(program, encrypted_files)?,
+            DecryptionReach::Race { program } => try_race(program, encrypted_files, &purpose)?,
             DecryptionReach::Place { place } => {
-                self.try_decrypt_with_token(place, encrypted_files)?
+                watch_input();
+                self.try_decrypt_with_token(place, encrypted_files, &purpose)?
             }
             DecryptionReach::Identity { identity_file } => {
                 try_decrypt_with_identity_file(encrypted_files, identity_file)?
             }
         };
         if plaintexts.len() != encrypted_files.len() {
-            let subject = subject_text(encrypted_files);
             let description = format!(
                 "{} plaintexts for {} files",
                 plaintexts.len(),
                 encrypted_files.len()
             );
-            return Err(decryption_error(&subject, &description));
+            return Err(decryption_error(&purpose, &description));
         }
         Ok(plaintexts)
     }
 
-    fn try_read_card_recipients(&self) -> Result<Vec<CardRecipient>, Self::Error> {
+    fn try_read_card_recipients(
+        &self,
+        need: &dyn Fn(&[CardRecipient]) -> RecipientNeed,
+    ) -> Result<Vec<CardRecipient>, Self::Error> {
         match &self.reach {
-            DecryptionReach::Race { program } => try_gather_card_recipients(program),
-            DecryptionReach::Place { place } => self.try_read_token_recipients(place),
+            DecryptionReach::Race { program } => try_gather_card_recipients(program, need),
+            DecryptionReach::Place { place } => {
+                watch_input();
+                self.try_read_token_recipients(place)
+            }
             DecryptionReach::Identity { identity_file } => {
                 try_read_identity_recipients(identity_file)
             }
@@ -630,6 +836,7 @@ impl<P: PassphraseSource> decryption::SecretDecryption for SecretDecryption<P> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use transition_application::card::access::answered_need;
 
     fn outcome_factory(position: usize, plaintext: Result<&str, &str>) -> WorkerOutcome {
         WorkerOutcome {
@@ -733,6 +940,86 @@ mod tests {
         assert_eq!(winner, None);
     }
 
+    fn recipient_factory(serial: &str) -> CardRecipient {
+        CardRecipient {
+            serial: serial.to_owned(),
+            recipient: format!("age1yubikey1{serial}"),
+        }
+    }
+
+    fn two_cards_need(card_recipients: &[CardRecipient]) -> RecipientNeed {
+        if card_recipients.len() >= 2 {
+            RecipientNeed::Satisfied
+        } else {
+            RecipientNeed::Open
+        }
+    }
+
+    #[test]
+    fn a_place_that_never_answers_holds_up_nothing_once_another_card_answered() {
+        let (sender, receiver) = mpsc::channel();
+        let answer = PlaceRecipients {
+            position: 0,
+            recipients: vec![recipient_factory("15580510")],
+        };
+        let delivery = sender.send(answer);
+        let mut stopped_positions = Vec::new();
+
+        let gathered = gathered_recipients(&receiver, 2, &answered_need, &mut |position| {
+            stopped_positions.push(position);
+        });
+
+        assert!(delivery.is_ok());
+        assert_eq!(gathered, vec![recipient_factory("15580510")]);
+        assert_eq!(stopped_positions, vec![1]);
+        drop(sender);
+    }
+
+    #[test]
+    fn a_card_that_answers_late_joins_the_gathering() {
+        let (sender, receiver) = mpsc::channel();
+        let deliveries = [
+            sender.send(PlaceRecipients {
+                position: 1,
+                recipients: Vec::new(),
+            }),
+            sender.send(PlaceRecipients {
+                position: 0,
+                recipients: vec![recipient_factory("15580510")],
+            }),
+            sender.send(PlaceRecipients {
+                position: 2,
+                recipients: vec![recipient_factory("17204853")],
+            }),
+        ];
+        let mut stopped_positions = Vec::new();
+
+        let gathered = gathered_recipients(&receiver, 3, &two_cards_need, &mut |position| {
+            stopped_positions.push(position);
+        });
+
+        assert!(deliveries.iter().all(Result::is_ok));
+        assert_eq!(
+            gathered,
+            vec![recipient_factory("15580510"), recipient_factory("17204853")]
+        );
+        assert_eq!(stopped_positions, Vec::<usize>::new());
+        drop(sender);
+    }
+
+    #[test]
+    fn the_race_names_once_every_place_it_waits_on() {
+        let places = vec![
+            TokenPlace::Here,
+            TokenPlace::from("nani"),
+            TokenPlace::from("oro"),
+        ];
+
+        let line = waiting_line(&places);
+
+        assert_eq!(line, "cymenixos: waiting for a card here, in nani, in oro");
+    }
+
     #[test]
     fn the_lines_of_a_worker_yield_the_serial_and_the_recipient_of_every_card() {
         let card_recipients = vec![
@@ -761,12 +1048,139 @@ mod tests {
     }
 
     #[test]
+    fn a_card_of_a_place_that_is_never_touched_holds_up_nothing_once_another_card_decrypted() {
+        let (sender, receiver) = mpsc::channel();
+        let delivery = sender.send(Ok(vec![b"secret".to_vec()]));
+
+        let plaintexts = try_take_first_plaintexts(&receiver, 2);
+
+        assert!(delivery.is_ok());
+        assert_eq!(plaintexts, Ok(vec![b"secret".to_vec()]));
+        drop(sender);
+    }
+
+    #[test]
+    fn a_card_that_answers_after_a_failed_card_still_wins() {
+        let (sender, receiver) = mpsc::channel();
+        let refusal = Error::Pin {
+            place: "the card here".to_owned(),
+            description: "PIN refused".to_owned(),
+        };
+        let deliveries = [
+            sender.send(Err(refusal)),
+            sender.send(Ok(vec![b"secret".to_vec()])),
+        ];
+
+        let plaintexts = try_take_first_plaintexts(&receiver, 2);
+
+        assert!(deliveries.iter().all(Result::is_ok));
+        assert_eq!(plaintexts, Ok(vec![b"secret".to_vec()]));
+    }
+
+    #[test]
+    fn a_race_whose_every_card_failed_names_the_error() {
+        let (sender, receiver) = mpsc::channel();
+        let refusal = Error::Pin {
+            place: "the card here".to_owned(),
+            description: "PIN refused".to_owned(),
+        };
+        let delivery = sender.send(Err(refusal.clone()));
+        drop(sender);
+
+        let plaintexts = try_take_first_plaintexts(&receiver, 2);
+
+        assert!(delivery.is_ok());
+        assert_eq!(plaintexts, Err(refusal));
+    }
+
+    #[test]
     fn a_missing_token_reads_as_its_own_error_with_the_former_text() {
         let error = Error::TokenAbsence {
             place: "the card in nani".to_owned(),
+            cause: "no token".to_owned(),
         };
 
         assert_eq!(error.to_string(), "pkcs11: the card in nani: no token");
+    }
+
+    fn request_factory(purpose: Option<&str>) -> DecryptionRequest {
+        DecryptionRequest {
+            purpose: purpose.map(str::to_owned),
+            encrypted_files: vec![
+                "/nix/store/0123456789abcdefghijklmnopqrstuv-secret_name.age".to_owned(),
+                "/nix/store/0123456789abcdefghijklmnopqrstuv-passphrase.age".to_owned(),
+            ],
+        }
+    }
+
+    #[test]
+    fn the_race_names_its_purpose_and_never_a_file() {
+        let request = request_factory(Some("the passphrase of the disks of oro"));
+        let places = [
+            TokenPlace::Here,
+            TokenPlace::Machine {
+                name: "nani".to_owned(),
+            },
+        ];
+
+        let line = race_line(&places, &purpose_text(&request));
+
+        assert_eq!(
+            line,
+            "cymenixos: PIV of the card here, the card in nani race for the passphrase of the \
+             disks of oro"
+        );
+    }
+
+    #[test]
+    fn a_decryption_is_reported_once_by_its_purpose() {
+        let request = request_factory(Some("the sealed keys of oro"));
+
+        let line = decryption_line(&TokenPlace::Here, &purpose_text(&request));
+
+        assert_eq!(
+            line,
+            "cymenixos: the card here decrypted the sealed keys of oro"
+        );
+    }
+
+    #[test]
+    fn a_request_without_a_purpose_names_its_file_without_the_store() {
+        let request = DecryptionRequest {
+            purpose: None,
+            encrypted_files: vec![
+                "/nix/store/0123456789abcdefghijklmnopqrstuv-passphrase.age".to_owned(),
+            ],
+        };
+
+        let purpose = purpose_text(&request);
+
+        assert_eq!(purpose, "passphrase.age");
+    }
+
+    #[test]
+    fn every_worker_receives_the_purpose_of_the_race() {
+        let request = request_factory(Some("the sealed keys of oro"));
+        let place = TokenPlace::Machine {
+            name: "nani".to_owned(),
+        };
+
+        let arguments =
+            worker_arguments(&request.encrypted_files, &place, "the sealed keys of oro");
+
+        assert_eq!(
+            arguments,
+            vec![
+                "card",
+                "decryption",
+                "/nix/store/0123456789abcdefghijklmnopqrstuv-secret_name.age",
+                "/nix/store/0123456789abcdefghijklmnopqrstuv-passphrase.age",
+                "--place",
+                "nani",
+                "--purpose",
+                "the sealed keys of oro",
+            ]
+        );
     }
 
     #[test]

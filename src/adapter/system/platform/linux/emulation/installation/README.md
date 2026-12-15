@@ -20,6 +20,13 @@ hardware needs:
   logs root in on `tty1` without a password;
 - `image`, the derivation whose `disk.raw` is the image of the stick, with the closure of the
   stick and of the target in its store, to write onto the stick by its link in `/dev/disk/by-id`;
+- `minimal_stick` and `minimal_image`, the same stick and its image for a closure of the target
+  that does not fit on the stick: its store contains the closure of the stick and the derivation
+  of the target with the closure of its derivations, never the generation it builds, and its
+  `install` builds that derivation into the store of the disks it wrote through
+  `--closure-network`, substituting what a cache of the network offers, while its
+  `storage_report` reads the declaration of the storage of the target from a file of its own;
+  `minimal_texts` are the texts of those two commands, which the cases read;
 - `rehearsal`, a gate of `emulation` that boots the same stick in QEMU from a USB stick behind
   xHCI, with the qemu adapter added to the flavor and the console and the login on `ttyS0`,
   attaches a blank disk for every disk of the machine with its serial, its `controller`, `nvme` by

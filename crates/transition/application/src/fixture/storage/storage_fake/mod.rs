@@ -33,6 +33,7 @@ use crate::fixture::error::FixtureError;
 use crate::fixture::storage::journal::StorageJournal;
 use crate::fixture::storage::world::StorageWorld;
 use crate::port::storage::closure_store::ClosureStore;
+use crate::port::storage::closure_supply::ClosureSupply;
 use crate::port::storage::consent_source::ConsentSource;
 use crate::port::storage::content_reader::ContentReader;
 use crate::port::storage::declaration_source::DeclarationSource;
@@ -266,8 +267,38 @@ impl KeyStore for StorageFake {
 impl ClosureStore for StorageFake {
     type Error = FixtureError;
 
-    fn try_copy_closure(&self, _: &str, _: Option<&str>, _: &str) -> Result<u64, Self::Error> {
-        Ok(0)
+    fn try_read_absent_paths(
+        &self,
+        _: &str,
+        _: Option<&str>,
+        _: &str,
+    ) -> Result<Vec<String>, Self::Error> {
+        Ok(vec![String::from("/nix/store/a-absent")])
+    }
+
+    fn try_register_closure(
+        &self,
+        _: &str,
+        _: Option<&str>,
+        root: &str,
+    ) -> Result<(), Self::Error> {
+        let store = format!("closure registered in {root}");
+        self.journal.borrow_mut().stores.push(store);
+        Ok(())
+    }
+}
+
+impl ClosureSupply for StorageFake {
+    type Error = FixtureError;
+
+    fn try_supply_paths(&self, paths: &[String], root: &str) -> Result<(), Self::Error> {
+        let store = if paths.is_empty() {
+            format!("supplied what {root} lacks")
+        } else {
+            format!("supplied {} into {root}", paths.join(" "))
+        };
+        self.journal.borrow_mut().stores.push(store);
+        Ok(())
     }
 }
 
@@ -298,6 +329,20 @@ impl MountTable for StorageFake {
     }
 
     fn try_bind_system_trees(&self, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    fn try_join_store(&self, root: &str) -> Result<(), Self::Error> {
+        let store = format!("store joined with {root}");
+        self.journal.borrow_mut().stores.push(store);
+        Ok(())
+    }
+
+    fn try_leave_store(&self) -> Result<(), Self::Error> {
+        self.journal
+            .borrow_mut()
+            .stores
+            .push(String::from("store left"));
         Ok(())
     }
 }

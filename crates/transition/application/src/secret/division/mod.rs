@@ -7,10 +7,12 @@ use std::collections::BTreeSet;
 use transition_core_entry::presence::Presence;
 
 use crate::Error;
+use crate::card::access::answered_need;
 use crate::composition::Composition;
 use crate::port::file_system::FileSystem;
 use crate::port::secret::decryption::SecretDecryption;
 use crate::port::secret::decryption::card_recipient::CardRecipient;
+use crate::port::secret::decryption::decryption_request::DecryptionRequest;
 use crate::port::secret::encryption::SecretEncryption;
 use division_request::DivisionRequest;
 use kind_file::KindFile;
@@ -63,7 +65,7 @@ impl<C: Composition> SecretDivision<C> {
     pub fn try_read_card_recipients(&self) -> Result<Vec<CardRecipient>, Error> {
         let card_recipients = self
             .secret_decryption
-            .try_read_card_recipients()
+            .try_read_card_recipients(&answered_need)
             .map_err(|error| division_error(&error))?;
         if card_recipients.is_empty() {
             return Err(division_error(
@@ -84,22 +86,26 @@ impl<C: Composition> SecretDivision<C> {
                 &"a divided document names at least one kind and its file",
             ));
         }
+        let decryption_request = DecryptionRequest {
+            purpose: Some(format!("the division of {}", request.document)),
+            encrypted_files: vec![request.document.clone()],
+        };
         let content = self
             .secret_decryption
-            .try_decrypt_secret(&request.document)
-            .map_err(|error| division_error(&error))?;
+            .try_decrypt_secrets(&decryption_request)
+            .map_err(|error| division_error(&error))?
+            .into_iter()
+            .next()
+            .ok_or_else(|| division_error(&format!("no plaintext of {}", request.document)))?;
         let text = String::from_utf8(content)
             .map_err(|_| division_error(&format!("{} is no text", request.document)))?;
         let placements = self.try_compose_placements(request, &text)?;
         self.try_refuse_present_files(&placements)?;
         let mut encrypted_files = Vec::new();
         for placement in placements {
+            let text = placement.text.as_bytes();
             self.secret_encryption
-                .try_encrypt_secret(
-                    &placement.text,
-                    &request.recipients,
-                    &placement.encrypted_file,
-                )
+                .try_encrypt_secret(text, &request.recipients, &placement.encrypted_file)
                 .map_err(|error| division_error(&error))?;
             encrypted_files.push(placement.encrypted_file);
         }
@@ -247,6 +253,24 @@ mod tests {
     }
 
     #[test]
+    fn a_division_asks_the_cards_for_the_division_of_its_document() {
+        let division = division_factory(
+            SecretDecryptionFixture::with_secret(DOCUMENT),
+            FileSystemFixture::default(),
+        );
+
+        let outcome = division.try_divide(&request_factory());
+
+        assert!(outcome.is_ok());
+        assert_eq!(
+            division.secret_decryption.purposes(),
+            vec![Some(
+                "the division of /machine/connection/secrets.age".to_owned()
+            )]
+        );
+    }
+
+    #[test]
     fn a_division_writes_no_file_while_one_of_its_files_exists() {
         let file_system = FileSystemFixture::default();
         file_system.insert_text("/machine/connection/office/passphrase.encrypted", "sealed");
@@ -355,7 +379,7 @@ mod tests {
     }
 
     #[test]
-    fn the_recipients_of_every_reachable_card_are_the_recipients_of_a_division() {
+    fn the_recipients_of_the_first_card_that_answers_are_the_recipients_of_a_division() {
         let card_recipients = [
             CardRecipient {
                 serial: "14700001".to_owned(),
@@ -373,7 +397,8 @@ mod tests {
 
         let outcome = division.try_read_card_recipients();
 
-        assert_eq!(outcome, Ok(card_recipients.to_vec()));
+        let expectation = card_recipients.iter().take(1).cloned().collect();
+        assert_eq!(outcome, Ok(expectation));
     }
 
     #[test]

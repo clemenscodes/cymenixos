@@ -57,6 +57,45 @@ stop_tree() {
     kill -KILL "$tree_pid"
   fi
 }
+card_tokens() {
+  pkcs11-tool --module "$1" --list-token-slots | awk '
+    /token label/ { label = $0; sub(/^[^:]*: */, "", label) }
+    /serial num/ { serial = $NF; if (label ~ /YubiKey/) print serial, label; label = "" }
+  '
+}
+token_signature() {
+  token_serial="$1"
+  token_label="$2"
+  token_directory="$worker_directory/token.$token_serial"
+  install --directory --mode 0700 "$token_directory"
+  pin_reply=$(setpriv --reuid="${SUDO_UID-0}" --regid="${SUDO_GID-0}" --clear-groups \
+    gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+    "GET_PASSPHRASE --data X X PIN PIN+of+the+card+$token_serial+in+$card_machine+for+the+boot+of+$HOSTNAME" \
+    /bye < /dev/null)
+  if ! pin_line=$(grep --max-count 1 '^D ' <<< "$pin_reply"); then
+    return 1
+  fi
+  encoded_pin="${pin_line:2}"
+  printf -v pin_text '%b' "${encoded_pin//%/\\x}"
+  (umask 0077 && printf '%s\n' "$pin_text" > "$token_directory/pin")
+  pin_text=""
+  sed --expression "s|@module@|$worker_module|" \
+    --expression "s|@pin@|$token_directory/pin|" "$PROVIDER_TEMPLATE" \
+    > "$token_directory/openssl.cnf"
+  pkcs11-tool --module "$worker_module" --token-label "$token_label" --read-object --type cert \
+    --id "$key_identifier" --output-file "$token_directory/certificate.der" || return 1
+  openssl x509 -inform DER -in "$token_directory/certificate.der" \
+    -out "$token_directory/certificate.pem" || return 1
+  token_key="$signer_key;serial=$token_serial"
+  for file in "${image_files[@]}"; do
+    target="$token_directory/signed$file"
+    mkdir --parents "$(dirname "$target")"
+    OPENSSL_CONF="$token_directory/openssl.cnf" \
+      osslsigncode sign -key "$token_key" -certs "$token_directory/certificate.pem" \
+      -in "$file" -out "$target" > /dev/null || return 1
+  done
+  mv "$token_directory/signed" "$worker_directory/signed"
+}
 card_worker() {
   card_machine="$1"
   worker_module="$2"
@@ -66,31 +105,17 @@ card_worker() {
   fi
   worker_directory="$signature_directory/card.$card_machine"
   install --directory --mode 0700 "$worker_directory"
-  pin_reply=$(setpriv --reuid="${SUDO_UID-0}" --regid="${SUDO_GID-0}" --clear-groups \
-    gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
-    "GET_PASSPHRASE --data X X PIN PIN+of+the+card+in+$card_machine+for+the+boot+of+$HOSTNAME" \
-    /bye < /dev/null)
-  if ! pin_line=$(grep --max-count 1 '^D ' <<< "$pin_reply"); then
-    return 1
-  fi
-  encoded_pin="${pin_line:2}"
-  printf -v pin_text '%b' "${encoded_pin//%/\\x}"
-  (umask 0077 && printf '%s\n' "$pin_text" > "$worker_directory/pin")
-  pin_text=""
-  sed --expression "s|@module@|$worker_module|" \
-    --expression "s|@pin@|$worker_directory/pin|" "$PROVIDER_TEMPLATE" \
-    > "$worker_directory/openssl.cnf"
-  pkcs11-tool --module "$worker_module" --read-object --type cert \
-    --id "$key_identifier" --output-file "$worker_directory/certificate.der"
-  openssl x509 -inform DER -in "$worker_directory/certificate.der" \
-    -out "$worker_directory/certificate.pem"
-  export OPENSSL_CONF="$worker_directory/openssl.cnf"
-  for file in "${image_files[@]}"; do
-    target="$worker_directory/signed$file"
-    mkdir --parents "$(dirname "$target")"
-    osslsigncode sign -key "$signer_key" -certs "$worker_directory/certificate.pem" \
-      -in "$file" -out "$target" > /dev/null
-  done
+  token_lines=$(card_tokens "$worker_module")
+  while read -r token_serial token_label; do
+    if [ -z "$token_serial" ]; then
+      continue
+    fi
+    if token_signature "$token_serial" "$token_label"; then
+      return 0
+    fi
+    echo "yubikey: the card $token_serial in $card_machine did not sign" >&2
+  done <<< "$token_lines"
+  return 1
 }
 runtime_directory="/run/user/${SUDO_UID-0}"
 worker_pids=()

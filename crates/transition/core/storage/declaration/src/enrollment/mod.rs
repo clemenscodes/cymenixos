@@ -76,6 +76,7 @@ mod tests {
             relying_party: "oro".to_owned(),
             salt: "c2FsdA==".to_owned(),
             fingerprints: std::collections::BTreeMap::new(),
+            sealing: None,
         });
         let passphrase = PassphraseSecret::from(PassphraseSecretParts {
             source: "/nix/store/a-passphrase.age".to_owned(),

@@ -8,6 +8,10 @@ let
     type
     ;
   inherit (cymenixos.startup.structures) early_kernel;
+  sealing = structure "factor sealing" {
+    salt = structure.field type.text { };
+    recipients = structure.field (type.map type.text) { default = { }; };
+  };
   key = structure "factor key" {
     origin = structure.field (type.enumeration [
       "console"
@@ -22,6 +26,7 @@ let
     relying_party = structure.field (type.option type.text) { default = null; };
     salt = structure.field (type.option type.text) { default = null; };
     card_fingerprints = structure.field (type.map type.text) { default = { }; };
+    sealing = structure.field (type.option sealing) { default = null; };
     modules = structure.list_field type.text;
   };
   assertion = structure "factor assertion" {

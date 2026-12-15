@@ -44,6 +44,9 @@ members = [
   "crates/transition/adapter/storage/tree_placement/standard",
   "crates/transition/adapter/storage/mount_table/util_linux",
   "crates/transition/adapter/storage/closure_store/nix_store",
+  "crates/transition/adapter/storage/closure_supply/network",
+  "crates/transition/adapter/storage/closure_supply/socket",
+  "crates/transition/adapter/storage/closure_supply/store",
   "crates/transition/adapter/storage/key_store/run_directory",
   "crates/transition/adapter/storage/consent_source/terminal",
   "crates/transition/adapter/storage/layer_tool/child_process",
@@ -123,6 +126,9 @@ transition_adapter_storage_layer_tool_child_process = { path = "crates/transitio
 transition_adapter_storage_consent_source_terminal = { path = "crates/transition/adapter/storage/consent_source/terminal" }
 transition_adapter_storage_key_store_run_directory = { path = "crates/transition/adapter/storage/key_store/run_directory" }
 transition_adapter_storage_closure_store_nix_store = { path = "crates/transition/adapter/storage/closure_store/nix_store" }
+transition_adapter_storage_closure_supply_network = { path = "crates/transition/adapter/storage/closure_supply/network" }
+transition_adapter_storage_closure_supply_socket = { path = "crates/transition/adapter/storage/closure_supply/socket" }
+transition_adapter_storage_closure_supply_store = { path = "crates/transition/adapter/storage/closure_supply/store" }
 transition_adapter_storage_mount_table_util_linux = { path = "crates/transition/adapter/storage/mount_table/util_linux" }
 transition_adapter_storage_tree_placement_standard = { path = "crates/transition/adapter/storage/tree_placement/standard" }
 transition_adapter_storage_report_sink_standard_output = { path = "crates/transition/adapter/storage/report_sink/standard_output" }
@@ -143,11 +149,14 @@ wrapper_core_handoff = { path = "crates/wrapper/core/handoff" }
 aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "alloc"] }
 age = { version = "=0.12.1", default-features = false, features = ["armor"] }
 age-core = "=0.12.0"
+aes = "=0.8.4"
 base64 = "=0.22.1"
 bech32 = "=0.11.1"
 clap = { version = "=4.6.10", features = ["derive"] }
 cryptoki = "=0.12.1"
+hmac = "=0.12.1"
 p256 = "=0.13.2"
+rand_core = { version = "=0.6.4", features = ["getrandom"] }
 rustix = { version = "=1.1.6", features = ["fs", "process", "thread"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"

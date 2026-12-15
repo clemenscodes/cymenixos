@@ -4,12 +4,10 @@ let
     attrNames
     concatMap
     filter
-    hashString
     length
     head
     match
     parseDrvName
-    substring
     ;
   inherit (cymenixos) filling;
   age = cymenixos.tree.nodes."flavors/security/secrets".adapters.age;
@@ -23,7 +21,6 @@ let
       };
     };
   filled_settings = settings_filling { hardware_tokens = true; };
-  sealing = file: "secret_${substring 0 16 (hashString "sha256" file)}";
   machine_offer.value.secrets = [
     {
       name = "password";
@@ -86,7 +83,6 @@ let
     (head sealed_work.phases.preparation).environment.KEYRING_PREFIX;
   yielded_outcome = implementation { alice = [ account_home ]; } hardware_tokens;
   root_work = head yielded_outcome.interface.realization.root;
-  initramfs = head yielded_outcome.interface.realization.early;
   placement = head root_work.phases.preparation;
   argument_text = argument: argument.text;
   arguments = map argument_text placement.arguments;
@@ -96,8 +92,8 @@ in
 [
   {
     name =
-      "two secrets of one source, as one key of several hosts, seal that source once "
-      + "for the start and place both";
+      "two secrets of one source, as one key of several hosts, are both placed, and no file "
+      + "of age reaches the initramfs";
     outcome =
       let
         shared_key = {
@@ -116,16 +112,11 @@ in
         .arguments;
       in
       {
-        sealings =
-          map (file: file.path)
-            (head provided.interface.realization.early).files;
+        early = provided.interface.realization ? early;
         placed = length (filter (argument: argument == "--secret") placed_arguments);
       };
     expectation = {
-      sealings = map (file: "/etc/cymenixos/sealings/${sealing file}") [
-        "${./password.age}"
-        "${./token.age}"
-      ];
+      early = false;
       placed = 3;
     };
   }
@@ -168,7 +159,6 @@ in
           invocation: map argument_text invocation.arguments
         ) provided_root.phases.provisioning;
         placement = map argument_text (head provided_root.phases.preparation).arguments;
-        sealings = (head provided.interface.realization.early).files;
       };
     expectation = {
       provisioning = [
@@ -179,7 +169,6 @@ in
         ]
       ];
       placement = [ ];
-      sealings = [ ];
     };
   }
   {
@@ -200,25 +189,15 @@ in
     outcome = arguments;
     expectation = [
       "--secret"
-      (sealing "${./password.age}")
       "${./password.age}"
       "password"
       "0400"
       "--secret"
-      (sealing "${./token.age}")
       "${./token.age}"
       "home/alice/mail/token"
       "0400"
       "--private"
       "home/alice"
-    ];
-  }
-  {
-    name = "the initramfs contains every file of age for an unlock from afar";
-    outcome = map (file: file.source) initramfs.files;
-    expectation = [
-      "${./password.age}"
-      "${./token.age}"
     ];
   }
   {

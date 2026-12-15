@@ -302,7 +302,15 @@ let
             esac
           done <<< "$mounted_sources"
           if pool_presence "$pool_name"; then
-            zpool export "$pool_name"
+            export_attempts=0
+            until zpool export "$pool_name"; do
+              export_attempts=$((export_attempts + 1))
+              if [ "$export_attempts" -ge 20 ]; then
+                echo "zfs-closing: $pool_name stays busy" >&2
+                exit 1
+              fi
+              sleep 0.5
+            done
             echo "zfs-closing: $pool_name exported"
           fi
         '';

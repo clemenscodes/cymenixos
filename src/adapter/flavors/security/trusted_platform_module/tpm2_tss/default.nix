@@ -2,6 +2,7 @@
 let
   inherit (cymenixos.packages)
     callPackage
+    linkFarm
     tpm2-pkcs11
     tpm2-tools
     tpm2-tss
@@ -18,8 +19,14 @@ let
   prediction = callPackage ./prediction { };
   verification = callPackage ./verification { inherit prediction; };
   sealing_program = callPackage ./sealing { inherit prediction slot_count; };
+  tpm2_command = linkFarm "tpm2-command" [
+    {
+      name = "bin/tpm2";
+      path = "${tpm2-tools}/bin/.tpm2-wrapped";
+    }
+  ];
   unsealing_program = callPackage ./unsealing {
-    inherit firmware_attempt slot_count;
+    inherit firmware_attempt slot_count tpm2_command;
   };
   sealing = {
     program = "${sealing_program}/bin/measurement-sealing";
@@ -29,7 +36,7 @@ let
     program = "${unsealing_program}";
     contents = [
       "${unsealing_program}"
-      "${tpm2-tools}/bin/.tpm2-wrapped"
+      "${tpm2_command}"
       "${tpm2-tss}/lib/libtss2-tcti-device.so.0"
     ];
     modules = [ "efivarfs" ];

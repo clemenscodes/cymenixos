@@ -1,5 +1,6 @@
 use crate::composition::Composition;
 use crate::port::storage::closure_store::ClosureStore;
+use crate::port::storage::closure_supply::ClosureSupply;
 use crate::port::storage::consent_source::ConsentSource;
 use crate::port::storage::content_reader::ContentReader;
 use crate::port::storage::declaration_source::DeclarationSource;
@@ -22,6 +23,7 @@ pub trait StorageComposition: Composition {
     type ConsentSource: ConsentSource;
     type KeyStore: KeyStore;
     type ClosureStore: ClosureStore;
+    type ClosureSupply: ClosureSupply;
     type MountTable: MountTable;
     type TreePlacement: TreePlacement;
     type ReportSink: ReportSink;

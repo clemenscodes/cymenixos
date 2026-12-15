@@ -25,6 +25,8 @@ pub enum CardRequest {
         identity: Option<String>,
         #[arg(long)]
         output: Vec<String>,
+        #[arg(long)]
+        purpose: Option<String>,
     },
     Split {
         document: String,
@@ -37,5 +39,25 @@ pub enum CardRequest {
     Recipients {
         #[arg(long)]
         place: Option<String>,
+    },
+    Sealing {
+        relying_party: String,
+        #[arg(long)]
+        passphrase_source: String,
+        #[arg(long)]
+        passphrase_name: String,
+        #[arg(long)]
+        passphrase_decryption: String,
+        #[arg(long)]
+        salt: Option<String>,
+        #[arg(long)]
+        firmware_image: Option<String>,
+    },
+    Identity,
+    Reseal {
+        #[arg(required = true)]
+        encrypted_files: Vec<String>,
+        #[arg(long = "recipient", required = true)]
+        recipients: Vec<String>,
     },
 }

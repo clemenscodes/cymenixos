@@ -17,7 +17,8 @@ again when the lease ends, so the static nameservers and those of a tunnel stay;
 writes them to `/etc/resolv.conf`, unless that file is a link a generation manages. A wifi network
 among `wifi.networks`, with its passphrase, is an error, since udhcpc joins wired networks alone and
 reads no secret, so it depends on no adapter of the secrets, and so is a profile
-among `ethernet.networks`, since udhcpc joins every wired network through DHCP without one. It
+among `ethernet.networks`, since udhcpc joins every wired network through DHCP without one, so neither a fixed address nor
+a wifi network that yields to the cable can be stated for it. It
 offers its service and the invocation of the wake in the phase `shutdown` in the channel
 `services`, the invocation of the wake in the phase `transition` in the channel `root`, and the rules of the wake in the channel `devices` of the
 interface `linux`.

@@ -12,15 +12,21 @@ let
     attrNames
     concatMap
     filter
+    foldl'
     isAttrs
+    isPath
+    isString
     listToAttrs
     substring
     stringLength
     ;
   inherit (lib)
     genAttrs
+    hasPrefix
+    mapAttrsRecursive
     nameValuePair
     recursiveUpdate
+    removePrefix
     unique
     ;
   inherit (paths) secrets;
@@ -67,8 +73,30 @@ let
     key = offer_key stated;
     inherit (stated) name;
   };
+  factor_prefix = "system.storage.unlocking.factors.";
+  factor_interfaces = filter (hasPrefix factor_prefix) (
+    attrNames declared_machine.outcome.interfaces
+  );
+  factor_key =
+    interface_name:
+    declared_machine.outcome.interfaces.${interface_name}.key or { };
+  reading_presence =
+    interface_name:
+    let
+      key = factor_key interface_name;
+    in
+    (key.secret_name or null) != null && (key.source or null) != null;
+  reading_record = interface_name: {
+    factor = removePrefix factor_prefix interface_name;
+    inherit (factor_key interface_name) secret_name source;
+  };
+  readings = map reading_record (filter reading_presence factor_interfaces);
+  reading_key = reading: {
+    key = reading.secret_name;
+    name = reading.secret_name;
+  };
   test_values = callPackage ./test_values {
-    keys = unique (map key_record offers);
+    keys = unique (map key_record offers ++ map reading_key readings);
   };
   mode_text =
     stated:
@@ -127,7 +155,39 @@ let
       );
     in
     recursiveUpdate stated_configuration overrides;
-  replacement = replaced_configuration test_replacements;
+  reading_source = reading: "${test_values}/encrypted/${reading.secret_name}.age";
+  source_presence =
+    reading: value:
+    (isPath value || isString value) && "${value}" == "${reading.source}";
+  replaced_factor =
+    reading: factor:
+    mapAttrsRecursive (
+      _: value:
+      if source_presence reading value then reading_source reading else value
+    ) factor;
+  factor_override =
+    stated_configuration: reading:
+    let
+      factors = stated_configuration.system.storage.unlocking.factors or { };
+    in
+    if factors ? ${reading.factor} then
+      {
+        system.storage.unlocking.factors.${reading.factor} =
+          replaced_factor reading
+            factors.${reading.factor};
+      }
+    else
+      { };
+  reading_replacement =
+    stated_configuration:
+    foldl' recursiveUpdate stated_configuration (
+      map (factor_override stated_configuration) readings
+    );
+  replacement =
+    stated_configuration:
+    reading_replacement (
+      replaced_configuration test_replacements stated_configuration
+    );
 in
 {
   inherit replacement;

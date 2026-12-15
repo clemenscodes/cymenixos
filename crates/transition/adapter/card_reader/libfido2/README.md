@@ -6,16 +6,22 @@ cards plugged into every machine that forwards its cards here.
 
 ## The cards here
 
-`fido2-token -L` lists the cards plugged into this machine, and `fido2-assert -G -r -h` asks every
-card at the same time, one program for each card, for the hmac-secret of the resident credential of
-the relying party for the salt of the challenge, with a client data hash of 32 zero bytes, since the
-assertion only serves its hmac-secret; the sixth line of every assertion is that secret. So the
-owner touches the cards in any order, and a card that is not touched ends its own assertion once
-its window for the touch closes. A card that does not answer is skipped. With the gathering `Race`,
-the first card that yields a secret ends the assertions of every other card, since any one card
-opens the disks, and with `Collection` the adapter waits for every card and takes the secret of
-each.
-
+`fido2-token -L` lists the cards plugged into this machine, and the adapter asks every card at the
+same time, one thread for each card, for the hmac-secret of the resident credential of the relying
+party for the salt of the challenge. It speaks CTAP2 to the card itself, over its device of hidraw:
+it opens a channel of CTAPHID with `INIT`, takes the key of the card from `authenticatorClientPIN`
+`getKeyAgreement` of the PIN protocol 1, derives the shared secret, the SHA-256 of the coordinate x
+of ECDH of P-256 with an ephemeral key, encrypts the salts with AES-256 in CBC with a zero vector,
+authenticates them with the first 16 bytes of their HMAC-SHA256, sends `authenticatorGetAssertion`
+with a client data hash of 32 zero bytes, no allowed credential and the presence of the account, and
+decrypts the hmac-secret from the extensions of the authenticator data, so no program of libfido2
+asks for it. A secret is the hmac-secret in base64, as `fido2-assert` printed it, so every key and
+every fingerprint stays the same. So the owner touches the cards in any order, and a card that is not
+touched ends its own assertion once its window for the touch closes. A card that does not answer is
+skipped. With the gathering `Race`, the first card that yields a secret ends the assertions of every
+other card: the adapter sends `CANCEL` on the channel of each, so the card stops waiting for its
+touch and stops blinking at once, since any one card opens the disks. With `Collection` the adapter
+waits for every card and takes the secret of each.
 A card that keeps no credential of the relying party answers `FIDO_ERR_NO_CREDENTIALS` at once,
 without a touch: where the absence of the request is `Creation`, the adapter makes the credential on
 every such card, one card after another, since each asks for its PIN, and then asks those cards
@@ -69,3 +75,25 @@ a credential, it waits for every place and takes the secrets of every place that
 order of the places and each secret once, so every card reachable from the owner receives the
 credential and yields its key. Where only the cards here are reachable, nothing races. Where no
 place answers, the error names every place.
+
+A request for secrets may receive routes, such as the route of a deployment to its system in memory,
+whose session admits root alone with known hosts of its own. Every route is a place of its own after
+the machines, named by its `name`, which replaces a machine of the same name, and the adapter runs
+the request there as the `program` of the route with its `arguments` and the words of the request,
+in place of `ssh <name>`, so FIDO2 reaches the keys plugged into that host over the session that
+reaches it.
+
+## Two salts in one touch
+
+`try_read_secret_pairs` asks a card for the hmac-secret of the salt of a factor and the salt of the
+sealing together: it joins both salts of 32 bytes into one salt of 64 bytes, which the card
+answers with one touch as two secrets of 32 bytes, races every place as a request for secrets does,
+also through `cymenixos card secret --salt <joined salt>` on another machine, and splits each answer
+into the secret of the factor and the sealing secret, each in base64 with its padding, as the
+initramfs reads them. The secret of the factor is the secret the salt alone yields, so its
+fingerprint and the keys of the disks stay the same.
+
+A place without a card of FIDO2 waits for one: where `fido2-token -L` lists no card, the request
+prints `cymenixos: FIDO2 here: waiting for a card` once and lists the cards again every second,
+until a card appears or another place wins the race, which stops it and cancels the request of
+every card here that still waits for its touch.

@@ -8,7 +8,7 @@ pub enum Error {
     Point { description: String },
     KeyUnwrapping { place: String },
     Token { place: String, description: String },
-    TokenAbsence { place: String },
+    TokenAbsence { place: String, cause: String },
     Pin { place: String, description: String },
     Decryption { path: String, description: String },
     Worker { place: String, description: String },
@@ -36,7 +36,7 @@ impl fmt::Display for Error {
             Self::Token { place, description } => {
                 write!(formatter, "pkcs11: {place}: {description}")
             }
-            Self::TokenAbsence { place } => write!(formatter, "pkcs11: {place}: no token"),
+            Self::TokenAbsence { place, cause } => write!(formatter, "pkcs11: {place}: {cause}"),
             Self::Pin { place, description } => {
                 write!(formatter, "pkcs11: {place}: PIN: {description}")
             }

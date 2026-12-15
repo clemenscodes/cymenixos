@@ -84,6 +84,21 @@ let
   p11_kit =
     cymenixos.tree.nodes."flavors/applications/keys/card".adapters.p11_kit;
   token_module = "/nix/store/token/lib/libykcs11.so";
+  machine_outcome = p11_kit.implementation {
+    node = filling {
+      type = p11_kit.port.settings;
+      value = { };
+    };
+    settings = filling {
+      type = p11_kit.settings;
+      value.server_scope = "machine";
+    };
+    entries.adapter = "p11_kit";
+    dependencies.hardware_tokens = module_token;
+  };
+  machine_services = cymenixos.linux.field_values [
+    "services"
+  ] machine_outcome.interface.realization.services;
   module_token.yubikey.pkcs11_module = token_module;
 in
 [
@@ -141,6 +156,36 @@ in
       hardware_tokens.spare.pkcs11_module = null;
     };
     expectation = [ "pkcs11:" ];
+  }
+  {
+    name = "p11_kit serves the card of an account in its login by default";
+    outcome = (card_instance { }).realization.services;
+    expectation = [ ];
+  }
+  {
+    name =
+      "p11_kit with the server scope machine serves the card as a service of the machine and"
+      + " runs nothing in a login";
+    outcome = {
+      home = machine_outcome.interface.realization.home;
+      services = map (service: {
+        inherit (service) name;
+        arguments = map argument_text service.invocation.arguments;
+      }) machine_services;
+    };
+    expectation = {
+      home = [ ];
+      services = [
+        {
+          name = "card_server";
+          arguments = [
+            "--provider"
+            token_module
+            "pkcs11:"
+          ];
+        }
+      ];
+    };
   }
   {
     name = "the interface of p11_kit states its socket and the directory of forwarded cards";

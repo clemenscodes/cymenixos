@@ -1559,6 +1559,7 @@ mod tests {
     use crate::fixture::storage::service_fixture::ServiceFixture;
     use crate::fixture::storage::service_fixture::ServiceFixtureParts;
     use crate::fixture::storage::world::StorageWorld;
+    use crate::storage::closure_source::ClosureSource;
     use crate::storage::installation_request::InstallationRequest;
     use crate::storage::key_choice::KeyChoice;
 
@@ -1573,6 +1574,8 @@ mod tests {
             generation: STORAGE_GENERATION.to_owned(),
             key_choice,
             closure_directory: None,
+            closure_source: ClosureSource::Store,
+            declaration_directory: None,
             consents: Vec::new(),
             secrets: Vec::new(),
             copies: Vec::new(),

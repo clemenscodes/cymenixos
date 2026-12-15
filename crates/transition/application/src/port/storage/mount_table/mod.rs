@@ -19,4 +19,8 @@ pub trait MountTable: DrivenPort {
     fn try_unmount(&self, path: &str) -> Result<(), Self::Error>;
 
     fn try_unmount_tree(&self, path: &str) -> Result<(), Self::Error>;
+
+    fn try_join_store(&self, root: &str) -> Result<(), Self::Error>;
+
+    fn try_leave_store(&self) -> Result<(), Self::Error>;
 }

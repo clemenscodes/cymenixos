@@ -229,6 +229,7 @@ let
       else
         ${report_program} "probe: every probe passed"
       fi
+      touch "$ledger.done"
     '';
   };
   argument_text = argument: argument.text;
@@ -256,6 +257,12 @@ let
     ledger:
     process.invocation "${probe_summary_program}/bin/probe-summary" [ ledger ];
   probe_success_report = "probe: every probe passed";
+  probe_completion =
+    ledger:
+    process.invocation "${coreutils}/bin/test" [
+      "-e"
+      "${ledger}.done"
+    ];
   account_process_probe =
     account: program:
     process.invocation "${procps}/bin/pgrep" [
@@ -534,6 +541,7 @@ let
       probe_step
       probe_summary
       probe_success_report
+      probe_completion
       session_output_commands
       machine_outcome
       storage_fingerprint
@@ -1467,6 +1475,21 @@ let
     inherit core realization_offers channels;
     inherit (emulation) probe_step probe_summary probe_success_report;
   };
+  deploy_rehearsal = callPackage ./deploy_rehearsal {
+    inherit
+      core
+      machine_value
+      disk_setup
+      card_emulator
+      ;
+    inherit (emulation)
+      system
+      console_flavor
+      report_program
+      rest_invocation
+      ;
+    closure_room = gate_closure_room;
+  };
   machine_check = import ./machine_check {
     inherit
       lib
@@ -1481,6 +1504,7 @@ let
       flash_image
       test_card
       boot_signing
+      deploy_rehearsal
       ;
   };
   card_store = canokey-qemu.overrideAttrs (previous: {
@@ -1507,5 +1531,6 @@ emulation
     emulated_form
     secret_replacement
     machine_check
+    deploy_rehearsal
     ;
 }

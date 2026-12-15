@@ -18,3 +18,9 @@ values to every related configuration, such as the machine of an account, and `s
 its `path` below `/run/secrets`, its `owner`, root for a secret of the machine, its `mode` without
 the leading zero as `stat` prints it, its `plain` test value and and `provided`, every secret the adapter provides at a
 path of its own, with that `path` and its `mode`.
+
+A factor of the unlocking whose interface names a secret it reads, such as the passphrase that
+`cymenixos deploy` and `enroll` decrypt, receives a test value as well: its key is the
+`secret_name` of the factor, and every setting of that factor whose value is its `source` is
+replaced with the encrypted test value, which the adapter `age` with its `replacement` decrypts
+with the test identity through `cymenixos card decryption --identity`.

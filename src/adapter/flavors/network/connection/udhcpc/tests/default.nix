@@ -125,7 +125,9 @@ in
     ];
   }
   {
-    name = "a profile of a wired network is an error, since udhcpc joins every wired network";
+    name =
+      "a profile of a wired network without a fixed address is an error, since udhcpc joins"
+      + " every other wired network";
     outcome =
       map cymenixos.error.description
         (udhcpc.implementation {
@@ -139,8 +141,9 @@ in
         }).errors;
     expectation = [
       (
-        "ethernet.networks: expected no profile, since udhcpc joins every wired network "
-        + "through DHCP, found a profile of a wired network"
+        "ethernet.networks: expected a wired network only with a fixed address, since udhcpc "
+        + "joins every other wired network through DHCP, found a profile of a wired network "
+        + "without a fixed address"
       )
     ];
   }
@@ -155,5 +158,47 @@ in
       interval.milliseconds = 500;
     });
     expectation = true;
+  }
+  {
+    name =
+      "a wired network that declares a fixed address gives every wired interface that address"
+      + " instead of a lease, and the connection offers it to the start";
+    outcome =
+      let
+        fixed = {
+          address = "192.168.178.250/24";
+          gateway = "192.168.178.1";
+          name_servers = [ "192.168.178.1" ];
+        };
+        stated = udhcpc.implementation {
+          node = {
+            wifi.networks = { };
+            ethernet.networks.wired = {
+              priority = 30;
+              addressing.fixed_address_version_4 = fixed;
+            };
+            managed_device_kinds = [ "ethernet" ];
+          };
+          settings = filled_settings;
+          dependencies = {
+            network_interfaces = null;
+            name_resolution = null;
+          };
+        };
+        text = (elemAt (head (services_value stated).services).invocation.arguments 2).text;
+        presence = pattern: builtins.match pattern text != null;
+      in
+      {
+        inherit (stated) errors;
+        offered = stated.interface.wired_fixed_address.address;
+        address = presence ".*ip -4 address add 192[.]168[.]178[.]250/24 dev.*";
+        lease = presence ".*udhcpc -f.*";
+      };
+    expectation = {
+      errors = [ ];
+      offered = "192.168.178.250/24";
+      address = true;
+      lease = false;
+    };
   }
 ]

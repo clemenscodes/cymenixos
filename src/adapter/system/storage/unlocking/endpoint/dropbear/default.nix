@@ -5,6 +5,7 @@ let
     concatLists
     concatMap
     concatStringsSep
+    filter
     head
     toFile
     toString
@@ -104,6 +105,20 @@ let
     ''
   );
   path_line = "export PATH=${busybox}/bin\n";
+  fixed_network_text =
+    fixed:
+    path_line
+    + ''
+      for interface_path in /sys/class/net/*; do
+        name="''${interface_path##*/}"
+        if [ "$name" = lo ] || [ -e "$interface_path/wireless" ]; then
+          continue
+        fi
+        ip link set "$name" up
+        ip -4 address add ${fixed.address} dev "$name"
+        ip -4 route replace default via ${fixed.gateway} dev "$name"
+      done
+    '';
   network_text = path_line + ''
     for interface_path in /sys/class/net/*; do
       name="''${interface_path##*/}"
@@ -221,9 +236,8 @@ in
 adapter {
   port = ports.system.storage.unlocking.endpoint;
   name = "dropbear";
-  dependencies.shells = type.map (
-    type.adapter ports.flavors.network.remote.shell
-  );
+  dependencies.shells = type.map (type.adapter ports.flavors.network.remote.shell);
+  dependencies.connections = type.map (type.adapter ports.flavors.network.connection);
   dependencies.trusted_platform_modules = type.map (
     type.adapter ports.flavors.security.trusted_platform_module
   );
@@ -257,10 +271,13 @@ adapter {
       keys = toFile "authorized_keys" (concatStringsSep "\n" authorized_keys + "\n");
       stated_pipe = dependencies.unlocking.pipe;
       pipe = if stated_pipe == null then "" else stated_pipe;
+      fixed_addresses = filter (fixed: fixed != null) (
+        map (connection: connection.wired_fixed_address) (attrValues dependencies.connections)
+      );
       network_invocation = process.invocation shell [
         "sh"
         "-c"
-        network_text
+        (if fixed_addresses == [ ] then network_text else fixed_network_text (head fixed_addresses))
       ];
       session_invocation = process.invocation shell [
         "sh"
@@ -293,9 +310,7 @@ adapter {
         inherit (module) sealing;
       };
       host_key = host_key_program host_key_source;
-      host_key_invocation =
-        process.invocation "${host_key}/bin/dropbear-host-key"
-          [ ];
+      host_key_invocation = process.invocation "${host_key}/bin/dropbear-host-key" [ ];
       outcome = {
         errors =
           optional (sealing_request && !module_presence) module_error
@@ -307,11 +322,9 @@ adapter {
               probes = [
                 {
                   name = "endpoint_host_key";
-                  invocation =
-                    process.invocation "${host_key_probe}/bin/endpoint-host-key-probe"
-                      [
-                        host_key_source
-                      ];
+                  invocation = process.invocation "${host_key_probe}/bin/endpoint-host-key-probe" [
+                    host_key_source
+                  ];
                   expectation = "host key of the endpoint present at ${host_key_source}";
                 }
               ];

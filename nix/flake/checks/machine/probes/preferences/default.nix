@@ -66,25 +66,24 @@ let
         retry_bound
         ;
     };
-  probe_invocations = [
-    (step placement_probe "kitty configuration in home of alice" 15000)
-    (step ownership_probe "kitty configuration owned by alice" 0)
-    (step preference_probe "socket of alice preferred" 0)
-    (step agent_probe "key agent of alice running" 15000)
-    (step bus_probe "session bus of bob running" 15000)
-    (step absence_probe absence_text 0)
-    (probe_summary ledger)
+  record = invocation: expectation: retry_bound: {
+    inherit invocation expectation retry_bound;
+  };
+  records = [
+    (record placement_probe "kitty configuration in home of alice" 15000)
+    (record ownership_probe "kitty configuration owned by alice" 0)
+    (record preference_probe "socket of alice preferred" 0)
+    (record agent_probe "key agent of alice running" 15000)
+    (record bus_probe "session bus of bob running" 15000)
+    (record absence_probe absence_text 0)
   ];
+  record_step =
+    stated: step stated.invocation stated.expectation stated.retry_bound;
+  probe_invocations = map record_step records ++ [ (probe_summary ledger) ];
 in
 {
   inherit socket;
-  reports = [
-    "probe: kitty configuration in home of alice"
-    "probe: kitty configuration owned by alice"
-    "probe: socket of alice preferred"
-    "probe: key agent of alice running"
-    "probe: ${absence_text}"
-  ];
+  inherit ledger records;
   program = {
     adapter = "shell";
     output = "console";

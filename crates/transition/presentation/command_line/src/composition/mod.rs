@@ -39,6 +39,7 @@ impl transition_application::storage::composition::StorageComposition for Compos
     type ConsentSource = transition_adapter_storage_consent_source_terminal::ConsentSource;
     type KeyStore = transition_adapter_storage_key_store_run_directory::KeyStore;
     type ClosureStore = transition_adapter_storage_closure_store_nix_store::ClosureStore;
+    type ClosureSupply = crate::closure_supply_choice::ClosureSupplyChoice;
     type MountTable = transition_adapter_storage_mount_table_util_linux::MountTable;
     type TreePlacement = transition_adapter_storage_tree_placement_standard::TreePlacement;
     type ReportSink = transition_adapter_storage_report_sink_standard_output::ReportSink;

@@ -11,6 +11,7 @@ pub struct StorageServiceParts<C: StorageComposition> {
     pub consent_source: C::ConsentSource,
     pub key_store: C::KeyStore,
     pub closure_store: C::ClosureStore,
+    pub closure_supply: C::ClosureSupply,
     pub mount_table: C::MountTable,
     pub tree_placement: C::TreePlacement,
     pub report_sink: C::ReportSink,

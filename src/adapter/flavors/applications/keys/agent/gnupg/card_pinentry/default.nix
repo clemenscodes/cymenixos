@@ -69,16 +69,31 @@ writeShellApplication {
       declare -A reply_files=()
       declare -A process_agent_sockets=()
       reply_index=0
-      agent_sockets=("/run/user/$account_identifier/gnupg/S.gpg-agent"
-        "/run/user/$account_identifier"/gnupg-remote/*/S.gpg-agent)
-      if [ -n "''${CARD_AGENT_SOCKET-}" ] &&
-        { [ -S "$CARD_AGENT_SOCKET" ] || [ -z "''${CARD_LOCAL_PINENTRY-}" ]; }; then
-        agent_sockets=("$CARD_AGENT_SOCKET")
-      elif [ -n "''${CARD_LOCAL_PINENTRY-}" ]; then
-        agent_sockets=("/run/user/$account_identifier"/gnupg-remote/*/S.gpg-agent)
-        if [ -n "$race_request" ] || [ -n "''${CARD_AGENT_SOCKET-}" ]; then
-          agent_sockets=()
+      remote_sockets=()
+      for remote_socket in "/run/user/$account_identifier"/gnupg-remote/*/S.gpg-agent; do
+        if [ -S "$remote_socket" ]; then
+          remote_sockets+=("$remote_socket")
         fi
+      done
+      agent_sockets=()
+      if [ -z "''${CARD_LOCAL_PINENTRY-}" ]; then
+        agent_sockets=("/run/user/$account_identifier/gnupg/S.gpg-agent")
+      fi
+      if [ -z "$race_request" ]; then
+        agent_sockets+=("''${remote_sockets[@]}")
+        if [ -n "''${CARD_AGENT_SOCKET-}" ]; then
+          place_presence=""
+          for agent_socket in "''${agent_sockets[@]}"; do
+            if [ "$agent_socket" -ef "$CARD_AGENT_SOCKET" ]; then
+              place_presence=yes
+            fi
+          done
+          if [ -z "$place_presence" ]; then
+            agent_sockets+=("$CARD_AGENT_SOCKET")
+          fi
+        fi
+      fi
+      if [ -n "''${CARD_LOCAL_PINENTRY-}" ]; then
         reply_index=$((reply_index + 1))
         reply_file="$reply_directory/reply.$reply_index"
         {
@@ -99,7 +114,8 @@ writeShellApplication {
           reply_index=$((reply_index + 1))
           reply_file="$reply_directory/reply.$reply_index"
           gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
-            "GET_PASSPHRASE --data --clear $race_cache X $prompt $description" /bye \
+            "CLEAR_PASSPHRASE $race_cache" \
+            "GET_PASSPHRASE --data $race_cache X $prompt $description" /bye \
             < /dev/null > "$reply_file" &
           agent_pids+=("$!")
           reply_files[$!]="$reply_file"

@@ -48,10 +48,9 @@ or of an account, has an invocation of the phase `transition`, after the activat
 secrets, which gives that account its secrets and its directory. The adapter offers its program
 and its invocations in the channel `root` of the interface `linux`.
 
-The adapter offers the key of every file as sealed in the channel `early` of the interface
-`linux`, so the initramfs of the flavor contains it at `/etc/cymenixos/sealings/<sealing>`, so `cymenixos unlock` on a client reads it from the
-endpoint of the unlocking, unseals it with the token of the owner there and sends it beside the
-keys of the disks, which places it in the keyring.
+At a start the adapter opens its documents through the decryption of the machine, the tokens of
+the owner. It does not yet open them with the one touch of the unlocking, as the adapter `age`
+does, so a machine whose start must ask nothing beyond the unlocking selects `age`.
 
 Every secret that states a `provision_path` is a key of the machine that the machine needs before
 it runs, such as a host key of SSH. Each is an invocation of the phase `provisioning`, before every

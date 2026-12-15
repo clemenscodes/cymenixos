@@ -57,6 +57,17 @@ root, and end with its status. As root, such as through `sudo cymenixos switch`,
 nothing and end with `error: cymenixos: build: refused as root, run without elevated privileges`. `--root` takes a
 generation only.
 
+`cymenixos switch <generation> --host <host>` switches another machine to a generation built here:
+it copies the closure of the generation to the host, then runs `cymenixos switch <generation>`
+there through `sudo -n`, as the account `--account` names, the account that runs the request by
+default, at `--port`, 22 by default. The cards follow the owner wherever they are: the session of
+the switch forwards the whole agent of GnuPG of the account, so a pinentry in loopback works, and
+the socket of its server of the cards, each to the place below the runtime directory of the
+account on the host where a card forwarded from this machine lies, and every card and agent that
+another machine forwards here, under the name of that machine, except those of the host itself.
+The host answers no terminal: every PIN reaches the owner through pinentry, and the output of the
+switch on the host reaches the standard output and error here as it runs.
+
 `cymenixos install <generation>` installs the storage the generation declares and the generation
 itself onto the real disks below `/mnt`; with `--report` it reports every layer and changes nothing,
 ending with 0 where every layer is there, 4 where one is missing, 7 where one waits for a
@@ -101,7 +112,11 @@ passphrase names, a program of the generation that races every card of the owner
 forwarded, PIN and touch,
 or else asks for it twice at the terminal, makes the credential of the relying party of each card of
 the declaration on every plugged card, and sends the key each card derives with its salt, one line
-each, as the passphrase of the installation, so every plugged card opens the disks. `--secret <source>:<target>` places a file of
+each, as the passphrase of the installation, so every plugged card opens the disks. It enrolls them
+once the system in memory answers, and the cards plugged into that machine race beside the cards of
+the client: its server of the card reaches the client as `the card in <host>`, and FIDO2 reaches its
+keys over the session of the deployment, so the owner installs a machine with the cards plugged into
+that machine alone. `--secret <source>:<target>` places a file of
 the account below the root of the installation and `--image-secret <source>:<target>` below the
 root of the system in memory, such as its host key, and `install` takes `--secret` as well. The
 installation reaches the card of the owner through the socket of pcscd it forwards, so a provision
@@ -131,13 +146,10 @@ terminal, asks every card of the client for the hmac-secret of every card of the
 sends the derived keys to `/bin/unlock` of the endpoint, so the machine opens its volumes with
 nobody at its console and no key stored on it, from the passphrase the owner knows and a touch of
 the card. Where the initramfs waits for a passphrase alone, its challenge is empty, and the unlock
-sends the passphrase itself. It also copies every key of a file of secrets that the initramfs
-contains as sealed for the cards, below `/etc/cymenixos/sealings`, into
-`$XDG_RUNTIME_DIR/cymenixos/sealings` of the client, lets the cards of the owner unseal all of them
-in one race, as `card decryption` does, and sends them first, on a line `sealed:` of their own,
-one word `<sealing>:<key in hexadecimal>` for each, so the machine opens its secrets with the card
-that unlocked it. Where no card unseals them, the unlock names it and still sends the keys of the
-disks, and the start of the machine asks a card for its secrets.
+sends the passphrase itself. Where a card of the challenge
+also seals the secrets of the machine, the same touch yields the secret of its sealing, and the
+unlock sends the sealing key beside the key of that card, so the machine opens its secrets
+without asking any card again.
 
 `cymenixos admit <host> --flake <flake>#<machine>` adds the plugged cards to the disks of a
 machine that is installed and running, reached as `--account` at `--port` as `deploy` reaches it.
@@ -176,7 +188,11 @@ for byte to the standard output, and with `--place <place>`, `here` or the name 
 card is forwarded here, it decrypts with that card alone, as each worker of the race does. A file of
 `sops` in JSON, whose metadata `sops.age` seals its key once for every recipient, yields that key,
 the 32 bytes that open its values. `--identity <file>` decrypts with the keys of age of that file in
-place of a card, for a machine without one, such as a gate.
+place of a card, for a machine without one, such as a gate. `--purpose <text>` states in the words
+of the owner what the request is for, such as `the passphrase of the disks of oro`, and every
+request of a card for a touch or a PIN and the one line once a card decrypted name that purpose
+alone, never a file; without it the request names its file without the digest of the store, and
+several files without a purpose are an error.
 
 `cymenixos extract <document> <name> --key-file <file>` opens the value `<name>` of a document of
 `sops` in JSON, the path of its keys joined by `/`, with the key in that file, which `card
@@ -199,11 +215,38 @@ the command, so a machine that moves from sops to the adapter `age` of its secre
 into one file of age for each secret with one command and the card of the owner.
 
 `cymenixos card recipients` reads the recipient of age of every key in a retired slot of PIV, the
-slots where `age-plugin-yubikey` keeps its keys, of every card the race reaches, here and forwarded
-here, and prints the serial of each card with its recipient, `age1yubikey1...`; it needs no PIN and
-no touch, since a public key is no secret. With `--place <place>` it reads that card alone, as each
+slots where `age-plugin-yubikey` keeps its keys, of the cards of the first place whose cards answer,
+here or forwarded here, and prints the serial of each card with its recipient, `age1yubikey1...`;
+it needs no PIN and no touch, since a public key is no secret. With `--place <place>` it reads that card alone, as each
 worker does, and with `--identity <file>` of the decryption the recipients are the public keys of
 that file.
+`cymenixos card sealing <relying party> --passphrase-source <file> --passphrase-name <name>
+--passphrase-decryption <program> --salt <salt>` yields the recipient of age of every card of the
+owner for the secrets of a machine, the recipient the start of that machine opens with the
+touch of its unlock. It decrypts the passphrase of the disks of the machine as `enroll` does, through
+the program of decryption of the adapter of the secrets with the file and the name, which races
+every card and asks for its PIN through pinentry, so nobody types the passphrase; then it asks
+every card of FIDO2 the race reaches, here and on every machine that forwards its cards here, for
+the hmac-secret of the relying party for the salt of the factor `fido2` and the salt of the sealing
+together, one touch on each card, derives the sealing key of each card from the passphrase and its
+second hmac-secret as the unlocking `cryptsetup` does, the SHA-256 of the passphrase, a newline and
+the secret in base64, in hexadecimal, and prints each card as `cymenixos: card <fingerprint> seals
+for <recipient>`, its fingerprint as the factor names it in `cards.<name>.fingerprint`. The
+recipient is that of the identity of age of X25519 whose scalar is the sealing key, as the adapter
+`age` of the encryption states; the identity itself is never printed. A machine whose unlocking
+mixes in the digest of its firmware names its image with `--firmware-image <file>`. Without
+`--salt` it asks the salt of the sealing alone and prints `cymenixos: a card seals for
+<recipient>`, without a fingerprint.
+
+`cymenixos card reseal <file>... --recipient <recipient>` adds recipients to files of age, such as
+the recipients `card sealing` printed to the secrets of a machine. It reads the recipients of the
+PIV of every card the race reaches, as `card recipients` does, and refuses before it decrypts
+anything where a file names a recipient that neither those cards nor the requested recipients
+cover, such as a card that is not reachable, a passphrase, or more recipients of X25519 than it
+requests, since a stanza of X25519 never names its recipient. It then decrypts every file in one
+race of the cards, so each card asks for its PIN once, and replaces each file atomically with the
+same secret encrypted for the cards the file named and every requested recipient. The plaintext
+exists only in the memory of the command.
 
 `cymenixos card split <document> <directory> --kind <kind>=<file>` divides a sealed document whose lines are `<group>_<kind>=<value>`, such as the former secret of
 the wifi of a machine, into one sealed file for each line. It decrypts the document in the race of

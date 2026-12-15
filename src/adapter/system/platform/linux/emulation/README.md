@@ -231,6 +231,9 @@ before it mounts it, instead of mounting the empty file first and reporting a co
 and a card whose file exists mounts its store or fails, instead of formatting a store that does not
 mount and so wiping the card without a word.
 
+`deploy_rehearsal` is the rehearsal of `cymenixos deploy` from a deployer to a target, two machines in QEMU
+on one network of multicast, as `deploy_rehearsal/README.md` states.
+
 `machine_check` builds every check of a machine flake from its configuration, as
 `machine_check/README.md` states, so a machine flake names its configuration and the few probe
 settings only it knows, and `secret_replacement` replaces every secret of a configuration with a
@@ -244,5 +247,7 @@ milliseconds, 15 seconds by default and once where it is 0, keeps the output of 
 itself, and reports `probe: <expectation>` with the uptime once the probe passes, or prints the
 output of the last try and `error: probe: <expectation> failed` and appends the expectation to the
 file `ledger`. `probe_summary ledger` then reports the count of the failures as an error, or
-`probe: every probe passed`, `probe_success_report`. Every service of probes of the gates is a
+`probe: every probe passed`, `probe_success_report`, and marks the end of its service with the file
+`<ledger>.done`, which `probe_completion ledger` tests, so the service that powers the machine off
+waits for every other service of probes before its own summary. Every service of probes of the gates is a
 sequence of such steps with its summary at its end, so a start reports every failure at once.
