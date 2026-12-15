@@ -40,7 +40,6 @@ use transition_application::port::remote_host::RemoteInstallation;
 use transition_application::storage::secret_placement::SecretPlacement;
 use transition_application::window_heading::HEADING_VARIABLE;
 use transition_application::window_heading::STEP_VARIABLE;
-use transition_application::window_heading::WindowHeading;
 
 use closure_server::ClosureServer;
 use closure_server::serving::ClosureServing;
@@ -1987,6 +1986,8 @@ fn public_key_file(private_file: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use transition_application::window_heading::WindowHeading;
+
     #[test]
     fn a_switch_sends_a_generation_built_here_that_no_key_signed() {
         let arguments =

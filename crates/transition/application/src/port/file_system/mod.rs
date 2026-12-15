@@ -8,6 +8,12 @@ pub trait FileSystem {
 
     fn try_place_entry(&self, entry: &Entry) -> Result<(), Self::Error>;
 
+    fn try_place_record_link(&self, path: &str, target: &str) -> Result<(), Self::Error>;
+
+    fn try_read_link_target(&self, path: &str) -> Result<Option<String>, Self::Error>;
+
+    fn try_read_canonical_path(&self, path: &str) -> Result<Option<String>, Self::Error>;
+
     fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error>;
 
     fn try_read_entry_names(&self, directory: &str) -> Result<Vec<String>, Self::Error>;

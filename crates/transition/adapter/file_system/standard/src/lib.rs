@@ -414,7 +414,39 @@ impl file_system::FileSystem for FileSystem {
         }
         let target_path = fs::read_link(path).map_err(|source| path_error(path, &source))?;
         let target = target_path.display().to_string();
+        if target.starts_with(STORE_DIRECTORY) {
+            return Ok(Presence::Entry);
+        }
         Ok(Presence::Link { target })
+    }
+
+    fn try_place_record_link(&self, path: &str, target: &str) -> Result<(), Self::Error> {
+        try_create_parent(path)?;
+        let temporary_path = format!("{path}.cymenixos-entry");
+        try_remove_path(&temporary_path)?;
+        symlink(target, &temporary_path).map_err(|source| path_error(&temporary_path, &source))?;
+        fs::rename(&temporary_path, path).map_err(|source| path_error(path, &source))
+    }
+
+    fn try_read_link_target(&self, path: &str) -> Result<Option<String>, Self::Error> {
+        match fs::read_link(path) {
+            Ok(target) => Ok(Some(target.display().to_string())),
+            Err(source)
+                if source.kind() == ErrorKind::NotFound
+                    || source.kind() == ErrorKind::InvalidInput =>
+            {
+                Ok(None)
+            }
+            Err(source) => Err(path_error(path, &source)),
+        }
+    }
+
+    fn try_read_canonical_path(&self, path: &str) -> Result<Option<String>, Self::Error> {
+        match fs::canonicalize(path) {
+            Ok(canonical) => Ok(Some(canonical.display().to_string())),
+            Err(source) if source.kind() == ErrorKind::NotFound => Ok(None),
+            Err(source) => Err(path_error(path, &source)),
+        }
     }
 
     fn try_place_entry(&self, entry: &Entry) -> Result<(), Self::Error> {

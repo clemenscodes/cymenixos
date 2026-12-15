@@ -1,8 +1,5 @@
 pub mod parts;
 
-use transition_core_entry::content::Content;
-use transition_core_entry::entry::Entry;
-use transition_core_entry::entry::parts::EntryParts;
 use transition_core_entry::presence::Presence;
 
 use crate::Error;
@@ -180,16 +177,8 @@ impl<C: Composition> HomeTransition<C> {
     }
 
     fn try_place_link(&self, path: &str, target: &str) -> Result<(), Error> {
-        let content = Content::Link {
-            target: target.to_owned(),
-        };
-        let parts = EntryParts {
-            path: path.to_owned(),
-            content,
-        };
-        let entry = Entry::from(parts);
         self.file_system
-            .try_place_entry(&entry)
+            .try_place_record_link(path, target)
             .map_err(|error| file_system_error(path, &error))
     }
 
@@ -200,13 +189,13 @@ impl<C: Composition> HomeTransition<C> {
     }
 
     fn try_read_link_target(&self, path: &str) -> Result<String, Error> {
-        let presence = self.try_read_presence(path)?;
-        match presence {
-            Presence::Link { target } => Ok(target),
-            Presence::Absence | Presence::Entry => Err(Error::HomeAbsence {
-                path: path.to_owned(),
-            }),
-        }
+        let maybe_target = self
+            .file_system
+            .try_read_link_target(path)
+            .map_err(|error| file_system_error(path, &error))?;
+        maybe_target.ok_or_else(|| Error::HomeAbsence {
+            path: path.to_owned(),
+        })
     }
 
     fn try_read_profile_generation(

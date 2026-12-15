@@ -307,11 +307,11 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         address: &RemoteAddress,
         enrollment: &Enrollment,
         passphrase: &str,
-        absence: CredentialAbsence,
         coverage: CardCoverage,
         routes: &[CardRoute],
         maybe_windows: Option<&DeploymentWindows>,
     ) -> Result<String, Error> {
+        let absence = CredentialAbsence::Creation;
         let maybe_firmware_digest = match enrollment.maybe_firmware_source() {
             Some(image) => Some(
                 self.remote_host
@@ -463,7 +463,6 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             address,
             enrollment,
             &passphrase,
-            CredentialAbsence::Creation,
             coverage,
             &[route],
             Some(windows),
@@ -520,7 +519,6 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             &request.address,
             enrollment,
             &passphrase,
-            CredentialAbsence::Creation,
             request.card_coverage,
             &[],
             None,

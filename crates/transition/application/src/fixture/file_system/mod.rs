@@ -95,6 +95,30 @@ impl FileSystem for FileSystemFixture {
         Ok(())
     }
 
+    fn try_place_record_link(&self, path: &str, target: &str) -> Result<(), Self::Error> {
+        let content = Content::Link {
+            target: target.to_owned(),
+        };
+        let parts = transition_core_entry::entry::parts::EntryParts {
+            path: path.to_owned(),
+            content,
+        };
+        self.try_place_entry(&Entry::from(parts))
+    }
+
+    fn try_read_link_target(&self, path: &str) -> Result<Option<String>, Self::Error> {
+        let entries = self.entries.borrow();
+        let maybe_target = match entries.get(path).map(Entry::content) {
+            Some(Content::Link { target }) => Some(target.clone()),
+            Some(_) | None => None,
+        };
+        Ok(maybe_target)
+    }
+
+    fn try_read_canonical_path(&self, path: &str) -> Result<Option<String>, Self::Error> {
+        Ok(Some(path.to_owned()))
+    }
+
     fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error> {
         self.entries.borrow_mut().remove(path);
         self.texts.borrow_mut().remove(path);
