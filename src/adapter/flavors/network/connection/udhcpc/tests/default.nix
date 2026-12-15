@@ -185,7 +185,9 @@ in
             name_resolution = null;
           };
         };
-        text = (elemAt (head (services_value stated).services).invocation.arguments 2).text;
+        inherit (elemAt (head (services_value stated).services).invocation.arguments 2)
+          text
+          ;
         presence = pattern: builtins.match pattern text != null;
       in
       {

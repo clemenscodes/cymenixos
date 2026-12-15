@@ -16,10 +16,12 @@ impl composition::Composition for Composition {
     type BroadcastSource = transition_adapter_source_broadcast_proc_route::BroadcastSource;
     type CardReader = transition_adapter_card_reader_libfido2::CardReader<
         transition_adapter_source_passphrase_pinentry::PassphraseSource,
+        transition_adapter_card_notice_pinentry::CardNotice,
     >;
     type PassphraseSource = transition_adapter_source_passphrase_pinentry::PassphraseSource;
     type SecretDecryption = transition_adapter_secret_decryption_pkcs11::SecretDecryption<
         transition_adapter_source_passphrase_pinentry::PassphraseSource,
+        transition_adapter_card_notice_pinentry::CardNotice,
     >;
     type SecretEncryption = transition_adapter_secret_encryption_age::SecretEncryption;
     type SecretExtraction = transition_adapter_secret_extraction_sops::SecretExtraction;

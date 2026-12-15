@@ -15,6 +15,7 @@ use rustix::process::Pid;
 use rustix::process::Signal;
 use rustix::process::kill_process;
 use transition_application::port::source::passphrase;
+use transition_application::window_heading::headed_prompt_text;
 
 const PROGRAM_VARIABLE: &str = "PINENTRY_PROGRAM";
 
@@ -103,10 +104,8 @@ fn passphrase_line(reply: &str) -> Result<String, Error> {
     Ok(passphrase)
 }
 
-impl passphrase::PassphraseSource for PassphraseSource {
-    type Error = Error;
-
-    fn try_read_passphrase(&self, prompt: &str) -> Result<String, Self::Error> {
+impl PassphraseSource {
+    fn try_read_answer(&self, prompt: &str, label: &str) -> Result<String, Error> {
         let program = env::var(PROGRAM_VARIABLE).map_err(|_| Error::ProgramAbsence)?;
         let mut child = Command::new(&program)
             .stdin(Stdio::piped())
@@ -115,17 +114,29 @@ impl passphrase::PassphraseSource for PassphraseSource {
             .map_err(|cause| Error::Exchange { cause })?;
         let request = Pid::from_child(&child);
         self.requests().push(request);
-        let reply = try_exchange(&mut child, prompt);
+        let reply = try_exchange(&mut child, &headed_prompt_text(prompt), label);
         let ending = child.wait();
         self.requests().retain(|running| *running != request);
         let reply = reply?;
         ending.map_err(|cause| Error::Exchange { cause })?;
         passphrase_line(&reply)
     }
+}
+
+impl passphrase::PassphraseSource for PassphraseSource {
+    type Error = Error;
+
+    fn try_read_passphrase(&self, prompt: &str) -> Result<String, Self::Error> {
+        self.try_read_answer(prompt, "Passphrase")
+    }
+
+    fn try_read_pin(&self, prompt: &str) -> Result<String, Self::Error> {
+        self.try_read_answer(prompt, "PIN")
+    }
 
     fn try_read_new_passphrase(&self, prompt: &str) -> Result<String, Self::Error> {
         let passphrase = self.try_read_passphrase(prompt)?;
-        let repetition = self.try_read_passphrase("Passphrase again")?;
+        let repetition = self.try_read_passphrase("Enter the passphrase again.")?;
         if passphrase != repetition {
             return Err(Error::Difference);
         }
@@ -144,9 +155,9 @@ impl passphrase::PassphraseSource for PassphraseSource {
     }
 }
 
-fn try_exchange(child: &mut Child, prompt: &str) -> Result<String, Error> {
+fn try_exchange(child: &mut Child, prompt: &str, label: &str) -> Result<String, Error> {
     let requests = format!(
-        "SETDESC {}\nSETPROMPT Passphrase\nGETPIN\nBYE\n",
+        "SETDESC {}\nSETPROMPT {label}\nGETPIN\nBYE\n",
         escaped_text(prompt.trim_end())
     );
     if let Some(mut input) = child.stdin.take() {

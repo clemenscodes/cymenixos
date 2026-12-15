@@ -7,7 +7,10 @@ at the stage `opening` of the empty place `[]`, which is the storage as a whole,
 opens, so it runs once the device manager has settled every device and before the unlock of any
 place waits for a key. Its first invocation,
 the network of the endpoint, brings every wired interface up and asks for a
-lease with `udhcpc` of busybox, leaving out every wireless interface, since the key of a wireless
+lease with `udhcpc` of busybox in the background, so the start never waits for it, and it keeps
+asking until a server answers, so a
+router that comes up after the machine still gives the endpoint its address, and the end of the
+endpoint stops it, leaving out every wireless interface, since the key of a wireless
 network would be a secret in a plaintext `/boot`, and its second, the session of the endpoint, mounts `/dev/pts`
 and starts `tcpsvd` of busybox on the `port` of its settings, which starts dropbear in the mode of
 inetd for every connection, without passwords, without the forwarding of ports and agents, and

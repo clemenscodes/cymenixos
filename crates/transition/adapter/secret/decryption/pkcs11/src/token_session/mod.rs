@@ -3,6 +3,7 @@ pub mod parts;
 use cryptoki::context::CInitializeArgs;
 use cryptoki::context::CInitializeFlags;
 use cryptoki::context::Pkcs11;
+use cryptoki::error::RvError;
 use cryptoki::session::Session;
 use cryptoki::session::UserType;
 use cryptoki::slot::Slot;
@@ -12,6 +13,8 @@ use transition_application::port::source::passphrase::PassphraseSource;
 
 use crate::card_key::CardKey;
 use crate::error::Error;
+use crate::pin_answer::PinAnswer;
+use crate::pin_tries::PinTries;
 use crate::token_agreement::parts::TokenAgreementParts;
 use crate::token_agreement::token_error;
 use crate::token_agreement::try_read_token_keys;
@@ -27,8 +30,19 @@ pub struct TokenSession<'source, P: PassphraseSource> {
     passphrase_source: &'source P,
 }
 
-fn pin_prompt(place: &TokenPlace, subject: &str) -> String {
-    format!("PIN of the PIV of {place} for {subject}")
+fn pin_prompt(subject: &str, card_lines: &str, maybe_refusal: Option<PinTries>) -> String {
+    let request = format!(
+        "Enter the PIV PIN to decrypt {subject}.\n\n{card_lines}\n\nAfter that, a second window \
+         asks you to touch a card."
+    );
+    match maybe_refusal {
+        None => request,
+        Some(PinTries::Plenty | PinTries::Locked) => format!("Wrong PIN.\n\n{request}"),
+        Some(PinTries::Low) => format!("Wrong PIN. Few tries left.\n\n{request}"),
+        Some(PinTries::Final) => {
+            format!("Wrong PIN. One try left. The next wrong PIN locks the card.\n\n{request}")
+        }
+    }
 }
 
 fn absence_error(place: &TokenPlace, cause: &impl ToString) -> Error {
@@ -102,26 +116,95 @@ impl<P: PassphraseSource> TokenSession<'_, P> {
         Ok(card_recipients)
     }
 
-    pub fn try_log_in_tokens(&self, tokens: &[usize]) -> Result<Vec<Session>, Error> {
-        let prompt = pin_prompt(self.place, self.subject);
-        let pin = self
-            .passphrase_source
-            .try_read_passphrase(&prompt)
+    pub fn try_serial_text(&self, tokens: &[usize]) -> Result<String, Error> {
+        let mut serials = Vec::new();
+        for token in tokens {
+            let Some(slot) = self.slots.get(*token).copied() else {
+                return Err(token_error(self.place, &format!("no token {token}")));
+            };
+            let token_information = self
+                .context
+                .get_token_info(slot)
+                .map_err(|error| token_error(self.place, &error))?;
+            serials.push(token_information.serial_number().trim().to_owned());
+        }
+        Ok(serials.join(", "))
+    }
+
+    fn pin_tries(&self, token: usize) -> Result<PinTries, Error> {
+        let Some(slot) = self.slots.get(token).copied() else {
+            return Err(token_error(self.place, &format!("no token {token}")));
+        };
+        let token_information = self
+            .context
+            .get_token_info(slot)
+            .map_err(|error| token_error(self.place, &error))?;
+        Ok(PinTries::from(&token_information))
+    }
+
+    fn try_read_pin(
+        &self,
+        card_lines: &str,
+        maybe_refusal: Option<PinTries>,
+    ) -> Result<String, Error> {
+        let prompt = pin_prompt(self.subject, card_lines, maybe_refusal);
+        self.passphrase_source
+            .try_read_pin(&prompt)
             .map_err(|error| Error::Pin {
                 place: self.place.to_string(),
                 description: error.to_string(),
-            })?;
-        let mut sessions = Vec::new();
-        for token in tokens {
-            let session = self.try_open_session(*token)?;
-            let authentication = AuthPin::from(pin.clone());
-            session
-                .login(UserType::User, Some(&authentication))
-                .map_err(|error| Error::Pin {
+            })
+    }
+
+    fn try_log_in(&self, token: usize, pin: &str) -> Result<PinAnswer, Error> {
+        let session = self.try_open_session(token)?;
+        let authentication = AuthPin::from(pin.to_owned());
+        match session.login(UserType::User, Some(&authentication)) {
+            Ok(()) => Ok(PinAnswer::Acceptance { session }),
+            Err(cryptoki::error::Error::Pkcs11(RvError::PinIncorrect, _)) => {
+                Ok(PinAnswer::Refusal {
+                    tries: self.pin_tries(token)?,
+                })
+            }
+            Err(error) => Err(Error::Pin {
+                place: self.place.to_string(),
+                description: error.to_string(),
+            }),
+        }
+    }
+
+    pub fn try_log_in_tokens(
+        &self,
+        tokens: &[usize],
+        card_lines: &str,
+    ) -> Result<Vec<Session>, Error> {
+        let Some((first, others)) = tokens.split_first() else {
+            return Ok(Vec::new());
+        };
+        let mut maybe_refusal = None;
+        let (pin, first_session) = loop {
+            if maybe_refusal == Some(PinTries::Locked) {
+                return Err(Error::Pin {
                     place: self.place.to_string(),
-                    description: error.to_string(),
-                })?;
-            sessions.push(session);
+                    description: "locked after wrong PINs. Only its PUK unlocks it".to_owned(),
+                });
+            }
+            let pin = self.try_read_pin(card_lines, maybe_refusal)?;
+            match self.try_log_in(*first, &pin)? {
+                PinAnswer::Acceptance { session } => break (pin, session),
+                PinAnswer::Refusal { tries } => maybe_refusal = Some(tries),
+            }
+        };
+        let mut sessions = vec![first_session];
+        for token in others {
+            match self.try_log_in(*token, &pin)? {
+                PinAnswer::Acceptance { session } => sessions.push(session),
+                PinAnswer::Refusal { .. } => eprintln!(
+                    "cymenixos: a second card of {} refuses the PIN the first card accepted; it \
+                     stays out of this race",
+                    self.place
+                ),
+            }
         }
         Ok(sessions)
     }
@@ -159,17 +242,37 @@ impl<P: PassphraseSource> TokenKeys for TokenSession<'_, P> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_request_for_a_pin_names_the_card_and_the_purpose_alone() {
-        let place = TokenPlace::Machine {
-            name: "oro".to_owned(),
-        };
+    const CARD_LINES: &str = "Applet: PIV\nSlot: 82, age key\nCards: 31861924, 31631244";
 
-        let prompt = pin_prompt(&place, "the sealed keys of oro");
+    #[test]
+    fn the_request_for_a_pin_names_the_purpose_the_applet_the_slot_and_the_cards() {
+        let prompt = pin_prompt("the sealed keys of oro", CARD_LINES, None);
 
         assert_eq!(
             prompt,
-            "PIN of the PIV of the card in oro for the sealed keys of oro"
+            "Enter the PIV PIN to decrypt the sealed keys of oro.\n\nApplet: PIV\nSlot: 82, age \
+             key\nCards: 31861924, 31631244\n\nAfter that, a second window asks you to touch a \
+             card."
+        );
+    }
+
+    #[test]
+    fn a_wrong_pin_heads_the_next_request_with_the_tries_the_card_has_left() {
+        let subject = "passphrase.age";
+        let request = format!(
+            "Enter the PIV PIN to decrypt passphrase.age.\n\n{CARD_LINES}\n\nAfter that, a second \
+             window asks you to touch a card."
+        );
+
+        let plenty = pin_prompt(subject, CARD_LINES, Some(PinTries::Plenty));
+        let low = pin_prompt(subject, CARD_LINES, Some(PinTries::Low));
+        let final_try = pin_prompt(subject, CARD_LINES, Some(PinTries::Final));
+
+        assert_eq!(plenty, format!("Wrong PIN.\n\n{request}"));
+        assert_eq!(low, format!("Wrong PIN. Few tries left.\n\n{request}"));
+        assert_eq!(
+            final_try,
+            format!("Wrong PIN. One try left. The next wrong PIN locks the card.\n\n{request}")
         );
     }
 

@@ -18,6 +18,8 @@ pub struct BootDocument {
     files: FilesDocument,
     #[serde(default)]
     firmware_selection: Option<String>,
+    #[serde(default)]
+    card_signature: bool,
 }
 
 impl From<BootDocument> for BootRecord {
@@ -29,6 +31,7 @@ impl From<BootDocument> for BootRecord {
             menu,
             files,
             firmware_selection,
+            card_signature,
         } = document;
         let parts = BootRecordParts {
             kernel,
@@ -37,6 +40,7 @@ impl From<BootDocument> for BootRecord {
             menu: menu.into(),
             files: files.into(),
             firmware_selection,
+            card_signature,
         };
         Self::from(parts)
     }

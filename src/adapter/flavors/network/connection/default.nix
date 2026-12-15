@@ -17,7 +17,9 @@ let
     structure
     type
     ;
-  name_resolution = type.option (type.adapter ports.flavors.network.names.resolution);
+  name_resolution = type.option (
+    type.adapter ports.flavors.network.names.resolution
+  );
   device_kind = type.enumeration [
     "ethernet"
     "wifi"
@@ -83,12 +85,16 @@ port {
   markers = [ authority.machine_marker ];
   dependencies = {
     inherit name_resolution;
-    network_interfaces = type.option (type.collection ports.system.hardware.network_interfaces);
+    network_interfaces = type.option (
+      type.collection ports.system.hardware.network_interfaces
+    );
   };
   settings = structure.specification connection { errors = address_errors; };
   interface = structure "connection interface" {
-    wired_fixed_address = structure.field (type.option network.structures.fixed_address) {
-      default = null;
-    };
+    wired_fixed_address =
+      structure.field (type.option network.structures.fixed_address)
+        {
+          default = null;
+        };
   };
 }

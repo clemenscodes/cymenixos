@@ -1,6 +1,8 @@
 mod address_family;
 mod closure_server;
+mod configuration_reach;
 mod error;
+mod host_settings;
 mod output_relay;
 mod resolved_host;
 mod seed_archive;
@@ -36,11 +38,16 @@ use transition_application::port::remote_host::InstallationPassphrase;
 use transition_application::port::remote_host::RemoteAddress;
 use transition_application::port::remote_host::RemoteInstallation;
 use transition_application::storage::secret_placement::SecretPlacement;
+use transition_application::window_heading::HEADING_VARIABLE;
+use transition_application::window_heading::STEP_VARIABLE;
+use transition_application::window_heading::WindowHeading;
 
 use closure_server::ClosureServer;
 use closure_server::serving::ClosureServing;
+use configuration_reach::ConfigurationReach;
 pub use error::Error;
 use error::parts::ErrorParts;
+use host_settings::host_settings;
 use resolved_host::ResolvedHost;
 use socket_forwarding::CARD_RUNTIME_DIRECTORY;
 use socket_forwarding::SocketForwarding;
@@ -118,6 +125,8 @@ pub struct RemoteHost {
     resolved_addresses: RefCell<BTreeMap<RemoteAddress, ResolvedHost>>,
     answering_addresses: RefCell<BTreeMap<RemoteAddress, IpAddr>>,
     image_names: RefCell<BTreeMap<RemoteAddress, String>>,
+    configuration_reach: ConfigurationReach,
+    host_settings: RefCell<BTreeMap<String, Vec<String>>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -138,6 +147,8 @@ impl Default for RemoteHost {
             resolved_addresses: RefCell::new(BTreeMap::new()),
             answering_addresses: RefCell::new(BTreeMap::new()),
             image_names: RefCell::new(BTreeMap::new()),
+            configuration_reach: ConfigurationReach::Account,
+            host_settings: RefCell::new(BTreeMap::new()),
         }
     }
 }
@@ -369,6 +380,12 @@ fn installation_command(
         }
         CardAccess::Absent => {}
     }
+    if !installation.window_heading.text.is_empty() {
+        let heading = quoted_word(&installation.window_heading.text);
+        let step = installation.window_heading.step;
+        words.push(format!("{HEADING_VARIABLE}={heading}"));
+        words.push(format!("{STEP_VARIABLE}={step}"));
+    }
     words.extend([
         "cymenixos".to_owned(),
         "install".to_owned(),
@@ -592,6 +609,14 @@ fn import_text(source_host: SourceHost) -> &'static str {
     }
 }
 
+fn file_presence(path: &str) -> bool {
+    let expanded = match (path.strip_prefix("~/"), env::var_os("HOME")) {
+        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
+        (Some(_) | None, _) => PathBuf::from(path),
+    };
+    expanded.exists()
+}
+
 impl RemoteHost {
     fn try_send_source_closure(&self, address: &RemoteAddress, closure: &str) -> Result<(), Error> {
         let start = Instant::now();
@@ -705,7 +730,62 @@ impl RemoteHost {
                 "StreamLocalBindUnlink=yes".to_owned(),
             ]);
         }
+        if matches!(
+            kind,
+            HostKind::Endpoint | HostKind::Machine | HostKind::Source
+        ) && let Some(answering) = self.maybe_unresolved_answer(address)
+        {
+            options.extend([
+                "-o".to_owned(),
+                format!("HostName={answering}"),
+                "-o".to_owned(),
+                format!("HostKeyAlias={}", address.host),
+            ]);
+        }
+        let host = self.destination_host(address, kind);
+        options.extend(self.host_options(&host, address.port));
         options
+    }
+
+    fn maybe_unresolved_answer(&self, address: &RemoteAddress) -> Option<IpAddr> {
+        let answering = self.answering_addresses.borrow().get(address).copied()?;
+        let resolution = (address.host.as_str(), address.port).to_socket_addrs();
+        let resolved = resolution.is_ok_and(|mut addresses| addresses.next().is_some());
+        if resolved { None } else { Some(answering) }
+    }
+
+    fn host_options(&self, host: &str, port: u16) -> Vec<String> {
+        if self.configuration_reach == ConfigurationReach::Absence {
+            return Vec::new();
+        }
+        if let Some(settings) = self.host_settings.borrow().get(host) {
+            return settings.clone();
+        }
+        let output = Command::new("ssh")
+            .arg("-G")
+            .arg("-p")
+            .arg(port.to_string())
+            .arg(host)
+            .stdin(Stdio::null())
+            .output();
+        let settings = match output {
+            Ok(output) if output.status.success() => {
+                host_settings(&String::from_utf8_lossy(&output.stdout), &file_presence)
+            }
+            Ok(_) | Err(_) => return Vec::new(),
+        };
+        self.host_settings
+            .borrow_mut()
+            .insert(host.to_owned(), settings.clone());
+        settings
+    }
+
+    fn destination_host(&self, address: &RemoteAddress, kind: HostKind) -> String {
+        let image_name = match kind {
+            HostKind::Image => self.image_names.borrow().get(address).cloned(),
+            HostKind::Source | HostKind::Endpoint | HostKind::Machine => None,
+        };
+        image_name.unwrap_or_else(|| address.host.clone())
     }
 
     fn session_destination(&self, address: &RemoteAddress, kind: HostKind) -> String {
@@ -714,11 +794,7 @@ impl RemoteHost {
             HostKind::Machine => self.source_account.as_str(),
             HostKind::Image | HostKind::Endpoint => ROOT_ACCOUNT,
         };
-        let image_name = match kind {
-            HostKind::Image => self.image_names.borrow().get(address).cloned(),
-            HostKind::Source | HostKind::Endpoint | HostKind::Machine => None,
-        };
-        let host = image_name.unwrap_or_else(|| address.host.clone());
+        let host = self.destination_host(address, kind);
         format!("{account}@{host}")
     }
 
@@ -1244,6 +1320,7 @@ impl remote_host::RemoteHost for RemoteHost {
             .arg(format!("UserKnownHostsFile={}", probe_hosts.display()))
             .args(["-o", "GlobalKnownHostsFile=none"])
             .args(["-o", "StrictHostKeyChecking=accept-new"])
+            .args(self.host_options(&address.host, address.port))
             .arg(format!("{ROOT_ACCOUNT}@{}", address.host))
             .arg(format!("readlink {GENERATION_LINK}"))
             .stdin(Stdio::null())
@@ -1726,7 +1803,17 @@ impl remote_host::RemoteHost for RemoteHost {
                 report("endpoint answers", start);
                 return Ok(challenge);
             }
-            last_complaint = String::from_utf8_lossy(&output.stderr).into_owned();
+            let complaint = String::from_utf8_lossy(&output.stderr).into_owned();
+            let complaint_end = complaint.trim().lines().last().unwrap_or_default();
+            let former_end = last_complaint.trim().lines().last().unwrap_or_default();
+            if complaint_end != former_end && !complaint_end.is_empty() {
+                writeln!(
+                    std::io::stderr(),
+                    "cymenixos: deployment: the endpoint does not answer yet: {complaint_end}"
+                )
+                .ok();
+            }
+            last_complaint = complaint;
             thread::sleep(ATTEMPT_PAUSE);
         }
         Err(command_error(
@@ -2036,6 +2123,7 @@ mod tests {
     #[test]
     fn an_installation_names_its_disks_the_keys_and_the_secrets_it_sent() {
         let installation = RemoteInstallation {
+            window_heading: WindowHeading::default(),
             generation: "/nix/store/a-generation".to_owned(),
             closure: "/nix/store/a-closure".to_owned(),
             overwrites: vec!["disk-a".to_owned(), "disk-b".to_owned()],
@@ -2069,6 +2157,10 @@ mod tests {
     #[test]
     fn an_installation_with_a_card_of_the_client_finds_its_forwarded_socket() {
         let installation = RemoteInstallation {
+            window_heading: WindowHeading {
+                text: "Deployment of oro, step {step} of 7".to_owned(),
+                step: 4,
+            },
             generation: "/nix/store/a-generation".to_owned(),
             closure: "/nix/store/a-closure".to_owned(),
             overwrites: Vec::new(),
@@ -2088,6 +2180,8 @@ mod tests {
         let expectation = "PCSCLITE_CSOCK_NAME=/run/cymenixos/deployment/card.socket \
                            CARD_AGENT_SOCKET=/run/cymenixos/deployment/card-agent.socket \
                            XDG_RUNTIME_DIR=/run/user/0 \
+                           CYMENIXOS_WINDOW_HEADING='Deployment of oro, step {step} of 7' \
+                           CYMENIXOS_WINDOW_STEP=4 \
                            cymenixos install '/nix/store/a-generation' \
                            --closure '/nix/store/a-closure' \
                            --closure-socket /run/cymenixos/deployment/closure.socket";
@@ -2171,6 +2265,8 @@ mod tests {
             resolved_addresses: RefCell::new(BTreeMap::new()),
             answering_addresses: RefCell::new(BTreeMap::new()),
             image_names: RefCell::new(BTreeMap::new()),
+            configuration_reach: ConfigurationReach::Absence,
+            host_settings: RefCell::new(BTreeMap::new()),
         }
     }
 
@@ -2179,6 +2275,57 @@ mod tests {
             .get_args()
             .map(|word| word.to_string_lossy().into_owned())
             .collect()
+    }
+
+    #[test]
+    fn the_endpoint_whose_name_no_longer_resolves_is_reached_where_its_machine_answered() {
+        let remote_host = remote_host_factory();
+        let address = RemoteAddress {
+            host: "rehearsal.invalid".to_owned(),
+            port: 22,
+        };
+        let answering = IpAddr::from([10, 0, 2, 100]);
+        remote_host
+            .answering_addresses
+            .borrow_mut()
+            .insert(address.clone(), answering);
+
+        let words = session_words(&remote_host.session(&address, HostKind::Endpoint));
+
+        assert!(
+            words
+                .windows(2)
+                .any(|pair| pair == ["-o", "HostName=10.0.2.100"])
+        );
+        assert!(
+            words
+                .windows(2)
+                .any(|pair| pair == ["-o", "HostKeyAlias=rehearsal.invalid"])
+        );
+    }
+
+    #[test]
+    fn a_session_reads_no_configuration_file_and_keeps_only_where_its_host_is() {
+        let mut remote_host = remote_host_factory();
+        remote_host.configuration_reach = ConfigurationReach::Account;
+        let address = switch_address();
+        let configuration = "hostname 192.168.178.250\nhostkeyalias oro\n\
+                             remoteforward /run/user/1000/gnupg-remote/amaru/S.gpg-agent \
+                             /run/user/1000/gnupg/S.gpg-agent\n";
+        remote_host.host_settings.borrow_mut().insert(
+            address.host.clone(),
+            host_settings(configuration, &|_| true),
+        );
+
+        let words = session_words(&remote_host.session(&address, HostKind::Machine));
+
+        assert!(words.windows(2).any(|pair| pair == ["-F", "none"]));
+        assert!(
+            words
+                .windows(2)
+                .any(|pair| pair == ["-o", "hostname=192.168.178.250"])
+        );
+        assert!(!words.iter().any(|word| word.contains("remoteforward")));
     }
 
     fn switch_address() -> RemoteAddress {

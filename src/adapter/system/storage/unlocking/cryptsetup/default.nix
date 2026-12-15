@@ -423,7 +423,7 @@ let
               opening_key=""
               for key in "''${keys[@]}"; do
                 if cryptsetup open --test-passphrase --key-file <(printf "%s" "$key") \
-                  "$device"; then
+                  "$device" 2> /dev/null; then
                   opening_key="$key"
                   break
                 fi
@@ -434,7 +434,7 @@ let
               fi
               for key in "''${keys[@]}"; do
                 if ! cryptsetup open --test-passphrase --key-file <(printf "%s" "$key") \
-                  "$device"; then
+                  "$device" 2> /dev/null; then
                   cryptsetup luksAddKey ${slot_text} \
                     --key-file <(printf "%s" "$opening_key") \
                     "$device" <(printf "%s" "$key")
@@ -496,14 +496,15 @@ let
           if [ -z "$key_file" ]; then
             exit 0
           fi
-          if cryptsetup open --test-passphrase --key-file "$key_file" "$device"; then
+          if cryptsetup open --test-passphrase --key-file "$key_file" "$device" 2> /dev/null; then
             exit 0
           fi
           while IFS= read -r key || [ -n "$key" ]; do
             if [ -z "$key" ]; then
               continue
             fi
-            if cryptsetup open --test-passphrase --key-file <(printf '%s' "$key") "$device"; then
+            if cryptsetup open --test-passphrase --key-file <(printf '%s' "$key") "$device" \
+              2> /dev/null; then
               exit 0
             fi
           done < "$key_file"
@@ -551,7 +552,7 @@ let
             exit 0
           fi
           if DM_DISABLE_UDEV=1 cryptsetup open --type luks "''${opening_arguments[@]}" \
-            --key-file "$key_file" "$device" "$name"; then
+            --key-file "$key_file" "$device" "$name" 2> /dev/null; then
             exit 0
           fi
           while IFS= read -r key || [ -n "$key" ]; do
@@ -559,7 +560,7 @@ let
               continue
             fi
             if DM_DISABLE_UDEV=1 cryptsetup open --type luks "''${opening_arguments[@]}" \
-              --key-file <(printf '%s' "$key") "$device" "$name"; then
+              --key-file <(printf '%s' "$key") "$device" "$name" 2> /dev/null; then
               exit 0
             fi
           done < "$key_file"

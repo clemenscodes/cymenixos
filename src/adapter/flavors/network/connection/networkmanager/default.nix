@@ -33,13 +33,16 @@ let
     intervals = field scan_intervals { };
   };
   supplicant = structure "networkmanager supplicant" {
-    frame_protection = field (type.option (type.enumeration (attrNames frame_protection_values))) {
-      default = null;
-    };
+    frame_protection =
+      field (type.option (type.enumeration (attrNames frame_protection_values)))
+        {
+          default = null;
+        };
     background_scan = field (type.option background_scan) { default = null; };
   };
   frame_protection_value =
-    protection: if protection == null then "0" else frame_protection_values.${protection};
+    protection:
+    if protection == null then "0" else frame_protection_values.${protection};
   frame_protection_values = {
     option = "1";
     requirement = "2";
@@ -48,7 +51,8 @@ let
     pre_shared_key = "wpa-psk";
     simultaneous_peer_authentication = "sae";
   };
-  concealment_attributes = concealment: if concealment then { hidden = true; } else { };
+  concealment_attributes =
+    concealment: if concealment then { hidden = true; } else { };
   interval_seconds = interval: toString (interval.milliseconds / 1000);
   background_scan_lines =
     scan:
@@ -57,8 +61,11 @@ let
       strong_signal = interval_seconds scan.intervals.strong_signal;
       threshold = toString scan.threshold;
     in
-    optional (scan != null) "bgscan=\"simple:${weak_signal}:${threshold}:${strong_signal}\"";
-  addressing_method = method: if method == null then "disabled" else addressing_methods.${method};
+    optional (
+      scan != null
+    ) "bgscan=\"simple:${weak_signal}:${threshold}:${strong_signal}\"";
+  addressing_method =
+    method: if method == null then "disabled" else addressing_methods.${method};
   addressing_methods = {
     automatic = "auto";
     link_local = "link-local";
@@ -103,9 +110,11 @@ let
   dispatcher_path = "/etc/NetworkManager/dispatcher.d/cable-precedence";
   precedence_name = "network-cable-precedence";
   precedence_presence = _: network: network.cable_precedence;
-  connection_value = network: if network.automatic_connection then "yes" else "no";
+  connection_value =
+    network: if network.automatic_connection then "yes" else "no";
   precedence_line =
-    profile_name: network: "arrange_profile \"${profile_name}\" \"${connection_value network}\"\n";
+    profile_name: network:
+    "arrange_profile \"${profile_name}\" \"${connection_value network}\"\n";
   precedence_text = ''
     device_states="$(nmcli --terse --fields TYPE,STATE device status)"
     active_profiles="$(nmcli --get-values NAME connection show --active)"
@@ -266,7 +275,10 @@ let
     export ${variable}
   '';
   network_lines =
-    paths: concatStrings (map (name: secret_line "wifi_${name}" paths.${name}) (attrNames paths));
+    paths:
+    concatStrings (
+      map (name: secret_line "wifi_${name}" paths.${name}) (attrNames paths)
+    );
   name_server_text = name_server: "${name_server};";
   version_4_addressing =
     addressing:
@@ -329,7 +341,9 @@ let
       profile_template = wifi_profile profile_name network;
     in
     ''
-      ${network_lines secret_paths.${profile_name}}envsubst < ${profile_template} > "${profile_path}"
+      ${
+        network_lines secret_paths.${profile_name}
+      }envsubst < ${profile_template} > "${profile_path}"
     '';
   process_probe = cymenixos.linux.probe {
     name = "network_manager";
@@ -340,7 +354,9 @@ in
 adapter {
   port = ports.flavors.network.connection;
   name = "networkmanager";
-  dependencies.secrets = type.required_map (type.adapter ports.flavors.security.secrets);
+  dependencies.secrets = type.required_map (
+    type.adapter ports.flavors.security.secrets
+  );
   dependencies.realizations = {
     name_resolution = type.realizations "name_resolution" channels.name_resolution;
   };
@@ -441,12 +457,16 @@ adapter {
           name = secret_reading profile_name "secret_name" network.secret_name;
         };
       secret_readings = mapAttrs network_readings wifi.networks;
-      secret_paths = mapAttrs (_: readings: mapAttrs (_: reading: reading.path) readings) secret_readings;
+      secret_paths = mapAttrs (
+        _: readings: mapAttrs (_: reading: reading.path) readings
+      ) secret_readings;
       reading_list = concatMap attrValues (attrValues secret_readings);
       secret_offers = map (reading: reading.offer) reading_list;
       secret_errors = concatMap (reading: reading.errors) reading_list;
       precedence_networks = filterAttrs precedence_presence wifi.networks;
-      precedence_lines = concatStrings (mapAttrsToList precedence_line precedence_networks);
+      precedence_lines = concatStrings (
+        mapAttrsToList precedence_line precedence_networks
+      );
       precedence_script = writeShellApplication {
         name = precedence_name;
         runtimeInputs = [

@@ -128,6 +128,7 @@ pub fn boot_record_factory(generation: &str) -> BootRecord {
         menu: Menu::from(menu_parts),
         files: Files::from(files_parts),
         firmware_selection: None,
+        card_signature: false,
     };
     BootRecord::from(parts)
 }
@@ -205,6 +206,7 @@ pub fn boot_files_record_factory(
         menu: record.menu().clone(),
         files: Files::from(files_parts),
         firmware_selection: record.maybe_firmware_selection().map(ToOwned::to_owned),
+        card_signature: false,
     };
     BootRecord::from(parts)
 }
@@ -218,6 +220,7 @@ pub fn firmware_record_factory(generation: &str, selection: &str) -> BootRecord 
         menu: record.menu().clone(),
         files: record.files().clone(),
         firmware_selection: Some(selection.to_owned()),
+        card_signature: false,
     };
     BootRecord::from(parts)
 }

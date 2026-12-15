@@ -9,4 +9,5 @@ pub struct BootRecordParts {
     pub menu: Menu,
     pub files: Files,
     pub firmware_selection: Option<String>,
+    pub card_signature: bool,
 }

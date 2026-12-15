@@ -19,6 +19,7 @@ pub mod rights;
 pub mod secret;
 pub mod storage;
 pub mod transition;
+pub mod window_heading;
 
 mod entry_placement;
 mod error;

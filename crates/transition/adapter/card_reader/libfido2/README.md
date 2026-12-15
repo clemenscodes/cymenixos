@@ -1,27 +1,26 @@
 # libfido2
 
 The adapter `libfido2` of the port `CardReader` of the family `transition`: it asks the cards of
-FIDO2 of the owner through the programs of libfido2, the cards plugged into this machine and the
+FIDO2 of the owner through libfido2, the cards plugged into this machine and the
 cards plugged into every machine that forwards its cards here.
 
 ## The cards here
 
 `fido2-token -L` lists the cards plugged into this machine, and the adapter asks every card at the
-same time, one thread for each card, for the hmac-secret of the resident credential of the relying
-party for the salt of the challenge. It speaks CTAP2 to the card itself, over its device of hidraw:
-it opens a channel of CTAPHID with `INIT`, takes the key of the card from `authenticatorClientPIN`
-`getKeyAgreement` of the PIN protocol 1, derives the shared secret, the SHA-256 of the coordinate x
-of ECDH of P-256 with an ephemeral key, encrypts the salts with AES-256 in CBC with a zero vector,
-authenticates them with the first 16 bytes of their HMAC-SHA256, sends `authenticatorGetAssertion`
-with a client data hash of 32 zero bytes, no allowed credential and the presence of the account, and
-decrypts the hmac-secret from the extensions of the authenticator data, so no program of libfido2
-asks for it. A secret is the hmac-secret in base64, as `fido2-assert` printed it, so every key and
-every fingerprint stays the same. So the owner touches the cards in any order, and a card that is not
-touched ends its own assertion once its window for the touch closes. A card that does not answer is
-skipped. With the gathering `Race`, the first card that yields a secret ends the assertions of every
-other card: the adapter sends `CANCEL` on the channel of each, so the card stops waiting for its
-touch and stops blinking at once, since any one card opens the disks. With `Collection` the adapter
-waits for every card and takes the secret of each.
+same time, one thread for each card, for the hmac-secret of every resident credential of the relying
+party for the salt of the challenge, through the crate `fido_device`, which calls libfido2 itself
+and keeps every `unsafe` in its own repository, so no crate of this tree contains one. The request has a
+client data hash of 32 zero bytes, no allowed credential and the salt of the challenge, one salt of
+32 bytes or two joined salts of 64 bytes, as `fido2-assert -G -r -h` sent it, and a secret is the
+hmac-secret in base64, as `fido2-assert` printed it, so every key and every fingerprint stays the
+same. So the owner touches the cards in any order. A card that cannot be opened or does not answer is
+skipped. Every card that waits for its touch is registered while it waits, and once the race is
+decided the adapter cancels every one of them with `fido_dev_cancel` of libfido2, which sends the
+cancel of CTAP over the channel of the request, so the card stops waiting and stops blinking at
+once, as a program of libfido2 that is merely killed never does: with the gathering `Race` once the
+first card yields a secret, and at a place in the race of another machine once that machine closes
+the standard input of the place, before the place ends. With `Collection` the adapter waits for
+every card and takes the secret of each.
 A card that keeps no credential of the relying party answers `FIDO_ERR_NO_CREDENTIALS` at once,
 without a touch: where the absence of the request is `Creation`, the adapter makes the credential on
 every such card, one card after another, since each asks for its PIN, and then asks those cards
@@ -42,6 +41,9 @@ not, and asks for the touch.
 does not, as in a session of SSH without a terminal, `fido2-cred` reads the PIN from its standard
 input once it prints its prompt `Enter PIN`, and the adapter then asks the port `PassphraseSource`
 for it, the pinentry of the machine, and writes it there, so the PIN is typed where the card is.
+Where the card refuses that PIN with `FIDO_ERR_PIN_INVALID`, the adapter asks again, and the prompt
+says that the PIN was wrong and that every wrong PIN costs the card a try; a blocked PIN ends the
+request with its error.
 
 ## Every machine
 
@@ -52,11 +54,14 @@ input ends, so a client that gives up a race stops the request it started.
 
 With the reach `Everywhere`, every other request, the adapter races the cards here against the cards
 of every machine that forwards its cards to this one: a machine is every name below
-`$XDG_RUNTIME_DIR/gnupg-remote` whose `S.gpg-agent` is a socket and every name below
-`$XDG_RUNTIME_DIR/p11-kit-remote` whose `pkcs11` is a socket, the sockets that the session of the
-account on that machine forwards while it reaches this one. The adapter reaches the machine as `ssh
-<name>`, the name of the directory as the host, with `BatchMode=yes`, the configuration of SSH of
-the account and the account it names, and runs `cymenixos card secret --relying-party <relying party>
+`$XDG_RUNTIME_DIR/gnupg-remote` whose `S.gpg-agent` and every name below
+`$XDG_RUNTIME_DIR/p11-kit-remote` whose `pkcs11` is a socket that accepts a connection, the sockets
+that the session of the account on that machine forwards while it reaches this one. A socket that a
+session left behind when it ended accepts none, so it makes no place. The adapter reaches the
+machine as `ssh <name>`, the name of the directory as the host, with `BatchMode=yes`, the
+configuration of SSH of the account and the account it names, but with `ClearAllForwardings=yes`,
+so the request never binds a forwarding of that configuration on the other machine, and runs
+`cymenixos card secret --relying-party <relying party>
 --salt <salt>`, with `--creation` where the absence is `Creation` and `--collection` where the
 gathering is `Collection`, or `cymenixos card credential
 --relying-party <relying party>` there, which needs `cymenixos` in the path of that session. A word
@@ -97,3 +102,33 @@ A place without a card of FIDO2 waits for one: where `fido2-token -L` lists no c
 prints `cymenixos: FIDO2 here: waiting for a card` once and lists the cards again every second,
 until a card appears or another place wins the race, which stops it and cancels the request of
 every card here that still waits for its touch.
+
+## The windows of a touch
+
+A blinking card says neither what it is for nor whether one card or every card must be touched, so
+the request that races, the reach `Everywhere`, tells the owner in a window of the port
+`CardNotice`, which the pinentry of every machine shows. With the gathering `Race` the window reads
+`Touch ONE card for <subject>.` and that any blinking card at any machine counts; with a
+`Collection` of a declared count it reads `Touch EVERY card for <subject>, one after another.` with
+the cards that answered and the cards still to touch, and it is shown anew after every card that
+answers; with a `Collection` without a count it asks for every plugged card. The subject is `the
+disks of <relying party>` for a secret and `the new credential of <relying party>` for a credential.
+The window closes once the race ends, whatever its outcome. A request with the reach `Here`, a
+place in the race of another machine, shows no window, since the machine that races shows it.
+
+## A touch that ran out
+
+A touch that ran out reads as a refusal. A card whose touch ran out or was refused
+is asked again, after a pause of a second, until the race is decided: with the gathering `Race`
+until a card answered, with a `Collection` of a declared count until that many cards answered, and
+at a place in the race of another machine until that machine ends the race. Only a coordinator
+without a declared count takes the cards that answered once. A card without the credential of the
+relying party is never asked again, and every answer replaces the former outcome of its card.
+
+## One card, one request
+
+`fido2-token -L` lists a card twice where `pcscd` runs: once directly, `/dev/hidraw<n>`, and once
+through its smart card reader, `pcsc://slot<n>`, and both entries look alike. Where any card is
+listed directly, the adapter leaves out every entry of a smart card reader, so one card receives
+one request and blinks for one touch; a machine whose cards answer only through a reader, such as
+over NFC, keeps those.

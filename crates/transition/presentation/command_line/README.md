@@ -63,7 +63,7 @@ there through `sudo -n`, as the account `--account` names, the account that runs
 default, at `--port`, 22 by default. The cards follow the owner wherever they are: the session of
 the switch forwards the whole agent of GnuPG of the account, so a pinentry in loopback works, and
 the socket of its server of the cards, each to the place below the runtime directory of the
-account on the host where a card forwarded from this machine lies, and every card and agent that
+account on the host where a card forwarded from this machine is plugged in, and every card and agent that
 another machine forwards here, under the name of that machine, except those of the host itself.
 The host answers no terminal: every PIN reaches the owner through pinentry, and the output of the
 switch on the host reaches the standard output and error here as it runs.

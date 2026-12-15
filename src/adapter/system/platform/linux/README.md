@@ -7,7 +7,8 @@ farm of links with `flavors.json`, the `reference.json` and `reference.html` of 
 assembly hands it, the program `cymenixos`, the `storage.json` of the disks where they state one,
 and one generation of every flavor below `flavors`. The generation of a flavor contains the
 entries of its init, its kernel, its initramfs, the modules of its initramfs, the `boot.json` of
-its bootloader where the machine has one, the `manifest.json` of the flavor, every instance of the
+its bootloader where the machine has one, whose `card_signature` states whether cards sign the
+boot files, the `manifest.json` of the flavor, every instance of the
 manifest of the flavor with the grants of its authorization and the entries of the home of every
 account, and the generation of the home of every account below `homes`. The boot entry of a flavor
 adds the parameter of its activation to the parameters of its kernel, and the command is composed

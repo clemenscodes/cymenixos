@@ -237,7 +237,9 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "sops offers its realization in the channels root and probes, and nothing to the initramfs";
+    name =
+      "sops offers its realization in the channels root and probes, and nothing to the"
+      + " initramfs";
     outcome = attrNames yielded_outcome.interface.realization;
     expectation = [
       "probes"

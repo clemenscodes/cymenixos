@@ -56,10 +56,11 @@ let
   shell_initialization = readFile ./foreign_code/initialization.zsh;
   identifier_variable = offer: offer.value.identifier_variable;
   card_pinentry =
-    offers:
+    offers: display_prompt:
     import ./card_pinentry {
       inherit packages;
       identifier_variables = map identifier_variable offers;
+      inherit display_prompt;
     };
   agent_probe =
     account:
@@ -106,7 +107,7 @@ adapter {
     }:
     let
       inherit (node) trusted_keys;
-      card_program = card_pinentry dependencies.realizations.elevation;
+      card_program = card_pinentry dependencies.realizations.elevation local_prompt_program;
       card_prompt = getExe card_program;
       card_concern = cymenixos.concern {
         port = ports.flavors.security.tokens.smart_card;

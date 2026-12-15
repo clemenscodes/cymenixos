@@ -115,6 +115,28 @@ pinentry ends before the program that reads its answer, gives the terminal its e
 the agent of its own keyring, never a forwarded one. Without any card, and where every card
 failed, it ends with an error.
 
+Every reader of PC/SC here gets a keyring of its own, `reader.<number>`, whose scdaemon reaches the
+card of that reader alone: `reader-port <number>` with `disable-ccid` and `pcsc-shared`, through
+the scdaemon of GnuPG with `foreign_code/scdaemon-single-reader.patch`, which `scdaemon-program`
+of that keyring names. GnuPG signs through the keygrip of a key and takes the first card with
+it, so two cards with the same key would always sign with the same card; one keyring
+for each reader lets every card race with the same key, and the card touched first signs every boot
+file. The number of readers comes from `SCD GETINFO reader_list`, and a reader without a card makes
+no keyring.
+
+Before any card here signs, the first card here checks the PIN without a touch: the program asks the
+agent of the keyring of its reader for `SCD CHECKPIN <serial>` in the loopback of the pinentry. Where that
+card answers `Bad PIN`, the program asks for the PIN again, and the prompt says that the PIN was
+wrong and that every wrong PIN costs the card a try, through `SETERROR` of the graphical pinentry
+or the error of `GET_PASSPHRASE`; only a PIN the first card did not refuse reaches the other cards
+here, so no second card ever spends a try on a refused PIN. Where the check cannot run, the cards
+sign as before, and a `Bad PIN` of their signature ends their worker. A forwarded agent whose
+signature answers `Bad PIN` asks its own machine again in the same way. While the cards of a
+machine sign, a window on that machine reads `Touch ONE blinking card for the boot files of
+<host>.` and that a single touch signs every file, the graphical pinentry of the session here, or
+`GET_CONFIRMATION` of its agent, and of every forwarded agent; it closes once a card signed or the
+worker ends.
+
 It reads the arrival programs and the prompts the selected adapters offer in the channel `tokens`
 of the interface `linux`.
 It offers its device rules in the channel `devices`, its services of the accounts in the channel

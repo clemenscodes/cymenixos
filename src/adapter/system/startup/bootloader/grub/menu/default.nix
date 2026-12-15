@@ -668,6 +668,7 @@ let
           growths = field_values [ "growths" ] boot_values;
         };
         efi_signature = image_signing;
+        card_signature = file_signing != null;
         firmware_selections = mapAttrs (
           _: firmware_entry_selection
         ) firmware_entry_parts;

@@ -13,6 +13,7 @@ use parts::CardKeyParts;
 pub const TAG_BYTES: usize = 4;
 const RECIPIENT_PREFIX: &str = "age1yubikey";
 const RETIRED_IDENTIFIERS: core::ops::RangeInclusive<u8> = 5..=24;
+const FIRST_RETIRED_SLOT: u8 = 0x82;
 const UNCOMPRESSED_BYTES: usize = 65;
 const OCTET_STRING_PREFIX: [u8; 2] = [0x04, 0x41];
 
@@ -82,6 +83,17 @@ impl CardKey {
     #[must_use]
     pub fn retirement(&self) -> bool {
         matches!(self.identifier.as_slice(), [identifier] if RETIRED_IDENTIFIERS.contains(identifier))
+    }
+
+    #[must_use]
+    pub fn slot_name(&self) -> String {
+        match self.identifier.as_slice() {
+            [identifier] if RETIRED_IDENTIFIERS.contains(identifier) => {
+                let slot = FIRST_RETIRED_SLOT + (identifier - RETIRED_IDENTIFIERS.start());
+                format!("{slot:X}")
+            }
+            _ => format!("object {:02X?}", self.identifier),
+        }
     }
 
     pub fn try_recipient_text(&self) -> Result<String, Error> {
@@ -205,6 +217,26 @@ mod tests {
         assert!(text.starts_with("age1yubikey1"));
         assert_eq!(prefix.as_str(), "age1yubikey");
         assert_eq!(data, bytes(COMPRESSED_POINT));
+        Ok(())
+    }
+
+    #[test]
+    fn the_slot_of_a_card_key_is_the_slot_of_piv_its_object_names()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let point = bytes(UNCOMPRESSED_POINT);
+        let names: Result<Vec<String>, Error> = [vec![5], vec![6], vec![24]]
+            .into_iter()
+            .map(|identifier| {
+                CardKey::try_from(CardKeyParts {
+                    token: 0,
+                    identifier,
+                    point: &point,
+                })
+                .map(|card_key| card_key.slot_name())
+            })
+            .collect();
+
+        assert_eq!(names?, vec!["82", "83", "95"]);
         Ok(())
     }
 

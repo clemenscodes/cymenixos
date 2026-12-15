@@ -112,6 +112,11 @@ let
     };
     text = readFile ./image_signature.sh;
   };
+  single_reader_gnupg = gnupg.overrideAttrs (attributes: {
+    patches = (attributes.patches or [ ]) ++ [
+      ./foreign_code/scdaemon-single-reader.patch
+    ];
+  });
   file_signature_program = writeShellApplication {
     name = "yubikey_file_signature";
     runtimeInputs = [
@@ -122,6 +127,7 @@ let
     ];
     runtimeEnv = {
       GRAPHICAL_PINENTRY = "${pinentry-gnome3}/bin/pinentry-gnome3";
+      SCDAEMON_PROGRAM = "${single_reader_gnupg}/libexec/scdaemon";
     };
     text = readFile ./file_signature.sh;
   };

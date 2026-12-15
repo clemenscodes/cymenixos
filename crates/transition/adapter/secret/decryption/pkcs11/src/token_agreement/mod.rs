@@ -188,8 +188,8 @@ impl KeyAgreement for TokenAgreement {
                     Err(error) if touch_absence(&error) && retry_count < TOUCH_RETRIES => {
                         retry_count += 1;
                         eprintln!(
-                            "cymenixos: PIV of {}: no touch in time, asks again, \
-                             {retry_count} of {TOUCH_RETRIES}",
+                            "cymenixos: PIV of {}: no touch in time, asks again, {retry_count} of \
+                             {TOUCH_RETRIES}",
                             self.place
                         );
                     }

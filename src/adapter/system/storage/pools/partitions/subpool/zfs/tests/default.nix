@@ -276,14 +276,14 @@ in
   {
     name =
       "the closing waits a bounded time for a pool that a program which just ended "
-      + "still holds, and names the pool that stays busy";
+      + "still keeps open, and names the pool that stays busy";
     outcome =
       let
         inherit (plain.interface.installation) closing;
         presence = pattern: match pattern closing != null;
       in
       {
-        retry = presence ".*until zpool export \"[$]pool_name\"; do\n.*";
+        retry = presence ".*until export_error=[$][(]zpool export \"[$]pool_name\" 2>&1[)]; do\n.*";
         bound = presence ".*-ge 20 .*zfs-closing: [$]pool_name stays busy.*";
       };
     expectation = {

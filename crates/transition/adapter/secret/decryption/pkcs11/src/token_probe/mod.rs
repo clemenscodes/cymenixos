@@ -16,6 +16,7 @@ pub trait TokenKeys {
 pub struct TokenProbe<'keys, K: TokenKeys> {
     keys: &'keys K,
     tokens: RefCell<Vec<usize>>,
+    slot_names: RefCell<Vec<String>>,
 }
 
 impl<'keys, K: TokenKeys> From<&'keys K> for TokenProbe<'keys, K> {
@@ -23,6 +24,7 @@ impl<'keys, K: TokenKeys> From<&'keys K> for TokenProbe<'keys, K> {
         Self {
             keys,
             tokens: RefCell::new(Vec::new()),
+            slot_names: RefCell::new(Vec::new()),
         }
     }
 }
@@ -31,6 +33,11 @@ impl<K: TokenKeys> TokenProbe<'_, K> {
     #[must_use]
     pub fn tokens(&self) -> Vec<usize> {
         self.tokens.borrow().clone()
+    }
+
+    #[must_use]
+    pub fn slot_text(&self) -> String {
+        self.slot_names.borrow().join(", ")
     }
 }
 
@@ -42,7 +49,15 @@ impl<K: TokenKeys> KeyAgreement for TokenProbe<'_, K> {
     fn try_find_card_key(&self, tag: [u8; TAG_BYTES]) -> Result<Option<CardKey>, Error> {
         for token in 0..self.keys.token_count() {
             let card_keys = self.keys.try_read_keys(token)?;
-            let match_presence = card_keys.iter().any(|key| key.tag() == tag);
+            let maybe_match = card_keys.iter().find(|key| key.tag() == tag);
+            let match_presence = maybe_match.is_some();
+            if let Some(card_key) = maybe_match {
+                let slot_name = card_key.slot_name();
+                let mut slot_names = self.slot_names.borrow_mut();
+                if !slot_names.contains(&slot_name) {
+                    slot_names.push(slot_name);
+                }
+            }
             let mut tokens = self.tokens.borrow_mut();
             if match_presence && !tokens.contains(&token) {
                 tokens.push(token);

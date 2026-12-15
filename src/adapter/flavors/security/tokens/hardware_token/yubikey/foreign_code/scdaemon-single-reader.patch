@@ -1,0 +1,27 @@
+--- a/scd/apdu.c
++++ b/scd/apdu.c
+@@ -2146,6 +2146,7 @@
+ {
+   int slot;
+   int readerno;
++  int single_reader = 0;
+ 
+   if (!dl->table)
+     return -1;
+@@ -2175,6 +2176,7 @@
+           npth_mutex_unlock (&reader_table_lock);
+ 
+           dl->idx = readerno;
++          single_reader = 1;
+           dl->portstr = NULL;
+         }
+     }
+@@ -2251,7 +2253,7 @@
+   else
+ #endif
+     { /* PC/SC readers.  */
+-      if (readerno > 0)
++      if (readerno > 0 || single_reader)
+         { /* Use single, the specific reader.  */
+           slot = open_pcsc_reader (pcsc.rdrname[readerno]);
+           /* And stick the reader and no scan.  */

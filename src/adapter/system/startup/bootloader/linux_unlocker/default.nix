@@ -258,6 +258,7 @@ adapter {
               "zfs"
             ];
             phases.signature = signature_invocations;
+            card_signature = file_signing != null;
             payload = {
               kernel = "${kernel}/kernel";
               initramfs = "${initramfs}/initrd";

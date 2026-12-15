@@ -14,6 +14,7 @@ pub struct BootRecord {
     menu: Menu,
     files: Files,
     firmware_selection: Option<String>,
+    card_signature: bool,
 }
 
 impl From<BootRecordParts> for BootRecord {
@@ -25,6 +26,7 @@ impl From<BootRecordParts> for BootRecord {
             menu,
             files,
             firmware_selection,
+            card_signature,
         } = parts;
         Self {
             kernel,
@@ -33,6 +35,7 @@ impl From<BootRecordParts> for BootRecord {
             menu,
             files,
             firmware_selection,
+            card_signature,
         }
     }
 }
@@ -66,5 +69,10 @@ impl BootRecord {
     #[must_use]
     pub fn maybe_firmware_selection(&self) -> Option<&str> {
         self.firmware_selection.as_deref()
+    }
+
+    #[must_use]
+    pub const fn card_signature(&self) -> bool {
+        self.card_signature
     }
 }

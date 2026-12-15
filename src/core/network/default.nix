@@ -53,7 +53,8 @@ let
       port_error = error.mismatch.type {
         inherit path;
         expectation = "exactly one of a port and a range of ports";
-        finding = if port_presence then "a port and a range" else "neither a port nor a range";
+        finding =
+          if port_presence then "a port and a range" else "neither a port nor a range";
       };
       range_error = error.mismatch.type {
         path = path ++ [ "range" ];
@@ -155,15 +156,21 @@ let
     destination = field type.text { };
     metric = field type.integer { };
   };
-  network_fixed_address = network: (network.addressing or { }).fixed_address_version_4 or null;
+  network_fixed_address =
+    network: (network.addressing or { }).fixed_address_version_4 or null;
   fixed_address_presence = network: network_fixed_address network != null;
   priority_order = first: second: (first.priority or 0) > (second.priority or 0);
   wired_fixed_address =
     networks:
     let
-      fixed_networks = sort priority_order (filter fixed_address_presence (attrValues networks));
+      fixed_networks = sort priority_order (
+        filter fixed_address_presence (attrValues networks)
+      );
     in
-    if fixed_networks == [ ] then null else network_fixed_address (head fixed_networks);
+    if fixed_networks == [ ] then
+      null
+    else
+      network_fixed_address (head fixed_networks);
 in
 {
   inherit wired_fixed_address fixed_address_presence;

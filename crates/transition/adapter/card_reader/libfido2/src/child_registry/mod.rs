@@ -1,7 +1,9 @@
 use std::process::Child;
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
 
+use fido_device::Device;
 use rustix::io::Errno;
 use rustix::process::Pid;
 use rustix::process::Signal;
@@ -9,9 +11,9 @@ use rustix::process::kill_process;
 
 use crate::race_decision::RaceDecision;
 
-#[derive(Debug)]
 pub struct ChildRegistry {
     children: Mutex<Vec<Pid>>,
+    devices: Mutex<Vec<Arc<Device>>>,
     decision: Mutex<RaceDecision>,
 }
 
@@ -19,6 +21,7 @@ impl Default for ChildRegistry {
     fn default() -> Self {
         Self {
             children: Mutex::new(Vec::new()),
+            devices: Mutex::new(Vec::new()),
             decision: Mutex::new(RaceDecision::Open),
         }
     }
@@ -36,6 +39,31 @@ impl ChildRegistry {
         match self.decision.lock() {
             Ok(decision) => decision,
             Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+
+    fn devices(&self) -> MutexGuard<'_, Vec<Arc<Device>>> {
+        match self.devices.lock() {
+            Ok(devices) => devices,
+            Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+
+    pub fn insert_device(&self, device: &Arc<Device>) {
+        self.devices().push(Arc::clone(device));
+    }
+
+    pub fn remove_device(&self, device: &Arc<Device>) {
+        self.devices()
+            .retain(|registered| !Arc::ptr_eq(registered, device));
+    }
+
+    pub fn cancel_devices(&self) {
+        let devices = self.devices().clone();
+        for device in devices {
+            if let Err(error) = device.try_cancel() {
+                eprintln!("cymenixos: a FIDO2 request was not cancelled: {error}");
+            }
         }
     }
 
@@ -60,6 +88,7 @@ impl ChildRegistry {
 
     pub fn stop_children(&self) {
         *self.decision_guard() = RaceDecision::Closed;
+        self.cancel_devices();
         let children = self.children().clone();
         for child in children {
             match kill_process(child, Signal::TERM) {

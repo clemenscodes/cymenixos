@@ -29,7 +29,10 @@ let
     authorized_keys.root = authorized_keys;
   };
   machine_host_name =
-    if host_name == null then identity.host_name else identity.host_name // { name = host_name; };
+    if host_name == null then
+      identity.host_name
+    else
+      identity.host_name // { name = host_name; };
   discovery = names.discovery // {
     domains.name = discovery_domain;
   };

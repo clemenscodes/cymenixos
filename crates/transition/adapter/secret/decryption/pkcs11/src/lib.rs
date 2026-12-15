@@ -3,6 +3,8 @@ pub mod decryption_reach;
 pub mod error;
 pub mod key_agreement;
 pub mod parts;
+pub mod pin_answer;
+pub mod pin_tries;
 pub mod piv_stanza;
 pub mod place_recipients;
 pub mod race_decision;
@@ -23,6 +25,7 @@ use std::io::BufReader;
 use std::io::IsTerminal as _;
 use std::io::Read as _;
 use std::os::unix::fs::FileTypeExt as _;
+use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::process::Child;
@@ -44,6 +47,7 @@ use rustix::process::Pid;
 use rustix::process::Signal;
 use rustix::process::kill_current_process_group;
 use rustix::process::kill_process_group;
+use transition_application::port::card_notice::CardNotice;
 use transition_application::port::secret::decryption;
 use transition_application::port::secret::decryption::card_recipient::CardRecipient;
 use transition_application::port::secret::decryption::decryption_request::DecryptionRequest;
@@ -71,20 +75,23 @@ const FORWARDED_DIRECTORY: &str = "p11-kit-remote";
 const FORWARDED_SOCKET: &str = "pkcs11";
 const CARD_POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
-pub struct SecretDecryption<P> {
+pub struct SecretDecryption<P, N> {
     reach: DecryptionReach,
     passphrase_source: P,
+    card_notice: N,
 }
 
-impl<P> From<SecretDecryptionParts<P>> for SecretDecryption<P> {
-    fn from(parts: SecretDecryptionParts<P>) -> Self {
+impl<P, N> From<SecretDecryptionParts<P, N>> for SecretDecryption<P, N> {
+    fn from(parts: SecretDecryptionParts<P, N>) -> Self {
         let SecretDecryptionParts {
             reach,
             passphrase_source,
+            card_notice,
         } = parts;
         Self {
             reach,
             passphrase_source,
+            card_notice,
         }
     }
 }
@@ -145,7 +152,7 @@ fn try_read_places(runtime_directory: &str) -> Result<Vec<TokenPlace>, Error> {
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
             Err(error) => return Err(file_error(&socket, &error)),
         };
-        if metadata.file_type().is_socket() {
+        if metadata.file_type().is_socket() && UnixStream::connect(&socket).is_ok() {
             names.push(entry.file_name().to_string_lossy().into_owned());
         }
     }
@@ -519,6 +526,19 @@ fn race_line(places: &[TokenPlace], purpose: &str) -> String {
     format!("cymenixos: PIV of {names} race for {purpose}")
 }
 
+#[must_use]
+pub fn touch_notice_text(purpose: &str, card_lines: &str) -> String {
+    format!(
+        "Touch a blinking card to decrypt {purpose}.\n\n{card_lines}\n\nAny other blinking card \
+         stops by itself after its timeout. You don't need to touch it."
+    )
+}
+
+#[must_use]
+pub fn card_lines(slot_text: &str, serial_text: &str) -> String {
+    format!("Applet: PIV\nSlot: {slot_text}, age key\nCards: {serial_text}")
+}
+
 fn decryption_line(place: &TokenPlace, purpose: &str) -> String {
     format!("cymenixos: {place} decrypted {purpose}")
 }
@@ -590,7 +610,7 @@ pub fn watch_input() {
     });
 }
 
-impl<P: PassphraseSource> SecretDecryption<P> {
+impl<P: PassphraseSource, N: CardNotice> SecretDecryption<P, N> {
     fn try_wait_session<'source>(
         &'source self,
         module: &'source str,
@@ -652,7 +672,11 @@ impl<P: PassphraseSource> SecretDecryption<P> {
                 description: format!("no key of {subject}"),
             });
         }
-        let login_sessions = session.try_log_in_tokens(&tokens)?;
+        let serial_text = session.try_serial_text(&tokens)?;
+        let card_lines = card_lines(&probe.slot_text(), &serial_text);
+        let login_sessions = session.try_log_in_tokens(&tokens, &card_lines)?;
+        self.card_notice
+            .show(&touch_notice_text(purpose, &card_lines));
         let (sender, receiver) = mpsc::channel();
         for token in &tokens {
             let parts = session.try_agreement_parts(*token)?;
@@ -668,6 +692,7 @@ impl<P: PassphraseSource> SecretDecryption<P> {
         }
         drop(sender);
         let plaintexts = try_take_first_plaintexts(&receiver, tokens.len());
+        self.card_notice.close();
         drop(login_sessions);
         plaintexts
     }
@@ -786,7 +811,7 @@ fn race_outcomes(
     Ok(outcomes)
 }
 
-impl<P: PassphraseSource> decryption::SecretDecryption for SecretDecryption<P> {
+impl<P: PassphraseSource, N: CardNotice> decryption::SecretDecryption for SecretDecryption<P, N> {
     type Error = Error;
 
     fn try_decrypt_secrets(
@@ -916,6 +941,47 @@ mod tests {
     }
 
     #[test]
+    fn the_window_of_a_touch_names_the_purpose_the_applet_the_slot_and_the_cards() {
+        let lines = card_lines("82", "31861924, 31631244");
+
+        let text = touch_notice_text("passphrase.age", &lines);
+
+        assert_eq!(
+            text,
+            "Touch a blinking card to decrypt passphrase.age.\n\nApplet: PIV\nSlot: 82, age \
+             key\nCards: 31861924, 31631244\n\nAny other blinking card stops by itself after its \
+             timeout. You don't need to touch it."
+        );
+    }
+
+    #[test]
+    fn a_forwarded_card_that_nobody_serves_makes_no_place_of_the_race() {
+        let runtime = env::temp_dir().join(format!("cymenixos-places-{}", std::process::id()));
+        let live = runtime.join("p11-kit-remote/nani");
+        let stale = runtime.join("p11-kit-remote/oro");
+        let creation = fs::create_dir_all(&live).and_then(|()| fs::create_dir_all(&stale));
+        let listener = std::os::unix::net::UnixListener::bind(live.join("pkcs11"));
+        let abandoned = std::os::unix::net::UnixListener::bind(stale.join("pkcs11"));
+        drop(abandoned);
+
+        let places = try_read_places(&runtime.display().to_string());
+
+        drop(listener);
+        let removal = fs::remove_dir_all(&runtime);
+        assert!(creation.is_ok());
+        assert!(removal.is_ok());
+        assert_eq!(
+            places,
+            Ok(vec![
+                TokenPlace::Here,
+                TokenPlace::Machine {
+                    name: "nani".to_owned()
+                }
+            ])
+        );
+    }
+
+    #[test]
     fn the_first_worker_that_decrypts_wins_the_race() {
         let outcomes = [
             outcome_factory(2, Err("no token")),
@@ -956,7 +1022,7 @@ mod tests {
     }
 
     #[test]
-    fn a_place_that_never_answers_holds_up_nothing_once_another_card_answered() {
+    fn a_place_that_never_answers_delays_nothing_once_another_card_answered() {
         let (sender, receiver) = mpsc::channel();
         let answer = PlaceRecipients {
             position: 0,
@@ -1048,7 +1114,7 @@ mod tests {
     }
 
     #[test]
-    fn a_card_of_a_place_that_is_never_touched_holds_up_nothing_once_another_card_decrypted() {
+    fn a_card_of_a_place_that_is_never_touched_delays_nothing_once_another_card_decrypted() {
         let (sender, receiver) = mpsc::channel();
         let delivery = sender.send(Ok(vec![b"secret".to_vec()]));
 

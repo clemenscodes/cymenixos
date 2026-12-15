@@ -122,7 +122,8 @@ Its setting `signature` names the `public_keys` of the cards and maybe the `sign
 `system.startup.signature` in the phase `signature`, for a GRUB in a flash that checks signatures; a
 `signature` without that port is an error at `signature`. Where `grub_efi` hands it the program
 `image` of that signing, the same part signs every program of EFI of the boot, and the work
-states that program as `efi_signature`. Its settings state the `files` of the boot structures of
+states that program as `efi_signature`, and `card_signature` is true where the program `file`
+signs with cards. Its settings state the `files` of the boot structures of
 the platform, the `directory` and the `mount_point` of the boot files, which every adapter of GRUB
 takes as its own setting `files`.
 

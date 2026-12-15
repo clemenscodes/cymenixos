@@ -9,6 +9,8 @@ use crate::card::access::card_seal::CardSeal;
 use crate::card::roll::CardCoverage;
 use crate::card::roll::card_fingerprint;
 use crate::card::roll::try_call_roll;
+use crate::flavor::generation::FlavorGeneration;
+use crate::flavor::generation::parts::FlavorGenerationParts;
 use crate::network_wake::WakeRequest;
 use crate::network_wake::try_send_wake;
 use crate::port::card_reader::CardChallenge;
@@ -21,6 +23,7 @@ use crate::port::package_store::ConfigurationOutput;
 use crate::port::package_store::ConfigurationRequest;
 use crate::port::package_store::PackageStore;
 use crate::port::program_runner::ProgramRunner;
+use crate::port::record_reader::RecordReader as _;
 use crate::port::remote_host::DeploymentPreparation;
 use crate::port::remote_host::ImagePresence;
 use crate::port::remote_host::InstallationPassphrase;
@@ -33,12 +36,17 @@ use crate::port::source::passphrase::PassphraseSource;
 use crate::port::source::reference::ReferenceSource;
 use crate::port::storage::declaration_source::DeclarationSource;
 use crate::port::storage::report_sink::ReportSink;
-use crate::remote_unlock::derived_key;
 use crate::remote_unlock::UnlockPorts;
+use crate::remote_unlock::derived_key;
 use crate::remote_unlock::try_answer_challenge;
 use crate::storage::composition::StorageComposition;
 use crate::storage::declaration_presence::DeclarationPresence;
 use crate::storage::secret_placement::SecretPlacement;
+use crate::synchronizer::record_path;
+use crate::window_heading::DeploymentPart;
+use crate::window_heading::DeploymentWindows;
+use crate::window_heading::WindowHeading;
+use crate::window_heading::set_window_heading;
 use deployment_machine::DeploymentMachine;
 use machine_artifacts::MachineArtifacts;
 use parts::RemoteDeploymentParts;
@@ -97,6 +105,7 @@ pub struct RemoteDeployment<C: StorageComposition> {
     wake_sender: C::WakeSender,
     broadcast_source: C::BroadcastSource,
     report_sink: C::ReportSink,
+    record_reader: C::RecordReader,
 }
 
 impl<C: StorageComposition> From<RemoteDeploymentParts<C>> for RemoteDeployment<C> {
@@ -113,6 +122,7 @@ impl<C: StorageComposition> From<RemoteDeploymentParts<C>> for RemoteDeployment<
             wake_sender,
             broadcast_source,
             report_sink,
+            record_reader,
         } = parts;
         Self {
             remote_host,
@@ -126,6 +136,7 @@ impl<C: StorageComposition> From<RemoteDeploymentParts<C>> for RemoteDeployment<
             wake_sender,
             broadcast_source,
             report_sink,
+            record_reader,
         }
     }
 }
@@ -178,6 +189,18 @@ fn wake_addresses(reference: &Reference) -> Vec<String> {
         .collect()
 }
 
+#[must_use]
+pub fn image_archive(image: &str) -> String {
+    let archive = std::path::Path::new(image)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("tar"));
+    if archive {
+        image.to_owned()
+    } else {
+        format!("{}/{IMAGE_FILE}", image.trim_end_matches('/'))
+    }
+}
+
 fn try_check_location(location: &str) -> Result<(), Error> {
     if location.contains(ATTRIBUTE_SEPARATOR) {
         return Ok(());
@@ -212,7 +235,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
                 closure,
             } => Ok(MachineArtifacts {
                 generation: generation.clone(),
-                image: image.clone(),
+                image: image_archive(image),
                 closure: closure.clone(),
             }),
             DeploymentMachine::Configuration {
@@ -273,7 +296,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             }
             None => self
                 .passphrase_source
-                .try_read_new_passphrase("Passphrase: ")
+                .try_read_new_passphrase("Enter the new disk passphrase.")
                 .map_err(|error| remote_error("enrollment", &error)),
         }
     }
@@ -286,6 +309,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         absence: CredentialAbsence,
         coverage: CardCoverage,
         routes: &[CardRoute],
+        maybe_windows: Option<&DeploymentWindows>,
     ) -> Result<String, Error> {
         let maybe_firmware_digest = match enrollment.maybe_firmware_source() {
             Some(image) => Some(
@@ -296,7 +320,14 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             None => None,
         };
         let mut keys = Vec::new();
-        for card in enrollment.cards() {
+        for (index, card) in enrollment.cards().iter().enumerate() {
+            if let Some(windows) = maybe_windows {
+                set_window_heading(&windows.heading(
+                    &address.host,
+                    DeploymentPart::Enrollment,
+                    index,
+                ));
+            }
             let challenge = CardChallenge {
                 relying_party: card.relying_party().to_owned(),
                 salt: card.salt().to_owned(),
@@ -359,16 +390,67 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         Ok(())
     }
 
+    fn card_signature(&self, generation: &str) -> bool {
+        let flavors_path = record_path(generation, "flavors");
+        let Ok(flavor_record) = self.record_reader.try_read_flavor_record(&flavors_path) else {
+            return false;
+        };
+        let flavor_generation = FlavorGeneration::from(FlavorGenerationParts {
+            machine_generation: generation.to_owned(),
+            flavor: flavor_record.default_flavor().to_owned(),
+        });
+        let boot_path = record_path(&flavor_generation.to_string(), "boot");
+        self.record_reader
+            .try_read_boot_record(&boot_path)
+            .is_ok_and(|record| record.card_signature())
+    }
+
+    fn deployment_windows(
+        &self,
+        request: &DeploymentRequest,
+        maybe_declaration: Option<&Declaration>,
+        generation: &str,
+    ) -> DeploymentWindows {
+        let file_passphrase = request.passphrase_file.is_some() || request.key_file.is_some();
+        let maybe_enrollment = maybe_declaration
+            .and_then(declared_enrollment)
+            .filter(|_| !file_passphrase);
+        let (passphrase, enrollment, unlock) = match maybe_enrollment {
+            Some(enrollment) => {
+                let passphrase = if enrollment.maybe_passphrase().is_some() {
+                    2
+                } else {
+                    1
+                };
+                (passphrase, enrollment.cards().len(), 2)
+            }
+            None => (0, 0, 0),
+        };
+        let installation = if self.card_signature(generation) {
+            2
+        } else {
+            0
+        };
+        DeploymentWindows {
+            passphrase,
+            enrollment,
+            installation,
+            unlock,
+        }
+    }
+
     fn try_enroll_cards(
         &self,
         address: &RemoteAddress,
         enrollment: &Enrollment,
         coverage: CardCoverage,
+        windows: &DeploymentWindows,
     ) -> Result<String, Error> {
         let route = self
             .remote_host
             .try_reach_image_cards(address)
             .map_err(|error| remote_error("image cards", &error))?;
+        set_window_heading(&windows.heading(&address.host, DeploymentPart::Passphrase, 0));
         let passphrase = self.try_read_enrollment_passphrase(enrollment)?;
         self.try_derive_card_keys(
             address,
@@ -377,6 +459,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             CredentialAbsence::Creation,
             coverage,
             &[route],
+            Some(windows),
         )
     }
 
@@ -384,6 +467,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         &self,
         request: &DeploymentRequest,
         maybe_declaration: Option<&Declaration>,
+        windows: &DeploymentWindows,
     ) -> Result<Option<InstallationPassphrase>, Error> {
         if let Some(path) = &request.passphrase_file {
             return Ok(Some(InstallationPassphrase::File { path: path.clone() }));
@@ -394,10 +478,10 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         let Some(enrollment) = maybe_declaration.and_then(declared_enrollment) else {
             return Ok(None);
         };
-        let text = self.try_enroll_cards(&request.address, enrollment, request.card_coverage)?;
+        let text =
+            self.try_enroll_cards(&request.address, enrollment, request.card_coverage, windows)?;
         Ok(Some(InstallationPassphrase::Keys { text }))
     }
-
 
     fn try_start_image(&self, request: &DeploymentRequest, image: &str) -> Result<(), Error> {
         let address = &request.address;
@@ -432,6 +516,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             CredentialAbsence::Creation,
             request.card_coverage,
             &[],
+            None,
         )?;
         self.remote_host
             .try_admit_keys(&request.address, &keys)
@@ -516,13 +601,17 @@ impl<C: StorageComposition> RemoteDeployment<C> {
                     .map_err(|error| remote_error("image session", &error))?;
             }
         }
-        let passphrase = self.try_choose_passphrase(request, maybe_declaration.as_ref())?;
+        let windows =
+            self.deployment_windows(request, maybe_declaration.as_ref(), &artifacts.generation);
+        let passphrase =
+            self.try_choose_passphrase(request, maybe_declaration.as_ref(), &windows)?;
         let card_unlock = matches!(passphrase, Some(InstallationPassphrase::Keys { .. }));
         let overwrites = maybe_declaration
             .as_ref()
             .map(declared_serials)
             .unwrap_or_default();
         let installation = RemoteInstallation {
+            window_heading: windows.heading(&address.host, DeploymentPart::Installation, 0),
             generation: artifacts.generation,
             closure: artifacts.closure,
             overwrites,
@@ -557,7 +646,9 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             card_reader: &self.card_reader,
             passphrase_source: &self.passphrase_source,
         };
+        set_window_heading(&windows.heading(&address.host, DeploymentPart::Unlock, 0));
         try_answer_challenge(&ports, address, &challenge_text)?;
+        set_window_heading(&WindowHeading::default());
         host.try_open_shell(address)
             .map_err(|error| remote_error("shell", &error))?;
         Ok(Vec::new())
@@ -576,6 +667,7 @@ mod tests {
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::package_store::PackageStoreFixture;
     use crate::fixture::program_runner::ProgramRunnerFixture;
+    use crate::fixture::record_reader::RecordReaderFixture;
     use crate::fixture::remote_host::RemoteHostFixture;
     use crate::fixture::secret::encryption::SecretEncryptionFixture;
     use crate::fixture::source::broadcast::BroadcastSourceFixture;
@@ -601,6 +693,17 @@ mod tests {
     use transition_core_storage_declaration::enrollment::passphrase_secret::PassphraseSecret;
     use transition_core_storage_declaration::enrollment::passphrase_secret::parts::PassphraseSecretParts;
     use transition_core_storage_declaration::tool::Tool;
+
+    #[test]
+    fn an_image_given_as_the_directory_of_its_build_is_its_archive() {
+        let directory = image_archive("/nix/store/a-memory-image");
+        let slash = image_archive("/nix/store/a-memory-image/");
+        let archive = image_archive("/nix/store/a-memory-image/memory.tar");
+
+        assert_eq!(directory, "/nix/store/a-memory-image/memory.tar");
+        assert_eq!(slash, "/nix/store/a-memory-image/memory.tar");
+        assert_eq!(archive, "/nix/store/a-memory-image/memory.tar");
+    }
 
     const FLAKE: &str = "/home/owner/oro#oro";
     const SALT: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
@@ -763,6 +866,7 @@ mod tests {
             wake_sender: WakeSenderFixture::default(),
             broadcast_source: BroadcastSourceFixture::from(&[BROADCAST][..]),
             report_sink,
+            record_reader: RecordReaderFixture::default(),
         })
     }
 

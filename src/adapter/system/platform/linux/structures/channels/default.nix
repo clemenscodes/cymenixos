@@ -315,6 +315,7 @@ in
     early_archive = field (type.option early_archive) { default = null; };
     firmware_selections = field (type.map type.text) { default = { }; };
     efi_signature = field (type.option type.text) { default = null; };
+    card_signature = field type.boolean { default = false; };
     payload = field (type.option payload) { default = null; };
   };
   boot_partitions = structure "boot partitions work" {

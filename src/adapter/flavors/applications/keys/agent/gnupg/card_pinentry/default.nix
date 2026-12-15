@@ -1,9 +1,14 @@
-{ packages, identifier_variables }:
+{
+  packages,
+  identifier_variables,
+  display_prompt,
+}:
 let
   inherit (packages)
     coreutils
     gnugrep
     gnupg
+    util-linux
     lib
     writeShellApplication
     ;
@@ -20,6 +25,7 @@ writeShellApplication {
     coreutils
     gnugrep
     gnupg
+    util-linux
   ];
   text = ''
     account_identifier="${identifier_expression}"
@@ -59,19 +65,39 @@ writeShellApplication {
     }
     description="PIN+of+the+card"
     prompt="PIN"
+    error_text="X"
     local_description="PIN of the card"
     local_prompt="PIN"
+    local_error=""
     local_options=()
     race_cache=cymenixos-card-race
     race_request=""
-    card_pin() {
+    agent_answers() {
+      gpg-connect-agent --no-autostart --raw-socket "$1" /bye > /dev/null 2>&1
+    }
+    display_pinentry() {
+      runtime_directory="/run/user/$account_identifier"
+      display_variables=(
+        "XDG_RUNTIME_DIR=$runtime_directory"
+        "WAYLAND_DISPLAY=''${1##*/}"
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime_directory/bus"
+      )
+      if [ "$(id -u)" = "$account_identifier" ]; then
+        exec env "''${display_variables[@]}" ${display_prompt}
+      else
+        exec setpriv --reuid="$account_identifier" --regid="$(id -g "$account_identifier")" \
+          --clear-groups env "''${display_variables[@]}" ${display_prompt}
+      fi
+    }
+    agent_request() {
+      request_kind="$1"
       release
       declare -A reply_files=()
       declare -A process_agent_sockets=()
       reply_index=0
       remote_sockets=()
       for remote_socket in "/run/user/$account_identifier"/gnupg-remote/*/S.gpg-agent; do
-        if [ -S "$remote_socket" ]; then
+        if [ -S "$remote_socket" ] && agent_answers "$remote_socket"; then
           remote_sockets+=("$remote_socket")
         fi
       done
@@ -79,7 +105,14 @@ writeShellApplication {
       if [ -z "''${CARD_LOCAL_PINENTRY-}" ]; then
         agent_sockets=("/run/user/$account_identifier/gnupg/S.gpg-agent")
       fi
-      if [ -z "$race_request" ]; then
+      fan_out=yes
+      if [ -n "$race_request" ]; then
+        fan_out=""
+      fi
+      if [ "$request_kind" != GETPIN ] && [ -n "''${CARD_LOCAL_PINENTRY-}" ]; then
+        fan_out=""
+      fi
+      if [ -n "$fan_out" ]; then
         agent_sockets+=("''${remote_sockets[@]}")
         if [ -n "''${CARD_AGENT_SOCKET-}" ]; then
           place_presence=""
@@ -93,6 +126,29 @@ writeShellApplication {
           fi
         fi
       fi
+      display_socket=""
+      if [ "$request_kind" != GETPIN ] && [ -z "''${CARD_LOCAL_PINENTRY-}" ]; then
+        for wayland_socket in "/run/user/$account_identifier"/wayland-[0-9] \
+          "/run/user/$account_identifier"/wayland-[0-9][0-9]; do
+          if [ -S "$wayland_socket" ]; then
+            display_socket="$wayland_socket"
+            break
+          fi
+        done
+      fi
+      if [ -n "$display_socket" ]; then
+        agent_sockets=("''${agent_sockets[@]:1}")
+        reply_index=$((reply_index + 1))
+        reply_file="$reply_directory/reply.$reply_index"
+        {
+          echo "SETDESC $local_description"
+          echo "$request_kind"
+          echo BYE
+        } | display_pinentry "$display_socket" > "$reply_file" &
+        agent_pids+=("$!")
+        reply_files[$!]="$reply_file"
+        process_agent_sockets[$!]="the display of this machine"
+      fi
       if [ -n "''${CARD_LOCAL_PINENTRY-}" ]; then
         reply_index=$((reply_index + 1))
         reply_file="$reply_directory/reply.$reply_index"
@@ -101,8 +157,13 @@ writeShellApplication {
             echo "$local_option"
           done
           echo "SETDESC $local_description"
-          echo "SETPROMPT $local_prompt"
-          echo GETPIN
+          if [ "$request_kind" = GETPIN ]; then
+            echo "SETPROMPT $local_prompt"
+            if [ -n "$local_error" ]; then
+              echo "SETERROR $local_error"
+            fi
+          fi
+          echo "$request_kind"
           echo BYE
         } | "$CARD_LOCAL_PINENTRY" > "$reply_file" &
         agent_pids+=("$!")
@@ -113,10 +174,16 @@ writeShellApplication {
         if [ -S "$agent_socket" ]; then
           reply_index=$((reply_index + 1))
           reply_file="$reply_directory/reply.$reply_index"
-          gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
-            "CLEAR_PASSPHRASE $race_cache" \
-            "GET_PASSPHRASE --data $race_cache X $prompt $description" /bye \
-            < /dev/null > "$reply_file" &
+          if [ "$request_kind" = GETPIN ]; then
+            gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+              "CLEAR_PASSPHRASE $race_cache" \
+              "GET_PASSPHRASE --data $race_cache $error_text $prompt $description" /bye \
+              < /dev/null > "$reply_file" &
+          else
+            gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+              "GET_CONFIRMATION $description" /bye \
+              < /dev/null > "$reply_file" &
+          fi
           agent_pids+=("$!")
           reply_files[$!]="$reply_file"
           process_agent_sockets[$!]="$agent_socket"
@@ -126,8 +193,8 @@ writeShellApplication {
       done
       watch_caller &
       watcher_pid="$!"
-      pin_line=""
-      while [ "''${#agent_pids[@]}" -gt 0 ] && [ -z "$pin_line" ]; do
+      answer_line=""
+      while [ "''${#agent_pids[@]}" -gt 0 ] && [ -z "$answer_line" ]; do
         finished_pid=""
         agent_status=0
         if ! wait -n -p finished_pid "''${agent_pids[@]}"; then
@@ -145,24 +212,44 @@ writeShellApplication {
         agent_pids=("''${remaining_pids[@]}")
         reply_file="''${reply_files[$finished_pid]}"
         if [ "$agent_status" -eq 0 ]; then
-          if ! pin_line=$(grep --max-count 1 '^D ' "$reply_file"); then
-            pin_line=""
+          if [ "$request_kind" = GETPIN ]; then
+            if ! answer_line=$(grep --max-count 1 '^D ' "$reply_file"); then
+              answer_line=""
+            fi
+          elif [ "$request_kind" = CONFIRM ] && ! grep --quiet '^ERR' "$reply_file"; then
+            answer_line=OK
           fi
         fi
-        if [ -z "$pin_line" ]; then
+        if [ -z "$answer_line" ] && [ "$request_kind" != MESSAGE ]; then
           finished_socket="''${process_agent_sockets[$finished_pid]}"
-          echo "card-pinentry: agent at $finished_socket gave no PIN:" \
+          echo "card-pinentry: agent at $finished_socket gave no answer:" \
             "$(tr '\n' ' ' < "$reply_file")" >&2
         fi
       done
       release
       rm --force "$reply_directory"/reply.*
-      if [ -z "$pin_line" ]; then
-        echo "ERR 83886179 no agent gave the PIN of the card"
-        return 0
-      fi
-      echo "$pin_line"
-      echo OK
+      local_error=""
+      error_text="X"
+      case "$request_kind" in
+        GETPIN)
+          if [ -z "$answer_line" ]; then
+            echo "ERR 83886179 no agent gave the PIN of the card"
+            return 0
+          fi
+          echo "$answer_line"
+          echo OK
+          ;;
+        CONFIRM)
+          if [ -z "$answer_line" ]; then
+            echo "ERR 83886179 no agent confirmed"
+            return 0
+          fi
+          echo OK
+          ;;
+        *)
+          echo OK
+          ;;
+      esac
     }
     echo "OK card-pinentry ready"
     while IFS= read -r request_line; do
@@ -179,8 +266,17 @@ writeShellApplication {
           prompt="''${prompt// /+}"
           echo OK
           ;;
-        GETPIN)
-          card_pin
+        SETERROR\ *)
+          local_error="''${request_line#SETERROR }"
+          error_text="''${request_line#SETERROR }"
+          error_text="''${error_text// /+}"
+          echo OK
+          ;;
+        GETPIN | CONFIRM | MESSAGE)
+          agent_request "$request_line"
+          ;;
+        CONFIRM\ *)
+          agent_request CONFIRM
           ;;
         SETKEYINFO\ *)
           if [ "''${request_line##*/}" = "$race_cache" ]; then

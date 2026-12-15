@@ -15,6 +15,7 @@ let
   inherit (cymenixos) filling type;
   inherit (cymenixos.packages.lib) hasInfix;
   file_text = readFile ../file_signature.sh;
+  reader_line = "printf 'disable-ccid\\npcsc-shared\\nreader-port %s\\n' \"$reader_index\"";
   image_text = readFile ../image_signature.sh;
   yubikey =
     cymenixos.tree.nodes."flavors/security/tokens/hardware_token".adapters.yubikey;
@@ -127,10 +128,9 @@ in
       reader = hasInfix "disable-ccid\\npcsc-shared" file_text;
       race =
         match (
-          ".*sign_pending \"local[.][$]signer_index\".*&.*sign_there \"[$]remote_name\" &.*"
+          ".*sign_pending \"[$][{]reader_home##[*]/[}]\".*&.*sign_there \"[$]remote_name\" &.*"
           + "wait -n -p finished.*"
-        ) file_text
-        != null;
+        ) file_text != null;
     };
     expectation = {
       socket = true;
@@ -150,7 +150,7 @@ in
     outcome =
       let
         agent_line =
-          "agent_socket=\"\${CARD_AGENT_SOCKET:-"
+          "printf '%s' \"\${CARD_AGENT_SOCKET:-"
           + "$runtime_directory/gnupg/S.gpg-agent}\"";
       in
       {
@@ -423,15 +423,54 @@ in
   }
   {
     name =
-      "every card plugged in here races with its own signing key under one PIN, so the card"
-      + " touched first signs every boot file";
+      "every reader here has a keyring of its own whose scdaemon reaches its card alone, so"
+      + " cards with the same key race under one PIN and the card touched first signs";
     outcome = {
-      learning = hasInfix "\"SCD SWITCHCARD $serial\"" file_text;
-      own_key = hasInfix "key_flags=(--local-user \"$card_signer!\")" file_text;
+      reader = hasInfix reader_line file_text;
+      program = hasInfix "scdaemon-program %s" file_text;
+      switch = hasInfix "SCD SWITCHCARD" file_text;
     };
     expectation = {
-      learning = true;
-      own_key = true;
+      reader = true;
+      program = true;
+      switch = false;
+    };
+  }
+  {
+    name =
+      "the first card here checks the PIN without a touch before any card signs, a wrong PIN"
+      + " is asked again with its error, and no second card ever receives a PIN the first"
+      + " refused";
+    outcome = {
+      check = hasInfix "\"SCD CHECKPIN $2\"" file_text;
+      loopback = hasInfix "\"/definq PASSPHRASE card_pin\"" file_text;
+      again = hasInfix "if [[ \"$check_reply\" != *\"Bad PIN\"* ]]; then" file_text;
+      error = hasInfix "error_requests=(\"SETERROR $1\")" file_text;
+      remote = hasInfix "pin_error=$(plus_text \"$wrong_pin_text\")" file_text;
+    };
+    expectation = {
+      check = true;
+      loopback = true;
+      again = true;
+      error = true;
+      remote = true;
+    };
+  }
+  {
+    name =
+      "every machine that signs shows a window that asks for one touch of one blinking card"
+      + " while its cards sign, and closes it once a card signed";
+    outcome = {
+      text = hasInfix "%0A%0A}Touch a blinking card to $purpose_text." file_text;
+      here = hasInfix "\"SETDESC $touch_text\" MESSAGE BYE" file_text;
+      there = hasInfix "\"GET_CONFIRMATION $(plus_text \"$touch_text\")\"" file_text;
+      closing = hasInfix "close_windows\n      return 0" file_text;
+    };
+    expectation = {
+      text = true;
+      here = true;
+      there = true;
+      closing = true;
     };
   }
 ]

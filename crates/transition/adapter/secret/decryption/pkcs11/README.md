@@ -32,7 +32,8 @@ without its directory and the digest of the store.
 
 Every card races, as the signature of the boot does: the card plugged in here through the module
 that `PKCS11_MODULE` names, `libykcs11` of yubico-piv-tool, and every card forwarded below
-`$XDG_RUNTIME_DIR/p11-kit-remote/<machine>/pkcs11` through the module that `PKCS11_CLIENT_MODULE`
+`$XDG_RUNTIME_DIR/p11-kit-remote/<machine>/pkcs11` that accepts a connection, so a socket a session
+left behind when it ended makes no place, through the module that `PKCS11_CLIENT_MODULE`
 names, `p11-kit-client.so`, each in a worker of its own, the program itself as `cymenixos card
 decryption <file> --place <place> --purpose <purpose>`, where the place is `here` or the name of the machine, since
 p11-kit reads the socket of its server from `P11_KIT_SERVER_ADDRESS` once per process. A worker
@@ -61,7 +62,7 @@ notes every place whose worker fails, keeps every recipient once, and ends as it
 as the paragraph below states. With an identity file, the recipients are the public keys of its
 identities, each with the serial `identity`.
 
-No place holds a race up, and no place is skipped for its silence. A worker whose place has no card
+No place delays the end of a race, and no place is skipped for its silence. A worker whose place has no card
 yet prints `cymenixos: <place>: waiting for a card` once and waits until a card appears there, so a
 card plugged in only once the request is on the screen joins the race and can win. The places run in
 parallel, the race of the recipients names once every place it waits on, `cymenixos: waiting for a
@@ -73,16 +74,23 @@ nothing waits on it any more.
 
 Every card of one place races too. A worker reads the public keys of every token of its place
 without a PIN and takes every token that keeps a key of a file of the request; it asks for the PIV
-PIN once for its place and logs in with it on each of those tokens one after another, so a refused
-PIN stops before a second card spends an attempt. Then every token decrypts every file in a thread
-of its own, the first token that decrypts them all wins, and the worker ends with its answer, which
-ends the threads of every other token and closes their cards. Each card asks for its touch once,
+PIN once for its place and logs in with it on the first of those tokens. Where that token refuses
+the PIN, the worker asks again, and the prompt says the PIN was wrong and whether the card has
+fewer tries left or one try alone, as the flags of the token state; a locked token ends the worker
+with the error that only its PUK unlocks it. Only a PIN the first token accepted reaches the other
+tokens, and a token that refuses it stays out of the race, so no card ever spends a try on a PIN
+another card refused. Then every token decrypts every file in a thread of its own, the first token
+that decrypts them all wins, and the worker ends with its answer, which ends the threads of every
+other token and closes their cards. Each card asks for its touch once,
 `cymenixos: PIV of <place>: touch for <purpose>`, however many files it opens, since its policy of
-the touch caches the touch.
+the touch caches the touch. While the cards wait for it, a window of the port `CardNotice` reads
+`After the PIN, touch <place> for <purpose>.` and that a single touch of one blinking card opens all
+of it; it opens together with the request for the PIN, so it is there before a card blinks, and it
+closes once the worker has its answer.
 
 A place whose module of PKCS#11 does not start, such as `CKR_DEVICE_ERROR` from a forwarded socket
 of p11-kit whose far side has no card, or whose module lists no token, waits for a card exactly as
 a place without a card does, and names the cause once. A worker whose standard input is a pipe
-ends its whole process group once that pipe closes, and the race holds the pipe of every worker
+ends its whole process group once that pipe closes, and the race keeps the pipe of every worker
 until it ends, so no worker outlives its race, whether the race ended with a winner, with an error
 or because the request itself ended.

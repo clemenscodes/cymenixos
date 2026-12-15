@@ -23,10 +23,13 @@ let
     writeText
     ;
   inherit (lib) drop getExe;
-  card_pinentry = import ../card_pinentry {
-    inherit packages;
-    identifier_variables = [ ];
-  };
+  card_pinentry =
+    prompt:
+    import ../card_pinentry {
+      inherit packages;
+      identifier_variables = [ ];
+      display_prompt = getExe prompt;
+    };
   inherit (fixture)
     entry_paths
     file_source
@@ -106,7 +109,7 @@ let
         name = "agent-pinentry";
         text = ''
           export CARD_LOCAL_PINENTRY=${getExe prompt}
-          exec ${getExe card_pinentry}
+          exec ${getExe (card_pinentry prompt)}
         '';
       };
       prompt_program = getExe agent_prompt;

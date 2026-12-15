@@ -18,6 +18,8 @@ use crate::port::program_runner::ProgramRunner;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
 use crate::port::source::passphrase::PassphraseSource;
+use crate::window_heading::WindowHeading;
+use crate::window_heading::set_window_heading;
 use card_keys::CardKeys;
 use parts::RemoteUnlockParts;
 use stated_challenge::StatedChallenge;
@@ -135,7 +137,10 @@ fn try_read_unlock_lines<K: CardReader, P: PassphraseSource>(
     challenge_text: &str,
 ) -> Result<Vec<String>, Error> {
     let stated_challenges = challenges(challenge_text);
-    let prompt = format!("Passphrase for {host}: ");
+    let prompt = format!(
+        "Enter the disk passphrase of {host}.\n\nAfter that, a second window asks you to touch a \
+         card."
+    );
     let passphrase = passphrase_source
         .try_read_passphrase(&prompt)
         .map_err(|error| unlock_error(&error))?;
@@ -195,6 +200,10 @@ impl<C: Composition> RemoteUnlock<C> {
             card_reader: &self.card_reader,
             passphrase_source: &self.passphrase_source,
         };
+        set_window_heading(&WindowHeading {
+            text: format!("Unlock of {}", address.host),
+            step: 0,
+        });
         try_answer_challenge(&ports, address, &challenge_text)
     }
 
@@ -219,7 +228,7 @@ impl<C: Composition> RemoteUnlock<C> {
             }
             None => self
                 .passphrase_source
-                .try_read_new_passphrase("Passphrase: ")
+                .try_read_new_passphrase("Enter the new disk passphrase.")
                 .map_err(|error| unlock_error(&error))?,
         };
         let secrets = self

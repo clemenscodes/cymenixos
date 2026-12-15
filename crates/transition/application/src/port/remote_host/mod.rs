@@ -1,3 +1,5 @@
+use crate::window_heading::WindowHeading;
+
 use crate::port::card_reader::CardRoute;
 use crate::storage::secret_placement::SecretPlacement;
 
@@ -22,6 +24,7 @@ pub enum InstallationPassphrase {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RemoteInstallation {
+    pub window_heading: WindowHeading,
     pub generation: String,
     pub closure: String,
     pub overwrites: Vec<String>,

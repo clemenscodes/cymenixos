@@ -24,11 +24,26 @@ whatever machine the account works. It asks every forwarded agent with the cache
 and clears that cache first, so a pinentry that receives it asks its own machine alone and a
 request never travels on from machine to machine.
 
-Where `CARD_AGENT_SOCKET` names a socket, it asks that agent alone, so a request for the PIN of the
-card of one machine, such as a worker of the decryption of `cymenixos` for a card forwarded from
-that machine, appears only on the screen next to that card. Where that socket does not exist and
-`CARD_LOCAL_PINENTRY` names a pinentry, it asks that pinentry alone, so a worker for the card
-plugged in here reaches the console of a machine that starts, where no agent runs yet.
+Where `CARD_AGENT_SOCKET` names a socket, it asks that agent beside the others, once, so a request
+for the PIN of the card of the place of a deployment, such as the system in memory of a machine that
+reaches the agent of the account through that socket, appears on the screen where the account
+works.
+
+A window that tells the owner what a card wants, `MESSAGE`, and a confirmation, `CONFIRM`, reach
+every agent as `GET_CONFIRMATION` with the description, so the window of a touch opens at every
+machine as a request for a PIN does, and it ends as that request ends: once its caller ends or
+stops it, and the window of every machine closes; an agent that answers at once, or the owner who
+closes the window at one machine, closes no other window. As the pinentry of an agent, where
+`CARD_LOCAL_PINENTRY` names a pinentry, it shows a window or a confirmation on its own machine
+alone, since no cache marks such a request and it would otherwise travel on from machine to machine.
+`SETERROR` becomes the error of the next request for a PIN, the error of `GET_PASSPHRASE` of every
+agent and `SETERROR` of the pinentry of this machine, so a prompt after a wrong PIN says so, and the
+request after it starts without that error.
+
+Where the account has a display at this machine, a socket `/run/user/<id>/wayland-<number>`, a
+window or a confirmation also opens there through the pinentry the adapter declares for its agent,
+as that account, and the agent of this machine is not asked for it, so the window appears at this
+machine even where its agent still runs an older `card-pinentry` that confirms at once.
 
 A request that did not answer ends by the end of its own `gpg-connect-agent`, never of a shell
 around it: the agent of GnuPG watches the connection of its client while its pinentry waits for

@@ -36,8 +36,10 @@ the keys of the endpoint of its unlocking, the cards of the owner, and its `netw
 interfaces of the machine with their wake, so the system in memory arms the wake of every such
 interface at its shutdown, as the machine does, and `cymenixos deploy --cold-start` can start the
 installed system of a machine that wakes by `magic_packet` from a cold start: the system in memory
-powers off and the deployment wakes it. Its `extension` adds ports to the
-flavor, such as the guest drivers of a virtual machine.
+powers off and the deployment wakes it. Its `ethernet` is every wired network of the default flavor
+of the machine that declares a fixed address, so the system in memory takes the address the
+machine declares, and udhcpc joins every other wired network through DHCP. Its `extension` adds
+ports to the flavor, such as the guest drivers of a virtual machine.
 
 Every adapter is stated in the files of this directory, a configuration in the form of a machine
 flake whose root is `default.nix`, which `configuration` of the platform resolves. The part

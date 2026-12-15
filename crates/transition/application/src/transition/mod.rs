@@ -1270,6 +1270,7 @@ mod tests {
             menu: RecordMenu::from(menu_parts),
             files: desktop_record.files().clone(),
             firmware_selection: None,
+            card_signature: false,
         };
         records.insert_boot_record(
             "/nix/store/a-generation/flavors/desktop/boot",
@@ -1376,6 +1377,7 @@ mod tests {
             menu: RecordMenu::from(gaming_menu_parts),
             files: Files::from(gaming_files_parts),
             firmware_selection: None,
+            card_signature: false,
         };
         let gaming_record = BootRecord::from(gaming_record_parts);
         records.insert_boot_record("/nix/store/b-generation/flavors/gaming/boot", gaming_record);

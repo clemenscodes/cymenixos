@@ -7,8 +7,6 @@ let
     concatStringsSep
     elem
     filter
-    head
-    sort
     ;
   inherit (cymenixos)
     adapter
@@ -128,7 +126,9 @@ let
     path_line
     + ''
       printf '%s\n' ${
-        concatStringsSep " " (map (server: "'${name_server_line server}'") fixed.name_servers)
+        concatStringsSep " " (
+          map (server: "'${name_server_line server}'") fixed.name_servers
+        )
       } > /etc/resolv.conf
       while true; do
         for interface_path in /sys/class/net/*; do
@@ -209,9 +209,9 @@ adapter {
           else
             fixed_invocation fixed;
       };
-      dynamic_networks = filter (network: !cymenixos.network.fixed_address_presence network) (
-        attrValues node.ethernet.networks
-      );
+      dynamic_networks = filter (
+        network: !cymenixos.network.fixed_address_presence network
+      ) (attrValues node.ethernet.networks);
     in
     {
       errors =

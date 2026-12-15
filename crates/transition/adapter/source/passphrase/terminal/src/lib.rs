@@ -57,7 +57,7 @@ impl passphrase::PassphraseSource for PassphraseSource {
 
     fn try_read_new_passphrase(&self, prompt: &str) -> Result<String, Self::Error> {
         let passphrase = self.try_read_passphrase(prompt)?;
-        let repetition = self.try_read_passphrase("Passphrase again: ")?;
+        let repetition = self.try_read_passphrase("Repeat the passphrase: ")?;
         if passphrase != repetition {
             return Err(Error::Difference);
         }

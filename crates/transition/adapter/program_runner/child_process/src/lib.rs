@@ -6,6 +6,9 @@ use std::process::Stdio;
 
 use transition_application::machine_root::MachineRoot;
 use transition_application::port::program_runner;
+use transition_application::window_heading::HEADING_VARIABLE;
+use transition_application::window_heading::STEP_VARIABLE;
+use transition_application::window_heading::window_heading;
 
 pub use error::Error;
 use error::parts::ErrorParts;
@@ -41,6 +44,11 @@ impl ProgramRunner {
             }
         };
         command.args(arguments);
+        let heading = window_heading();
+        if !heading.text.is_empty() {
+            command.env(HEADING_VARIABLE, heading.text);
+            command.env(STEP_VARIABLE, heading.step.to_string());
+        }
         command
     }
 }

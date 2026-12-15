@@ -303,10 +303,10 @@ let
           done <<< "$mounted_sources"
           if pool_presence "$pool_name"; then
             export_attempts=0
-            until zpool export "$pool_name"; do
+            until export_error=$(zpool export "$pool_name" 2>&1); do
               export_attempts=$((export_attempts + 1))
               if [ "$export_attempts" -ge 20 ]; then
-                echo "zfs-closing: $pool_name stays busy" >&2
+                echo "zfs-closing: $pool_name stays busy: $export_error" >&2
                 exit 1
               fi
               sleep 0.5

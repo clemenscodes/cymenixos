@@ -111,6 +111,7 @@ use crate::report_lines::installation_line;
 use crate::report_lines::machine_generation;
 use crate::report_lines::selection_line;
 use crate::report_lines::switch_line;
+use transition_adapter_card_notice_pinentry::CardNotice;
 use transition_adapter_card_reader_libfido2::CardReader;
 use transition_adapter_card_reader_libfido2::card_reach::CardReach;
 use transition_adapter_card_reader_libfido2::parts::CardReaderParts;
@@ -345,7 +346,7 @@ fn key_admission() -> KeyAdmission<Composition> {
 
 const PROGRAM_PATH: &str = "/proc/self/exe";
 
-fn card_reader(request: &Request) -> CardReader<PassphraseSource> {
+fn card_reader(request: &Request) -> CardReader<PassphraseSource, CardNotice> {
     let reach = match request {
         Request::Card {
             request:
@@ -385,6 +386,7 @@ fn card_reader(request: &Request) -> CardReader<PassphraseSource> {
     CardReader::from(CardReaderParts {
         reach,
         passphrase_source: ().into(),
+        card_notice: ().into(),
     })
 }
 
@@ -451,11 +453,12 @@ fn decryption_reach(request: &Request) -> DecryptionReach {
     }
 }
 
-fn secret_decryption(request: &Request) -> SecretDecryption<PassphraseSource> {
+fn secret_decryption(request: &Request) -> SecretDecryption<PassphraseSource, CardNotice> {
     let reach = decryption_reach(request);
     SecretDecryption::from(SecretDecryptionParts {
         reach,
         passphrase_source: ().into(),
+        card_notice: ().into(),
     })
 }
 
@@ -500,6 +503,7 @@ fn remote_deployment(request: &Request) -> RemoteDeployment<Composition> {
         wake_sender: ().into(),
         broadcast_source: ().into(),
         report_sink: ().into(),
+        record_reader: ().into(),
     })
 }
 

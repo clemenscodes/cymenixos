@@ -35,12 +35,16 @@ The gate runs in one build, in this order:
   generation, types `exit` into the shell the deployment opens there, and waits for every report
   of the probes of the target and for `deployer: deployment ended (status 0)`.
 - After the installation, the deployer may ask exactly once for the passphrase and once for a
-  touch, and never for a PIN; the gate counts the requests of its pinentry and the requests of a
-  touch on its console, and no console may show the passphrase.
+  touch, shows exactly one window that tells which card to touch, and never asks for a PIN; the
+  gate counts the requests of its pinentry, its windows and the requests of a touch on its console,
+  and no console may show the passphrase.
 
 The pinentry of the deployer is the gate: it answers every request with the passphrase and
-reports `pinentry: request` with the description of the request on the console, so no request
-reaches a terminal. The one program the gate replaces is the build: `nom` on the deployer links
+reports `pinentry: request` with the description of the request on the console, and every window
+of a card, `MESSAGE`, as `pinentry: window` with its description, so no request
+reaches a terminal. Like the prompter of a desktop, it shows one window at a time: a window stays
+open until its caller stops it, and a request for a PIN while a window is open fails with
+`pinentry: two windows at once`, which fails the gate. The one program the gate replaces is the build: `nom` on the deployer links
 the generation, its closure and its image in memory that the build of the gate made, since the
 build of a flake needs its inputs from the network. A machine runs one emulated card of canokey
 alone, since its library keeps one card per process of QEMU, so the second card of the

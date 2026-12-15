@@ -9,6 +9,17 @@ through `sudo -n`, so a machine whose
 SSH admits no root, such as one of CymenixOS, is deployed through its account. The system in memory
 and the endpoint of the unlocking admit root alone, and every session there is root.
 
+No session reads a file of the configuration of SSH: every session runs with `-F none`, and of
+`ssh -G -p <port> <host>`, which the adapter asks once per host, it keeps only where the host is and
+how it is trusted, its `hostname`, `hostkeyalias`, `addressfamily`, `identityfile`,
+`identitiesonly`, `identityagent`, `certificatefile`, `proxyjump`, `proxycommand`,
+`userknownhostsfile`, `globalknownhostsfile` and `stricthostkeychecking`, each after the options of
+the adapter, which so win. A `RemoteForward` of the configuration of the account, such as the
+forwarding of its agent into `/run/user/<id>` of a machine, never reaches a session of a
+deployment, where the system in memory lacks that directory and `ExitOnForwardFailure=yes` would
+end the session. Where `ssh -G` fails, the session reads the configuration itself and `ssh` names
+its error.
+
 - The presence of an image asks the host once as root for the link `/run/cymenixos/generation`,
   with known hosts of its own that accept the key of the first answer. Where that link names the
   generation of the file `generation` beside `memory.tar`, the system of that image runs there,
@@ -69,8 +80,12 @@ and the endpoint of the unlocking admit root alone, and every session there is r
 - After the unlock, the shell waits up to five minutes until the running system admits the
   `source_account` with the known hosts of the account, then opens an interactive session there.
 - After the restart, the deployment waits for the endpoint of the unlocking up to fifteen
-  minutes, reading its challenge every two seconds, and reports the error of the last attempt
-  where none answers.
+  minutes, reading its challenge every two seconds, names the last line of every new complaint of
+  `ssh` once, such as `Connection refused` while the machine restarts, and reports the error of the
+  last attempt where none answers. The start announces no name through multicast DNS, so where the
+  name of the host no longer resolves, every session to the endpoint, to the installed system and to
+  the running system goes to the address where the machine answered the scan of its keys, with
+  `HostKeyAlias` of the name, so its key is still checked under the name.
 - The preparation is the generation, the closures of its `storage.json` and its `cymenixos`, and the
   closure directory with its `store-paths` and `registration`, sent as one archive of `tar` to `/`
   of the system in memory. It is a few megabytes, whatever the size of the closure.

@@ -126,9 +126,7 @@ let
         continue
       fi
       ip link set "$name" up
-      if ! udhcpc -i "$name" -n -q -t 5 -s /etc/udhcpc.script; then
-        echo "error: unlocking-endpoint: no lease on $name" >&2
-      fi
+      udhcpc -i "$name" -b -q -t 5 -s /etc/udhcpc.script &
     done
   '';
   session_text =
@@ -145,6 +143,9 @@ let
     '';
   session_end_text = ''
     killall tcpsvd
+    if [ -n "$(pidof udhcpc)" ]; then
+      killall udhcpc
+    fi
     if [ -n "$(pidof dropbear)" ]; then
       killall dropbear
     fi
@@ -236,11 +237,13 @@ in
 adapter {
   port = ports.system.storage.unlocking.endpoint;
   name = "dropbear";
-  dependencies.shells = type.map (type.adapter ports.flavors.network.remote.shell);
-  dependencies.connections = type.map (type.adapter ports.flavors.network.connection);
-  dependencies.trusted_platform_modules = type.map (
-    type.adapter ports.flavors.security.trusted_platform_module
-  );
+  dependencies = {
+    shells = type.map (type.adapter ports.flavors.network.remote.shell);
+    connections = type.map (type.adapter ports.flavors.network.connection);
+    trusted_platform_modules = type.map (
+      type.adapter ports.flavors.security.trusted_platform_module
+    );
+  };
   settings = structure "dropbear" {
     sealing_index = structure.field type.integer { default = 20709376; };
   };
@@ -272,12 +275,19 @@ adapter {
       stated_pipe = dependencies.unlocking.pipe;
       pipe = if stated_pipe == null then "" else stated_pipe;
       fixed_addresses = filter (fixed: fixed != null) (
-        map (connection: connection.wired_fixed_address) (attrValues dependencies.connections)
+        map (connection: connection.wired_fixed_address) (
+          attrValues dependencies.connections
+        )
       );
       network_invocation = process.invocation shell [
         "sh"
         "-c"
-        (if fixed_addresses == [ ] then network_text else fixed_network_text (head fixed_addresses))
+        (
+          if fixed_addresses == [ ] then
+            network_text
+          else
+            fixed_network_text (head fixed_addresses)
+        )
       ];
       session_invocation = process.invocation shell [
         "sh"
@@ -310,7 +320,9 @@ adapter {
         inherit (module) sealing;
       };
       host_key = host_key_program host_key_source;
-      host_key_invocation = process.invocation "${host_key}/bin/dropbear-host-key" [ ];
+      host_key_invocation =
+        process.invocation "${host_key}/bin/dropbear-host-key"
+          [ ];
       outcome = {
         errors =
           optional (sealing_request && !module_presence) module_error
@@ -322,9 +334,11 @@ adapter {
               probes = [
                 {
                   name = "endpoint_host_key";
-                  invocation = process.invocation "${host_key_probe}/bin/endpoint-host-key-probe" [
-                    host_key_source
-                  ];
+                  invocation =
+                    process.invocation "${host_key_probe}/bin/endpoint-host-key-probe"
+                      [
+                        host_key_source
+                      ];
                   expectation = "host key of the endpoint present at ${host_key_source}";
                 }
               ];

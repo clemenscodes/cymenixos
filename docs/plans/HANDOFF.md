@@ -4,7 +4,7 @@ This is a working note. It decides nothing; the documents directly in `docs` bin
 went badly wrong while oro was redeployed, what was fixed, and what is still broken, so that the
 next session starts from the truth and not from a summary that sounds better than it was.
 
-## Where oro stands
+## The state of oro
 
 - oro is installed anew from amaru and runs at 192.168.178.250 in every stage: the system in
   memory, the unlock endpoint of the start and the installed system.
@@ -17,7 +17,8 @@ next session starts from the truth and not from a summary that sounds better tha
 - It ran with the target `192.168.178.250` instead of `oro`, because `~/.ssh/config` of amaru adds
   `RemoteForward` lines for `oro` into `/run/user/1000`, which the system in memory lacks.
 
-A deploy that runs from start to end without a hand on it has **not** been shown yet.
+A deploy that runs from start to end without a hand on it has **not** been shown on a real machine
+yet; the night after, the gate `deploy_rehearsal` shows it in QEMU with emulated cards.
 
 ## Disasters of this session
 
@@ -26,7 +27,7 @@ Each of these reached the owner's real machine or the owner's cards. None of the
 1. **The unlock after a deploy's restart opened the disks without the passphrase.** It took the
    passphrase from `passphrase.age`, so anyone with a card and its cached PIN opened the disks of a
    powered-off machine without knowing anything. Reverted; the case
-   `the_unlocking_after_the_restart_asks_the_owner_for_the_passphrase` holds it. Every unlock takes
+   `the_unlocking_after_the_restart_asks_the_owner_for_the_passphrase` keeps it so. Every unlock takes
    the typed passphrase; `passphrase.age` only feeds enrollment and installation.
 2. **The deploy linked amaru's own gpg-agent as a remote agent** (`gnupg-remote/<host>`), so
    `card-pinentry` asked its own agent, which answered at once from the cache of the race. The
@@ -61,10 +62,12 @@ Each of these reached the owner's real machine or the owner's cards. None of the
 - The preparation sends only the paths the system in memory lacks, over stdin.
 - An older system in memory leaves a store an aborted installation joined before it imports; the
   installation leaves the joined store lazily; the closing of a ZFS pool waits a bounded time for a
-  pool a program that just ended still holds.
+  pool a program that just ended still keeps open.
 - The public key file of a host with dots in its address keeps its full name.
 - A collection of cards ends once every declared card answered (it waited forever for a place
-  without a card); a card whose FIDO2 touch ran out is asked again.
+  without a card). The claim of that session that a card whose FIDO2 touch ran out is asked again
+  was false: `fido2-assert` reports a touch that ran out as a refusal, which the repetition never
+  took; the night after fixed it.
 - The boot files are signed only when their signature no longer matches their content, and every
   card plugged in at a place races with its own signing key under one PIN.
 - The unlock endpoint's host key is unsealed through a link named `tpm2` (the multi-call program
@@ -72,32 +75,136 @@ Each of these reached the owner's real machine or the owner's cards. None of the
 - Both wifi passphrases of oro were left out of the reseal because they share the name
   `passphrase.age`; they are resealed now.
 
-## Still broken or missing
+## The night of 2026-12-15: the list above, item by item
 
-1. **Every card request needs a pinentry**, also a touch without a PIN (FIDO2): it names its
-   purpose and whether one card (race) or every card (collection, naming the cards still missing)
-   must be touched, updates after each touch and closes when done. The owner cannot see a
-   blinking card.
-2. **A wrong PIN must be asked again** with the remaining tries, and a place must never log in a
-   second card with a PIN the first card refused.
-3. **The losing FIDO2 card keeps blinking** up to 30 seconds after the race is decided;
-   `fido2-assert` cannot be cancelled from outside. The owner has not decided whether this needs
-   new FIDO2 code; no own CTAP and no C.
-4. **The deploy reads the user's ssh configuration** and inherits its `RemoteForward` lines; its
-   sessions must not.
-5. **amaru's `known_hosts` names oro at .43**; it must name the declared address .250.
-6. **A switch needs one PIN and one touch at most.** The touch of the start is removed from the
-   keyring at the start's completion, so a switch decrypts through the cards; with the `CACHED`
-   keys that is one touch, but it was not proven end to end with `cymenixos switch --host`.
-7. **`cymenixos switch <generation> --host <host>`** exists and forwards only live sockets, but has
-   not finished one real run.
-8. **The start at oro itself cannot reach the cards at amaru**; only `cymenixos unlock` from amaru
-   works. The owner's rule: the cards are wherever he wants them, in every scenario.
-9. **nani** has resealed secrets but no deploy yet.
-10. **The FIDO2 race places of a deploy include stale places** (`oro` through an old forwarded
-    socket); a place must only exist while it answers.
-11. **The `machine` and `deploy_rehearsal` gates** were not run on this tree; only the evaluation
-    and the Rust tests ran.
+No card was touched, no machine was deployed and nothing was committed. Every item below is covered by
+pure cases of the gates `rust` and `evaluation`, and the gates `machine` and `deploy_rehearsal` ran
+on the tree.
+
+1. **Done: a window for every request of a card.** A new port `CardNotice` with the adapter
+   `pinentry` shows a window through `PINENTRY_PROGRAM`, which `card-pinentry` sends to every agent
+   as `GET_CONFIRMATION`, so it opens at every machine at once. The FIDO2 race reads `Touch ONE
+   card for the disks of oro.`; a collection reads `Touch EVERY card ...` with `<n> of <m>
+   answered, <k> still to touch` and is shown anew after every card that answers; the window closes
+   when the race ends. The PIV decryption shows `Touch <the card here> for <purpose>.` after the
+   PIN was accepted, until the worker has its answer. The signature of the boot files shows `Touch
+   ONE blinking card for the boot files of <host>.` on every machine that signs. The cards cannot
+   be named: two YubiKeys look the same to `fido2-token`, so the window counts them. Tried by hand
+   against a real `gpg-agent` with a substitute pinentry: the window arrives as `SETDESC` and
+   `CONFIRM`, and the end of the race makes the agent send the pinentry `SIGINT`, which closes it.
+2. **Done: a wrong PIN is asked again.** PIV: the first token checks the PIN, a refusal asks again
+   with `The PIN was wrong`, `fewer tries left` or `ONE try left; another wrong PIN locks it` from
+   the flags of the token, a locked token ends with its error, and only an accepted PIN reaches a
+   second token. FIDO2: `FIDO_ERR_PIN_INVALID` of `fido2-cred` asks again. Boot files: the first
+   card here checks the PIN with `SCD CHECKPIN` in the loopback, without a touch, before any card
+   signs, and asks again on `Bad PIN`; where that check cannot run, the old behaviour stays. A
+   forwarded agent whose signature answers `Bad PIN` asks its machine again. The answer of the
+   inquiry `PASSPHRASE` through `/definq` was tried against a real agent; not proven with a real
+   card: the loopback inquiry of `SCD CHECKPIN`.
+3. **Done: the losing FIDO2 card stops blinking at once.** On the owner's idea, a small repository
+   in the form of `berkeley_packet_filter`, `github.com/clemenscodes/fido_device` at `65867d4`,
+   wraps the few calls of libfido2 a race needs, the hmac-secret and `fido_dev_cancel`, with a safe
+   API; its `unsafe` stays there, and cymenixos contains none. The reader asks every card through it
+   and cancels every card still waiting once the race is decided, at the coordinator and at every
+   place whose race another machine ended. Tried on the owner's cards: first through the example
+   `race` of `fido_device`, then through `cymenixos card secret` with both cards plugged into amaru;
+   the card not touched stopped blinking at once both times.
+   **Not solvable in software for OpenPGP and PIV**, tried on the owner's cards on 2026-12-15: a
+   card that waits for the touch of an OpenPGP signature or a PIV decryption keeps blinking until
+   its own timeout. A reset of its USB device (`USBDEVFS_RESET`, the kernel confirmed it), the
+   `ABORT` of CCID (refused, since pcscd claims the interface) and switching its port of the hub off
+   and on (the card enumerated anew) all left it blinking; the hub keeps its power, and neither
+   PKCS#11, PIV, OpenPGP nor GnuPG knows a cancel. The repository `smart_card_reader` of these tries
+   stays local and unpublished.
+4. **Done: the OpenPGP signature takes either card with the same key.** GnuPG signs through the
+   keygrip and takes the first card with it, so one card always signed. Every reader now gets a
+   keyring of its own whose scdaemon reaches its card alone, `reader-port <number>`, through a
+   scdaemon with `foreign_code/scdaemon-single-reader.patch`, since scdaemon 2.4 opens the reader
+   zero alone only with that patch. Tried on the owner's cards: both blinked, the touched one
+   signed.
+5. **Done: no session of a deployment reads the configuration of SSH.** Every session runs with
+   `-F none` and keeps of `ssh -G` only where the host is and how it is trusted; the requests of
+   the FIDO2 race to other machines run with `ClearAllForwardings=yes`. `cymenixos deploy oro`
+   needs no IP address any more.
+6. **Done, takes effect with the next switch of amaru:** amaru's `configuration.nix` names oro at
+   192.168.178.250, nani names oro only there, without the fallback to .43. The deployment no
+   longer depends on it: the session of the installed machine checks its key under the alias `oro`.
+7. **Open, needs the owner: one touch for a whole switch is impossible while a switch uses two
+   applets.** The secrets decrypt through PIV and the boot files are signed through OpenPGP; each
+   applet has its own PIN and caches its own touch, so a switch whose boot files changed asks for
+   two PINs (equal if the owner set them equal) and two touches. One touch needs either the boot
+   files signed by the PIV key or the secrets sealed for the OpenPGP key, a decision of the owner.
+8. **Open: `cymenixos switch --host`** has still not finished one real run.
+9. **Open, proposal: the start at oro reaching the cards at amaru.** A design that fits the race:
+   the start of oro races its own card and `ssh amaru cymenixos card secret ...`, authenticated by
+   the host key oro unseals from its TPM, which amaru admits only for that forced command. It needs
+   the owner's yes, since amaru then trusts the host key of oro.
+10. **Open: nani** builds with this tree (`packages.x86_64-linux.nani`), no deploy.
+11. **Done: a place exists only while it answers.** A forwarded socket of `gnupg-remote` or
+    `p11-kit-remote` that accepts no connection makes no place, for FIDO2 and for PIV.
+12. **Done: `deploy_rehearsal` is green**, the first time on this tree: the deployment starts the
+    system in memory, enrolls both cards, installs, restarts, unlocks with one passphrase, one touch
+    and exactly one window and no PIN, opens the shell of the account, and every probe of the target
+    passes. `machine` passed too; see the end of this note for the last run of every gate.
+
+Also fixed that night:
+
+- A FIDO2 touch that ran out is asked again, a pause of a second apart, until the race is decided:
+  a place in the race of another machine keeps asking until that machine ends the race, so no place
+  drops out before someone won.
+- The outcomes of cards that received a new credential were stored under the wrong positions.
+- The system in memory took every wired network of the machine, which udhcpc refuses, so the
+  rehearsal did not even evaluate; it now takes only the networks with a fixed address.
+- The old tree imported `card-pinentry` without `identifier_variables`, and `modules/security/gnupg`
+  from a path that no longer exists, so amaru would not evaluate with this tree.
+- The gates `format`, `line`, `word`, `deadnix` and `statix` were red at the commit of the day before.
+- The rehearsal never reached the end of a deployment. Four causes, each found in a run of the gate:
+  the start of the rehearsal machine lacked the driver of its network card (`8139cp`, `8139too`;
+  oro names its `r8169`); `udhcpc` of the endpoint gave up after five tries and the start waited
+  for it, so it now asks in the background until a server answers and the end of the start stops
+  it; after the restart the name of the host no longer resolves, since the start announces none
+  through multicast DNS, so the sessions to the endpoint and to the installed system go to the
+  address where the machine answered, with the name as `HostKeyAlias`; and `fido2-token -L` lists
+  one card twice, directly and through its smart card reader `pcsc://`, so one card received two
+  requests, which the adapter now leaves out where a card is listed directly. The last cause is a
+  real one for the owner's YubiKeys too, wherever `pcscd` runs.
+- The wait for the endpoint names every new complaint of `ssh` once, as its last line.
+- A window of `card-pinentry` ended at the first answer of any agent and so closed the windows of
+  every other machine; an agent whose older `card-pinentry` confirms at once, as amaru's still does,
+  would have closed every window at once. A window now stays until its caller stops it, and a
+  confirmation counts only an answer without an error.
+- The shell at the end of a deployment waited for the name of the host, which the installed system
+  announces through multicast DNS only after a while; in one run of the gate it never resolved. It
+  now goes to the address where the machine answered, as the endpoint does.
+
+The next deploy from amaru, without a commit:
+
+- The windows appear at amaru without any change to amaru. The command `cymenixos` of this tree,
+  `nix run ~/.local/src/cymenixos#cymenixos`, runs the `card-pinentry` of this tree, which opens a
+  window on the display of the account itself with `pinentry-gnome3`, which the command machine now
+  declares, and asks amaru's own agent for none, so its older `card-pinentry`, which confirms every
+  `GET_CONFIRMATION` at once, no longer matters. PINs and the passphrase still come through amaru's
+  agent, as before.
+- oro's `flake.lock` names cymenixos `abae625b`, and the deployment builds no flake with another
+  input, so the artifacts of oro are built with this tree beforehand, with roots against the
+  collection of garbage:
+  `/tmp/claude-1000/-home-clemens--local-src-cymenixos/2a934a66-02eb-464e-8df3-f7fc6e7502cb/scratchpad/oro/`
+  contains `generation`, `closure` and `image`. The deploy:
+  `nix run ~/.local/src/cymenixos#cymenixos -- deploy oro <generation> --image <image> --closure
+  <closure> --account clemens`, with the name `oro` and no IP address. Where those links are gone,
+  `nix build --override-input cymenixos path:<this tree>` of `.#oro`, `.#oro.closure` and
+  `.#oro.memory_image` in oro builds them again.
+- The check `machine` of the flake of oro does not evaluate: the adapter `age` reads every secret
+  at evaluation, which is an import from a derivation for the test secrets of the emulation.
+
+## The last run of every gate, the night of 2026-12-15
+
+Every gate of `docs/GATES.md` passed on the final tree, each built by itself: `bios_installation`,
+`bios_installation_image`, `clippy`, `comment`, `core`, `deadnix`, `deploy_rehearsal`, `evaluation`,
+`flash_protection`, `format`, `libreboot_installation`, `libreboot_installation_image`, `line`,
+`machine`, `minimal`, `nixos_paths`, `readme`, `rust`, `rustfmt`, `statix`, `systemd`,
+`usb_installation`, `usb_installation_image` and `word`. The flakes of oro and nani build their
+generations with this tree. Nothing of it is committed, and nothing of it has met a real card.
 
 ## Rules the owner restated, with his words
 

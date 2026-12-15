@@ -9,9 +9,18 @@ let
         writeShellApplication = program: program.text;
       };
       inherit identifier_variables;
+      display_prompt = "/run/display-pinentry";
     };
   pinentry_text = pinentry_source [ "SUDO_UID" ];
   presence = pattern: match ".*${pattern}.*" pinentry_text != null;
+  own_agent_line = "agent_sockets=(\"/run/user/$account_identifier/gnupg/S.gpg-agent\")";
+  request_ending = "    *)\n      echo OK\n      ;;\n  esac\n}";
+  confirmation_answer =
+    "elif [ \"$request_kind\" = CONFIRM ] && "
+    + "! grep --quiet '^ERR' \"$reply_file\"; then";
+  message_silence = "if [ -z \"$answer_line\" ] && [ \"$request_kind\" != MESSAGE ]; then";
+  live_agent_line = "if [ -S \"$remote_socket\" ] && agent_answers \"$remote_socket\"; then";
+  passphrase_request = "\"GET_PASSPHRASE --data $race_cache $error_text $prompt $description\"";
   survivor_pattern =
     "if [[] -d \"/proc/[$]stopped_pid\" []]; then\n"
     + " *echo \"card-pinentry: process";
@@ -70,7 +79,7 @@ in
       + " kept never answers for a passphrase";
     outcome = {
       clearance = hasInfix "\"CLEAR_PASSPHRASE $race_cache\" \\\n" pinentry_text;
-      option = hasInfix "--clear" pinentry_text;
+      option = hasInfix "GET_PASSPHRASE --clear" pinentry_text;
     };
     expectation = {
       clearance = true;
@@ -82,7 +91,7 @@ in
       "a request asks every agent at once, the account's own, every forwarded one and the agent"
       + " of the place of the card, so a prompt opens at every machine";
     outcome = {
-      own = hasInfix "agent_sockets=(\"/run/user/$account_identifier/gnupg/S.gpg-agent\")" pinentry_text;
+      own = hasInfix own_agent_line pinentry_text;
       forwarded = hasInfix "agent_sockets+=(\"\${remote_sockets[@]}\")" pinentry_text;
       place = hasInfix "agent_sockets+=(\"$CARD_AGENT_SOCKET\")" pinentry_text;
       exclusive = hasInfix "agent_sockets=(\"$CARD_AGENT_SOCKET\")" pinentry_text;
@@ -93,5 +102,78 @@ in
       place = true;
       exclusive = false;
     };
+  }
+  {
+    name =
+      "a window of a card, a message or a confirmation, asks every agent with GET_CONFIRMATION"
+      + " and the pinentry of an agent shows it on its own machine alone, so a window never"
+      + " travels on from machine to machine";
+    outcome = {
+      requests = hasInfix "GETPIN | CONFIRM | MESSAGE)" pinentry_text;
+      confirmation = hasInfix "\"GET_CONFIRMATION $description\" /bye" pinentry_text;
+      local = hasInfix (
+        "if [ \"$request_kind\" != GETPIN ] && [ -n \"\${CARD_LOCAL_PINENTRY-}\" ]; then\n"
+        + "    fan_out=\"\""
+      ) pinentry_text;
+      silence = hasInfix request_ending pinentry_text;
+    };
+    expectation = {
+      requests = true;
+      confirmation = true;
+      local = true;
+      silence = true;
+    };
+  }
+  {
+    name =
+      "the error of a request, such as a wrong PIN, reaches every agent as the error of its"
+      + " request and the pinentry of this machine as SETERROR, and the next request starts"
+      + " without it";
+    outcome = {
+      agent = hasInfix passphrase_request pinentry_text;
+      local = hasInfix "echo \"SETERROR $local_error\"" pinentry_text;
+      reset = hasInfix "local_error=\"\"\n  error_text=\"X\"" pinentry_text;
+    };
+    expectation = {
+      agent = true;
+      local = true;
+      reset = true;
+    };
+  }
+  {
+    name =
+      "a window of a card stays open at every machine until its caller stops it, so an agent"
+      + " that answers at once, or the owner who closes one window, closes none of the others";
+    outcome = {
+      confirmation = hasInfix confirmation_answer pinentry_text;
+      silence = hasInfix message_silence pinentry_text;
+    };
+    expectation = {
+      confirmation = true;
+      silence = true;
+    };
+  }
+  {
+    name =
+      "a window of a card opens on the display of the account at this machine itself, with the"
+      + " pinentry the agent declares, so it appears even where the agent of this machine runs an"
+      + " older card-pinentry, and that agent is not asked again";
+    outcome = {
+      display = hasInfix "/wayland-[0-9] \\\n" pinentry_text;
+      prompt = hasInfix "/run/display-pinentry" pinentry_text;
+      exclusion = hasInfix "agent_sockets=(\"\${agent_sockets[@]:1}\")" pinentry_text;
+    };
+    expectation = {
+      display = true;
+      prompt = true;
+      exclusion = true;
+    };
+  }
+  {
+    name =
+      "a forwarded agent whose socket a session left behind is asked for nothing, so a"
+      + " request names no agent that cannot answer";
+    outcome = hasInfix live_agent_line pinentry_text;
+    expectation = true;
   }
 ]

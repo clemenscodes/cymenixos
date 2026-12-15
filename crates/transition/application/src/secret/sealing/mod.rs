@@ -55,7 +55,7 @@ impl<C: Composition> SecretSealing<C> {
         }
         let passphrase = self
             .passphrase_source
-            .try_read_new_passphrase("Passphrase: ")
+            .try_read_new_passphrase("Enter the passphrase you want to seal.")
             .map_err(|error| sealing_error(&error))?;
         let secret = passphrase.as_bytes();
         self.secret_encryption
@@ -123,8 +123,8 @@ mod tests {
         assert_eq!(
             sealing.secret_encryption.records(),
             vec![
-                "typed-passphrase for age1yubikey1first age1yubikey1second \
-                 into /home/owner/oro/passphrase.age"
+                "typed-passphrase for age1yubikey1first age1yubikey1second into \
+                 /home/owner/oro/passphrase.age"
                     .to_owned()
             ]
         );

@@ -73,6 +73,7 @@ adapter {
         inherit (kernel flavor) parameters;
         inherit (bootloader_work) menu files;
         firmware_selection = bootloader_work.firmware_selections.${flavor} or null;
+        inherit (bootloader_work) card_signature;
       };
       boot_entries =
         flavor:

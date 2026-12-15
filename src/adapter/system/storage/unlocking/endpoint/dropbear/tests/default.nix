@@ -37,6 +37,7 @@ let
       settings.sealing_index = 20709376;
       dependencies = {
         inherit shells;
+        connections = { };
         inherit trusted_platform_modules;
         unlocking.pipe = "/run/cymenixos/unlocking";
       };
@@ -52,6 +53,7 @@ let
       settings.sealing_index = 20709376;
       dependencies = {
         inherit shells;
+        connections = { };
         trusted_platform_modules = { };
         unlocking.pipe = "/run/cymenixos/unlocking";
       };
@@ -70,6 +72,12 @@ let
       endpoint_work = head sealed_settings.phases.block_device;
     in
     (elemAt (elemAt endpoint_work.invocations 1).arguments 2).text;
+  network_text =
+    let
+      endpoint_work = head sealed_settings.phases.block_device;
+    in
+    (elemAt (elemAt endpoint_work.invocations 0).arguments 2).text;
+  end_text = (elemAt (head sealed_settings.phases.completion).arguments 2).text;
   unsealing_call = match ".*if ! ([^ ]+) 20709376 [^ ]+; then.*" session_text;
   presence = pattern: text: match pattern text != null;
   error_variant = error: error.variant;
@@ -170,6 +178,21 @@ in
         inherit (module_interface.sealing) verification;
       }
     ];
+  }
+  {
+    name =
+      "an endpoint keeps asking for a lease in the background until a server answers, and"
+      + " its end stops that asking";
+    outcome = {
+      background = presence ".*udhcpc -i \"[$]name\" -b -q -t 5 [^\n]* [&]\n.*" network_text;
+      surrender = presence ".*no lease.*" network_text;
+      stop = presence ".*killall udhcpc.*" end_text;
+    };
+    expectation = {
+      background = true;
+      surrender = false;
+      stop = true;
+    };
   }
   {
     name = "an endpoint that seals its key without a trusted platform module is an error";

@@ -46,6 +46,8 @@ let
   installation_report = "cymenixos: deployment: installed";
   pinentry_report = "pinentry: request";
   touch_report = "touch the card";
+  window_report = "pinentry: window";
+  overlap_report = "pinentry: two windows at once";
   deployment_report = "deployer: deployment ended";
   deployer_address = "10.0.2.2/24";
   deployer_hardware_address = "52:54:00:00:00:02";
@@ -126,13 +128,29 @@ let
         text = ''
           echo "OK pinentry of the rehearsal"
           description=""
+          window_directory="''${TMPDIR:-/tmp}/rehearsal-windows"
+          mkdir --parents "$window_directory"
           while IFS= read -r request_line; do
             if [ "''${request_line%% *}" = SETDESC ]; then
               description="''${request_line#SETDESC }"
               echo "OK"
             elif [ "$request_line" = GETPIN ]; then
+              open_windows=("$window_directory"/*)
+              if [ -e "''${open_windows[0]}" ]; then
+                echo "${overlap_report} $description" >&2
+                echo "ERR 83886179 ${overlap_report}"
+                continue
+              fi
               echo "${pinentry_report} $description" >&2
               printf 'D %s\nOK\n' ${escapeShellArg passphrase}
+            elif [ "$request_line" = MESSAGE ]; then
+              echo "${window_report} $description" >&2
+              window_marker="$window_directory/$$"
+              : > "$window_marker"
+              trap 'rm --force "$window_marker"; exit 0' TERM INT HUP
+              while :; do
+                sleep 1
+              done
             elif [ "$request_line" = BYE ]; then
               echo "OK"
               exit 0
@@ -534,13 +552,19 @@ let
           sed --quiet "/${installation_report}/,\$p" > unlock.txt
         pinentry_count=$(line_count ${escapeShellArg pinentry_report} unlock.txt)
         touch_count=$(line_count ${escapeShellArg touch_report} unlock.txt)
+        window_count=$(line_count ${escapeShellArg window_report} unlock.txt)
         awk -v text=${escapeShellArg pinentry_report} 'index($0, text)' unlock.txt \
           > requests.txt
         pin_count=$(line_count PIN requests.txt)
-        report "unlock: $pinentry_count pinentry, $touch_count touches, $pin_count PINs"
+        report "unlock: $pinentry_count pinentry, $touch_count touches," \
+          "$window_count windows, $pin_count PINs"
         if [ "$pinentry_count" != 1 ] || [ "$touch_count" != 1 ] ||
-          [ "$pin_count" != 0 ]; then
-          error_end "the start asks for more than the passphrase and one touch"
+          [ "$pin_count" != 0 ] || [ "$window_count" != 1 ]; then
+          error_end "the start asks for more than the passphrase and one touch in its window"
+        fi
+        if console_text deployer/deployer.log |
+          grep --quiet --text --fixed-strings ${escapeShellArg overlap_report}; then
+          error_end "a PIN was asked while a window of a card was open"
         fi
         for console_name in "''${console_names[@]}"; do
           if grep --quiet --text --fixed-strings ${escapeShellArg passphrase} \

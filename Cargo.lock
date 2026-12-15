@@ -533,6 +533,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "28dea519a9695b9977216879a3ebfddf92f1c08c05d984f8996aecd6ecdc811d"
 
 [[package]]
+name = "fido_device"
+version = "0.1.0"
+source = "git+https://github.com/clemenscodes/fido_device?rev=65867d4ae6883da4accd85a39a2fd49635294f15#65867d4ae6883da4accd85a39a2fd49635294f15"
+
+[[package]]
 name = "find-crate"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1646,11 +1651,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_card_notice_pinentry"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "transition_application",
+]
+
+[[package]]
 name = "transition_adapter_card_reader_libfido2"
 version = "0.1.0"
 dependencies = [
  "aes",
  "base64",
+ "fido_device",
  "hmac",
  "p256",
  "rand_core",
@@ -2119,6 +2133,7 @@ dependencies = [
  "lighting_presentation_command_line",
  "serde_json",
  "transition_adapter_account_database_etc_files",
+ "transition_adapter_card_notice_pinentry",
  "transition_adapter_card_reader_libfido2",
  "transition_adapter_file_system_standard",
  "transition_adapter_generation_comparison_nvd",

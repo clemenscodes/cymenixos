@@ -12,4 +12,5 @@ pub struct RemoteDeploymentParts<C: StorageComposition> {
     pub wake_sender: C::WakeSender,
     pub broadcast_source: C::BroadcastSource,
     pub report_sink: C::ReportSink,
+    pub record_reader: C::RecordReader,
 }

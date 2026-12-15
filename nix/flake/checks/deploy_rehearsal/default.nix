@@ -224,6 +224,8 @@ let
         "xhci_pci"
         "ahci"
         "nvme"
+        "8139cp"
+        "8139too"
         "usbhid"
         "hid_generic"
         "sd_mod"

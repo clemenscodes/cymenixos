@@ -31,6 +31,7 @@ members = [
   "crates/transition/adapter/secret/encryption/age",
   "crates/transition/adapter/secret/extraction/sops",
   "crates/transition/adapter/card_reader/libfido2",
+  "crates/transition/adapter/card_notice/pinentry",
   "crates/transition/adapter/source/passphrase/pinentry",
   "crates/transition/adapter/source/passphrase/terminal",
   "crates/transition/adapter/wake_sender/udp_socket",
@@ -111,6 +112,8 @@ transition_adapter_secret_extraction_sops = { path = "crates/transition/adapter/
 transition_adapter_wake_sender_udp_socket = { path = "crates/transition/adapter/wake_sender/udp_socket" }
 transition_adapter_source_broadcast_proc_route = { path = "crates/transition/adapter/source/broadcast/proc_route" }
 transition_adapter_card_reader_libfido2 = { path = "crates/transition/adapter/card_reader/libfido2" }
+transition_adapter_card_notice_pinentry = { path = "crates/transition/adapter/card_notice/pinentry" }
+fido_device = { git = "https://github.com/clemenscodes/fido_device", rev = "65867d4ae6883da4accd85a39a2fd49635294f15" }
 transition_adapter_source_passphrase_pinentry = { path = "crates/transition/adapter/source/passphrase/pinentry" }
 transition_adapter_source_passphrase_terminal = { path = "crates/transition/adapter/source/passphrase/terminal" }
 transition_adapter_profile_store_nix_profile = { path = "crates/transition/adapter/profile_store/nix_profile" }

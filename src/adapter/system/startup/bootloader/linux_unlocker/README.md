@@ -45,7 +45,8 @@ Its setting `signature`, none by default, names the `public_keys` and the `signe
 the boot files, and needs the port `system.startup.signature`: every activation signs the boot
 files and the menu with the program `file` of its `signing`, and the unlocker starts only a menu, a
 kernel and an initramfs that the `verification` of that port verifies with the public keys, which
-the image contains below `/etc/unlocker/keys`. A disk encrypted whole lets no one write the boot
+the image contains below `/etc/unlocker/keys`. Its work states `card_signature`, true where that
+program `file` signs with cards. A disk encrypted whole lets no one write the boot
 files without the key, so a machine may leave the signature out, and the flash keeps the room of
 the verification.
 
