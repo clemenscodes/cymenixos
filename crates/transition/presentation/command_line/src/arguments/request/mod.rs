@@ -19,6 +19,13 @@ pub enum Request {
     Activate {
         entry: String,
     },
+    Hierarchy {
+        generation: String,
+        #[arg(long)]
+        contents: bool,
+        #[arg(long, conflicts_with = "contents")]
+        place: bool,
+    },
     Boot {
         #[command(flatten)]
         source: GenerationSource,

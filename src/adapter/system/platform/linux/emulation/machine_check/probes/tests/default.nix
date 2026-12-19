@@ -70,8 +70,9 @@ in
 [
   {
     name =
-      "the check runs the probes of readiness first, then every other"
-      + " offered probe of the machine and of its account by name and ends with its own";
+      "the check runs the probes of readiness first, then every other offered probe of the"
+      + " machine and of its account by name, then its own, unmounts the store and proves"
+      + " last that every program resolves without it";
     outcome = expectations;
     expectation = [
       "session running for alice"
@@ -81,6 +82,11 @@ in
       "every home file owned by its account"
       "test secrets placed"
       "no systemd process"
+      "the activation started below /usr/lib"
+      "the store refuses every write"
+      "no link and no file of the hierarchy names the store"
+      "the store unmounted and no process maps it"
+      "every program of the hierarchy runs without the store"
     ];
   }
   {
@@ -95,6 +101,11 @@ in
     };
     expectation = {
       programs = [
+        "probe-step"
+        "probe-step"
+        "probe-step"
+        "probe-step"
+        "probe-step"
         "probe-step"
         "probe-step"
         "probe-step"
@@ -120,6 +131,11 @@ in
       "15000"
       "15000"
       "15000"
+      "0"
+      "0"
+      "0"
+      "0"
+      "0"
       "0"
     ];
   }

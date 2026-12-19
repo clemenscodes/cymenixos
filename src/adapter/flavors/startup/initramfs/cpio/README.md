@@ -5,7 +5,7 @@ compressed with zstd, whose `/init` is a program of invocations of the platform,
 prepended archive
 a provider of the channel `early` names, which the image keeps uncompressed at its start, as the kernel expects for
 the update of the microcode. Its own invocations create the mount points, mount `devtmpfs`, `proc` and
-`sysfs`, and load every module its setting `modules` or a provider name in `modules.start`, once,
+`sysfs`, and load `overlay` and every module its setting `modules` or a provider name in `modules.start`, once,
 from the closure of the modules of the kernel. That closure contains, from the packages of `firmware` a
 provider names, every file of firmware a module of the image names, which `firmware_directory`
 beside it copies and the image keeps at
@@ -25,15 +25,16 @@ The program runs its invocations in this order, every phase in the order of its 
 mounts, the modules, `phases.console`, such as the layout of the keyboard, `phases.devices`, the
 work of `phases.block_device`, `phases.resumption`, `phases.root`, which mounts the root,
 `phases.mounts`, which mount the file systems below it, `phases.persistence`, which bind the
-durable state onto them, the creation of `dev`, `proc`, `sys` and `run` below `/mnt-root`, since
-`switch_root` moves its mounts there and a root that every start renews begins empty, and
-`phases.completion`. It orders the work of `phases.block_device` by its place: the work of a place
+durable state onto them, the creation of `dev`, `proc`, `sys` and `run` below `/sysroot`, since
+`switch_root` moves its mounts there and a root that every start renews begins empty,
+`flavor-overlay`, which mounts the tree of the flavor that starts as the root where the packages
+are a mount of their own, as `flavor_overlay/README.md` states, and `phases.completion`. It orders the work of `phases.block_device` by its place: the work of a place
 with fewer names comes first, and at one place the `presence` of a device before its `opening`
 and its opening before the `assembly` of what it contains, each in the order it arrives, so a
 volume group on an encrypted partition is assembled after the unlock, and an encrypted volume of
 that group is unlocked after the assembly. The image contains the program of every invocation
 and every offered content. Once every invocation has succeeded, `switch_root` moves to
-`/mnt-root` and starts the program the kernel parameter `init` names. When an invocation fails,
+`/sysroot` and starts the program the kernel parameter `init` names. When an invocation fails,
 the image follows the setting `rescue` of its port: it contains the rescue shell of the platform
 and opens it on the console where that setting is `shell`, and where it states none its program ends, which
 ends the first process of the machine.

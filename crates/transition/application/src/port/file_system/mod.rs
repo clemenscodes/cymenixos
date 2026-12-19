@@ -2,6 +2,8 @@ pub mod copy_currency;
 pub mod entry_owner;
 pub mod package_file;
 
+use std::io::Read;
+
 use transition_core_entry::entry::Entry;
 use transition_core_entry::operation::Operation;
 use transition_core_entry::presence::Presence;
@@ -21,6 +23,8 @@ pub trait FileSystem {
     fn try_read_canonical_path(&self, path: &str) -> Result<Option<String>, Self::Error>;
 
     fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error>;
+
+    fn try_place_hard_link(&self, target: &str, path: &str) -> Result<bool, Self::Error>;
 
     fn try_conduct_owned_operations(
         &self,
@@ -49,7 +53,7 @@ pub trait FileSystem {
 
     fn try_read_source_nodes(&self, path: &str) -> Result<Vec<SourceNode>, Self::Error>;
 
-    fn try_read_bytes(&self, path: &str) -> Result<Vec<u8>, Self::Error>;
+    fn try_open_source(&self, path: &str) -> Result<Box<dyn Read + '_>, Self::Error>;
 
     fn try_read_copy_currency(&self, source: &str, path: &str)
     -> Result<CopyCurrency, Self::Error>;

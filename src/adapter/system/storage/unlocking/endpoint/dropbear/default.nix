@@ -192,8 +192,8 @@ let
       if [ ! -e /etc/passwd ]; then
         cp ${rescue_passwd} /etc/passwd
       fi
-      if [ ! -e /etc/shells ] || ! grep -qx ${rescue_shell} /etc/shells; then
-        echo ${rescue_shell} >> /etc/shells
+      if [ ! -e /etc/shells ]; then
+        echo ${rescue_shell} > /etc/shells
       fi
       if ! ${dropbear}/bin/dropbearconvert openssh dropbear ${host_key_source} \
         ${rescue_directory}/host_key; then

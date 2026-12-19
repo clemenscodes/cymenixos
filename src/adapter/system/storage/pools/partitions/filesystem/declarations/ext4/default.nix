@@ -212,7 +212,7 @@ in
       ++ option_arguments
       ++ [
         device.path
-        "/mnt-root"
+        "/sysroot"
       ];
       root_invocation = process.invocation mount root_arguments;
 

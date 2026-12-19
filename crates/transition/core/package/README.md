@@ -8,7 +8,15 @@ store.
 - `Closure` is every package with its references, in an order where every package follows
   the packages it references.
 - `ReferenceRewriting` replaces every reference to a package of the store with its place, padded
-  with slashes to the same length, so an executable keeps every offset and stays valid.
+  with slashes to the same length, so an executable keeps every offset and stays valid. It replaces
+  the hash of the store path, so a name behind the hash that differs from the name of the package
+  is rewritten as well, and it replaces the directory of the store before every other hash of 32
+  letters and digits, a path of a build that is no package of the closure, with `/usr/lib///`, so
+  no file of the hierarchy names the store, in bytes or in wide characters. Since every reference
+  keeps its length, `RewritingReader` rewrites a file as a stream: it rewrites every reference
+  that starts before the last `reference_extent` bytes of its buffer, yields the bytes before them and
+  keeps those bytes for the next chunk, so a file larger than the memory of a machine is rewritten
+  and hashed in chunks of one MiB.
 - `PackageTree` and `PackageRecord` are the records a package is hashed as: its licenses, its name,
   its version and the tree of its content after the rewriting, with every reference to itself
   replaced by a fixed placeholder.

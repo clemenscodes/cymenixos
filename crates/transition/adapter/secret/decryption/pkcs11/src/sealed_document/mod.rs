@@ -81,8 +81,7 @@ mod tests {
 
     #[test]
     fn a_document_of_sops_seals_its_key_once_for_every_recipient() {
-        let content =
-            br#"{"secret":"ENC[]","sops":{"age":[{"recipient":"a","enc":"first"},{"recipient":"b","enc":"second"}]}}"#;
+        let content = br#"{"secret":"ENC[]","sops":{"age":[{"recipient":"a","enc":"first"},{"recipient":"b","enc":"second"}]}}"#;
 
         let document = SealedDocument::try_from(content.as_slice());
 

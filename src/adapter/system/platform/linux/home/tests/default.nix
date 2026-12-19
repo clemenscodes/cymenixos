@@ -100,7 +100,35 @@ in
         kind = "file";
         mode = "0644";
       }
+      {
+        path = "/home/alice/.profile";
+        kind = "file";
+        mode = "0644";
+      }
     ];
+  }
+  {
+    name = "a home whose roles offer nothing has no entry, not even a .profile";
+    outcome =
+      (home {
+        user_name = "carol";
+        offers = [ ];
+      }).entries;
+    expectation = [ ];
+  }
+  {
+    name =
+      "the variables of the sessions of a home are its .profile, which every login through"
+      + " /bin/sh reads, such as the session that greetd starts";
+    outcome =
+      let
+        profile_entries = builtins.filter (
+          entry: entry.path == "/home/alice/.profile"
+        ) alice_home.entries;
+      in
+      builtins.readFile (builtins.head profile_entries).source
+      == alice_home.session_environment;
+    expectation = true;
   }
   {
     name = "the invocations the roles offer for a home are one program of that home";

@@ -85,7 +85,7 @@ need Nix and a POSIX shell.
 
 - Step names of the hierarchy (`runtime`, `activation`, `lock_directory`) in about 30 adapters, and
   of cpio (`devices`, `modules`, `device_preparation`, `block_devices`, `resumption`, `console`,
-  `/mnt-root`) in about 15.
+  `/sysroot`) in about 15.
 - polkit knows the groups of sudo and installs the packages of other adapters; dropbear knows the
   pipe and challenge of cryptsetup; zfs knows the kernel `linux` and GRUB; cachyos_eac knows zfs;
   memory_image knows squashfs, cpio and the activation; NetworkManager reads the manifest to learn

@@ -15,6 +15,7 @@ pub struct PackageStoreFixture {
     configuration_generations: BTreeMap<String, String>,
     configurations: RefCell<Vec<ConfigurationRequest>>,
     packages: Vec<Package>,
+    store_protections: RefCell<usize>,
 }
 
 impl PackageStoreFixture {
@@ -31,6 +32,10 @@ impl PackageStoreFixture {
 
     pub fn configurations(&self) -> Vec<ConfigurationRequest> {
         self.configurations.borrow().clone()
+    }
+
+    pub fn store_protections(&self) -> usize {
+        *self.store_protections.borrow()
     }
 }
 
@@ -61,5 +66,10 @@ impl PackageStore for PackageStoreFixture {
 
     fn try_read_closure(&self, _: &[String]) -> Result<Closure, Self::Error> {
         Ok(Closure::from(self.packages.clone()))
+    }
+
+    fn try_protect_store(&self) -> Result<(), Self::Error> {
+        *self.store_protections.borrow_mut() += 1;
+        Ok(())
     }
 }

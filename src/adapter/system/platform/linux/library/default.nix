@@ -22,7 +22,7 @@ let
     linkFarm
     writeText
     ;
-  inherit (lib) filterAttrs genAttrs unique;
+  inherit (lib) filterAttrs unique;
   realization_offers = import ../realization_offers { inherit core; };
   crate_families = import ../../../../../../crates { inherit callPackage lib; };
   disk_image = callPackage ../disk_image { };

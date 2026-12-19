@@ -87,7 +87,9 @@ In the channel root it also offers the phase `rescue`, which the rescue shell of
 runs before its shell: it raises the network as the endpoint raised it in the initramfs, a fixed
 address where a wired connection states one and DHCP otherwise, writes the authorized keys of the
 endpoint to `/etc/rescue/authorized_keys`, below no directory that every account may write, as
-dropbear demands, adds its shell to `/etc/shells`, converts the host key of `host_key_source` for dropbear,
+dropbear demands, converts the host key of `host_key_source` for dropbear,
 or creates one where that key is missing, and starts dropbear on the port of the endpoint with
 logins by key alone. Where the activation fails before the accounts exist, it writes a
-`/etc/passwd` with root alone, so the owner reaches the rescue shell from the network.
+`/etc/passwd` with root alone and a `/etc/shells` with its shell, so the owner reaches the rescue
+shell from the network, and it leaves both files of a root that has them as they are, whose
+shells name the hierarchy and never the store.

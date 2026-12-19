@@ -25,4 +25,6 @@ pub trait PackageStore {
     ) -> Result<String, Self::Error>;
 
     fn try_read_closure(&self, paths: &[String]) -> Result<Closure, Self::Error>;
+
+    fn try_protect_store(&self) -> Result<(), Self::Error>;
 }

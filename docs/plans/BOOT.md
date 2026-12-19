@@ -4660,7 +4660,7 @@ in
           (contribution core.startup.ports.initramfs {
             modules = ["ext4"];
             steps = [
-              (process.step "root" (process.invocation "${packages.util-linux}/bin/mount" ["-t" "ext4" device "/mnt-root"]) {
+              (process.step "root" (process.invocation "${packages.util-linux}/bin/mount" ["-t" "ext4" device "/sysroot"]) {
                 predecessors = ["devices" "processes" "modules"];
                 inherit retry;
               })
@@ -4833,7 +4833,7 @@ The adapter `cpio` of the port `startup.initramfs`: an archive of cpio, compress
 `proc` and `sysfs`, load every module a contributor names from the closure of the modules of the
 kernel, and end in the step `modules`. A contributed step follows the steps `devices`,
 `processes`, `system` and `modules` it needs. Once every step has succeeded, `switch_root` moves to
-`/mnt-root` and starts the program the kernel parameter `init` names; when a step fails, a shell
+`/sysroot` and starts the program the kernel parameter `init` names; when a step fails, a shell
 opens on the console.
 ```
 
@@ -4867,7 +4867,7 @@ in
       };
       module_steps = map (module_name: step "module ${module_name}" "${packages.kmod}/bin/modprobe" ["-d" "${modules_closure}" module_name] ["system"]) module_names;
       base_steps = [
-        (step "mount_points" "${packages.coreutils}/bin/mkdir" ["-p" "/dev" "/proc" "/sys" "/mnt-root"] [])
+        (step "mount_points" "${packages.coreutils}/bin/mkdir" ["-p" "/dev" "/proc" "/sys" "/sysroot"] [])
         (step "devices" "${packages.util-linux}/bin/mount" ["-t" "devtmpfs" "devtmpfs" "/dev"] ["mount_points"])
         (step "processes" "${packages.util-linux}/bin/mount" ["-t" "proc" "proc" "/proc"] ["mount_points"])
         (step "system" "${packages.util-linux}/bin/mount" ["-t" "sysfs" "sysfs" "/sys"] ["mount_points"])
@@ -4878,7 +4878,7 @@ in
         handoff = {
           program = "${packages.util-linux}/bin/switch_root";
           arguments = [
-            (process.text_argument "/mnt-root")
+            (process.text_argument "/sysroot")
             (process.kernel_parameter_argument "init")
           ];
         };

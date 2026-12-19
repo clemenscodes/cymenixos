@@ -143,6 +143,7 @@ impl From<Request> for Program {
         let maybe_root_path = match &request {
             Request::Boot { root, .. } => root.clone(),
             Request::Activate { .. }
+            | Request::Hierarchy { .. }
             | Request::Switch { .. }
             | Request::RollBack
             | Request::Start
@@ -343,6 +344,7 @@ fn card_reader(request: &Request) -> CardReader<PassphraseSource, CardNotice> {
             request: CardRequest::Sealing { .. },
         }
         | Request::Activate { .. }
+        | Request::Hierarchy { .. }
         | Request::Boot { .. }
         | Request::Switch { .. }
         | Request::RollBack
@@ -408,6 +410,7 @@ fn decryption_reach(request: &Request) -> DecryptionReach {
         },
         Request::Card { .. }
         | Request::Activate { .. }
+        | Request::Hierarchy { .. }
         | Request::Boot { .. }
         | Request::Switch { .. }
         | Request::RollBack
@@ -581,6 +584,7 @@ fn error_code(error: &Error) -> ExitCode {
         | Error::PackageStore { .. }
         | Error::PackageClosure { .. }
         | Error::PackagePlace { .. }
+        | Error::StoreProtection { .. }
         | Error::CurrentGenerationAbsence
         | Error::DefaultFlavorAbsence { .. }
         | Error::FlavorGenerationForm { .. }
@@ -602,6 +606,7 @@ fn deployment_account(request: &Request) -> String {
         Request::Admit { account, .. } => account.clone(),
         Request::Switch { account, .. } => account.clone().unwrap_or_else(account_name),
         Request::Activate { .. }
+        | Request::Hierarchy { .. }
         | Request::Boot { .. }
         | Request::RollBack
         | Request::Start
@@ -675,6 +680,11 @@ impl Program {
     pub fn exit_code(&self) -> ExitCode {
         let outcome: Result<Vec<String>, Error> = match &self.request {
             Request::Activate { entry } => self.try_activate(entry),
+            Request::Hierarchy {
+                generation,
+                contents,
+                place,
+            } => return self.hierarchy_exit_code(generation, *contents, *place),
             Request::Boot { source, root } => {
                 let root_directory = root.as_deref();
                 return self.boot_exit_code(source, root_directory);
@@ -766,8 +776,30 @@ impl Program {
         outcome_exit_code(outcome)
     }
 
+    fn hierarchy_exit_code(&self, generation: &str, contents: bool, place: bool) -> ExitCode {
+        if !place {
+            return outcome_exit_code(self.try_write_hierarchy(generation, contents));
+        }
+        match self.transition.try_read_hierarchy_place(generation) {
+            Ok(place_path) => {
+                writeln!(std::io::stdout(), "{place_path}").ok();
+                ExitCode::SUCCESS
+            }
+            Err(error) => error_exit_code(&error),
+        }
+    }
+
+    fn try_write_hierarchy(&self, generation: &str, contents: bool) -> Result<Vec<String>, Error> {
+        self.transition.try_write_hierarchy(generation)?;
+        if !contents {
+            self.transition.try_set_hierarchy_rights(generation)?;
+        }
+        Ok(self.package_lines())
+    }
+
     fn try_activate(&self, entry: &str) -> Result<Vec<String>, Error> {
-        let generation = try_resolve_generation(entry)?;
+        let entry_generation = try_resolve_generation(entry)?;
+        let generation = self.transition.try_read_store_path(&entry_generation)?;
         self.transition.try_activate(&generation)?;
         let ordinal = self
             .transition

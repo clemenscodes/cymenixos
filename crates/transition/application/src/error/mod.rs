@@ -59,6 +59,9 @@ pub enum Error {
     PackagePlace {
         description: String,
     },
+    StoreProtection {
+        description: String,
+    },
     CurrentGenerationAbsence,
     DefaultFlavorAbsence {
         default_flavor: String,
@@ -237,6 +240,7 @@ impl fmt::Display for Error {
             Self::PackageClosure { description } | Self::PackagePlace { description } => {
                 formatter.write_str(description)
             }
+            Self::StoreProtection { description } => write!(formatter, "store: {description}"),
             Self::CurrentGenerationAbsence => formatter.write_str("no current generation"),
             Self::DefaultFlavorAbsence {
                 default_flavor,
@@ -316,6 +320,7 @@ impl Error {
             | Self::PackageStore { .. }
             | Self::PackageClosure { .. }
             | Self::PackagePlace { .. }
+            | Self::StoreProtection { .. }
             | Self::CurrentGenerationAbsence
             | Self::DefaultFlavorAbsence { .. }
             | Self::FlavorGenerationForm { .. }

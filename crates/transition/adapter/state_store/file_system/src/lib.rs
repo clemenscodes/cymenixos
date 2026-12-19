@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::io::Write;
+use std::path::Path;
 use std::path::PathBuf;
 
 use serde::Deserialize;
@@ -25,6 +26,7 @@ use place_document::PlacesDocument;
 const PACKAGE_DOCUMENT_NAME: &str = "packages.json";
 const ORIGINAL_REVISION: u32 = 1;
 const GENERATION_FILE_NAME: &str = "current_generation";
+const TREE_FILE_NAME: &str = "tree";
 pub use error::Error;
 use error::parts::ErrorParts;
 
@@ -52,21 +54,24 @@ fn path_error(path: &std::path::Path, description: &impl core::fmt::Display) -> 
     })
 }
 
+fn try_read_document_file<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> Result<T, Error> {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(source) if source.kind() == ErrorKind::NotFound => return Ok(T::default()),
+        Err(source) => return Err(path_error(path, &source)),
+    };
+    if text.trim().is_empty() {
+        return Ok(T::default());
+    }
+    serde_json::from_str(&text).map_err(|source| path_error(path, &source))
+}
+
 impl StateStore {
     fn try_read_document<T: for<'de> Deserialize<'de> + Default>(
         &self,
         name: &str,
     ) -> Result<T, Error> {
-        let path = self.state_directory.join(name);
-        let text = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(source) if source.kind() == ErrorKind::NotFound => return Ok(T::default()),
-            Err(source) => return Err(path_error(&path, &source)),
-        };
-        if text.trim().is_empty() {
-            return Ok(T::default());
-        }
-        serde_json::from_str(&text).map_err(|source| path_error(&path, &source))
+        try_read_document_file(&self.state_directory.join(name))
     }
 
     fn try_write_document<T: Serialize>(&self, name: &str, document: &T) -> Result<(), Error> {
@@ -149,17 +154,30 @@ impl state_store::StateStore for StateStore {
         fs::rename(&temporary_path, &file_path).map_err(|source| path_error(&file_path, &source))
     }
 
+    fn try_read_mounted_tree(&self) -> Result<Option<String>, Self::Error> {
+        let path = self.state_directory.join(TREE_FILE_NAME);
+        match fs::read_to_string(&path) {
+            Ok(text) => Ok(Some(text.trim_end().to_owned())),
+            Err(source) if source.kind() == ErrorKind::NotFound => Ok(None),
+            Err(source) => Err(path_error(&path, &source)),
+        }
+    }
+
     fn try_read_package_places(&self) -> Result<PackagePlaces, Self::Error> {
         let document: PlacesDocument = self.try_read_document(PACKAGE_DOCUMENT_NAME)?;
-        let (revision, documents) = match document {
-            PlacesDocument::Revised { revision, places } => (revision, places),
-            PlacesDocument::Original(places) => (ORIGINAL_REVISION, places),
-        };
-        let mut places = BTreeMap::new();
-        for (source, place_document) in documents {
-            places.insert(source, PackagePlace::try_from(place_document)?);
-        }
-        Ok(PackagePlaces::from(PackagePlacesParts { revision, places }))
+        package_places(document)
+    }
+
+    fn try_read_package_places_below(&self, root: &str) -> Result<PackagePlaces, Self::Error> {
+        let relative_directory = self
+            .state_directory
+            .strip_prefix("/")
+            .unwrap_or(&self.state_directory);
+        let path = Path::new(root)
+            .join(relative_directory)
+            .join(PACKAGE_DOCUMENT_NAME);
+        let document: PlacesDocument = try_read_document_file(&path)?;
+        package_places(document)
     }
 
     fn try_write_package_places(&self, places: &PackagePlaces) -> Result<(), Self::Error> {
@@ -174,6 +192,18 @@ impl state_store::StateStore for StateStore {
         };
         self.try_write_document(PACKAGE_DOCUMENT_NAME, &document)
     }
+}
+
+fn package_places(document: PlacesDocument) -> Result<PackagePlaces, Error> {
+    let (revision, documents) = match document {
+        PlacesDocument::Revised { revision, places } => (revision, places),
+        PlacesDocument::Original(places) => (ORIGINAL_REVISION, places),
+    };
+    let mut places = BTreeMap::new();
+    for (source, place_document) in documents {
+        places.insert(source, PackagePlace::try_from(place_document)?);
+    }
+    Ok(PackagePlaces::from(PackagePlacesParts { revision, places }))
 }
 
 #[cfg(test)]
@@ -210,6 +240,24 @@ mod tests {
                 content,
             })
         }
+    }
+
+    #[test]
+    fn the_tree_that_the_start_mounted_is_the_text_of_its_file_and_absent_without_it()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let store = fixture::try_create_store("mounted_tree")?;
+        let absent_tree = store.try_read_mounted_tree()?;
+        fs::create_dir_all(&store.state_directory)?;
+        fs::write(
+            store.state_directory.join("tree"),
+            "/usr/lib/aaaa-desktop\n",
+        )?;
+
+        let mounted_tree = store.try_read_mounted_tree()?;
+
+        assert_eq!(absent_tree, None);
+        assert_eq!(mounted_tree.as_deref(), Some("/usr/lib/aaaa-desktop"));
+        Ok(())
     }
 
     #[test]
@@ -266,6 +314,43 @@ mod tests {
             serde_json::json!([{"path": "/root", "kind": "directory", "mode": "0700"}]);
         assert_eq!(writing, Ok(()));
         assert_eq!(value, expectation);
+        Ok(())
+    }
+
+    #[test]
+    fn the_packages_below_a_root_are_the_packages_its_state_directory_records() -> Result<(), Error>
+    {
+        let rooted_store = fixture::try_create_store("packages_below_root")?;
+        let root = rooted_store
+            .state_directory
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let root_text = root.display().to_string();
+        let writing_store = StateStore {
+            state_directory: root.join("var/lib/cymenixos"),
+            runtime_directory: root.join("run"),
+        };
+        let places = PackagePlaces::from(PackagePlacesParts {
+            revision: 4,
+            places: BTreeMap::from([(
+                "/nix/store/a-tree".to_owned(),
+                PackagePlace::from(transition_core_package::place::PackagePlaceParts {
+                    digest: transition_core_package::digest::PackageDigest::from(&[0_u8; 32]),
+                    name: "desktop".to_owned(),
+                }),
+            )]),
+        });
+        state_store::StateStore::try_write_package_places(&writing_store, &places)?;
+        let reading_store = StateStore {
+            state_directory: PathBuf::from("/var/lib/cymenixos"),
+            runtime_directory: PathBuf::from("/run/cymenixos"),
+        };
+
+        let read_places =
+            state_store::StateStore::try_read_package_places_below(&reading_store, &root_text)?;
+
+        assert_eq!(read_places, places);
         Ok(())
     }
 

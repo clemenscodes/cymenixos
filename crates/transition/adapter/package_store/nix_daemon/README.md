@@ -1,15 +1,18 @@
 # transition_adapter_package_store_nix_daemon
 
-The adapter of the port `package_store` over the daemon of Nix. It realises a generation with
-`nix-store --realise` through the daemon, whichever account runs it: the path of a derivation,
-which the daemon builds, or the path of its output, which the daemon substitutes where it is not
-yet valid. An account reaches the store only as the daemon admits it. The adapter roots the
-output at the link the application names, which the daemon records as an indirect root, so the
-generation outlives every collection of garbage while the link exists. It finds `nix-store`
-through the `PATH` of its caller and reads the generation from the link once the realisation
-ends. An exit status other than success is an error that contains the standard error of
-`nix-store`. It states `/nix/store/` as its store directory, below which the application names a
-boot file by the path of its source.
+The adapter of the port `package_store` over Nix. It reads the closure of the paths the
+application names with `nix path-info --json --recursive`: every package with its references,
+whichever way the account reaches the store. Where that query fails, as on a store that its
+system mounts read only, such as the image of the store of a gate, it asks again with
+`--store local?read-only=true` and the feature `read-only-local-store`, so a start reads its
+closure from any store. It finds `nix` through the `PATH` of its caller, and an exit status other
+than success is an error that contains the standard error of `nix`. It states `/nix/store/` as its
+store directory, below which the application names a boot file by the path of its source.
+
+It protects the store at every start: where `/nix/store` is no read only mount yet, it binds the
+store onto itself and remounts that binding read only, through the calls of the kernel, so no
+process writes the store, the source of the bytes a switch writes again below `/usr/lib`, while Nix
+itself still writes it, since Nix mounts its store writable in a namespace of mounts of its own.
 
 It realises the machine generation of a configuration with `nom build` as whoever runs it, so a
 private input reaches the agent of the keys of that account: the location of the request, or the

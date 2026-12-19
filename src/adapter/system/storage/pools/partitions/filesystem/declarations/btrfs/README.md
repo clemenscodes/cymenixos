@@ -5,7 +5,7 @@ and their implementation, which receives the block device of its file system as 
 
 The setting `subvolumes` states every subvolume of the file system by its name, such as `root` or
 `var/log`, each with its mount point, its `options` and its `lifetime`. The initramfs mounts every
-subvolume below `/mnt-root` with the options of the file system and its own, after the resumption
+subvolume below `/sysroot` with the options of the file system and its own, after the resumption
 of a hibernation: the subvolume at `/` in the phase `root`, and every other one in the phase
 `mounts` after it, each after the mount points that enclose it. A subvolume that lives from the
 start is renewed right before its mount, in the same phase. Where the

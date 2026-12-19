@@ -1,6 +1,8 @@
 use core::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::io::Cursor;
+use std::io::Read;
 
 use transition_core_entry::content::Content;
 use transition_core_entry::entry::Entry;
@@ -27,6 +29,7 @@ pub struct FileSystemFixture {
     source_nodes: BTreeMap<String, Vec<SourceNode>>,
     source_bytes: BTreeMap<String, Vec<u8>>,
     package_files: RefCell<Vec<PackageFile>>,
+    package_data: RefCell<BTreeMap<String, Vec<u8>>>,
 }
 
 impl FileSystemFixture {
@@ -40,6 +43,10 @@ impl FileSystemFixture {
 
     pub fn package_files(&self) -> Vec<PackageFile> {
         self.package_files.borrow().clone()
+    }
+
+    pub fn package_data(&self, path: &str) -> Option<Vec<u8>> {
+        self.package_data.borrow().get(path).cloned()
     }
 
     pub fn insert_entry(&self, entry: Entry) {
@@ -118,6 +125,20 @@ impl FileSystem for FileSystemFixture {
 
     fn try_read_canonical_path(&self, path: &str) -> Result<Option<String>, Self::Error> {
         Ok(Some(path.to_owned()))
+    }
+
+    fn try_place_hard_link(&self, target: &str, path: &str) -> Result<bool, Self::Error> {
+        let is_file = self
+            .package_files
+            .borrow()
+            .iter()
+            .any(|package_file| package_file.path() == target);
+        if is_file {
+            self.operations
+                .borrow_mut()
+                .push(format!("hard link {target} {path}"));
+        }
+        Ok(is_file)
     }
 
     fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error> {
@@ -246,11 +267,13 @@ impl FileSystem for FileSystemFixture {
             .ok_or_else(|| absence_error(path))
     }
 
-    fn try_read_bytes(&self, path: &str) -> Result<Vec<u8>, Self::Error> {
-        self.source_bytes
+    fn try_open_source(&self, path: &str) -> Result<Box<dyn Read + '_>, Self::Error> {
+        let data = self
+            .source_bytes
             .get(path)
             .cloned()
-            .ok_or_else(|| absence_error(path))
+            .ok_or_else(|| absence_error(path))?;
+        Ok(Box::new(Cursor::new(data)))
     }
 
     fn try_read_copy_currency(&self, _: &str, path: &str) -> Result<CopyCurrency, Self::Error> {
@@ -267,6 +290,15 @@ impl FileSystem for FileSystemFixture {
     }
 
     fn try_write_package_file(&self, package_file: &PackageFile) -> Result<(), Self::Error> {
+        let source = package_file.source();
+        let data = self
+            .source_bytes
+            .get(source)
+            .ok_or_else(|| absence_error(source))?;
+        let rewritten_data = package_file.rewriting().rewritten_bytes(data);
+        self.package_data
+            .borrow_mut()
+            .insert(package_file.path().to_owned(), rewritten_data);
         self.package_files.borrow_mut().push(package_file.clone());
         Ok(())
     }

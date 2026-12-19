@@ -1,7 +1,9 @@
 mod error;
 
 use std::fs;
+use std::io;
 use std::io::ErrorKind;
+use std::io::Read;
 use std::os::unix::fs::MetadataExt as _;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::fs::symlink;
@@ -19,6 +21,8 @@ use transition_core_entry::content::Content;
 use transition_core_entry::entry::Entry;
 use transition_core_entry::operation::Operation;
 use transition_core_entry::presence::Presence;
+use transition_core_package::rewriting::reader::RewritingReader;
+use transition_core_package::rewriting::reader::RewritingReaderParts;
 use transition_core_package::source::node::SourceNode;
 use transition_core_package::source::node::SourceNodeParts;
 use transition_core_package::source::node::kind::SourceKind;
@@ -26,6 +30,7 @@ use transition_core_package::source::node::kind::SourceKind;
 pub use error::Error;
 use error::parts::ErrorParts;
 
+const DRAFT_MODE: u32 = 0o600;
 const TREE_DIRECTORY_MODE: u32 = 0o755;
 const TREE_EXECUTABLE_MODE: u32 = 0o755;
 const TREE_FILE_MODE: u32 = 0o644;
@@ -518,6 +523,8 @@ impl FileSystem {
             return Ok(());
         }
         fs::copy(source, &temporary_path).map_err(|error| path_error(source, &error))?;
+        try_set_mode(Path::new(&temporary_path), DRAFT_MODE)
+            .map_err(|error| removal_error(&temporary_path, error))?;
         let modification = metadata
             .modified()
             .map_err(|error| path_error(source, &error))?;
@@ -589,8 +596,9 @@ impl file_system::FileSystem for FileSystem {
         Ok(nodes)
     }
 
-    fn try_read_bytes(&self, path: &str) -> Result<Vec<u8>, Self::Error> {
-        fs::read(path).map_err(|source| path_error(path, &source))
+    fn try_open_source(&self, path: &str) -> Result<Box<dyn Read + '_>, Self::Error> {
+        let file = fs::File::open(path).map_err(|source| path_error(path, &source))?;
+        Ok(Box::new(file))
     }
 
     fn try_read_copy_currency(
@@ -611,9 +619,18 @@ impl file_system::FileSystem for FileSystem {
         let source = package_file.source();
         let metadata = fs::metadata(source).map_err(|error| path_error(source, &error))?;
         let temporary_path = format!("{path}.cymenixos-entry");
+        try_create_parent(path)?;
         try_remove_path(&temporary_path)?;
-        fs::write(&temporary_path, package_file.data())
+        let source_file = fs::File::open(source).map_err(|error| path_error(source, &error))?;
+        let mut reader = RewritingReader::from(RewritingReaderParts {
+            source: source_file,
+            rewriting: package_file.rewriting(),
+        });
+        let mut temporary_file = fs::File::create(&temporary_path)
             .map_err(|error| path_error(&temporary_path, &error))?;
+        io::copy(&mut reader, &mut temporary_file)
+            .map_err(|error| removal_error(&temporary_path, path_error(&temporary_path, &error)))?;
+        drop(temporary_file);
         let mode = copy_mode(&metadata);
         try_set_mode(Path::new(&temporary_path), mode)?;
         let modification = metadata
@@ -675,6 +692,23 @@ impl file_system::FileSystem for FileSystem {
         try_remove_path(path)
     }
 
+    fn try_place_hard_link(&self, target: &str, path: &str) -> Result<bool, Self::Error> {
+        let Ok(canonical_target) = fs::canonicalize(target) else {
+            return Ok(false);
+        };
+        let is_file = fs::metadata(&canonical_target).is_ok_and(|metadata| metadata.is_file());
+        if !is_file {
+            return Ok(false);
+        }
+        try_create_parent(path)?;
+        try_remove_path(path)?;
+        match fs::hard_link(&canonical_target, path) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == ErrorKind::CrossesDevices => Ok(false),
+            Err(error) => Err(path_error(path, &error)),
+        }
+    }
+
     fn try_conduct_owned_operations(
         &self,
         owner: &EntryOwner,
@@ -690,6 +724,12 @@ impl file_system::FileSystem for FileSystem {
                 Operation::Removal { path } => path.as_str(),
             };
             try_transfer_ancestors(home, path, user, group)?;
+            if let Operation::Placement { entry } = operation
+                && let Content::Directory { .. } = entry.content()
+                && fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
+            {
+                try_transfer_directory(Path::new(path), user, group)?;
+            }
         }
         std::thread::scope(|scope| {
             let worker = scope.spawn(|| -> Result<(), Error> {
@@ -764,7 +804,14 @@ impl file_system::FileSystem for FileSystem {
         let temporary_path = format!("{path}.cymenixos-text");
         try_create_parent(path)?;
         fs::write(&temporary_path, text).map_err(|source| path_error(&temporary_path, &source))?;
-        fs::rename(&temporary_path, path).map_err(|source| path_error(path, &source))
+        match fs::rename(&temporary_path, path) {
+            Ok(()) => Ok(()),
+            Err(source) if source.kind() == ErrorKind::ResourceBusy => {
+                try_remove_path(&temporary_path)?;
+                fs::write(path, text).map_err(|source| path_error(path, &source))
+            }
+            Err(source) => Err(path_error(path, &source)),
+        }
     }
 
     fn try_read_size(&self, path: &str) -> Result<u64, Self::Error> {
@@ -791,6 +838,19 @@ mod tests {
     use transition_application::port::file_system::package_file::PackageFileParts;
     use transition_core_entry::entry::parts::EntryParts;
     use transition_core_entry::mode::Mode;
+    use transition_core_package::rewriting::ReferenceRewriting;
+    use transition_core_package::rewriting::ReferenceRewritingParts;
+
+    fn rewriting_factory() -> ReferenceRewriting {
+        ReferenceRewriting::from(ReferenceRewritingParts {
+            store_directory: "/nix/store/".to_owned(),
+            hierarchy_directory: "/usr/lib///".to_owned(),
+            replacements: std::collections::BTreeMap::from([(
+                "/nix/store/a".to_owned(),
+                "/usr/lib///a".to_owned(),
+            )]),
+        })
+    }
 
     mod fixture {
         use super::*;
@@ -1534,6 +1594,51 @@ mod tests {
     }
 
     #[test]
+    fn a_file_from_a_source_without_the_right_to_write_takes_its_own_mode()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("read_only_source")?;
+        let source = format!("{root}/source/gpg-agent.conf");
+        let path = format!("{root}/home/gpg-agent.conf");
+        fixture::try_place_text(&source, "pinentry-program pinentry")?;
+        fs::set_permissions(&source, fs::Permissions::from_mode(0o444))?;
+        let entry = Entry::from(EntryParts {
+            path: path.clone(),
+            content: Content::File {
+                source,
+                mode: Mode::from(0o644),
+                capabilities: None,
+            },
+        });
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(fs::read_to_string(&path)?, "pinentry-program pinentry");
+        assert_eq!(fixture::try_read_mode(&path)?, 0o644);
+        Ok(())
+    }
+
+    #[test]
+    fn a_package_file_creates_its_directory_where_it_is_absent()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("package_file_directory")?;
+        let source = format!("{root}/source/flavors.json");
+        let path = format!("{root}/usr/lib/aaaa-flavors.json");
+        fixture::try_place_text(&source, "{}")?;
+        let package_file = PackageFile::from(PackageFileParts {
+            path: path.clone(),
+            source,
+            rewriting: rewriting_factory(),
+        });
+
+        let outcome = FileSystem.try_write_package_file(&package_file);
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(fs::read_to_string(&path)?, "{}");
+        Ok(())
+    }
+
+    #[test]
     fn a_package_file_is_writable_with_its_data_and_is_current_until_it_changes()
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("package_file")?;
@@ -1544,12 +1649,13 @@ mod tests {
         try_create_parent(&path)?;
         let package_file = PackageFile::from(PackageFileParts {
             path: path.clone(),
-            data: b"#!/usr/lib///a/bin/sh".to_vec(),
             source: source.clone(),
+            rewriting: rewriting_factory(),
         });
 
         let stale_currency = FileSystem.try_read_copy_currency(&source, &path)?;
         FileSystem.try_write_package_file(&package_file)?;
+        let current_text = fs::read_to_string(&path)?;
         let current_currency = FileSystem.try_read_copy_currency(&source, &path)?;
         fs::write(&path, "#!/usr/lib///b/bin/sh")?;
         let changed_currency = FileSystem.try_read_copy_currency(&source, &path)?;
@@ -1558,6 +1664,30 @@ mod tests {
         assert_eq!(current_currency, CopyCurrency::Current);
         assert_eq!(changed_currency, CopyCurrency::Stale);
         assert_eq!(fixture::try_read_mode(&path)?, 0o755);
+        assert_eq!(current_text, "#!/usr/lib///a/bin/sh");
+        Ok(())
+    }
+
+    #[test]
+    fn a_package_file_streams_a_reference_beyond_the_first_chunk_into_its_place()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("package_file_stream")?;
+        let source = format!("{root}/source/ballast");
+        let path = format!("{root}/usr/lib/package/ballast");
+        let padding = "x".repeat(3 << 20);
+        fixture::try_place_text(&source, &format!("{padding}#!/nix/store/a/bin/sh"))?;
+        let package_file = PackageFile::from(PackageFileParts {
+            path: path.clone(),
+            source,
+            rewriting: rewriting_factory(),
+        });
+
+        FileSystem.try_write_package_file(&package_file)?;
+
+        assert_eq!(
+            fs::read_to_string(&path)?,
+            format!("{padding}#!/usr/lib///a/bin/sh")
+        );
         Ok(())
     }
 }

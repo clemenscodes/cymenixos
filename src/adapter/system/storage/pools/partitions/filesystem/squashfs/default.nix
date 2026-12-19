@@ -82,7 +82,7 @@ let
     "--options"
     overlay_options
     "overlay"
-    "/mnt-root"
+    "/sysroot"
   ];
   mount_point_error =
     mount_point:

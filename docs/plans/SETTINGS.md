@@ -1633,7 +1633,7 @@ Style fix in this group: `remapping.timeout_milliseconds` is flat; nest as `time
 - load_option device path bytes, Boot#### attributes 1 and Driver#### attributes 3, the firmware
   variable GUIDs (firmware_attempt, enrollment). They are UEFI formats.
 - LVM `udev_sync=0` and `obtain_device_list_from_udev=0` (no udev in the initramfs), dataset
-  `mountpoint=legacy`, overlay layer paths, `/mnt-root`, unlock pipe and key paths in `/run`.
+  `mountpoint=legacy`, overlay layer paths, `/sysroot`, unlock pipe and key paths in `/run`.
 - The modules af_packet, dm_mod, dm_crypt, cbc, fuse, efivarfs that a feature needs, and the
   nvidia refusals nouveau, nova_core, nvidiafb, which the driver requires.
 - Device recognition IDs (Razer 1532, Focusrite 1235) and the D-Bus policy of bluez.

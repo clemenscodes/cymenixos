@@ -1709,6 +1709,7 @@ dependencies = [
 name = "transition_adapter_package_store_nix_daemon"
 version = "0.1.0"
 dependencies = [
+ "rustix",
  "serde_json",
  "transition_application",
  "transition_core_package",

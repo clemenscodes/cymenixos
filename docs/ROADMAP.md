@@ -512,6 +512,11 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-12-15) The switch of the machine is the switch of every home, and an account
   switches no home of its own: "was für home? cymenixos switch is automatisch home". No profile of
   Nix keeps a generation: "wir nutzen keine profiles. das is verbotener verbannter nixos garbage".
+- (owner, 2026-12-19) Nothing depends on `/nix`: "nichts darf an /nix hängen."
+- (owner, 2026-12-19) A generation is the whole declared state of one flavor: "eine generation ist
+  der vollständig deklarative zustand eines flavors." Every flavor has generations of its own,
+  "jeder flavor hat generations", and nothing else exists: "es gibt flavors. und generationen.
+  sonst nichts." No profile keeps a generation: "es gibt keine profile".
 
 ## Open
 

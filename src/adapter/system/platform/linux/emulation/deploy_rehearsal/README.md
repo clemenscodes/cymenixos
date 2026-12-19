@@ -46,7 +46,9 @@ reaches a terminal. Like the prompter of a desktop, it shows one window at a tim
 open until its caller stops it, and a request for a PIN while a window is open fails with
 `pinentry: two windows at once`, which fails the gate. The one program the gate replaces is the build: `nom` on the deployer links
 the generation, its closure and its image in memory that the build of the gate made, since the
-build of a flake needs its inputs from the network. A machine runs one emulated card of canokey
+build of a flake needs its inputs from the network. It names each by its name in the store and
+joins the store directory at run time, as a build reports a path of the store, so the copy of the
+program below `/usr/lib` names no path of the store and still links into the store. A machine runs one emulated card of canokey
 alone, since its library keeps one card per process of QEMU, so the second card of the
 enrollment is the card plugged into the target.
 

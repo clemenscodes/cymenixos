@@ -452,6 +452,7 @@ adapter {
         home_offers = dependencies.realizations.home;
         userland = (head dependencies.realizations.userland).value;
         init_program = program;
+        inherit (entries) flavor;
       };
     in
     {

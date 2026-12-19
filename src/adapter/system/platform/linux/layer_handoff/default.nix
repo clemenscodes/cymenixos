@@ -2,7 +2,7 @@
 let
   inherit (cymenixos) process;
   inherit (cymenixos.packages) busybox coreutils util-linux;
-  run_directory = "/mnt-root/run";
+  run_directory = "/sysroot/run";
   handoff_text = ''
     set -e
     if ! ${util-linux}/bin/mountpoint --quiet ${run_directory}; then

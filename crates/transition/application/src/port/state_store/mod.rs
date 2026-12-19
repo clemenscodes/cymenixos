@@ -21,5 +21,9 @@ pub trait StateStore {
 
     fn try_read_package_places(&self) -> Result<PackagePlaces, Self::Error>;
 
+    fn try_read_package_places_below(&self, root: &str) -> Result<PackagePlaces, Self::Error>;
+
     fn try_write_package_places(&self, places: &PackagePlaces) -> Result<(), Self::Error>;
+
+    fn try_read_mounted_tree(&self) -> Result<Option<String>, Self::Error>;
 }

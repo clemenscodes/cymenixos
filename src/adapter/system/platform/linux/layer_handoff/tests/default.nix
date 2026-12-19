@@ -13,13 +13,13 @@ in
     expectation = [
       "layer-handoff"
       "/layers/shares/store/share"
-      "/mnt-root/run/layers/shares/store/share"
+      "/sysroot/run/layers/shares/store/share"
     ];
   }
   {
     name = "the handoff mounts memory at the run directory of the new root only where none is";
     outcome =
-      builtins.match ".*mountpoint --quiet /mnt-root/run.*--move.*" (
+      builtins.match ".*mountpoint --quiet /sysroot/run.*--move.*" (
         builtins.elemAt (map argument_text invocation.arguments) 1
       ) != null;
     expectation = true;

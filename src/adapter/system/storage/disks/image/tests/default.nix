@@ -293,7 +293,7 @@ in
     name = "the writer places the generation it receives into the menu";
     outcome = {
       activation = ext4_presence "init=@generation@/flavors/console/activation";
-      placement = ext4_presence "s[|]@generation@[|][$]generation[|]g";
+      placement = ext4_presence "s[|]@generation@[|][$]generation_place[|]g";
       boot = ext4_presence "/boot/cymenixos/[$]generation_name/console";
     };
     expectation = {

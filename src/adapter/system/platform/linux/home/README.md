@@ -21,8 +21,10 @@ variable are a collision that names both roles, a variable whose roles state a `
 their values with it in their order, and a backslash, a quote or a backtick of a value is escaped.
 A value names another variable as `${NAME}`, such as `${XDG_RUNTIME_DIR}/ssh-agent`, which the
 shell expands when it reads the file, and a role states the home as an absolute path, never as
-`$HOME`. The file is an entry at every `session.environment_path` a role offers, the path its
-shell reads, such as `.config/zsh/environment` of zsh.
+`$HOME`. Where a role offers anything for the home, the file is the entry `.profile`, which every login through `/bin/sh` reads, such as
+the session that greetd starts and the session of the services of the account, and an entry at
+every `session.environment_path` a role offers, the path its shell reads, such as
+`.config/zsh/environment` of zsh.
 
 The root composition runs the program `activation` of every user through `setpriv` with the
 rights of that user, after the transition of the machine.

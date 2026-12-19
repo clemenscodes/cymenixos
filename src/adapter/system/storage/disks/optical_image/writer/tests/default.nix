@@ -4,6 +4,7 @@ let
     coreutils = "/coreutils";
     fakeroot = "/fakeroot";
     gnused = "/gnused";
+    util-linux = "/util-linux";
     xorriso = "/xorriso";
     writeShellApplication = application: application;
     text = "xorriso -as mkisofs\n";
@@ -19,6 +20,7 @@ in
         "/coreutils"
         "/fakeroot"
         "/gnused"
+        "/util-linux"
         "/xorriso"
       ];
       text = "xorriso -as mkisofs\n";

@@ -9,3 +9,11 @@ its capabilities as their text where it has any.
 Every document is written as a draft beside it, synchronized to the disk, renamed over the document
 and followed by a synchronization of its directory, so a machine that loses its power at any
 moment finds the old document or the new one, never an empty one.
+
+It reads the tree the start runs on from `/var/lib/cymenixos/tree`, the path the initial file
+system in RAM wrote there once it mounted that tree as the root, and no tree where the file is
+absent.
+
+It reads the places of the packages from `/var/lib/cymenixos/packages.json`, and below a root,
+such as the root of an installation at `/mnt`, from the same path below that root, the places the
+hierarchy of the installed machine wrote there.

@@ -66,7 +66,7 @@ let
   };
   target =
     mount_point:
-    if mount_point == "/" then "/mnt-root" else "/mnt-root${mount_point}";
+    if mount_point == "/" then "/sysroot" else "/sysroot${mount_point}";
   subvolume_mount = subvolume_settings: {
     inherit (subvolume_settings) mount_point;
   };

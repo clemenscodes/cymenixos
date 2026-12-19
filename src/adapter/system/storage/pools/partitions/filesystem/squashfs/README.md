@@ -13,7 +13,7 @@ mode of its setting `memory`, the second creates its directories `upper` and `wo
 seed of the initramfs, the directory `/layers/seed` where an archive appended to the initramfs
 brings one, into `upper`, so a file such as a host key reaches the root without the image, the
 third mounts the squashfs through a loop device at `/layers/image`, retried while the device is not
-yet there, the fourth mounts the overlay of both at `/mnt-root`, and the last two move the image
+yet there, the fourth mounts the overlay of both at `/sysroot`, and the last two move the image
 and the layer in memory below `/run/layers` of the new root through `layer_handoff` of the
 platform, so `switch_root` finds no mount left in the old root. It loads the modules `loop`, `squashfs`
 and `overlay`. A squashfs without a mount point is mounted nowhere, and any mount point beside the

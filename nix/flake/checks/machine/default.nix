@@ -419,7 +419,60 @@ let
     disks = [ "system" ];
     partitions.root = {
       position = 1;
-      filesystem.adapter = "ext4";
+      subpool = {
+        adapter = "lvm";
+        name = "system";
+        volumes = {
+          boot = {
+            size = "2G";
+            filesystem = {
+              adapter = "vfat";
+              mount_point = "/boot";
+            };
+          };
+          vault = {
+            size = "90%";
+            subpool = {
+              adapter = "zfs";
+              name = "vault";
+              adapters.zfs.properties.file_system = {
+                acltype = "posixacl";
+                atime = "off";
+                xattr = "sa";
+              };
+              volumes = {
+                root.filesystem = {
+                  adapter = "zfs";
+                  adapters.zfs.lifetime = "start";
+                };
+                nix.filesystem = {
+                  adapter = "zfs";
+                  mount_point = "/nix";
+                };
+                persist.filesystem = {
+                  adapter = "zfs";
+                  mount_point = "/persist";
+                };
+              };
+            };
+          };
+        };
+      };
+    };
+  };
+  persistence = {
+    adapter = "bind_mount";
+    directories = [
+      {
+        mode = "0755";
+        path = "/usr/lib";
+      }
+    ];
+    files = [ { path = "/var/lib/cymenixos/packages.json"; } ];
+    location = {
+      pool = "system";
+      partition = "root";
+      volume = "persist";
     };
   };
   machine_system =
@@ -435,6 +488,7 @@ let
           serial = "cymenixos-machine";
           bus = "virtio";
         };
+        startup.bootloader.adapters.grub_libreboot.files.mount_point = "/boot";
       };
     in
     stated_system
@@ -444,6 +498,12 @@ let
           system = entire_disk_pool;
         };
         disks.adapter = "device";
+        root = {
+          pool = "system";
+          partition = "root";
+          volume = "root";
+        };
+        inherit persistence;
       };
     };
   machine_configuration = flavor: {

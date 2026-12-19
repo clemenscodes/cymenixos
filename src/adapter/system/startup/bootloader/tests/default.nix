@@ -152,11 +152,14 @@ in
       card_signature = false;
       payload = null;
       phases = {
+        rescue = [ ];
+        access = [ ];
         preparation = [ ];
         start = [ ];
         transition = [ ];
         home_activation = [ ];
         completion = [ ];
+        release = [ ];
         provisioning = [ ];
         boot = [ ];
         signature = [ ];

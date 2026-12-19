@@ -61,7 +61,12 @@ impl<C: Composition> Rights<C> {
         let CurrentGeneration::Presence { path } = current else {
             return Err(Error::CurrentGenerationAbsence);
         };
-        let manifest_path = record_path(&path, "manifest");
+        let places = self
+            .state_store
+            .try_read_package_places()
+            .map_err(|error| state_error(&error))?;
+        let generation = places.maybe_hierarchy_path(&path).unwrap_or(path);
+        let manifest_path = record_path(&generation, "manifest");
         let manifest = self
             .record_reader
             .try_read_manifest(&manifest_path)
@@ -127,6 +132,48 @@ mod tests {
             state_store,
         };
         Rights::from(parts)
+    }
+
+    #[test]
+    fn the_grants_of_a_generation_in_the_hierarchy_come_from_its_place_and_never_from_the_store()
+    -> Result<(), Error> {
+        let store_generation = "/nix/store/00000000000000000000000000000001-generation";
+        let rights = rights_factory(Some(store_generation));
+        let place = transition_core_package::place::PackagePlace::from(
+            transition_core_package::place::PackagePlaceParts {
+                digest: transition_core_package::digest::PackageDigest::from(&[0_u8; 32]),
+                name: "generation".to_owned(),
+            },
+        );
+        let place_path = place.path();
+        let places = transition_core_package::places::PackagePlaces::from(
+            std::collections::BTreeMap::from([(store_generation.to_owned(), place)]),
+        );
+        rights
+            .state_store
+            .try_write_package_places(&places)
+            .map_err(|error| state_error(&error))?;
+        let manifest = Manifest::from(ManifestParts {
+            entries: Vec::new(),
+            grants: vec![grant_factory(
+                Principal::Account {
+                    name: "carol".to_owned(),
+                },
+                "video",
+            )],
+            homes: Vec::new(),
+        });
+        let mut records = rights.record_reader.clone();
+        records.insert_manifest(&format!("{place_path}/manifest"), manifest);
+        let rights = Rights::<CompositionFixture>::from(RightsParts {
+            record_reader: records,
+            state_store: rights.state_store.clone(),
+        });
+
+        let grants = rights.try_list_account_grants("carol")?;
+
+        assert_eq!(grants.len(), 1);
+        Ok(())
     }
 
     #[test]

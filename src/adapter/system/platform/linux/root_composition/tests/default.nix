@@ -69,6 +69,7 @@ let
       offers = map root_offer root_values;
       inherit userland;
       init_program = "/init";
+      flavor = "desktop";
       bootloader_offers =
         if bootloader_choice == null then [ ] else [ (root_offer bootloader_choice) ];
     };
@@ -288,6 +289,7 @@ in
           inherit userland;
           bootloader_offers = [ (root_offer bootloader) ];
           init_program = "/init";
+          flavor = "desktop";
         };
       in
       filter phase_marker_presence (program_lines result "switch");
@@ -319,13 +321,14 @@ in
     ];
   }
   {
-    name = "a root without a bootloader has six entries";
+    name = "a root without a bootloader has seven entries, its tree among them";
     outcome = entry_names (root_outcome null [ ]);
     expectation = [
       "activation"
       "start"
       "switch"
       "configuration.json"
+      "tree"
       "accounts.json"
       "groups.json"
     ];
@@ -338,6 +341,7 @@ in
       "start"
       "switch"
       "configuration.json"
+      "tree"
       "accounts.json"
       "groups.json"
       "boot"

@@ -19,6 +19,8 @@ use transition_core_package::record::PackageRecordParts;
 use transition_core_package::rewriting::REWRITING_REVISION;
 use transition_core_package::rewriting::ReferenceRewriting;
 use transition_core_package::rewriting::ReferenceRewritingParts;
+use transition_core_package::rewriting::reader::RewritingReader;
+use transition_core_package::rewriting::reader::RewritingReaderParts;
 use transition_core_package::source::node::SourceNode;
 use transition_core_package::source::node::kind::SourceKind;
 use transition_core_package::tree::PackageTree;
@@ -50,6 +52,7 @@ pub(crate) struct PackageMaterialization<'ports, C: Composition> {
     package_store: &'ports C::PackageStore,
     hash_function: &'ports C::HashFunction,
     activity_log: &'ports C::ActivityLog,
+    tree_sources: &'ports BTreeSet<String>,
 }
 
 impl<'ports, C: Composition> From<PackageMaterializationParts<'ports, C>>
@@ -61,12 +64,14 @@ impl<'ports, C: Composition> From<PackageMaterializationParts<'ports, C>>
             package_store,
             hash_function,
             activity_log,
+            tree_sources,
         } = parts;
         Self {
             file_system,
             package_store,
             hash_function,
             activity_log,
+            tree_sources,
         }
     }
 }
@@ -89,6 +94,11 @@ pub(crate) fn relocate_entry(entry: &Entry, places: &PackagePlaces) -> Entry {
     let relocated_path = |path: &str| {
         places
             .maybe_hierarchy_path(path)
+            .or_else(|| {
+                places
+                    .maybe_store_path(path)
+                    .and_then(|store_path| places.maybe_hierarchy_path(&store_path))
+            })
             .unwrap_or_else(|| path.to_owned())
     };
     let content = match entry.content() {
@@ -350,10 +360,20 @@ impl<C: Composition> PackageMaterialization<'_, C> {
                     self.try_place_entry(&entry)?;
                 }
                 SourceKind::Link { target } => {
+                    let relocated_target = link_target(target, &link_places);
+                    let is_tree = self.tree_sources.contains(package.source());
+                    let is_hierarchy_target =
+                        relocated_target.starts_with(&format!("{PACKAGE_DIRECTORY}{SEPARATOR}"));
+                    if is_tree
+                        && is_hierarchy_target
+                        && self.try_place_hard_link(&relocated_target, &path)?
+                    {
+                        continue;
+                    }
                     let entry = Entry::from(EntryParts {
                         path,
                         content: Content::Link {
-                            target: link_target(target, &link_places),
+                            target: relocated_target,
                         },
                     });
                     self.try_place_entry(&entry)?;
@@ -379,17 +399,22 @@ impl<C: Composition> PackageMaterialization<'_, C> {
         match currency {
             CopyCurrency::Current => Ok(()),
             CopyCurrency::Stale => {
-                let data = self.try_read_bytes(source_path)?;
                 let package_file = PackageFile::from(PackageFileParts {
                     path: path.to_owned(),
-                    data: rewriting.rewritten_bytes(&data),
                     source: source_path.to_owned(),
+                    rewriting: rewriting.clone(),
                 });
                 self.file_system
                     .try_write_package_file(&package_file)
                     .map_err(|error| file_system_error(path, &error))
             }
         }
+    }
+
+    fn try_place_hard_link(&self, target: &str, path: &str) -> Result<bool, Error> {
+        self.file_system
+            .try_place_hard_link(target, path)
+            .map_err(|error| file_system_error(path, &error))
     }
 
     fn try_place_entry(&self, entry: &Entry) -> Result<(), Error> {
@@ -403,15 +428,14 @@ impl<C: Composition> PackageMaterialization<'_, C> {
         source_path: &str,
         rewriting: &ReferenceRewriting,
     ) -> Result<[u8; 32], Error> {
-        let data = self.try_read_bytes(source_path)?;
-        let rewritten_data = rewriting.rewritten_bytes(&data);
-        Ok(self.hash_function.hash(&rewritten_data))
-    }
-
-    fn try_read_bytes(&self, path: &str) -> Result<Vec<u8>, Error> {
-        self.file_system
-            .try_read_bytes(path)
-            .map_err(|error| file_system_error(path, &error))
+        let source = self
+            .file_system
+            .try_open_source(source_path)
+            .map_err(|error| file_system_error(source_path, &error))?;
+        let mut reader = RewritingReader::from(RewritingReaderParts { source, rewriting });
+        self.hash_function
+            .try_hash_reader(&mut reader)
+            .map_err(|error| file_system_error(source_path, &error))
     }
 
     fn try_read_source_nodes(&self, path: &str) -> Result<Vec<SourceNode>, Error> {
@@ -442,8 +466,15 @@ impl<C: Composition> PackageMaterialization<'_, C> {
                 replacements.insert(source, target);
             }
         }
+        let padding_length = store_directory
+            .len()
+            .saturating_sub(PACKAGE_DIRECTORY.len());
         Ok(ReferenceRewriting::from(ReferenceRewritingParts {
             store_directory: store_directory.to_owned(),
+            hierarchy_directory: format!(
+                "{PACKAGE_DIRECTORY}{}",
+                SEPARATOR.to_string().repeat(padding_length)
+            ),
             replacements,
         }))
     }
@@ -485,6 +516,7 @@ mod tests {
     use crate::fixture::hash_function::HashFunctionFixture;
     use crate::fixture::package_store::PackageStoreFixture;
 
+    static TREE_SOURCES: BTreeSet<String> = BTreeSet::new();
     const LIBRARY: &str = "/nix/store/00000000000000000000000000000001-library-1.0";
     const TOOL: &str = "/nix/store/00000000000000000000000000000002-tool-2.0";
 
@@ -552,6 +584,7 @@ mod tests {
             package_store,
             hash_function: &HashFunctionFixture,
             activity_log,
+            tree_sources: &TREE_SOURCES,
         })
     }
 
@@ -573,10 +606,8 @@ mod tests {
         let tool_path = places.maybe_hierarchy_path(TOOL).unwrap_or_default();
         let library_path = places.maybe_hierarchy_path(LIBRARY).unwrap_or_default();
         let tool_file = file_system
-            .package_files()
-            .into_iter()
-            .find(|package_file| package_file.path() == format!("{tool_path}/bin/tool"))
-            .map(|package_file| String::from_utf8_lossy(package_file.data()).into_owned());
+            .package_data(&format!("{tool_path}/bin/tool"))
+            .map(|data| String::from_utf8_lossy(&data).into_owned());
         let padded_tool = tool_path.replacen("/usr/lib/", "/usr/lib///", 1);
         let padded_library = library_path.replacen("/usr/lib/", "/usr/lib///", 1);
         assert!(tool_path.starts_with("/usr/lib/"));
@@ -610,16 +641,48 @@ mod tests {
         let padded_library = library_path.replacen("/usr/lib/", "/usr/lib///", 1);
         let hash_length = LIBRARY.find("-library").unwrap_or_default();
         let tool_file = file_system
-            .package_files()
-            .into_iter()
-            .find(|package_file| package_file.path() == format!("{tool_path}/bin/tool"))
-            .map(|package_file| String::from_utf8_lossy(package_file.data()).into_owned());
+            .package_data(&format!("{tool_path}/bin/tool"))
+            .map(|data| String::from_utf8_lossy(&data).into_owned());
         assert_eq!(
             tool_file,
             Some(format!(
                 "{}-librarary-1.0/share\0",
                 &padded_library[..hash_length]
             ))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_link_of_a_tree_to_a_file_becomes_a_hard_link_to_that_file_in_the_hierarchy()
+    -> Result<(), Error> {
+        let file_system = file_system_factory();
+        let package_store = package_store_factory();
+        let activity_log = ActivityLogFixture::default();
+        let tree_sources = BTreeSet::from([TOOL.to_owned()]);
+        let materialization =
+            PackageMaterialization::<CompositionFixture>::from(PackageMaterializationParts {
+                file_system: &file_system,
+                package_store: &package_store,
+                hash_function: &HashFunctionFixture,
+                activity_log: &activity_log,
+                tree_sources: &tree_sources,
+            });
+
+        let places = materialization.try_place_packages(
+            &[TOOL.to_owned()],
+            &PackagePlaces::default(),
+            ActivationOccasion::Switch,
+        )?;
+
+        let tool_path = places.maybe_hierarchy_path(TOOL).unwrap_or_default();
+        let library_path = places.maybe_hierarchy_path(LIBRARY).unwrap_or_default();
+        let hard_link = format!("hard link {library_path}/lib/library.so {tool_path}/bin/library");
+        assert!(file_system.operations().contains(&hard_link));
+        assert!(
+            !file_system
+                .entries()
+                .contains_key(&format!("{tool_path}/bin/library"))
         );
         Ok(())
     }

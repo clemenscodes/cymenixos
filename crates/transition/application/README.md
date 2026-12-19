@@ -9,7 +9,12 @@ managed path completely, whatever an account changed by hand, removes every link
 generation no longer manages and keeps every directory, records the expanded entries as the managed
 entries, realizes the accounts with identifiers that never change, together with the group of the account
 of every account and every group a membership names, each with its members, and marks the flavor
-generation as the current generation. `boot` copies the kernel and the initramfs of every flavor of
+generation as the current generation. Where the flavor generation has a place in the hierarchy,
+below `/usr/lib`, a start reads every record of it there and keeps every package as it is placed,
+so a start reads nothing below `/nix`, and an entry below that place, such as the `init` of the
+menu, names the generation by the path of the store that the places of the packages record.
+`hierarchy --place` prints the place of a generation. Every start first has the port
+`package_store` protect the store against every write. `boot` copies the kernel and the initramfs of every flavor of
 every machine generation of the profile and of the new one into `<boot directory>/files`, every file
 named by its path below the store directory that the port `package_store` states, such as
 `<hash>-linux-6.18-bzImage`, so a kernel that several
@@ -35,7 +40,7 @@ the menu names every machine generation once, with an ordinal of its own, and th
 last is the default. The menu lists the machine generations newest
 first and the default flavor first inside every machine generation, every entry titled with its
 generation and its flavor, such as `cymenixos 3 of 5 gaming`, with the parameters of its record and
-`init`, the activation of its flavor generation. Where the menu has a `firmware`, an entry of a flavor it
+`init`, the activation of its flavor generation at its place below `/usr/lib`. Where the menu has a `firmware`, an entry of a flavor it
 starts takes the entry template of the firmware and starts its entry `Boot####` instead, and
 `boot` writes the list of firmware generations at the `list_path` of the firmware, every entry of
 such a flavor with its boot number, at the same moment and in the same way as the menu. Where the

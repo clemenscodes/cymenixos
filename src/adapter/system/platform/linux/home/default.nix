@@ -13,7 +13,7 @@
 let
   inherit (builtins) attrNames filter map;
   inherit (packages) lib writeText;
-  inherit (lib) concatMapStrings;
+  inherit (lib) concatMapStrings optional;
   home = account_home user_name;
   home_path = path: "${home}/${path}";
   home_values = offer_values offers;
@@ -69,10 +69,12 @@ let
   directory_entries = map directory_entry (
     field_values [ "directories" ] home_values
   );
+  profile_path = ".profile";
   environment_path = value: value.session.environment_path or null;
-  environment_paths = filter (path: path != null) (
-    map environment_path home_values
-  );
+  offer_presence = offers != [ ];
+  environment_paths =
+    optional offer_presence profile_path
+    ++ filter (path: path != null) (map environment_path home_values);
   environment_file = path: {
     inherit path;
     source = "${environment}";

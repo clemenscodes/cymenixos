@@ -1,8 +1,13 @@
 # Machine
 
 The one machine of the gates, booted once in QEMU, as the owner decided on 2026-12-09: a machine of
-the platform Linux whose pool `system` is `entire_disk`, so its root is ext4 on the whole disk
-without a table of partitions, which its first probe proves, and whose flavor `desktop` is the base
+the platform Linux whose pool `system` is `entire_disk`, so it is an LVM group on the whole disk
+without a table of partitions, which its first probe proves, as on oro: the volume `boot`, a vfat
+at `/boot` that every GRUB reads, and the volume `vault` with the ZFS pool `vault`, whose volume
+`root` at `/` is rolled back to empty at every start, `nix` at `/nix`, and `persist`, onto which
+`bind_mount` keeps `/usr/lib` and `/var/lib/cymenixos/packages.json`, so
+every start runs on the tree of its flavor as an overlay of an empty root, and whose flavor
+`desktop` is the base
 of a desktop:
 elogind as its login, runit as its account services, dbus as its message bus, linux_pam as
 its stack of authentication, polkit as its authorization, which grants alice `graphics.use` in

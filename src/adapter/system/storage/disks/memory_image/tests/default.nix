@@ -106,6 +106,23 @@ in
     ];
   }
   {
+    name =
+      "the memory image keeps nothing below the store, writes every package below /usr/lib "
+      + "and starts the activation at the place of the generation there";
+    outcome = map text_presence [
+      "store_copy=false"
+      "hierarchy-placement"
+      "rm --recursive --force \"\\$root/nix/var/nix/db\""
+      "init=%s/flavors/%s/activation.*generation_place"
+    ];
+    expectation = [
+      true
+      true
+      true
+      true
+    ];
+  }
+  {
     name = "a root outside a pool of the memory is an error at the adapter";
     outcome = descriptions { pool = "iso9660"; };
     expectation = [

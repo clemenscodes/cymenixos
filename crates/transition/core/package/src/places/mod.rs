@@ -56,6 +56,19 @@ impl PackagePlaces {
     }
 
     #[must_use]
+    pub fn maybe_store_path(&self, path: &str) -> Option<String> {
+        let mut normal_path = path.to_owned();
+        while normal_path.contains("//") {
+            normal_path = normal_path.replace("//", "/");
+        }
+        self.places.iter().find_map(|(source, place)| {
+            let remainder = normal_path.strip_prefix(place.path().as_str())?;
+            let is_within_place = remainder.is_empty() || remainder.starts_with(SEPARATOR);
+            is_within_place.then(|| format!("{source}{remainder}"))
+        })
+    }
+
+    #[must_use]
     pub fn maybe_hierarchy_path(&self, path: &str) -> Option<String> {
         self.places.iter().find_map(|(source, place)| {
             let remainder = path.strip_prefix(source.as_str())?;
@@ -108,5 +121,25 @@ mod tests {
 
         assert_eq!(neighbour, None);
         assert_eq!(hierarchy, None);
+    }
+
+    #[test]
+    fn a_padded_path_of_a_place_names_its_source_in_the_store() {
+        let place = PackagePlace::from(crate::place::PackagePlaceParts {
+            digest: PackageDigest::from(&[0_u8; 32]),
+            name: "closure-info".to_owned(),
+        });
+        let padded_path = place.path().replacen("/usr/lib/", "/usr/lib///", 1);
+        let places = PackagePlaces::from(BTreeMap::from([(
+            "/nix/store/00000000000000000000000000000001-closure-info".to_owned(),
+            place,
+        )]));
+
+        let maybe_store_path = places.maybe_store_path(&format!("{padded_path}/registration"));
+
+        assert_eq!(
+            maybe_store_path.as_deref(),
+            Some("/nix/store/00000000000000000000000000000001-closure-info/registration")
+        );
     }
 }

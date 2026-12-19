@@ -3,7 +3,10 @@
 The program `cymenixos`. A machine generation contains every flavor of the machine, each a flavor
 generation `<machine generation>/flavors/<flavor>`. `cymenixos activate <entry>` activates the
 flavor generation of an entry, a flavor generation or a file directly inside it such as its program
-`activation`, while the machine starts; `cymenixos boot <generation>` makes a machine generation the
+`activation`, while the machine starts, also one below the place of the generation in `/usr/lib`,
+which it names by the path of the store its place records; `cymenixos hierarchy --place
+<generation>` prints that place alone, a bare path without the prefix of its other lines, for the
+writer of an image; `cymenixos boot <generation>` makes a machine generation the
 one the machine boots next, with an entry in the menu for every flavor of every machine generation
 of the profile and its default flavor as the first, and starts its program `boot`, so it also runs on
 a machine that another system, such as NixOS, runs now; with `--root <directory>`, it makes the

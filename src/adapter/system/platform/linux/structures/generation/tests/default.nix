@@ -55,11 +55,14 @@ in
         value = { };
       }).phases;
     expectation = {
+      rescue = [ ];
+      access = [ ];
       preparation = [ ];
       start = [ ];
       transition = [ ];
       home_activation = [ ];
       completion = [ ];
+      release = [ ];
       provisioning = [ ];
       boot = [ ];
       signature = [ ];

@@ -89,6 +89,7 @@ impl<C: Composition> Synchronizer<'_, C> {
         generation: &str,
         occasion: ActivationOccasion,
         homes: &[String],
+        tree_sources: &BTreeSet<String>,
     ) -> Result<SynchronizationOutcome, Error> {
         let expanded_entries = self.try_expand_entries(stated_entries)?;
         let previous_entries = self
@@ -104,11 +105,17 @@ impl<C: Composition> Synchronizer<'_, C> {
             package_store: self.package_store,
             hash_function: self.hash_function,
             activity_log: self.activity_log,
+            tree_sources,
         });
         let mut sources = entry_sources(&expanded_entries);
         sources.push(generation.to_owned());
-        let current_places =
-            materialization.try_place_packages(&sources, &previous_places, occasion)?;
+        let is_placed_start = occasion == ActivationOccasion::Start
+            && previous_places.maybe_hierarchy_path(generation).is_some();
+        let current_places = if is_placed_start {
+            previous_places.clone()
+        } else {
+            materialization.try_place_packages(&sources, &previous_places, occasion)?
+        };
         let placed_places = PackagePlaces::from(
             previous_places
                 .places()
@@ -139,7 +146,16 @@ impl<C: Composition> Synchronizer<'_, C> {
             }
             ActivationOccasion::Switch => (placed_places, 0),
         };
-        let kept_paths = kept_place_paths(occasion, &previous_places, &current_places);
+        let tree_paths: Vec<String> = tree_sources
+            .iter()
+            .filter_map(|source| {
+                current_places
+                    .maybe_place(source)
+                    .or_else(|| previous_places.maybe_place(source))
+                    .map(PackagePlace::path)
+            })
+            .collect();
+        let kept_paths = kept_place_paths(occasion, &previous_places, &current_places, &tree_paths);
         let undeclared_removals =
             materialization.try_remove_undeclared_paths(&managed_entries, &kept_paths)?;
         let removals = package_removals + undeclared_removals;
@@ -160,6 +176,42 @@ impl<C: Composition> Synchronizer<'_, C> {
             package_summary,
             home_operations,
         })
+    }
+
+    pub(crate) fn try_place_generation_packages(
+        &self,
+        generation: &str,
+        tree_sources: &BTreeSet<String>,
+    ) -> Result<PackageSummary, Error> {
+        let previous_places = self
+            .state_store
+            .try_read_package_places()
+            .map_err(|error| state_error(&error))?;
+        let materialization = PackageMaterialization::<C>::from(PackageMaterializationParts {
+            file_system: self.file_system,
+            package_store: self.package_store,
+            hash_function: self.hash_function,
+            activity_log: self.activity_log,
+            tree_sources,
+        });
+        let current_places = materialization.try_place_packages(
+            &[generation.to_owned()],
+            &previous_places,
+            ActivationOccasion::Switch,
+        )?;
+        self.state_store
+            .try_write_package_places(&current_places)
+            .map_err(|error| state_error(&error))?;
+        let placements = current_places
+            .places()
+            .keys()
+            .filter(|source| previous_places.maybe_place(source).is_none())
+            .count();
+        Ok(PackageSummary::from(PackageSummaryParts {
+            packages: current_places.places().len(),
+            placements,
+            removals: 0,
+        }))
     }
 
     pub(crate) fn try_mark_current_generation(&self, generation: &str) -> Result<(), Error> {
@@ -238,7 +290,7 @@ impl<C: Composition> Synchronizer<'_, C> {
             .ok_or(Error::PreviousGenerationAbsence)
     }
 
-    fn try_expand_entries(&self, entries: &[Entry]) -> Result<Vec<Entry>, Error> {
+    pub(crate) fn try_expand_entries(&self, entries: &[Entry]) -> Result<Vec<Entry>, Error> {
         let mut entry_names = BTreeMap::new();
         loop {
             let parts = ExpansionParts {
@@ -267,8 +319,13 @@ fn kept_place_paths(
     occasion: ActivationOccasion,
     previous_places: &PackagePlaces,
     current_places: &PackagePlaces,
+    trees: &[String],
 ) -> BTreeSet<String> {
-    let current_paths = current_places.places().values().map(PackagePlace::path);
+    let current_paths = current_places
+        .places()
+        .values()
+        .map(PackagePlace::path)
+        .chain(trees.iter().cloned());
     match occasion {
         ActivationOccasion::Start => current_paths.collect(),
         ActivationOccasion::Switch => previous_places
@@ -287,6 +344,7 @@ mod tests {
     use transition_core_package::place::PackagePlaceParts;
 
     const SOURCE: &str = "/nix/store/00000000000000000000000000000001-polkit-127";
+    const TREE: &str = "/usr/lib/00000000000000000000000000000002-desktop";
 
     fn places_factory(digest_byte: u8) -> PackagePlaces {
         let place = PackagePlace::from(PackagePlaceParts {
@@ -314,11 +372,16 @@ mod tests {
             ActivationOccasion::Switch,
             &previous_places,
             &current_places,
+            &[TREE.to_owned()],
         );
 
         assert_eq!(
             kept_paths,
-            BTreeSet::from([place_path(&previous_places), place_path(&current_places)])
+            BTreeSet::from([
+                place_path(&previous_places),
+                place_path(&current_places),
+                TREE.to_owned(),
+            ])
         );
     }
 
@@ -327,9 +390,16 @@ mod tests {
         let previous_places = places_factory(1);
         let current_places = places_factory(2);
 
-        let kept_paths =
-            kept_place_paths(ActivationOccasion::Start, &previous_places, &current_places);
+        let kept_paths = kept_place_paths(
+            ActivationOccasion::Start,
+            &previous_places,
+            &current_places,
+            &[TREE.to_owned()],
+        );
 
-        assert_eq!(kept_paths, BTreeSet::from([place_path(&current_places)]));
+        assert_eq!(
+            kept_paths,
+            BTreeSet::from([place_path(&current_places), TREE.to_owned()])
+        );
     }
 }

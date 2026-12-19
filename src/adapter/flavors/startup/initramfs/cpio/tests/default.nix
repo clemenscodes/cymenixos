@@ -167,8 +167,8 @@ in
   }
   {
     name =
-      "the interface names every module the archive starts or demands, its own and those of the"
-      + " early work, once";
+      "the interface names every module the archive starts or demands, overlay for the tree of"
+      + " the flavor, its own and those of the early work, once";
     outcome = stated_modules [
       {
         modules = {
@@ -181,6 +181,7 @@ in
       }
     ];
     expectation = [
+      "overlay"
       "virtio_pci"
       "virtio_blk"
       "ahci"

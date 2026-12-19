@@ -6,6 +6,12 @@ use std::process::Command;
 use std::process::Output;
 use std::process::Stdio;
 
+use rustix::fs::StatVfsMountFlags;
+use rustix::fs::statvfs;
+use rustix::mount::MountFlags;
+use rustix::mount::mount_bind;
+use rustix::mount::mount_remount;
+
 use transition_application::port::package_store;
 use transition_application::port::package_store::ConfigurationOutput;
 use transition_application::port::package_store::ConfigurationRequest;
@@ -16,6 +22,8 @@ use transition_core_package::package::PackageParts;
 pub use error::Error;
 use error::parts::ErrorParts;
 
+const READ_ONLY_FEATURE: &str = "read-only-local-store";
+const READ_ONLY_STORE: &str = "local?read-only=true";
 const STORE_DIRECTORY: &str = "/nix/store/";
 const BUILD_PROGRAM_NAME: &str = "nom";
 const LOCATION_VARIABLE: &str = "FLAKE";
@@ -210,18 +218,12 @@ impl package_store::PackageStore for PackageStore {
     }
 
     fn try_read_closure(&self, paths: &[String]) -> Result<Closure, Self::Error> {
-        let mut command = Command::new(CLOSURE_PROGRAM_NAME);
-        command.args([
-            "--extra-experimental-features",
-            "nix-command",
-            "path-info",
-            "--json",
-            "--recursive",
-        ]);
-        command.args(paths);
-        let output = command
-            .output()
-            .map_err(|source| error_factory(CLOSURE_PROGRAM_NAME, &source))?;
+        let output = try_query_closure(paths, None)?;
+        let output = if output.status.success() {
+            output
+        } else {
+            try_query_closure(paths, Some(READ_ONLY_STORE))?
+        };
         if !output.status.success() {
             let description = status_description(CLOSURE_PROGRAM_NAME, &output);
             return Err(error_factory(CLOSURE_PROGRAM_NAME, &description));
@@ -230,6 +232,40 @@ impl package_store::PackageStore for PackageStore {
         let packages = try_read_packages(&document)?;
         Ok(Closure::from(packages))
     }
+
+    fn try_protect_store(&self) -> Result<(), Self::Error> {
+        let store = STORE_DIRECTORY.trim_end_matches('/');
+        let statistics = statvfs(store).map_err(|source| error_factory(store, &source))?;
+        if statistics.f_flag.contains(StatVfsMountFlags::RDONLY) {
+            return Ok(());
+        }
+        mount_bind(store, store).map_err(|source| error_factory(store, &source))?;
+        mount_remount(store, MountFlags::BIND | MountFlags::RDONLY, "")
+            .map_err(|source| error_factory(store, &source))
+    }
+}
+
+fn try_query_closure(paths: &[String], maybe_store: Option<&str>) -> Result<Output, Error> {
+    let mut command = Command::new(CLOSURE_PROGRAM_NAME);
+    command.args([
+        "--extra-experimental-features",
+        "nix-command",
+        "path-info",
+        "--json",
+        "--recursive",
+    ]);
+    if let Some(store) = maybe_store {
+        command.args([
+            "--extra-experimental-features",
+            READ_ONLY_FEATURE,
+            "--store",
+            store,
+        ]);
+    }
+    command.args(paths);
+    command
+        .output()
+        .map_err(|source| error_factory(CLOSURE_PROGRAM_NAME, &source))
 }
 
 #[cfg(test)]

@@ -184,6 +184,13 @@ let
             mode = "0755";
             path = "/var/log";
           }
+          {
+            mode = "0755";
+            path = "/usr/lib";
+          }
+        ];
+        files = [
+          { path = "/var/lib/cymenixos/packages.json"; }
         ];
         location = {
           pool = "system";

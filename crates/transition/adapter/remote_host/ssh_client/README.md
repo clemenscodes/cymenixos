@@ -88,7 +88,9 @@ its error.
   `HostKeyAlias` of the name, so its key is still checked under the name.
 - The preparation is the generation, the closures of its `storage.json` and its `cymenixos`, and the
   closure directory with its `store-paths` and `registration`, sent as one archive of `tar` to `/`
-  of the system in memory. It is a few megabytes, whatever the size of the closure.
+  of the system in memory. Since the system in memory keeps nothing in its store and its start
+  mounts the store read only, `tar` unpacks it in a namespace of mounts of its own, where the store
+  is mounted writable again, as Nix itself writes its store.
 - The installation serves the closure from a unix socket beside the known hosts of the host, which
   the session forwards to `/run/cymenixos/deployment/closure.socket` of the system in memory and
   names in `--closure-socket`. The installation writes the paths it lacks, one on a line, and an

@@ -8,8 +8,8 @@ let
     hasAttr
     head
     ;
-  inherit (cymenixos.packages) lib;
-  inherit (lib) concatMapStrings optional;
+  inherit (cymenixos.packages) lib writeShellScript;
+  inherit (lib) boolToString concatMapStrings optional;
   inherit (cymenixos) error;
   record_name = record: record.name;
   root_directory = directory: ''"$root/${directory}"'';
@@ -26,7 +26,7 @@ let
   mount_points = concatStringsSep " " (map root_directory system_directories);
   menu_expressions = concatStringsSep " " [
     ''--expression "s|@generation_name@|$generation_name|g"''
-    ''--expression "s|@generation@|$generation|g"''
+    ''--expression "s|@generation@|$generation_place|g"''
   ];
   root =
     dependencies:
@@ -134,8 +134,21 @@ let
       boot_root,
       boot_location,
       format_text,
+      store_copy ? true,
     }:
     let
+      placement_program = writeShellScript "hierarchy-placement" ''
+        root="$1"
+        generation="$2"
+        if [ ! -e "$root$generation" ]; then
+          mount --rbind /nix/store "$root/nix/store"
+        fi
+        mount --rbind /dev "$root/dev"
+        mount --rbind /proc "$root/proc"
+        command="$generation/cymenixos/bin/cymenixos"
+        chroot "$root" "$command" hierarchy --contents "$generation" >&2
+        exec chroot "$root" "$command" hierarchy --place "$generation"
+      '';
       inherit (dependencies)
         kernels
         initramfs
@@ -163,23 +176,34 @@ let
     ''
       generation="$1"
       store_paths="''${3-}"
+      store_copy=${boolToString store_copy}
       generation_name=$(basename "$generation")
       root="$PWD/root"
       profile="$root/nix/var/nix/profiles/cymenixos"
       mkdir --parents ${mount_points} ${menu_directory} "$profile"
       if [ -n "$store_paths" ]; then
-        echo "disk-writer: copying closure"
-        while read -r store_path; do
-          cp --archive "$store_path" "$root/nix/store/"
-        done < "$store_paths"
+        if [ "$store_copy" = true ] && [ "''${STORE_PLACEMENT-closure}" != image ]; then
+          echo "disk-writer: copying closure"
+          while read -r store_path; do
+            cp --archive "$store_path" "$root/nix/store/"
+          done < "$store_paths"
+        fi
         registration="$(dirname "$store_paths")/registration"
         if [ -r "$registration" ]; then
           nix-store --store "$root" --option build-users-group "" \
             --load-db < "$registration"
         fi
-        echo "disk-writer: closure copied (''${SECONDS}s)"
+        echo "disk-writer: closure registered (''${SECONDS}s)"
       fi
-      ${boot_file_copies}sed ${menu_expressions} > "${boot_root}${menu_path}" <<'MENU'
+      mkdir --parents "$root/dev" "$root/proc" "$root/tmp"
+      generation_place=$(unshare --user --map-root-user --mount \
+        ${placement_program} "$root" "$generation")
+      echo "disk-writer: packages written below /usr/lib (''${SECONDS}s)"
+      if [ "$store_copy" = false ]; then
+        rm --recursive --force "$root/nix/var/nix/db"
+      fi
+      ${boot_file_copies}sed ${menu_expressions} \
+        > "${boot_root}${menu_path}" <<'MENU'
       ${menu.text}
       MENU
       ln --symbolic "$generation" "$profile/machine-1-link"

@@ -31,6 +31,7 @@ let
         bootloader = [ ];
         userland = [ (offer userland) ];
       };
+      entries.flavor = "console";
     };
   service_work.services = [ { name = "sshd"; } ];
   entry_names =

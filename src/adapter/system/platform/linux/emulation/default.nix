@@ -375,7 +375,7 @@ let
         machine.outcome.interfaces."system.storage.disks"
           or (throw "an image of the disks needs a machine that states system.storage.disks");
       drive_options = {
-        fixed_disk = "format=raw";
+        fixed_disk = "format=raw,cache=unsafe";
         optical_disc = "format=raw,media=cdrom,readonly=on";
       };
       controller_bus_names = {
@@ -480,8 +480,10 @@ let
       };
       store_image_commands = ''
         sed 's|^/nix/store/||' ${writing.store_closure}/store-paths > store-names
-        tar --create --directory /nix/store --files-from store-names \
-          --owner 0 --group 0 --numeric-owner --sort name --mtime @0 |
+        mkdir --parents link_tree/.links
+        tar --create --owner 0 --group 0 --numeric-owner --sort name --mtime @0 \
+          --directory /nix/store --files-from store-names \
+          --directory "$PWD/link_tree" .links |
           mkfs.erofs --quiet -zlz4 -L ${store_tag} -T 0 \
             -U 00000000-0000-0000-0000-000000000000 --tar=f store.erofs
       '';
@@ -664,6 +666,7 @@ let
           done
         '';
         invocation_error_report = "error: [^ ]+: .* ended with status [0-9]+";
+        package_progress_report = "cymenixos: package [0-9]+ of [0-9]+ placed: ";
         invocation_error_reports = optional (
           !rescue_expectation
         ) invocation_error_report;
@@ -850,10 +853,9 @@ let
         };
         boot_exemption_pattern =
           boot:
-          let
-            exemptions = boot.error_exemptions or [ ];
-          in
-          if exemptions == [ ] then "^$" else concatStringsSep "|" exemptions;
+          concatStringsSep "|" (
+            [ package_progress_report ] ++ boot.error_exemptions or [ ]
+          );
         boot_error_pattern =
           boot: concatStringsSep "|" (every_error_report ++ (boot.error_reports or [ ]));
         input_commands = optionalString console_presence ''
@@ -940,6 +942,17 @@ let
             qemu_running() {
               jobs -pr | grep --quiet --line-regexp "$qemu"
             }
+            qemu_stop() {
+              kill "$qemu"
+              stop_deadline=$(($(date +%s%N) + 5000000000))
+              while qemu_running && [ "$(date +%s%N)" -lt "$stop_deadline" ]; do
+                sleep 0.05
+              done
+              if qemu_running; then
+                echo "${report_tag}: qemu ignored its stop, so it is killed" >&2
+                kill -KILL "$qemu"
+              fi
+            }
             boot_machine() {
               boot_ordinal="$1"
               local -n prompts="prompts_$boot_ordinal"
@@ -984,6 +997,11 @@ let
                   grep --text --extended-regexp --invert-match "$exemption_pattern" |
                   grep --text --count . > /dev/null; then
                   console_error="error on console"
+                  outcome="$console_error"
+                  grep --text --extended-regexp "$error_pattern" serial.log |
+                    grep --text --extended-regexp --invert-match "$exemption_pattern" |
+                    head --lines 3 | sed "s/^/${report_tag}: error line: /" >&2
+                  break
                 fi
                 if find_reports "''${reports[@]}"; then
                   outcome=success
@@ -1016,7 +1034,7 @@ let
                 fi
               fi
               if qemu_running; then
-                kill "$qemu"
+                qemu_stop
               fi
               if wait "$qemu"; then
                 qemu_status=0

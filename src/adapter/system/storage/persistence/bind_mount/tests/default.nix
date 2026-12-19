@@ -134,9 +134,9 @@ let
     arguments: map invocation_line (persistence_invocations arguments);
   first_line = arguments: head (persistence_lines arguments);
   ancestor_lines = path: [
-    "mkdir /mnt-root${path}"
-    "chown /mnt-root${path}"
-    "chmod /mnt-root${path}"
+    "mkdir /sysroot${path}"
+    "chown /sysroot${path}"
+    "chmod /sysroot${path}"
   ];
   error_place = entry: { inherit (entry) variant path; };
 in
@@ -178,28 +178,28 @@ in
         arguments = [
           "--directory"
           "--mode=0700"
-          "/mnt-root/persist/var/lib"
+          "/sysroot/persist/var/lib"
         ];
       }
       {
         program = "/coreutils/bin/mkdir";
         arguments = [
           "--parents"
-          "/mnt-root/var"
+          "/sysroot/var"
         ];
       }
       {
         program = "/coreutils/bin/chown";
         arguments = [
-          "--reference=/mnt-root/persist/var"
-          "/mnt-root/var"
+          "--reference=/sysroot/persist/var"
+          "/sysroot/var"
         ];
       }
       {
         program = "/coreutils/bin/chmod";
         arguments = [
-          "--reference=/mnt-root/persist/var"
-          "/mnt-root/var"
+          "--reference=/sysroot/persist/var"
+          "/sysroot/var"
         ];
       }
       {
@@ -207,8 +207,8 @@ in
         arguments = [
           "--bind"
           "--mkdir"
-          "/mnt-root/persist/var/lib"
-          "/mnt-root/var/lib"
+          "/sysroot/persist/var/lib"
+          "/sysroot/var/lib"
         ];
       }
     ];
@@ -224,43 +224,43 @@ in
         arguments = [
           "--directory"
           "--mode=0755"
-          "/mnt-root/persist/etc"
+          "/sysroot/persist/etc"
         ];
       }
       {
         program = "/coreutils/bin/mkdir";
         arguments = [
           "--parents"
-          "/mnt-root/etc"
+          "/sysroot/etc"
         ];
       }
       {
         program = "/coreutils/bin/chown";
         arguments = [
-          "--reference=/mnt-root/persist/etc"
-          "/mnt-root/etc"
+          "--reference=/sysroot/persist/etc"
+          "/sysroot/etc"
         ];
       }
       {
         program = "/coreutils/bin/chmod";
         arguments = [
-          "--reference=/mnt-root/persist/etc"
-          "/mnt-root/etc"
+          "--reference=/sysroot/persist/etc"
+          "/sysroot/etc"
         ];
       }
       {
         program = "/coreutils/bin/touch";
         arguments = [
-          "/mnt-root/persist/etc/machine-id"
-          "/mnt-root/etc/machine-id"
+          "/sysroot/persist/etc/machine-id"
+          "/sysroot/etc/machine-id"
         ];
       }
       {
         program = "/util-linux/bin/mount";
         arguments = [
           "--bind"
-          "/mnt-root/persist/etc/machine-id"
-          "/mnt-root/etc/machine-id"
+          "/sysroot/persist/etc/machine-id"
+          "/sysroot/etc/machine-id"
         ];
       }
     ];
@@ -278,13 +278,13 @@ in
       ];
     };
     expectation = [
-      "install /mnt-root/persist/var/lib"
-      "install /mnt-root/persist/var/log"
+      "install /sysroot/persist/var/lib"
+      "install /sysroot/persist/var/log"
     ]
     ++ ancestor_lines "/var"
     ++ [
-      "mount /mnt-root/var/lib"
-      "mount /mnt-root/var/log"
+      "mount /sysroot/var/lib"
+      "mount /sysroot/var/log"
     ];
   }
   {
@@ -293,7 +293,7 @@ in
       directories = [ persisted_directory ];
       partition_file_systems."system.data".mount_point = "/";
     };
-    expectation = "install /mnt-root/var/lib";
+    expectation = "install /sysroot/var/lib";
   }
   {
     name = "a subvolume of the file system locates the persistence by its mount";
@@ -303,7 +303,7 @@ in
       };
       directories = [ persisted_directory ];
     };
-    expectation = "install /mnt-root/keep/var/lib";
+    expectation = "install /sysroot/keep/var/lib";
   }
   {
     name = "a volume locates the persistence in the file system of the volume";
@@ -318,7 +318,7 @@ in
         mount_stage = "initramfs";
       };
     };
-    expectation = "install /mnt-root/home/var/lib";
+    expectation = "install /sysroot/home/var/lib";
   }
   {
     name = "every invocation of the persistence reaches the initramfs, beside its probe";
@@ -458,7 +458,7 @@ in
       arguments = [
         "--directory"
         "--mode=0700"
-        "/mnt-root/persist/home/alice"
+        "/sysroot/persist/home/alice"
       ];
     };
   }
@@ -469,10 +469,10 @@ in
       preferences = alice_preferences;
     };
     expectation = [
-      "install /mnt-root/persist/home/alice"
-      "install /mnt-root/persist/var/lib"
-      "install /mnt-root/persist/home/alice/.gnupg"
-      "install /mnt-root/persist/home/alice/.config/sops/age"
+      "install /sysroot/persist/home/alice"
+      "install /sysroot/persist/var/lib"
+      "install /sysroot/persist/home/alice/.gnupg"
+      "install /sysroot/persist/home/alice/.config/sops/age"
     ]
     ++ concatMap ancestor_lines [
       "/var"
@@ -483,10 +483,10 @@ in
       "/home/alice/.config/sops/age"
     ]
     ++ [
-      "mount /mnt-root/var/lib"
-      "mount /mnt-root/home/alice/.gnupg"
-      "touch /mnt-root${key_path}"
-      "mount /mnt-root${key_path}"
+      "mount /sysroot/var/lib"
+      "mount /sysroot/home/alice/.gnupg"
+      "touch /sysroot${key_path}"
+      "mount /sysroot${key_path}"
     ];
   }
   {
@@ -498,12 +498,12 @@ in
       };
     };
     expectation = [
-      "install /mnt-root/persist/home/alice"
-      "install /mnt-root/persist/home/alice/.gnupg"
+      "install /sysroot/persist/home/alice"
+      "install /sysroot/persist/home/alice/.gnupg"
     ]
     ++ ancestor_lines "/home"
     ++ ancestor_lines "/home/alice"
-    ++ [ "mount /mnt-root/home/alice/.gnupg" ];
+    ++ [ "mount /sysroot/home/alice/.gnupg" ];
   }
   {
     name = "a directory below a persisted directory is bound after it";
@@ -523,8 +523,8 @@ in
       in
       filter (line: builtins.match "mount .*" line != null) lines;
     expectation = [
-      "mount /mnt-root/home/alice/.local/share"
-      "mount /mnt-root/home/alice/.local/share/mpd"
+      "mount /sysroot/home/alice/.local/share"
+      "mount /sysroot/home/alice/.local/share/mpd"
     ];
   }
   {
@@ -593,7 +593,7 @@ in
     outcome = first_line {
       preferences."desktop.alice.brave" = [ key_home ];
     };
-    expectation = "install /mnt-root/persist/home/alice";
+    expectation = "install /sysroot/persist/home/alice";
   }
   {
     name = "a persistence without paths of a home leaves the root alone";
@@ -613,10 +613,10 @@ in
       received = [ { directories = [ persisted_directory ]; } ];
     };
     expectation = [
-      "install /mnt-root/persist/var/lib"
+      "install /sysroot/persist/var/lib"
     ]
     ++ ancestor_lines "/var"
-    ++ [ "mount /mnt-root/var/lib" ];
+    ++ [ "mount /sysroot/var/lib" ];
   }
   {
     name = "a directory of the machine that names its owner belongs to that account";

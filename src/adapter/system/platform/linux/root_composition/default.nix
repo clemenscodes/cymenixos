@@ -33,6 +33,7 @@ let
     ;
   standard_hierarchy = import ./standard_hierarchy { inherit cymenixos; };
   system_programs = import ./system_programs { inherit cymenixos; };
+  flavor_tree = import ./flavor_tree { inherit cymenixos; };
   name_service_switch_text = import ./name_service_switch { inherit unique; };
   localhost_table = writeText "localhost" ''
     127.0.0.1 localhost
@@ -173,6 +174,7 @@ let
       init_program,
       bootloader_offers,
       home_offers ? [ ],
+      flavor,
     }:
     let
       home_programs = field_values [ "programs" ] (
@@ -398,6 +400,7 @@ let
       };
       group_names = unique (field_values [ "groups" ] receptions);
       group_records = map group_record group_names;
+      configuration = writeText "configuration.json" (toJSON entries);
       boot_entries = optionals (bootloader != null) [
         (generation_entry "boot" boot)
         (generation_entry "signature" signature)
@@ -409,9 +412,11 @@ let
         (generation_entry "activation" activation)
         (generation_entry "start" start)
         (generation_entry "switch" switch)
-        (generation_entry "configuration.json" (
-          writeText "configuration.json" (toJSON entries)
-        ))
+        (generation_entry "configuration.json" configuration)
+        (generation_entry "tree" (flavor_tree {
+          inherit configuration;
+          inherit flavor;
+        }))
         (generation_entry "accounts.json" (
           writeText "accounts.json" (toJSON account_records)
         ))

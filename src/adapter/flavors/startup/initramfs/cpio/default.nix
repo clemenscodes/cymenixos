@@ -43,7 +43,7 @@ let
       "/proc"
       "/sys"
       "/run"
-      "/mnt-root"
+      "/sysroot"
     ])
     (mount [
       "--types"
@@ -66,12 +66,16 @@ let
   ];
   root_mount_point_invocation = directory_invocation [
     "--parents"
-    "/mnt-root/dev"
-    "/mnt-root/proc"
-    "/mnt-root/sys"
-    "/mnt-root/run"
+    "/sysroot/dev"
+    "/sysroot/proc"
+    "/sysroot/sys"
+    "/sysroot/run"
   ];
   module_program = "${kmod}/bin/modprobe";
+  flavor_overlay = callPackage ./flavor_overlay { };
+  overlay_invocation =
+    process.invocation "${flavor_overlay}/bin/flavor-overlay"
+      [ ];
   stage_ranks = {
     presence = 0;
     opening = 1;
@@ -113,7 +117,11 @@ adapter {
     let
       receptions = cymenixos.linux.offer_values dependencies.realizations.early;
       offered_modules = kind: field_values [ "modules" kind ] receptions;
-      start_modules = settings.modules.start ++ offered_modules "start";
+      start_modules = [
+        "overlay"
+      ]
+      ++ settings.modules.start
+      ++ offered_modules "start";
       demand_modules = settings.modules.demand ++ offered_modules "demand";
       kernel_work = head dependencies.realizations.kernel;
       module_names = unique start_modules;
@@ -164,12 +172,15 @@ adapter {
           base_invocations
           ++ module_invocations
           ++ offered_invocations
-          ++ [ root_mount_point_invocation ]
+          ++ [
+            root_mount_point_invocation
+            overlay_invocation
+          ]
           ++ completion_invocations;
         handoff = {
           program = "${util-linux}/bin/switch_root";
           arguments = [
-            (process.argument.text "/mnt-root")
+            (process.argument.text "/sysroot")
             (process.argument.kernel_parameter "init")
           ];
         };
@@ -204,7 +215,7 @@ adapter {
       ];
       invocation_content = invocation: { source = invocation.program; };
       invocation_contents = map invocation_content (
-        offered_invocations ++ completion_invocations
+        offered_invocations ++ [ overlay_invocation ] ++ completion_invocations
       );
       content_paths = field_values [ "contents" ] receptions;
       offered_files = map file_content (field_values [ "files" ] receptions);

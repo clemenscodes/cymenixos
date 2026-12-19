@@ -110,16 +110,16 @@ let
             previous_argument="$build_argument"
           done
           if [ "$reference" = ${escapeShellArg flake_reference} ]; then
-            store_path=${generation}
+            store_name=${baseNameOf generation}
           elif [ "$reference" = ${escapeShellArg "${flake_reference}.closure"} ]; then
-            store_path=${generation.closure}
+            store_name=${baseNameOf generation.closure}
           elif [ "$reference" = ${escapeShellArg "${flake_reference}.memory_image"} ]; then
-            store_path=${generation.memory_image}
+            store_name=${baseNameOf generation.memory_image}
           else
             echo "error: nom: $reference is no output of the rehearsal" >&2
             exit 1
           fi
-          ln --symbolic "$store_path" "$link"
+          ln --symbolic "${builtins.storeDir}/$store_name" "$link"
           echo "nom: $reference from the store of the deployer" >&2
         '';
       };

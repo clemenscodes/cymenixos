@@ -36,8 +36,8 @@ in
   {
     name =
       "the init depends on no port, and runit on the logging of its flavor where there is one,"
-      + " on its userland and on the realizations of the channels bootloader, logging, root,"
-      + " services and userland";
+      + " on its userland and on the realizations of the channels bootloader, home, logging,"
+      + " root, services and userland";
     outcome = {
       port_names = attrNames init.dependencies;
       adapter_names = attrNames runit.dependencies;
@@ -56,6 +56,7 @@ in
       ];
       channels = [
         "bootloader"
+        "home"
         "logging"
         "root"
         "services"

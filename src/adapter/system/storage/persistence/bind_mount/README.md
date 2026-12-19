@@ -47,8 +47,10 @@ below the root they receive, every directory of its settings and of the offers o
 `persistence` on the mount point of its location with its mode, and the directory of every file
 with its mode, and `persistence-mount`, which binds every persisted directory of the settings, the
 offers and the homes from its location below the root onto its path below the root, the outer
-before the inner, as the initramfs does at every start, so whatever an installation writes there,
-such as the copy of a repository, lands in the location and outlasts a root that resets.
+before the inner, and then every persisted file, created empty on both sides where it is missing,
+as the initramfs does at every start, so whatever an installation writes there, such as the copy
+of a repository, the packages below `/usr/lib` or `/var/lib/cymenixos/packages.json`, lands in the
+location and outlasts a root that resets.
 The paths of a home follow at the first start, once the activation knows their owners.
 
 Several flavors of one machine, or several roles of one flavor, may offer the same persisted

@@ -33,6 +33,7 @@ let
     ;
   inherit (lib)
     concatMapStrings
+    concatStrings
     escapeShellArg
     hasPrefix
     optional
@@ -169,8 +170,20 @@ let
     mount --bind --mkdir "$root"${escapeShellArg binding.location} \
       "$root"${escapeShellArg binding.path}
   '';
+  file_binding_text =
+    binding:
+    let
+      location = escapeShellArg binding.location;
+      path = escapeShellArg binding.path;
+    in
+    ''
+      install --directory --mode=${binding.mode} "$(dirname "$root"${location})"
+      install --directory "$(dirname "$root"${path})"
+      touch "$root"${location} "$root"${path}
+      mount --bind "$root"${location} "$root"${path}
+    '';
   installation_programs =
-    directories: bindings:
+    directories: bindings: file_bindings:
     let
       probe = writeShellApplication {
         name = "persistence-probe";
@@ -194,9 +207,11 @@ let
           coreutils
           util-linux
         ];
-        text = ''
-          root="$1"
-          ${concatMapStrings binding_text bindings}'';
+        text = concatStrings [
+          "root=\"$1\"\n"
+          (concatMapStrings binding_text bindings)
+          (concatMapStrings file_binding_text file_bindings)
+        ];
       };
     in
     {
@@ -305,8 +320,8 @@ adapter {
         ++ conflict_errors;
       location_prefix = if mount_point == "/" then "" else mount_point;
       running_location_path = path: "${location_prefix}${path}";
-      location_path = path: "/mnt-root${running_location_path path}";
-      root = path: "/mnt-root${path}";
+      location_path = path: "/sysroot${running_location_path path}";
+      root = path: "/sysroot${path}";
       home_invocation =
         account:
         invocation install [
@@ -422,8 +437,16 @@ adapter {
         location = running_location_path (persisted_path directory);
       };
       installed_bindings = sort depth_order (map installed_binding directories);
+      installed_file_binding = file: {
+        inherit (file.directory) mode;
+        path = persisted_path file;
+        location = running_location_path (persisted_path file);
+      };
+      installed_file_bindings = map installed_file_binding files;
       outcome.interface = {
-        installation = installation_programs installed_directories installed_bindings;
+        installation =
+          installation_programs installed_directories installed_bindings
+            installed_file_bindings;
         realization = {
           probes = optional (directories != [ ]) {
             probes = [

@@ -367,7 +367,7 @@ in
     };
     expectation = {
       mounts = [ ];
-      root = [ (btrfs_mount "subvolid=5,compress=zstd" "/mnt-root") ];
+      root = [ (btrfs_mount "subvolid=5,compress=zstd" "/sysroot") ];
     };
   }
   {
@@ -377,7 +377,7 @@ in
     };
     expectation = {
       root = [ ];
-      mounts = [ (btrfs_mount "subvolid=5" "/mnt-root/data") ];
+      mounts = [ (btrfs_mount "subvolid=5" "/sysroot/data") ];
     };
   }
   {
@@ -389,7 +389,7 @@ in
     expectation = {
       root = [ ];
       mounts = [
-        (btrfs_mount "subvol=home,compress=zstd,noatime" "/mnt-root/home")
+        (btrfs_mount "subvol=home,compress=zstd,noatime" "/sysroot/home")
       ];
     };
   }
@@ -483,9 +483,9 @@ in
           "/mnt-renewal-root/root"
           "/mnt-renewal-root/root"
           "/mnt-renewal-root"
-          "/mnt-root"
+          "/sysroot"
         ];
-        mounts = [ "/mnt-root/home" ];
+        mounts = [ "/sysroot/home" ];
       };
     };
   }
@@ -501,9 +501,9 @@ in
     expectation = {
       root = [ ];
       mounts = [
-        "/mnt-root/archive"
-        "/mnt-root/data"
-        "/mnt-root/data/cache"
+        "/sysroot/archive"
+        "/sysroot/data"
+        "/sysroot/data/cache"
       ];
     };
   }
@@ -547,7 +547,7 @@ in
     });
     expectation = {
       root = [ ];
-      mounts = [ "/mnt-root/home" ];
+      mounts = [ "/sysroot/home" ];
     };
   }
   {

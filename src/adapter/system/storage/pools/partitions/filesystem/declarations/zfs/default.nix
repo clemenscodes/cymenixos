@@ -126,7 +126,7 @@ in
         inherit (settings) lifetime;
         inherit (node) options;
       };
-      mount_target = "/mnt-root${if mount_point == "/" then "" else mount_point}";
+      mount_target = "/sysroot${if mount_point == "/" then "" else mount_point}";
       directory_invocation = process.invocation "${coreutils}/bin/mkdir" [
         "--parents"
         mount_target

@@ -59,14 +59,16 @@ starts.
 The gate writes its disks and its store image in its own build directory, never in a derivation of
 their own, so nothing of a run remains in the store but the output of the gate, and a run of the
 gates never fills the disk of the host with images that no later run reads.
-`disk_size` is the size of the image. Without it, the
-image is 1 GiB, and with `store_placement` `closure` it is sized from the closure, twice as large
-plus 8 GiB, so it has room for the store to spare and never more than it needs. The gate
+`disk_size` is the size of the image. Without it, the image is sized from the closure, twice as
+large plus 8 GiB, so it has room for the store and for the copy of every package below `/usr/lib`
+that the activation places, whether the store is on the disk or in its image, and never more
+than it needs. The gate
 states the size before the writer starts, such as `boot: writing disk (1G)`, and the writer
 reports each of its phases, such as `disk-writer: partition encrypted (251s)`, so a long write is
 never silent. `store_placement` is `image` by default, the closure of the generation and of
 `closure_roots` as that image, `store.erofs` in the build directory of the gate, compressed with lz4, so the machine reads its store from a block device of its own and from the
-cache of its kernel, as a machine reads its disk; a gate whose machine writes to its store, such
+cache of its kernel, as a machine reads its disk. The image contains the empty directory `.links`
+that every store of Nix has, so Nix reads the closure of the generation from it without writing; a gate whose machine writes to its store, such
 as `environment`, states the setting `writes` `memory` of its share. No gate shares the store of
 the build over 9P: every request over 9P waits for the main thread of QEMU, and a start makes
 hundreds of thousands of them, so a host busy with other builds slowed a start over 9P fourfold
@@ -89,7 +91,7 @@ their order. An input with `concealment` set, such as a passphrase, must never a
 console: a boot whose serial log contains its text fails, even where every report arrived, since a
 console that echoes it shows a prompt that turned the echo off or no prompt at all, as when the
 output of the start blocks the prompt of the unlock. `subsequent_boots` lists the boots that follow the first on the same disk, none by
-default, each with its own `console_inputs`, `prerequisite_reports`, `success_report`, `error_reports`, which add to the `error_reports` of the gate for that boot alone, and `error_exemptions`, the patterns of lines that match an error report and still fail nothing, each of which the gate that states it must explain, as a
+default, each with its own `console_inputs`, `prerequisite_reports`, `success_report`, `error_reports`, which add to the `error_reports` of the gate for that boot alone, and `error_exemptions`, the patterns of lines that match an error report and still fail nothing, each of which the gate that states it must explain, beside the one exemption of every boot, the report `cymenixos: package N of M placed: <name>`, whose name of a package, such as `perl5.42.3-Test-Fatal`, is no error, as a
 machine restarts after an invocation of its own; every boot starts QEMU anew, has its own bound of 20
 seconds from that start for its boot, which ends with its `boot_report` where it names one, such
 as the line that shows the desktop runs, and with its `success_report` otherwise; the probes after

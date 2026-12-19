@@ -182,7 +182,7 @@ let
         let
           texts = argument_texts invocation;
           bind_presence = elem "--bind" texts;
-          path_match = match "/mnt-root(/home/.*)" (elemAt texts (length texts - 1));
+          path_match = match "/sysroot(/home/.*)" (elemAt texts (length texts - 1));
         in
         if bind_presence && path_match != null then path_match else [ ];
     in
@@ -387,6 +387,7 @@ in
       kitty = true;
       bob = [
         "/home/bob/.config/kitty/kitty.conf"
+        "/home/bob/.profile"
       ];
     };
   }

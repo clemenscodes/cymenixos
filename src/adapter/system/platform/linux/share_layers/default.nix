@@ -15,7 +15,7 @@ let
   read_only_work = node: {
     modules.start = modules;
     phases.completion = [
-      (share_mount node.tag "/mnt-root${node.mount_point}")
+      (share_mount node.tag "/sysroot${node.mount_point}")
     ];
   };
   memory_work =
@@ -53,7 +53,7 @@ let
         "--options"
         overlay_options
         "overlay"
-        "/mnt-root${mount_point}"
+        "/sysroot${mount_point}"
       ];
     in
     {

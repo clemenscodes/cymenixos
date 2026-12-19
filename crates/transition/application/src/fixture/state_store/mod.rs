@@ -14,6 +14,7 @@ pub struct StateStoreFixture {
     allocation: RefCell<Allocation>,
     current_generation: RefCell<Option<String>>,
     package_places: RefCell<PackagePlaces>,
+    mounted_tree: RefCell<Option<String>>,
 }
 
 impl StateStoreFixture {
@@ -27,6 +28,10 @@ impl StateStoreFixture {
 
     pub fn maybe_current_generation(&self) -> Option<String> {
         self.current_generation.borrow().clone()
+    }
+
+    pub fn insert_mounted_tree(&self, tree: &str) {
+        self.mounted_tree.replace(Some(tree.to_owned()));
     }
 
     pub fn insert_current_generation(&self, path: &str) {
@@ -74,9 +79,17 @@ impl StateStore for StateStoreFixture {
         Ok(())
     }
 
+    fn try_read_mounted_tree(&self) -> Result<Option<String>, Self::Error> {
+        Ok(self.mounted_tree.borrow().clone())
+    }
+
     fn try_read_package_places(&self) -> Result<PackagePlaces, Self::Error> {
         let places = self.package_places.borrow().clone();
         Ok(places)
+    }
+
+    fn try_read_package_places_below(&self, _: &str) -> Result<PackagePlaces, Self::Error> {
+        self.try_read_package_places()
     }
 
     fn try_write_package_places(&self, places: &PackagePlaces) -> Result<(), Self::Error> {

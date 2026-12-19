@@ -165,7 +165,7 @@ in
             + "workdir=/layers/memory/work"
           )
           "overlay"
-          "/mnt-root"
+          "/sysroot"
         ];
       }
     ];
@@ -184,12 +184,12 @@ in
       [
         "layer-handoff"
         "/layers/image"
-        "/mnt-root/run/layers/image"
+        "/sysroot/run/layers/image"
       ]
       [
         "layer-handoff"
         "/layers/memory"
-        "/mnt-root/run/layers/memory"
+        "/sysroot/run/layers/memory"
       ]
     ];
   }

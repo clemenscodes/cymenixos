@@ -5,11 +5,13 @@ let
     callPackage
     gnutar
     lib
+    nix
     openssh
     ;
   inherit (lib) escapeShellArg makeBinPath;
   base_programs = [
     gnutar
+    nix
     openssh
   ];
 in

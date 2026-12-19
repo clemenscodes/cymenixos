@@ -121,7 +121,7 @@ in
   }
   {
     name =
-      "a home has no variable, no service, no step and no persistent "
+      "a home has no variable, no file of variables, no service, no step and no persistent "
       + "path by default";
     outcome = {
       inherit (filled_home { }) session activation persistence;
@@ -129,6 +129,7 @@ in
     expectation = {
       session = {
         variables = [ ];
+        environment_path = null;
         services = {
           login = [ ];
           graphical_session = [ ];

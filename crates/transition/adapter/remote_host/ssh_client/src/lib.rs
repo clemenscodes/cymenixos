@@ -92,6 +92,8 @@ const ABSENCE_QUERY: &str =
 const IMAGE_AGENT_SOCKET: &str = "/run/cymenixos/deployment/card-agent.socket";
 const CLOSURE_SOCKET: &str = "/run/cymenixos/deployment/closure.socket";
 const DECLARATION_FILE: &str = "storage.json";
+const PREPARATION_EXTRACTION: &str = "unshare --mount sh -c \
+    '{ ! mountpoint -q /nix/store || mount -o remount,bind,rw /nix/store; } && tar -x -C /'";
 const PROGRAM_LINK: &str = "cymenixos";
 const HOST_NAME_PATH: &str = "/etc/hostname";
 
@@ -1580,7 +1582,7 @@ impl remote_host::RemoteHost for RemoteHost {
         self.try_run(
             address,
             HostKind::Image,
-            "tar -x -C /",
+            PREPARATION_EXTRACTION,
             Stdio::from(archive_output),
         )?;
         let archive_status = archive

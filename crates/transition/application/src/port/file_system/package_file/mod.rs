@@ -1,21 +1,31 @@
+use transition_core_package::rewriting::ReferenceRewriting;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PackageFile {
     path: String,
-    data: Vec<u8>,
     source: String,
+    rewriting: ReferenceRewriting,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PackageFileParts {
     pub path: String,
-    pub data: Vec<u8>,
     pub source: String,
+    pub rewriting: ReferenceRewriting,
 }
 
 impl From<PackageFileParts> for PackageFile {
     fn from(parts: PackageFileParts) -> Self {
-        let PackageFileParts { path, data, source } = parts;
-        Self { path, data, source }
+        let PackageFileParts {
+            path,
+            source,
+            rewriting,
+        } = parts;
+        Self {
+            path,
+            source,
+            rewriting,
+        }
     }
 }
 
@@ -26,8 +36,8 @@ impl PackageFile {
     }
 
     #[must_use]
-    pub fn data(&self) -> &[u8] {
-        &self.data
+    pub fn rewriting(&self) -> &ReferenceRewriting {
+        &self.rewriting
     }
 
     #[must_use]

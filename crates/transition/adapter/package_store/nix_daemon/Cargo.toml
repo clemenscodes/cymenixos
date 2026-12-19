@@ -8,6 +8,7 @@ publish.workspace = true
 transition_application.workspace = true
 transition_core_package.workspace = true
 serde_json.workspace = true
+rustix.workspace = true
 
 [lints]
 workspace = true

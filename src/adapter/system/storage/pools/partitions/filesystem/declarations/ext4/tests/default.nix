@@ -279,7 +279,7 @@ in
             "--types"
             "ext4"
             "PARTUUID=5f39a1fb"
-            "/mnt-root"
+            "/sysroot"
           ];
         }
       ];

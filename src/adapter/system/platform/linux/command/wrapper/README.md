@@ -2,8 +2,9 @@
 
 `command_assembly` of the platform: the program of the family `transition`, wrapped by
 `makeBinaryWrapper` in `wrapper_package` beside it with the `programs` and the `variables` a caller hands it, beside what every
-command needs: `ssh` and `tar`, which reach the machine a request deploys or unlocks, at the end of
-`PATH`. The `PATH` of the account comes first, so the `ssh` of the account with its configuration
+command needs: `ssh` and `tar`, which reach the machine a request deploys or unlocks, and `nix`,
+which reads the closure of a generation, even where `cymenixos hierarchy` runs inside the root of an
+installation that knows no other program, at the end of `PATH`. The `PATH` of the account comes first, so the `ssh` of the account with its configuration
 wins. It names no pinentry: `PINENTRY_PROGRAM`, through which a request asks for a passphrase or
 the PIN of a card, is one of the `variables`, which an adapter of an agent of keys offers, so a
 command without such an adapter asks nobody and a request that needs a PIN ends with the error

@@ -4,6 +4,7 @@
   fakeroot,
   findutils,
   gnused,
+  util-linux,
   gnutar,
   nix,
   writeShellApplication,
@@ -17,6 +18,7 @@ writeShellApplication {
     fakeroot
     findutils
     gnused
+    util-linux
     gnutar
     nix
   ];

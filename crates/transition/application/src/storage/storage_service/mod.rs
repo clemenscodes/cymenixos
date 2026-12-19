@@ -378,7 +378,19 @@ impl<C: StorageComposition> StorageService<C> {
         Ok(())
     }
 
-    fn try_install(&self, request: &InstallationRequest) -> Result<StorageReport, Error> {
+    fn try_install(&self, stated_request: &InstallationRequest) -> Result<StorageReport, Error> {
+        let source_request = InstallationRequest {
+            generation: self
+                .transition
+                .try_read_store_path(&stated_request.generation)?,
+            closure_directory: stated_request
+                .closure_directory
+                .as_deref()
+                .map(|directory| self.transition.try_read_store_path(directory))
+                .transpose()?,
+            ..stated_request.clone()
+        };
+        let request = &source_request;
         let declaration_place = request
             .declaration_directory
             .as_deref()
@@ -467,6 +479,11 @@ impl<C: StorageComposition> StorageService<C> {
         self.mount_table
             .try_bind_system_trees(INSTALLATION_ROOT)
             .map_err(|error| storage_error("mount table", &error))?;
+        self.transition.try_hand_package_places(INSTALLATION_ROOT)?;
+        self.transition
+            .try_write_rooted_hierarchy(&request.generation)?;
+        self.report_sink
+            .record_line("wrote the packages and the tree of every flavor below /usr/lib");
         self.transition.try_boot(&request.generation)?;
         walk.try_install_boot_code(INSTALLATION_ROOT)
     }

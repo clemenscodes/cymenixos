@@ -7,7 +7,7 @@ creates with the mount point `legacy`. Its installation states `zfs-file-system-
 the creation takes the snapshot `empty` and the initramfs returns the dataset to it at every start.
 In the initramfs, the dataset follows the import of its pool, in the phase `root` where its mount
 point is `/` and in the phase `mounts` otherwise: the rollback where its lifetime is `start`, then
-`mkdir` and `mount.zfs` below `/mnt-root`.
+`mkdir` and `mount.zfs` below `/sysroot`.
 
 It supports the interface `linux` of the kernel and offers its realization in the channels
 `early`, `root` and `boot` of the interface `linux`: the work of the initramfs, the work of the

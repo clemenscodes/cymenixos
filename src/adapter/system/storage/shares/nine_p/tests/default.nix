@@ -94,7 +94,7 @@ in
             "--options"
             "trans=virtio,version=9p2000.L,ro,msize=1048576,cache=loose"
             "store"
-            "/mnt-root/nix/store"
+            "/sysroot/nix/store"
           ];
         }
       ];
@@ -112,12 +112,12 @@ in
       [
         "layer-handoff"
         "/layers/shares/store/share"
-        "/mnt-root/run/layers/shares/store/share"
+        "/sysroot/run/layers/shares/store/share"
       ]
       [
         "layer-handoff"
         "/layers/shares/store/memory"
-        "/mnt-root/run/layers/shares/store/memory"
+        "/sysroot/run/layers/shares/store/memory"
       ]
     ];
   }
@@ -171,7 +171,7 @@ in
             "--options"
             overlay_options
             "overlay"
-            "/mnt-root/nix/store"
+            "/sysroot/nix/store"
           ];
         }
       ];

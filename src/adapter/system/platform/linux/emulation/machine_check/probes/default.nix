@@ -1,9 +1,13 @@
 {
+  bash,
   coreutils,
   diffutils,
+  findutils,
+  glibc,
   gnugrep,
   lib,
   procps,
+  util-linux,
   writeShellApplication,
   writeText,
   core,
@@ -69,8 +73,10 @@ let
       runtimeInputs = [
         coreutils
         diffutils
+        findutils
         gnugrep
         procps
+        util-linux
       ];
     };
   homes = machine.homes.${flavor} or { };
@@ -158,7 +164,8 @@ let
     while IFS= read -r variable; do
       if [ -n "$variable" ] && ! grep --quiet --fixed-strings --line-regexp -- "$variable" \
         <<< "$session_environment"; then
-        echo "probe: $variable missing for $account"
+        process_name=$(< "/proc/$session_process/comm")
+        echo "probe: $variable missing for $account in $process_name $session_process"
         exit 1
       fi
     done < ${text_list "session-variables" (map variable_line session_variables)}
@@ -169,6 +176,122 @@ let
       exit 1
     fi
   '';
+  hierarchy_directories = [
+    "/usr"
+    "/etc"
+    "/home"
+    "/root"
+  ];
+  hierarchy_words = concatStringsSep " " hierarchy_directories;
+  store_program = probe_program "store-reference-probe" ''
+    store_directory="/nix/""store/"
+    hash_pattern="''${store_directory}[0-9a-z]{32}"
+    linked_paths=$(find ${hierarchy_words} /var -type l \
+      -lname "$store_directory*" -print 2> /dev/null | head --lines 20)
+    if [ -n "$linked_paths" ]; then
+      echo "probe: links into the store:"
+      echo "$linked_paths"
+      exit 1
+    fi
+    named_paths=$(find ${hierarchy_words} -type f -print0 2> /dev/null |
+      xargs --null --max-procs "$(nproc)" --max-args 512 \
+        grep --files-with-matches --binary-files=text --no-messages --null-data \
+        --extended-regexp "$hash_pattern" | head --lines 20 || true)
+    if [ -n "$named_paths" ]; then
+      echo "probe: files that name a path of the store:"
+      echo "$named_paths"
+      exit 1
+    fi
+  '';
+  start_program = probe_program "hierarchy-start-probe" ''
+    read -r command_line < /proc/cmdline
+    case " $command_line " in
+      *" init=/usr/lib/"*) ;;
+      *)
+        echo "probe: the activation started outside /usr/lib: $command_line"
+        exit 1
+        ;;
+    esac
+  '';
+  store_protection_program = probe_program "store-protection-probe" ''
+    probe_file="/nix/store/.store-protection-probe"
+    if touch "$probe_file" 2> /dev/null; then
+      rm --force "$probe_file"
+      echo "probe: /nix/store takes a write"
+      exit 1
+    fi
+  '';
+  store_absence_program = probe_program "store-absence-probe" ''
+    for mount_point in /nix/store /nix; do
+      if mountpoint --quiet "$mount_point"; then
+        if ! umount_text=$(umount --recursive "$mount_point" 2>&1); then
+          echo "probe: the store is busy: $umount_text"
+          exit 1
+        fi
+      fi
+    done
+    if [ -n "$(ls --almost-all /nix/store 2> /dev/null)" ]; then
+      echo "probe: /nix/store still has content"
+      exit 1
+    fi
+    mapping_processes=""
+    for map_file in /proc/[0-9]*/maps; do
+      if grep --quiet --fixed-strings "/nix/""store/" "$map_file" 2> /dev/null; then
+        mapping_processes="$mapping_processes ''${map_file%/maps}"
+      fi
+    done
+    if [ -n "$mapping_processes" ]; then
+      echo "probe: processes that map the store:$mapping_processes"
+      exit 1
+    fi
+  '';
+  resolution_program = writeShellApplication {
+    name = "program-resolution-probe";
+    runtimeInputs = [
+      bash
+      coreutils
+      findutils
+      glibc.bin
+      gnugrep
+    ];
+    text = ''
+      resolution_check() {
+        for program in "$@"; do
+          header=$(head --bytes 4 "$program" | od --address-radix n --format x1 | tr --delete " \n")
+          if [ "$header" = 7f454c46 ]; then
+            if ldd "$program" 2>&1 | grep --quiet "not found"; then
+              echo "$program"
+            fi
+          elif [ "$(head --bytes 2 "$program")" = "#!" ]; then
+            read -r interpreter _ < <(head --lines 1 "$program" | cut --characters 3-)
+            if [ ! -x "$interpreter" ]; then
+              echo "$program"
+            fi
+          fi
+        done
+      }
+      export -f resolution_check
+      unresolved_programs=$(find -L /usr/bin /usr/sbin -maxdepth 1 -type f -print0 2> /dev/null |
+        xargs --null --max-procs "$(nproc)" --max-args 64 \
+          bash -c 'resolution_check "$@"' resolution |
+        head --lines 20 || true)
+      if [ -n "$unresolved_programs" ]; then
+        echo "probe: programs without their loader, a library or their interpreter:"
+        echo "$unresolved_programs"
+        exit 1
+      fi
+    '';
+  };
+  resolution_probe = {
+    invocation = program_invocation resolution_program;
+    expectation = "every program of the hierarchy runs without the store";
+    repetition = false;
+  };
+  store_absence_probe = {
+    invocation = program_invocation store_absence_program;
+    expectation = "the store unmounted and no process maps it";
+    repetition = false;
+  };
   program_invocation = program: process.invocation (getExe program) [ ];
   variables_probes =
     if account == null then
@@ -197,6 +320,21 @@ let
       expectation = "no systemd process";
       repetition = false;
     }
+    {
+      invocation = program_invocation start_program;
+      expectation = "the activation started below /usr/lib";
+      repetition = false;
+    }
+    {
+      invocation = program_invocation store_protection_program;
+      expectation = "the store refuses every write";
+      repetition = false;
+    }
+    {
+      invocation = program_invocation store_program;
+      expectation = "no link and no file of the hierarchy names the store";
+      repetition = false;
+    }
   ];
   ledger = "/run/machine-probe-failures";
   probe_retry_bound =
@@ -219,7 +357,15 @@ in
 {
   invocations = concatLists (
     map readiness_invocations readiness_probes
-    ++ map probe_invocations (following_probes ++ scenario_probes ++ machine_probes)
+    ++ map probe_invocations (
+      following_probes
+      ++ scenario_probes
+      ++ machine_probes
+      ++ [
+        store_absence_probe
+        resolution_probe
+      ]
+    )
     ++ [ [ (probe_summary ledger) ] ]
   );
   success_report = probe_success_report;

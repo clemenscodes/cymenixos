@@ -110,4 +110,6 @@ files as they now are and no removal takes a signature away.
 
 The records are `configuration.json`, the entries; `accounts.json`, which joins the account
 records to the service accounts of the adapters, each with its groups and every group a
-membership it receives names for it; and `groups.json`, the groups the adapters state.
+membership it receives names for it; and `groups.json`, the groups the adapters state. Beside
+them the generation contains `tree`, the tree of the flavor built from `configuration.json`, as
+`flavor_tree/README.md` states, named after the flavor the init adapter hands it as `flavor`.

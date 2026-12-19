@@ -34,10 +34,7 @@ let
       store_closure = closureInfo {
         rootPaths = [ machine.generation ] ++ closure_roots;
       };
-      store_path_files = {
-        image = "''";
-        closure = "${store_closure}/store-paths";
-      };
+      store_path_file = "${store_closure}/store-paths";
       closure_copies = toString closure_room.copies;
       closure_addition = toString closure_room.addition;
       closure_disk_size = ''
@@ -53,10 +50,7 @@ let
       '';
       disk_report = ''echo "${report_tag}: writing disk ($disk_size_text)"'';
       disk_size_commands =
-        if disk_size == null && store_placement == "closure" then
-          closure_disk_size
-        else
-          stated_disk_size;
+        if disk_size == null then closure_disk_size else stated_disk_size;
       passphrase_file = if disk_passphrase == null then "''" else "passphrase.txt";
       passphrase_commands = optionalString (disk_passphrase != null) ''
         printf '%s' ${escapeShellArg disk_passphrase} > passphrase.txt
@@ -68,10 +62,8 @@ let
       inherit store_closure;
       write_commands = ''
         ${passphrase_commands}${disk_size_commands}${disk_report}
-        ${disk_writer} ${machine.generation} "$disk_size" \
-          ${
-            store_path_files.${store_placement}
-          } ${passphrase_file}${preparation_argument}
+        STORE_PLACEMENT=${store_placement} ${disk_writer} ${machine.generation} \
+          "$disk_size" ${store_path_file} ${passphrase_file}${preparation_argument}
       '';
     };
   image =

@@ -52,7 +52,7 @@ adapter {
     };
   };
   implementation =
-    { dependencies, ... }:
+    { dependencies, entries, ... }:
     let
       userland = (head dependencies.realizations.userland).value;
       receptions = cymenixos.linux.offer_values dependencies.realizations.services;
@@ -66,6 +66,7 @@ adapter {
         bootloader_offers = dependencies.realizations.bootloader;
         home_offers = dependencies.realizations.home;
         init_program = program;
+        inherit (entries) flavor;
       };
     in
     {

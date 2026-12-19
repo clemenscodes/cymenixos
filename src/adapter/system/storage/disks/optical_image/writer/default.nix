@@ -2,6 +2,7 @@
   coreutils,
   fakeroot,
   gnused,
+  util-linux,
   writeShellApplication,
   xorriso,
   text,
@@ -12,6 +13,7 @@ writeShellApplication {
     coreutils
     fakeroot
     gnused
+    util-linux
     xorriso
   ];
   inherit text;
