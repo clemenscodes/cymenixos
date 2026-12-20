@@ -181,6 +181,29 @@ in
   }
   {
     name =
+      "the pinentry answers GETINFO pid with its own process, so a proxy of the agent waits for"
+      + " the end of the pinentry and not of a process that never ends";
+    outcome = hasInfix "GETINFO\\ pid)\n      echo \"D $$\"\n      echo OK\n" pinentry_text;
+    expectation = true;
+  }
+  {
+    name =
+      "a prompt that answers without a PIN, an error or a cancellation asks again with the"
+      + " error that the PIN was empty, since a card has no empty PIN";
+    outcome = {
+      detection = hasInfix (
+        "elif [ \"$request_kind\" = GETPIN ] && [ -z \"$reply_errors\" ]; then\n"
+        + "        empty_answer_presence=yes\n"
+      ) pinentry_text;
+      repetition = hasInfix "local_error=\"$empty_pin_text\"" pinentry_text;
+    };
+    expectation = {
+      detection = true;
+      repetition = true;
+    };
+  }
+  {
+    name =
       "a forwarded agent whose socket a session left behind is asked for nothing, so a"
       + " request names no agent that cannot answer";
     outcome = hasInfix live_agent_line pinentry_text;

@@ -33,6 +33,12 @@ for the PIN of the card of the place of a deployment, such as the system in memo
 reaches the agent of the account through that socket, appears on the screen where the account
 works.
 
+`GETINFO pid` it answers with its own process, since the agent hands that number to its client as
+`PINENTRY_LAUNCHED`, and a proxy of the agent, such as the detector of the touch of a YubiKey,
+waits for the end of that process: without the answer the agent reports a number that names no
+pinentry, and the proxy waits for it forever, keeps a descriptor for every prompt until it reaches
+its limit, and then drops every connection, the one of a prompt that is still open included.
+
 A window that tells the owner what a card wants, `MESSAGE`, and a confirmation, `CONFIRM`, reach
 every agent as `GET_CONFIRMATION` with the description, so the window of a touch opens at every
 machine as a request for a PIN does, and it ends as that request ends: once its caller ends or
@@ -42,7 +48,10 @@ closes the window at one machine, closes no other window. As the pinentry of an 
 alone, since no cache marks such a request and it would otherwise travel on from machine to machine.
 `SETERROR` becomes the error of the next request for a PIN, the error of `GET_PASSPHRASE` of every
 agent and `SETERROR` of the pinentry of this machine, so a prompt after a wrong PIN says so, and the
-request after it starts without that error.
+request after it starts without that error. A card has no empty PIN, so where every prompt that
+ended answered without a PIN, without an error and without a cancellation, as a window does whose
+confirmation of an inserted card also submitted the empty field of the window after it, it asks
+again with the error that the PIN was empty.
 
 Where the account has a display at this machine, a socket `/run/user/<id>/wayland-<number>`, a
 window or a confirmation also opens there through the pinentry the adapter declares for its agent,
