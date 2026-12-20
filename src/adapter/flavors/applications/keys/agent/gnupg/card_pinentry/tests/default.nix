@@ -16,8 +16,10 @@ let
   own_agent_line = "agent_sockets=(\"/run/user/$account_identifier/gnupg/S.gpg-agent\")";
   request_ending = "    *)\n      echo OK\n      ;;\n  esac\n}";
   confirmation_answer =
-    "elif [ \"$request_kind\" = CONFIRM ] && "
-    + "! grep --quiet '^ERR' \"$reply_file\"; then";
+    "elif [ \"$request_kind\" = CONFIRM ] && " + "[ -z \"$reply_errors\" ]; then";
+  error_filter =
+    "reply_errors=$(grep '^ERR' \"$reply_file\" | "
+    + "grep --invert-match '^ERR 83886254'";
   message_silence = "if [ -z \"$answer_line\" ] && [ \"$request_kind\" != MESSAGE ]; then";
   live_agent_line = "if [ -S \"$remote_socket\" ] && agent_answers \"$remote_socket\"; then";
   passphrase_request = "\"GET_PASSPHRASE --data $race_cache $error_text $prompt $description\"";
@@ -188,18 +190,15 @@ in
   }
   {
     name =
-      "a prompt that answers without a PIN, an error or a cancellation asks again with the"
-      + " error that the PIN was empty, since a card has no empty PIN";
+      "a confirmation counts as given where its reply contains no error but Unknown option, which"
+      + " pinentry-gnome3 sends for an option of the agent it does not know";
     outcome = {
-      detection = hasInfix (
-        "elif [ \"$request_kind\" = GETPIN ] && [ -z \"$reply_errors\" ]; then\n"
-        + "        empty_answer_presence=yes\n"
-      ) pinentry_text;
-      repetition = hasInfix "local_error=\"$empty_pin_text\"" pinentry_text;
+      filter = hasInfix error_filter pinentry_text;
+      confirmation = hasInfix confirmation_answer pinentry_text;
     };
     expectation = {
-      detection = true;
-      repetition = true;
+      filter = true;
+      confirmation = true;
     };
   }
   {

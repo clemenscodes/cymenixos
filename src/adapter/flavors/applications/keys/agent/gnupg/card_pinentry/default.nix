@@ -93,7 +93,6 @@ writeShellApplication {
       fi
     }
     timeout_text="The window closed after its time ran out. Enter the PIN again."
-    empty_pin_text="The PIN was empty. Enter the PIN again."
     agent_request() {
       request_kind="$1"
       is_round_repeated=yes
@@ -128,7 +127,6 @@ writeShellApplication {
       release
       is_timed_out=""
       is_cancelled=""
-      empty_answer_presence=""
       declare -A reply_files=()
       declare -A process_agent_sockets=()
       reply_index=0
@@ -248,12 +246,13 @@ writeShellApplication {
         done
         agent_pids=("''${remaining_pids[@]}")
         reply_file="''${reply_files[$finished_pid]}"
+        reply_errors=$(grep '^ERR' "$reply_file" | grep --invert-match '^ERR 83886254' || true)
         if [ "$agent_status" -eq 0 ]; then
           if [ "$request_kind" = GETPIN ]; then
             if ! answer_line=$(grep --max-count 1 '^D ' "$reply_file"); then
               answer_line=""
             fi
-          elif [ "$request_kind" = CONFIRM ] && ! grep --quiet '^ERR' "$reply_file"; then
+          elif [ "$request_kind" = CONFIRM ] && [ -z "$reply_errors" ]; then
             answer_line=OK
           fi
         fi
@@ -261,13 +260,10 @@ writeShellApplication {
           finished_socket="''${process_agent_sockets[$finished_pid]}"
           echo "card-pinentry: agent at $finished_socket gave no answer:" \
             "$(tr '\n' ' ' < "$reply_file")" >&2
-          reply_errors=$(grep '^ERR' "$reply_file" | grep --invert-match '^ERR 83886254' || true)
           if grep --quiet '^ERR 83886142' "$reply_file"; then
             is_timed_out=yes
           elif grep --quiet '^ERR 83886179' "$reply_file"; then
             is_cancelled=yes
-          elif [ "$request_kind" = GETPIN ] && [ -z "$reply_errors" ]; then
-            empty_answer_presence=yes
           fi
         fi
       done
@@ -279,13 +275,6 @@ writeShellApplication {
         echo "card-pinentry: the window closed after its time ran out; it asks again" >&2
         local_error="$timeout_text"
         error_text="''${timeout_text// /+}"
-        is_round_repeated=yes
-      elif [ -z "$answer_line" ] && [ "$request_kind" = GETPIN ] &&
-        [ -n "$empty_answer_presence" ] && [ -z "$is_cancelled" ]; then
-        echo "card-pinentry: the PIN was empty; it asks again" >&2
-        local_error="$empty_pin_text"
-        error_text="''${empty_pin_text// /+}"
-        sleep 1
         is_round_repeated=yes
       fi
     }

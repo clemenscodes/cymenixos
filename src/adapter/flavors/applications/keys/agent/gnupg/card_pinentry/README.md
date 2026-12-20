@@ -39,6 +39,10 @@ waits for the end of that process: without the answer the agent reports a number
 pinentry, and the proxy waits for it forever, keeps a descriptor for every prompt until it reaches
 its limit, and then drops every connection, the one of a prompt that is still open included.
 
+A confirmation counts as given where its reply contains no error but `Unknown option`, which a
+pinentry such as `pinentry-gnome3` sends for an `OPTION` of the agent it does not know, so the
+confirmation of an inserted card goes on to its PIN.
+
 A window that tells the owner what a card wants, `MESSAGE`, and a confirmation, `CONFIRM`, reach
 every agent as `GET_CONFIRMATION` with the description, so the window of a touch opens at every
 machine as a request for a PIN does, and it ends as that request ends: once its caller ends or
@@ -48,10 +52,7 @@ closes the window at one machine, closes no other window. As the pinentry of an 
 alone, since no cache marks such a request and it would otherwise travel on from machine to machine.
 `SETERROR` becomes the error of the next request for a PIN, the error of `GET_PASSPHRASE` of every
 agent and `SETERROR` of the pinentry of this machine, so a prompt after a wrong PIN says so, and the
-request after it starts without that error. A card has no empty PIN, so where every prompt that
-ended answered without a PIN, without an error and without a cancellation, as a window does whose
-confirmation of an inserted card also submitted the empty field of the window after it, it asks
-again with the error that the PIN was empty.
+request after it starts without that error.
 
 Where the account has a display at this machine, a socket `/run/user/<id>/wayland-<number>`, a
 window or a confirmation also opens there through the pinentry the adapter declares for its agent,
