@@ -171,6 +171,16 @@ in
   }
   {
     name =
+      "a request whose client marks it as one of the race through PINENTRY_USER_DATA asks its"
+      + " own machine alone, so a signature of the race never queues a second window elsewhere";
+    outcome = hasInfix (
+      "if [ \"\${PINENTRY_USER_DATA-}\" = \"$race_cache\" ]; then\n"
+      + "  race_request=yes\n"
+    ) pinentry_text;
+    expectation = true;
+  }
+  {
+    name =
       "a forwarded agent whose socket a session left behind is asked for nothing, so a"
       + " request names no agent that cannot answer";
     outcome = hasInfix live_agent_line pinentry_text;

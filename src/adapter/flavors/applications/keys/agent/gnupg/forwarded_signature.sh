@@ -9,6 +9,7 @@ if [ -z "$signature_request" ]; then
   exec gpg "${gpg_arguments[@]}"
 fi
 unset DISPLAY WAYLAND_DISPLAY GPG_TTY
+export PINENTRY_USER_DATA=cymenixos-card-race
 work_directory=$(mktemp --directory)
 signer_processes=()
 trap 'if [ "${#signer_processes[@]}" -gt 0 ]; then kill "${signer_processes[@]}"; fi

@@ -22,7 +22,11 @@ every request of a PIN of the agent, such as the signature of a commit, reaches 
 whatever machine the account works. It asks every forwarded agent with the cache
 `cymenixos-card-race`, which that agent hands its pinentry as `SETKEYINFO u/cymenixos-card-race`,
 and clears that cache first, so a pinentry that receives it asks its own machine alone and a
-request never travels on from machine to machine.
+request never travels on from machine to machine. A request whose client sets `PINENTRY_USER_DATA`
+to `cymenixos-card-race`, which the agent hands its pinentry, asks its own machine alone as well:
+`gpg-signature` sets it for every signature of its race, since that race already asks every
+machine with a request of its own, and a request fanned out beside it would queue a second window
+at each machine, for a card that may not even be plugged into it.
 
 Where `CARD_AGENT_SOCKET` names a socket, it asks that agent beside the others, once, so a request
 for the PIN of the card of the place of a deployment, such as the system in memory of a machine that

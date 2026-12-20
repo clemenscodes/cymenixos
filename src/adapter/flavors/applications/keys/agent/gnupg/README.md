@@ -94,7 +94,10 @@ The program that signs is then `gpg-signature`, the script `forwarded_signature.
 gpg but a signature goes to the gpg of the machine and its own keys; a signature asks the agent of
 the machine and every forwarded agent that answers at once, after it imported every trusted key
 into the home of each, and the card touched first signs, while the agent of every other machine
-closes its prompt as its client goes away. Where no agent signs, it reports the error of the last.
+closes its prompt as its client goes away. Every signature of that race sets `PINENTRY_USER_DATA`
+to `cymenixos-card-race`, so the card pinentry of each agent asks its own machine alone: each
+machine shows one window, for the card plugged into it, or asks for a card where none is. Where no
+agent signs, it reports the error of the last.
 
 It supports the interface `linux` of the system and offers its realization in the channels `home`,
 `shell`, `root`, `shells` and `tokens` of that interface, and reads the channel `elevation`, whose

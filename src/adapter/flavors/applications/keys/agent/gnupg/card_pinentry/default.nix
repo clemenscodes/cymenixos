@@ -72,6 +72,9 @@ writeShellApplication {
     local_options=()
     race_cache=cymenixos-card-race
     race_request=""
+    if [ "''${PINENTRY_USER_DATA-}" = "$race_cache" ]; then
+      race_request=yes
+    fi
     agent_answers() {
       gpg-connect-agent --no-autostart --raw-socket "$1" /bye > /dev/null 2>&1
     }

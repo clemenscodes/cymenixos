@@ -448,6 +448,15 @@ in
     expectation = [ ];
   }
   {
+    name =
+      "every signature of the race of the forwarded agents marks its request of a PIN as one of"
+      + " the race, so the card pinentry of each agent asks its own machine alone";
+    outcome = lib.hasInfix "export PINENTRY_USER_DATA=cymenixos-card-race\n" (
+      readFile ../forwarded_signature.sh
+    );
+    expectation = true;
+  }
+  {
     name = "gnupg offers the check of a machine the probe of its agent";
     outcome = map (stated_probe: {
       inherit (stated_probe) name expectation;
