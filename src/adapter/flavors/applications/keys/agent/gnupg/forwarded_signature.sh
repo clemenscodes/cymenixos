@@ -16,10 +16,20 @@ trap 'if [ "${#signer_processes[@]}" -gt 0 ]; then kill "${signer_processes[@]}"
 rm --recursive --force "$work_directory"' EXIT
 cat > "$work_directory/payload"
 declare -A process_agents
-gpg "${gpg_arguments[@]}" < "$work_directory/payload" > "$work_directory/local.out" \
-  2> "$work_directory/local.err" &
-signer_processes+=("$!")
-process_agents[$!]=local
+start_signer() {
+  signer_name="$1"
+  if [ "$signer_name" = local ]; then
+    gpg "${gpg_arguments[@]}" < "$work_directory/payload" > "$work_directory/local.out" \
+      2> "$work_directory/local.err" &
+  else
+    GNUPGHOME="/run/user/$(id -u)/gnupg-remote/$signer_name" gpg --no-autostart \
+      "${gpg_arguments[@]}" < "$work_directory/payload" \
+      > "$work_directory/$signer_name.out" 2> "$work_directory/$signer_name.err" &
+  fi
+  signer_processes+=("$!")
+  process_agents[$!]=$signer_name
+}
+start_signer local
 for agent_name in "${agent_names[@]}"; do
   agent_home="/run/user/$(id -u)/gnupg-remote/$agent_name"
   agent_socket=$(GNUPGHOME="$agent_home" gpgconf --list-dirs agent-socket)
@@ -40,11 +50,7 @@ for agent_name in "${agent_names[@]}"; do
   for key_file in "${key_files[@]}"; do
     GNUPGHOME="$agent_home" gpg --batch --quiet --no-autostart --import "$key_file"
   done
-  GNUPGHOME="$agent_home" gpg --no-autostart "${gpg_arguments[@]}" \
-    < "$work_directory/payload" > "$work_directory/$agent_name.out" \
-    2> "$work_directory/$agent_name.err" &
-  signer_processes+=("$!")
-  process_agents[$!]=$agent_name
+  start_signer "$agent_name"
 done
 signer_status=1
 while [ "${#signer_processes[@]}" -gt 0 ]; do
@@ -71,6 +77,10 @@ while [ "${#signer_processes[@]}" -gt 0 ]; do
       fi
     done
     signer_processes=("${remaining_processes[@]}")
+    if grep --quiet '^\[GNUPG:\] SC_OP_FAILURE 2$' "$work_directory/$loser.err"; then
+      start_signer "$loser"
+      continue
+    fi
     if [ "${#signer_processes[@]}" -eq 0 ]; then
       cat "$work_directory/$loser.err" >&2
     fi

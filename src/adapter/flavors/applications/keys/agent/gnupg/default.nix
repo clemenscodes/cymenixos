@@ -13,6 +13,7 @@ let
   inherit (builtins) readFile replaceStrings;
   inherit (packages)
     coreutils
+    gnugrep
     gnused
     gnupg
     lib
@@ -286,6 +287,7 @@ adapter {
         runtimeInputs = [
           package
           coreutils
+          gnugrep
         ];
         text =
           shell_array "key_files" key_files

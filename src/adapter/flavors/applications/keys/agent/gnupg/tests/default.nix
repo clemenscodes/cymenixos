@@ -457,6 +457,16 @@ in
     expectation = true;
   }
   {
+    name =
+      "a signature of the race that ends with a wrong PIN starts anew, so its machine asks for"
+      + " the PIN once more";
+    outcome = lib.hasInfix (
+      "if grep --quiet '^\\[GNUPG:\\] SC_OP_FAILURE 2$' \"$work_directory/$loser.err\"; then\n"
+      + "      start_signer \"$loser\"\n"
+    ) (readFile ../forwarded_signature.sh);
+    expectation = true;
+  }
+  {
     name = "gnupg offers the check of a machine the probe of its agent";
     outcome = map (stated_probe: {
       inherit (stated_probe) name expectation;
