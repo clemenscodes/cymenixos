@@ -461,7 +461,9 @@ in
       "a signature of the race that ends with a wrong PIN starts anew, so its machine asks for"
       + " the PIN once more";
     outcome = lib.hasInfix (
-      "if grep --quiet '^\\[GNUPG:\\] SC_OP_FAILURE 2$' \"$work_directory/$loser.err\"; then\n"
+      "failure_line=$(grep '^\\[GNUPG:\\] FAILURE sign ' \"$work_directory/$loser.err\" || true)\n"
+      + "    failure_code=\${failure_line##* }\n"
+      + "    if [ -n \"$failure_code\" ] && [ $((failure_code % 65536)) -eq 87 ]; then\n"
       + "      start_signer \"$loser\"\n"
     ) (readFile ../forwarded_signature.sh);
     expectation = true;

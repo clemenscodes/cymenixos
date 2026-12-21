@@ -77,7 +77,9 @@ while [ "${#signer_processes[@]}" -gt 0 ]; do
       fi
     done
     signer_processes=("${remaining_processes[@]}")
-    if grep --quiet '^\[GNUPG:\] SC_OP_FAILURE 2$' "$work_directory/$loser.err"; then
+    failure_line=$(grep '^\[GNUPG:\] FAILURE sign ' "$work_directory/$loser.err" || true)
+    failure_code=${failure_line##* }
+    if [ -n "$failure_code" ] && [ $((failure_code % 65536)) -eq 87 ]; then
       start_signer "$loser"
       continue
     fi

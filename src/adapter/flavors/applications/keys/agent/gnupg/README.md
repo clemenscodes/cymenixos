@@ -97,8 +97,8 @@ into the home of each, and the card touched first signs, while the agent of ever
 closes its prompt as its client goes away. Every signature of that race sets `PINENTRY_USER_DATA`
 to `cymenixos-card-race`, so the card pinentry of each agent asks its own machine alone: each
 machine shows one window, for the card plugged into it, or asks for a card where none is. A card never asks
-again after a wrong PIN: gpg ends with `SC_OP_FAILURE 2` on the descriptor of the status that git
-hands it, so the program starts that signature anew and its machine asks once more. Where no
+again after a wrong PIN: gpg ends with `FAILURE sign` and the code 87 of a bad PIN on the descriptor of
+the status that git hands it, so the program starts that signature anew and its machine asks once more. Where no
 agent signs, it reports the error of the last.
 
 It supports the interface `linux` of the system and offers its realization in the channels `home`,
