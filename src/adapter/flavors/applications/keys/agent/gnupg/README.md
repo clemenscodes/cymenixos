@@ -101,8 +101,10 @@ closes its prompt as its client goes away. Every signature of that race sets `PI
 to `cymenixos-card-race`, so the card pinentry of each agent asks its own machine alone: each
 machine shows one window, for the card plugged into it, or asks for a card where none is. A card never asks
 again after a wrong PIN: gpg ends with `FAILURE sign` and the code 87 of a bad PIN on the descriptor of
-the status that git hands it, so the program starts that signature anew and its machine asks once more. Where no
-agent signs, it reports the error of the last.
+the status that git hands it, so the program starts that signature anew and its machine asks once more. While
+the race waits, it looks every two seconds for an agent that answers and has no signature of the
+race yet, such as that of a machine that woke after the race started, and starts one there too.
+Where no agent signs, it reports the error of the last.
 
 It supports the interface `linux` of the system and offers its realization in the channels `home`,
 `shell`, `root`, `shells` and `tokens` of that interface, and reads the channel `elevation`, whose

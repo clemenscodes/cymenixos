@@ -461,10 +461,23 @@ in
       + " the PIN once more";
     outcome = lib.hasInfix (
       "failure_line=$(grep '^\\[GNUPG:\\] FAILURE sign ' \"$work_directory/$loser.err\" || true)\n"
-      + "    failure_code=\${failure_line##* }\n"
-      + "    if [ -n \"$failure_code\" ] && [ $((failure_code % 65536)) -eq 87 ]; then\n"
-      + "      start_signer \"$loser\"\n"
+      + "  failure_code=\${failure_line##* }\n"
+      + "  if [ -n \"$failure_code\" ] && [ $((failure_code % 65536)) -eq 87 ]; then\n"
+      + "    start_signer \"$loser\"\n"
     ) (readFile ../forwarded_signature.sh);
+    expectation = true;
+  }
+  {
+    name =
+      "an agent forwarded after the race started joins it, since the race looks for new agents"
+      + " every two seconds while it waits";
+    outcome =
+      let
+        watch_pattern =
+          ".*wait -n -p finished_process \"[$][{]signer_processes\\[@][}]\" "
+          + "\"[$]watcher_process\".*join_agents silence.*";
+      in
+      match watch_pattern (readFile ../forwarded_signature.sh) != null;
     expectation = true;
   }
   {
