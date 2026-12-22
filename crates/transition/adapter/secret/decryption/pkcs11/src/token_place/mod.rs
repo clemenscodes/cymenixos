@@ -51,20 +51,23 @@ impl TokenPlace {
     }
 
     #[must_use]
-    pub fn environment(&self, runtime_directory: &str) -> BTreeMap<&'static str, String> {
-        let mut environment = BTreeMap::new();
+    pub fn agent_socket(&self, runtime_directory: &str) -> String {
         match self {
-            Self::Here => {
-                let agent = format!("{runtime_directory}/gnupg/S.gpg-agent");
-                environment.insert(AGENT_VARIABLE, agent);
-            }
+            Self::Here => format!("{runtime_directory}/gnupg/S.gpg-agent"),
             Self::Machine { name } => {
-                let server = format!("unix:path={runtime_directory}/p11-kit-remote/{name}/pkcs11");
-                let agent = format!("{runtime_directory}/gnupg-remote/{name}/S.gpg-agent");
-                environment.insert(SERVER_VARIABLE, server);
-                environment.insert(AGENT_VARIABLE, agent);
+                format!("{runtime_directory}/gnupg-remote/{name}/S.gpg-agent")
             }
         }
+    }
+
+    #[must_use]
+    pub fn environment(&self, runtime_directory: &str) -> BTreeMap<&'static str, String> {
+        let mut environment = BTreeMap::new();
+        if let Self::Machine { name } = self {
+            let server = format!("unix:path={runtime_directory}/p11-kit-remote/{name}/pkcs11");
+            environment.insert(SERVER_VARIABLE, server);
+        }
+        environment.insert(AGENT_VARIABLE, self.agent_socket(runtime_directory));
         environment
     }
 }

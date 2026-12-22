@@ -36,7 +36,11 @@ that `PKCS11_MODULE` names, `libykcs11` of yubico-piv-tool, and every card forwa
 left behind when it ended makes no place, through the module that `PKCS11_CLIENT_MODULE`
 names, `p11-kit-client.so`, each in a worker of its own, the program itself as `cymenixos card
 decryption <file> --place <place> --purpose <purpose>`, where the place is `here` or the name of the machine, since
-p11-kit reads the socket of its server from `P11_KIT_SERVER_ADDRESS` once per process. A worker
+p11-kit reads the socket of its server from `P11_KIT_SERVER_ADDRESS` once per process. Before the
+workers start, the client sends `SCD KILLSCD` to the agent of GnuPG of every place, as the account
+of `SUDO_UID` and `SUDO_GID` where it runs as root, since an agent refuses a client of another
+account, because the scdaemon of an agent keeps its card for itself and the module would find it
+taken; a place without an agent is skipped, and an agent that refuses is named. A worker
 finds the key whose tag the file names among the public keys of every token without a PIN, so a
 machine whose card keeps no such key ends without a prompt. Only then it asks for the PIV PIN,
 through the port `PassphraseSource` with `CARD_AGENT_SOCKET` set to the agent of GnuPG of the

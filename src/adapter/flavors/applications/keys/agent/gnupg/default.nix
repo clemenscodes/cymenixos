@@ -39,7 +39,6 @@ let
   };
   shared_daemon_options = [
     "disable-ccid"
-    "pcsc-shared"
   ];
   card_options =
     card:

@@ -160,7 +160,6 @@ let
   shared_card.access = "shared_daemon";
   shared_options = ''
     disable-ccid
-    pcsc-shared
   '';
   agent_prompt_source =
     arguments: implementation_files ".gnupg/gpg-agent.conf" arguments;
@@ -286,7 +285,7 @@ in
     expectation = null;
   }
   {
-    name = "the card daemon of gnupg shares the cards of a shared daemon of the flavor";
+    name = "the card daemon of gnupg reaches the cards through a shared daemon of the flavor";
     outcome = card_file { smart_card = shared_card; };
     expectation = scdaemon_file shared_options;
   }

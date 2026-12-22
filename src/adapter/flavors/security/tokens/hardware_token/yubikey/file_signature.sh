@@ -111,6 +111,12 @@ import_keys() {
 }
 printf 'allow-loopback-pinentry\n' > "$local_home/gpg-agent.conf"
 printf 'disable-ccid\npcsc-shared\n' > "$local_home/scdaemon.conf"
+account_agent="/run/user/${SUDO_UID-0}/gnupg/S.gpg-agent"
+if [ -n "${SUDO_UID-}" ] && [ -n "${SUDO_GID-}" ] && [ -S "$account_agent" ] &&
+  ! setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups gpg-connect-agent \
+    --no-autostart --raw-socket "$account_agent" "SCD KILLSCD" /bye > /dev/null; then
+  echo "yubikey: the agent at $account_agent kept its card" >&2
+fi
 reader_homes=()
 reader_serials=()
 reader_limit=8

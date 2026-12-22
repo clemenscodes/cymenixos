@@ -188,6 +188,35 @@ in
   }
   {
     name =
+      "the images of EFI release the card from the scdaemon of every agent before they look"
+      + " for it, the agent of the account here and every forwarded one";
+    outcome =
+      let
+        forwarded_pattern =
+          ".*card_release \"[$]agent_socket\".*"
+          + "card_presence \"[$]CARD_CLIENT_MODULE\".*";
+      in
+      {
+        request = hasInfix "--raw-socket \"$1\" \"SCD KILLSCD\" /bye" image_text;
+        here = hasInfix "card_release \"$runtime_directory/gnupg/S.gpg-agent\"" image_text;
+        forwarded = match forwarded_pattern image_text != null;
+      };
+    expectation = {
+      request = true;
+      here = true;
+      forwarded = true;
+    };
+  }
+  {
+    name =
+      "the boot files release the card from the scdaemon of the agent of the account before a"
+      + " keyring of a reader looks for it";
+    outcome =
+      match ".*\"SCD KILLSCD\" /bye.*for [(][(]reader_index = 0.*" file_text != null;
+    expectation = true;
+  }
+  {
+    name =
       "every card of a reader that several cards share signs in turn, addressed by its own token"
       + " for its certificate and its key, never by the first slot";
     outcome = {

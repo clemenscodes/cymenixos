@@ -11,8 +11,11 @@ and the first answer wins, so the PIN of a card that a commit signs with reaches
 machine. And
 `.gnupg/scdaemon.conf` states the options of the setting `smart_card.options`. Where the setting
 states none, it follows the smart card of the flavor: a smart card whose `access` is
-`shared_daemon` gives `disable-ccid` and `pcsc-shared`, so the daemon of the smart cards reaches a
-card through that daemon and shares it with other programs, and a flavor without a smart card, or
+`shared_daemon` gives `disable-ccid`, so the daemon of the smart cards reaches a card through that
+daemon and keeps it for itself, since under `pcsc-shared` scdaemon never keeps the verified PIN of
+a YubiKey and every signature asks for it again. A program that reaches the card past gpg first
+sends `SCD KILLSCD` to the agent of the account, so that agent lets the card go, and
+the next signature asks for the PIN once more; and a flavor without a smart card, or
 a node whose `smart_card` is `null`, gives no option, so the daemon reaches the card on
 its own. Every interactive zsh of the user runs `foreign_code/initialization.zsh`, which sets
 `GPG_TTY` to its terminal. It also asks every shell of the machine of its flavor for the terminal

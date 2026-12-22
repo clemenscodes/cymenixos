@@ -91,6 +91,9 @@ key of the URI narrowed to that token by `serial=<serial>`, so the certificate a
 come from the same card and never from the first slot, until one card signed every program. The first worker that signed
 every program wins: its programs take the place of the unsigned ones, the other workers stop, and
 the program removes every PIN and copy again. No PIN of a card ever comes from a terminal.
+Before it looks for a card, it sends `SCD KILLSCD` as the account to the agent of each place, the
+agent of the account here, the one of `CARD_AGENT_SOCKET` and every forwarded one, since the
+scdaemon of an agent keeps its card for itself and `libykcs11.so` would find it taken.
 
 `file_program`, `yubikey_file_signature`, the script `file_signature.sh`, writes the detached
 OpenPGP signatures of the boot files with the OpenPGP key of a card. It keeps no keyring: it
@@ -122,7 +125,9 @@ of that keyring names. GnuPG signs through the keygrip of a key and takes the fi
 it, so two cards with the same key would always sign with the same card; one keyring
 for each reader lets every card race with the same key, and the card touched first signs every boot
 file. The number of readers comes from `SCD GETINFO reader_list`, and a reader without a card makes
-no keyring.
+no keyring. Before that, it sends `SCD KILLSCD` as the account to the agent of the account, since
+the scdaemon of that agent keeps its card for itself and the keyring of a reader would find it
+taken.
 
 Before any card here signs, the first card here checks the PIN without a touch: the program asks the
 agent of the keyring of its reader for `SCD CHECKPIN <serial>` in the loopback of the pinentry. Where that

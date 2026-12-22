@@ -1,4 +1,5 @@
 pub mod card_key;
+pub mod card_release;
 pub mod decryption_reach;
 pub mod error;
 pub mod key_agreement;
@@ -43,8 +44,10 @@ use age::Identity;
 use age::armor::ArmoredReader;
 use age::x25519;
 use rustix::io::Errno;
+use rustix::process::Gid;
 use rustix::process::Pid;
 use rustix::process::Signal;
+use rustix::process::Uid;
 use rustix::process::kill_current_process_group;
 use rustix::process::kill_process_group;
 use transition_application::port::card_notice::CardNotice;
@@ -54,6 +57,7 @@ use transition_application::port::secret::decryption::decryption_request::Decryp
 use transition_application::port::secret::decryption::recipient_need::RecipientNeed;
 use transition_application::port::source::passphrase::PassphraseSource;
 
+use card_release::AgentOwner;
 use decryption_reach::DecryptionReach;
 use error::Error;
 use key_agreement::KeyAgreement;
@@ -71,6 +75,7 @@ use worker_outcome::WorkerOutcome;
 
 const RUNTIME_VARIABLE: &str = "XDG_RUNTIME_DIR";
 const ACCOUNT_VARIABLE: &str = "SUDO_UID";
+const GROUP_VARIABLE: &str = "SUDO_GID";
 const FORWARDED_DIRECTORY: &str = "p11-kit-remote";
 const FORWARDED_SOCKET: &str = "pkcs11";
 const CARD_POLL: std::time::Duration = std::time::Duration::from_secs(1);
@@ -159,6 +164,30 @@ fn try_read_places(runtime_directory: &str) -> Result<Vec<TokenPlace>, Error> {
     names.sort();
     places.extend(names.into_iter().map(|name| TokenPlace::Machine { name }));
     Ok(places)
+}
+
+fn maybe_agent_owner() -> Option<AgentOwner> {
+    if !rustix::process::geteuid().is_root() {
+        return None;
+    }
+    let user = env::var(ACCOUNT_VARIABLE).ok()?.parse().ok()?;
+    let group = env::var(GROUP_VARIABLE).ok()?.parse().ok()?;
+    Some(AgentOwner {
+        user: Uid::from_raw(user),
+        group: Gid::from_raw(group),
+    })
+}
+
+fn release_cards(places: &[TokenPlace], runtime_directory: &str) {
+    let maybe_owner = maybe_agent_owner();
+    for place in places {
+        let agent_socket = place.agent_socket(runtime_directory);
+        match card_release::try_release_card(Path::new(&agent_socket), maybe_owner) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => eprintln!("cymenixos: the agent of {place} kept its card: {error}"),
+        }
+    }
 }
 
 fn decryption_error(encrypted_file: &str, error: &impl ToString) -> Error {
@@ -364,6 +393,7 @@ fn try_gather_card_recipients(
     if need(&[]) == RecipientNeed::Satisfied {
         return Ok(Vec::new());
     }
+    release_cards(&places, &runtime_directory);
     let waiting_text = waiting_line(&places);
     eprintln!("{waiting_text}");
     let mut workers: Vec<Child> = Vec::new();
@@ -707,6 +737,7 @@ fn try_race(
     let places = try_read_places(&runtime_directory)?;
     let race_text = race_line(&places, purpose);
     eprintln!("{race_text}");
+    release_cards(&places, &runtime_directory);
     let mut workers: Vec<Child> = Vec::new();
     for place in &places {
         let environment = place.environment(&runtime_directory);

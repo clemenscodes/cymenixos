@@ -34,6 +34,12 @@ signature_directory=/run/cymenixos/token_signature/image
 rm --recursive --force "$signature_directory"
 install --directory --mode 0700 "$signature_directory"
 trap 'rm --recursive --force "$signature_directory"' EXIT
+card_release() {
+  if [ -S "$1" ] && ! setpriv --reuid="${SUDO_UID-0}" --regid="${SUDO_GID-0}" --clear-groups \
+    gpg-connect-agent --no-autostart --raw-socket "$1" "SCD KILLSCD" /bye > /dev/null; then
+    echo "yubikey: the agent at $1 kept its card" >&2
+  fi
+}
 card_presence() {
   pkcs11-tool --module "$1" --list-token-slots | grep --quiet YubiKey
 }
@@ -129,8 +135,12 @@ card_worker() {
 runtime_directory="/run/user/${SUDO_UID-0}"
 worker_pids=()
 worker_machines=()
+local_agent="${CARD_AGENT_SOCKET:-$runtime_directory/gnupg/S.gpg-agent}"
+card_release "$runtime_directory/gnupg/S.gpg-agent"
+if [ "$local_agent" != "$runtime_directory/gnupg/S.gpg-agent" ]; then
+  card_release "$local_agent"
+fi
 if card_presence "$CARD_MODULE"; then
-  local_agent="${CARD_AGENT_SOCKET:-$runtime_directory/gnupg/S.gpg-agent}"
   card_worker "$HOSTNAME" "$CARD_MODULE" "$local_agent" "" &
   worker_pids+=("$!")
   worker_machines+=("$HOSTNAME")
@@ -140,12 +150,13 @@ for card_socket in "$runtime_directory"/p11-kit-remote/*/pkcs11; do
   if [ ! -S "$card_socket" ]; then
     continue
   fi
-  if ! P11_KIT_SERVER_ADDRESS="$card_address" card_presence "$CARD_CLIENT_MODULE"; then
-    continue
-  fi
   machine_directory="${card_socket%/pkcs11}"
   card_machine="${machine_directory##*/}"
   agent_socket="$runtime_directory/gnupg-remote/$card_machine/S.gpg-agent"
+  card_release "$agent_socket"
+  if ! P11_KIT_SERVER_ADDRESS="$card_address" card_presence "$CARD_CLIENT_MODULE"; then
+    continue
+  fi
   card_worker "$card_machine" "$CARD_CLIENT_MODULE" "$agent_socket" "$card_address" &
   worker_pids+=("$!")
   worker_machines+=("$card_machine")
