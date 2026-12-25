@@ -554,8 +554,11 @@
       "user.spam" = true;
     };
   };
-  mkSettings = peonshBin:
-    jsonFormat.generate "claude-code-settings.json" {
+  # Accounts with sharedMemory write their auto memory for every project into one
+  # folder, so what one account learns in one project the others know too.
+  sharedMemoryDir = "/home/${user}/.config/claude/shared-memory";
+  mkSettings = peonshBin: sharedMemory:
+    jsonFormat.generate "claude-code-settings.json" ({
       "$schema" = "https://json.schemastore.org/claude-code-settings.json";
       skipDangerousModePermissionPrompt = true;
       effortLevel = "high";
@@ -747,7 +750,8 @@
           }
         ];
       };
-    };
+    }
+    // lib.optionalAttrs sharedMemory {autoMemoryDirectory = sharedMemoryDir;});
   # Claude Code wrapper for a config-dir suffix. Base ("") keeps the binary
   # name claude and ~/.config/claude, each suffix gets an isolated config dir
   # so separate accounts never share credentials or session state.
@@ -786,7 +790,7 @@
       '';
     };
   # Full per-instance config-dir population for a config-dir suffix.
-  mkClaudeFiles = suffix: peonshBin:
+  mkClaudeFiles = suffix: peonshBin: sharedMemory:
     (mkSkillFiles suffix)
     // {
       ".config/claude${suffix}/hooks/peon-ping/peon.sh" = {
@@ -811,7 +815,7 @@
       # The copy is refreshed on every activation, so runtime edits are lost on
       # the next rebuild.
       ".config/claude${suffix}/settings.json" = {
-        source = mkSettings peonshBin;
+        source = mkSettings peonshBin sharedMemory;
         force = true;
         mutable = true;
       };
@@ -819,7 +823,7 @@
   # Extra accounts besides the base one, keyed by config-dir suffix.
   accounts =
     lib.mapAttrs (suffix: account: {
-      inherit (account) desktopName;
+      inherit (account) desktopName sharedMemory;
       peonsh = mkPeonsh suffix;
       claude = mkClaude suffix;
     })
@@ -998,6 +1002,11 @@ in {
                   default = "Claude ${name}";
                   description = "Name of the Claude Desktop launcher for this account";
                 };
+                sharedMemory = lib.mkOption {
+                  type = lib.types.bool;
+                  default = true;
+                  description = "Share the auto memory of every project with the base account and the other accounts that share it";
+                };
               };
             }));
             default = {};
@@ -1084,8 +1093,8 @@ in {
               };
             };
             file =
-              (mkClaudeFiles "" peonsh)
-              // lib.concatMapAttrs (suffix: account: mkClaudeFiles suffix account.peonsh) accounts
+              (mkClaudeFiles "" peonsh true)
+              // lib.concatMapAttrs (suffix: account: mkClaudeFiles suffix account.peonsh account.sharedMemory) accounts
               // {
                 ".config/codex/skills/karpathy/SKILL.md" = {
                   text = karpathySkillText;
