@@ -91,6 +91,23 @@ in {
           fi
         fi
       '';
+      # mutableFileCleanup takes settings.json away until linkGeneration has swapped the extension
+      # links. A running VS Code sees neither the file nor its theme extensions in that moment and
+      # writes its fallback back, without workbench.colorTheme and workbench.iconTheme. While it
+      # runs, the declared settings go back over the file once it has settled, and keys VS Code
+      # added itself stay.
+      activation.vscodeSettingsRestore = inputs.home-manager.lib.hm.dag.entryAfter ["linkGeneration" "mutableFileGeneration"] ''
+        live=${lib.escapeShellArg configFilePath}
+        declared=${config.home.file.${configFilePath}.source}
+        if [ -z "''${DRY_RUN_CMD:-}" ] && [ -f "$live" ] && ${pkgs.procps}/bin/pgrep -u "$USER" -x code >/dev/null; then
+          sleep 10
+          if ${pkgs.jq}/bin/jq -s '.[0] * .[1]' "$live" "$declared" > "$live.restore"; then
+            mv "$live.restore" "$live"
+          else
+            rm -f "$live.restore"
+          fi
+        fi
+      '';
       file = lib.genAttrs pathsToMakeWritable (_: {
         force = true;
         mutable = true;
