@@ -8,13 +8,13 @@
 }:
 buildNpmPackage {
   pname = "mcp-remote";
-  version = "0.14.3";
+  version = "0.19.1";
 
-  # The registry tarball ships the tsup bundle in dist/, so only the four
+  # The registry tarball ships the tsup bundle in dist/, so only the three
   # runtime dependencies are needed.
   src = fetchurl {
-    url = "https://registry.npmjs.org/mcp-remote/-/mcp-remote-0.14.3.tgz";
-    hash = "sha256-9KsOM7OLJP/2qLMjT51oPkeZXKRPMYZIFxbURINvclQ=";
+    url = "https://registry.npmjs.org/mcp-remote/-/mcp-remote-0.19.1.tgz";
+    hash = "sha256-2pC7iYvMeozJZbfNFvNgz9vSqJAt5auUYkQWso6nq90=";
   };
 
   # package-lock.json was generated from package.json without devDependencies
@@ -24,7 +24,7 @@ buildNpmPackage {
     cp ${./package-lock.json} package-lock.json
   '';
 
-  npmDepsHash = "sha256-ARvvoP4Pu7xk50CfCJlREHbO53ggM9tBkIHgVihl8xc=";
+  npmDepsHash = "sha256-a+xiZnjiVr+Z+7+C7vJAJZdKovrQxcwuXNec4dk7eig=";
   nodejs = nodejs_22;
   dontNpmBuild = true;
 
