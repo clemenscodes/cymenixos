@@ -331,7 +331,7 @@ let
   partition_query = "${util-linux}/bin/partx --show";
   partition_selection = "--noheadings --nr 1 disk.raw";
   table_probe = "${util-linux}/bin/blkid --probe --match-tag PTTYPE --output value disk.raw";
-  root_extent = ''skip="$root_start" count="$root_sectors"'';
+  root_extent = ''skip="$((root_start * 512))" count="$((root_sectors * 512))"'';
   session_output_commands = report_tag: session_log: ''
     if ! partition_table=$(${table_probe}); then
       echo "error: ${report_tag}: disk.raw not probed" >&2
@@ -340,7 +340,8 @@ let
     if [ -n "$partition_table" ]; then
       root_start=$(${partition_query} --output START ${partition_selection})
       root_sectors=$(${partition_query} --output SECTORS ${partition_selection})
-      dd if=disk.raw of=root.raw bs=512 ${root_extent} status=none
+      dd if=disk.raw of=root.raw bs=1M iflag=skip_bytes,count_bytes ${root_extent} \
+        conv=sparse status=none
     else
       cp disk.raw root.raw
     fi

@@ -8,7 +8,9 @@ states for that disk writes onto the file, the same program that writes it onto 
 the root partition contains the root, or, where the description of the table names no partition, the entire file from its first
 sector, since such a pool writes no table, so the adapter knows no pool and no tool of a format: every layer
 between the partition and the root states its writer in its interface, and the image runs them
-from the inside out.
+from the inside out. The writer creates the file anew and copies the content of every partition in
+blocks of 1 MiB to its exact byte, without its empty blocks, so a large disk with little content
+takes the time of its content.
 
 Every other partition of the pool whose file system has a mount point and a writer, such as an EFI
 system partition or a `/boot` of vfat, receives the tree below its mount point, the deepest mount

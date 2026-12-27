@@ -319,6 +319,25 @@ in
     expectation = true;
   }
   {
+    name =
+      "the writer copies a partition in large blocks to its exact byte and leaves its empty"
+      + " blocks out, onto a disk it creates anew, so no block left out holds older content";
+    outcome = {
+      root = ext4_presence (
+        "dd if=content.raw of=disk.raw bs=1M oflag=seek_bytes "
+        + ''seek="[$][(][(]root_start [*] 512[)][)]" ''
+        + "[\\]\n *conv=notrunc,sparse status=none"
+      );
+      creation = ext4_presence "rm --force disk.raw\ntruncate --size \"[$]size\" disk.raw";
+      sector_copy = ext4_presence "dd if=[a-z.]+ of=disk.raw bs=512";
+    };
+    expectation = {
+      root = true;
+      creation = true;
+      sector_copy = false;
+    };
+  }
+  {
     name = "a root whose file system states no writer is an error";
     outcome = xfs_errors;
     expectation = [

@@ -145,8 +145,8 @@ let
     mkdir "$root${extra.mount_point}"
     truncate --size "$((extra_sectors * 512))" extra.raw
     fakeroot -- ${extra.writer} extra_tree extra.raw
-    dd if=extra.raw of=${disk_file} bs=512 seek="$extra_start" conv=notrunc \
-      status=none
+    dd if=extra.raw of=${disk_file} bs=1M oflag=seek_bytes seek="$((extra_start * 512))" \
+      conv=notrunc,sparse status=none
     chmod --recursive u+w extra_tree
     rm --recursive extra_tree extra.raw
   '';
@@ -254,6 +254,7 @@ let
     in
     ''
       size="$2"
+      rm --force ${disk_file}
       truncate --size "$size" ${disk_file}
       cymenixos table ${writeText "table.json" pool.tables.${role}} ${disk_file}
       ${root_location_text}partition_bytes=$((root_sectors * 512))
@@ -264,8 +265,8 @@ let
         )
       }${preparation_text}${system_tree_texts}${boot_tree_text}${extra_texts}${content_commands}${
         optionalString (encryption_writer != null) (encryption_text encryption_writer)
-      }dd if=content.raw of=${disk_file} bs=512 seek="$root_start" conv=notrunc \
-        status=none
+      }dd if=content.raw of=${disk_file} bs=1M oflag=seek_bytes seek="$((root_start * 512))" \
+        conv=notrunc,sparse status=none
       ${
         boot_code_text {
           inherit pool;
