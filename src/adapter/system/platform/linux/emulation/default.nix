@@ -224,6 +224,7 @@ let
     runtimeInputs = [ coreutils ];
     text = ''
       ledger="$1"
+      success_report="$2"
       failures=0
       if [ -e "$ledger" ]; then
         failures=$(wc --lines < "$ledger")
@@ -231,7 +232,7 @@ let
       if [ "$failures" != 0 ]; then
         ${report_program} "error: probe: $failures probes failed"
       else
-        ${report_program} "probe: every probe passed"
+        ${report_program} "$success_report"
       fi
       touch "$ledger.done"
     '';
@@ -259,8 +260,12 @@ let
     };
   probe_summary =
     ledger:
-    process.invocation "${probe_summary_program}/bin/probe-summary" [ ledger ];
-  probe_success_report = "probe: every probe passed";
+    process.invocation "${probe_summary_program}/bin/probe-summary" [
+      ledger
+      (probe_success_report ledger)
+    ];
+  probe_success_report =
+    ledger: "probe: every probe of the ledger ${ledger} passed";
   probe_completion =
     ledger:
     process.invocation "${coreutils}/bin/test" [

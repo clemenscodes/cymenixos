@@ -368,5 +368,5 @@ in
     )
     ++ [ [ (probe_summary ledger) ] ]
   );
-  success_report = probe_success_report;
+  success_report = probe_success_report ledger;
 }

@@ -36,5 +36,7 @@ Every probe runs as a step of `emulation.probe_step`, so a probe that fails neve
 after it: the step retries the probe within its bound, prints its output and
 `error: probe: <expectation> failed` once the bound passed, notes the failure and lets the sequence
 go on. The last invocation, `emulation.probe_summary`, reports `error: probe: <count> probes
-failed` where any probe failed, and otherwise `probe: every probe passed`, the success report, so a
-gate learns every failure of a start at once.
+failed` where any probe failed, and otherwise
+`probe: every probe of the ledger /run/machine-probe-failures passed`, the success report, which no
+other service of probes prints, so the gate waits for the last probe of the machine before its
+power off and learns every failure of a start at once.

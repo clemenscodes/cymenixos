@@ -116,7 +116,7 @@ in
         "probe-summary"
       ];
       summary = "probe-summary";
-      success_report = "probe: every probe passed";
+      success_report = "probe: every probe of the ledger /run/machine-probe-failures passed";
     };
   }
   {
