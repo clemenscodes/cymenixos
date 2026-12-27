@@ -6,7 +6,7 @@
   fetchFile = name: hash:
     pkgs.fetchurl {
       inherit name hash;
-      url = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/${name}";
+      url = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/96a516af41686ac16739edcdf3f3292d8cab5789/${name}";
     };
 in
   pkgs.runCommand "parakeet-tdt-0.6b-v3" {} ''

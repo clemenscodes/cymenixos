@@ -137,7 +137,9 @@ in
           (program_package { graphics = plain_graphics; }).buildFeatures;
     };
     expectation = {
-      model = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin";
+      model =
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/"
+        + "5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin";
       vulkan = true;
       plain = false;
     };

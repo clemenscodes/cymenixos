@@ -12,7 +12,7 @@
     version = "latest";
     buildInputs = [pkgs.openssl];
     src = pkgs.fetchurl {
-      url = "https://raw.githubusercontent.com/NixOS/nixpkgs/master/nixos/modules/system/boot/pbkdf2-sha512.c";
+      url = "https://raw.githubusercontent.com/NixOS/nixpkgs/88bf1b3e92d96cb64c862db09b7e90263d89664e/nixos/modules/system/boot/pbkdf2-sha512.c";
       sha256 = "0ky414spzpndiifk7wca3q3l9gzs1ksn763dmy48xdn3q0i75s9r";
     };
     unpackPhase = ":";

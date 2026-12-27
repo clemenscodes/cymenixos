@@ -24,8 +24,10 @@ let
     url = field type.text { };
     hash = field type.text { };
   };
+  model_revision = "5359861c739e955e79d9a303bcbc70fb988958b1";
+  model_repository = "https://huggingface.co/ggerganov/whisper.cpp";
   turbo_model = {
-    url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin";
+    url = "${model_repository}/resolve/${model_revision}/ggml-large-v3-turbo.bin";
     hash = "sha256-H8cPd0046xaZk6w5Huo1fvR8iHV+9y7llDh5t+jivGk=";
   };
   graphics_voxtype = voxtype.override { vulkanSupport = true; };
