@@ -249,9 +249,9 @@ milliseconds, 15 seconds by default and once where it is 0, keeps the output of 
 itself, and reports `probe: <expectation>` with the uptime once the probe passes, or prints the
 output of the last try and `error: probe: <expectation> failed` and appends the expectation to the
 file `ledger`. `probe_summary ledger` then reports the count of the failures as an error, or
-`probe: every probe of the ledger <ledger> passed`, `probe_success_report ledger`, which names the
-ledger so a gate never takes the summary of one service for that of another, and marks the end of
-its service with the file `<ledger>.done`, which `probe_completion ledger` tests, so the service
-that powers the machine off waits for every other service of probes before its own summary. Every
-service of probes of the gates is a
-sequence of such steps with its summary at its end, so a start reports every failure at once.
+`probe: every probe of <subject> passed`, `probe_success_report ledger`, which names the subject of
+`/run/<subject>-probe-failures` so a gate never takes the summary of one service for that of
+another, and marks the end of its service with the file `<ledger>.done`, which
+`probe_completion ledger` tests, so the service that powers the machine off waits for every other
+service of probes before its own summary. Every service of probes of the gates is a sequence of
+such steps with its summary at its end, so a start reports every failure at once.

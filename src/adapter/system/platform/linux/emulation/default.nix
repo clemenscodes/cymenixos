@@ -40,6 +40,7 @@
 let
   inherit (builtins)
     any
+    baseNameOf
     concatStringsSep
     filter
     genList
@@ -57,6 +58,7 @@ let
     imap1
     optional
     optionalString
+    removeSuffix
     splitString
     take
     unique
@@ -264,8 +266,9 @@ let
       ledger
       (probe_success_report ledger)
     ];
+  ledger_subject = ledger: removeSuffix "-probe-failures" (baseNameOf ledger);
   probe_success_report =
-    ledger: "probe: every probe of the ledger ${ledger} passed";
+    ledger: "probe: every probe of ${ledger_subject ledger} passed";
   probe_completion =
     ledger:
     process.invocation "${coreutils}/bin/test" [

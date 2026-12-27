@@ -8,8 +8,25 @@ let
     baseNameOf
     elemAt
     filter
+    match
+    replaceStrings
     ;
-  inherit (nixpkgs.lib) last;
+  inherit (nixpkgs.lib) allUnique any last;
+  console_error_reports = import ../../../console_errors;
+  bracket_pattern =
+    replaceStrings
+      [ "\\[" "\\]" "\\(" "\\)" ]
+      [ "[[]" "[]]" "[(]" "[)]" ];
+  error_presence =
+    line:
+    any (
+      pattern: match ".*(${bracket_pattern pattern}).*" line != null
+    ) console_error_reports;
+  success_reports = map emulation.probe_success_report [
+    "/run/machine-probe-failures"
+    "/run/session-probe-failures"
+    "/run/login-probe-failures"
+  ];
   offer = expectation: readiness: {
     inherit expectation readiness;
     name = expectation;
@@ -116,7 +133,22 @@ in
         "probe-summary"
       ];
       summary = "probe-summary";
-      success_report = "probe: every probe of the ledger /run/machine-probe-failures passed";
+      success_report = "probe: every probe of machine passed";
+    };
+  }
+  {
+    name =
+      "every service of probes reports its success in a line of its own that no pattern of an"
+      + " error matches, so a gate waits for the service it means and no success ends its boot";
+    outcome = {
+      errors = filter error_presence success_reports;
+      distinction = allUnique success_reports;
+      error_line = error_presence "probe: 2 failures";
+    };
+    expectation = {
+      errors = [ ];
+      distinction = true;
+      error_line = true;
     };
   }
   {
