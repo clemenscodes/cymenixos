@@ -101,7 +101,6 @@ let
     '';
   };
   boot_bound_milliseconds = 20000;
-  boot_bound_nanoseconds = boot_bound_milliseconds * 1000000;
   default_probe_bound_seconds = 60;
   boot_bound_seconds = toString (boot_bound_milliseconds / 1000);
   serial_search = "grep --quiet --text --extended-regexp";
@@ -799,9 +798,7 @@ let
           })
           endings_${toString ordinal}=${escapeShellArg (boot.ending or "cut")}
           probe_bounds_${toString ordinal}=${
-            toString (
-              (boot.probe_bound_seconds or default_probe_bound_seconds) * 1000000000
-            )
+            toString ((boot.probe_bound_seconds or default_probe_bound_seconds) * 1000)
           }
           sources_${toString ordinal}=(${source_arguments boot})
         '';
@@ -948,6 +945,7 @@ let
             ${disk_placement_commands}${blank_file_commands}
             ${persistent_variable_commands}${boot_list_commands}
             ${initial_ramdisk_commands}
+            source ${progress_bound}
             qemu_running() {
               jobs -pr | grep --quiet --line-regexp "$qemu"
             }
@@ -985,22 +983,22 @@ let
               rm --force console.socket
               touch serial.log
               ${module_start}boot_start=$(date +%s%N)
-              boot_deadline=$((boot_start + ${toString boot_bound_nanoseconds}))
               boot_milliseconds=""
               qemu-system-x86_64 ${qemu_arguments} "''${source_arguments[@]}" \
                 "''${attachment_arguments[@]}" &
               qemu=$!
+              bound_start "$qemu" ${toString boot_bound_milliseconds}
               tail --pid="$qemu" --follow=name --lines=+1 serial.log |
                 sed --unbuffered 's/[\r\x00]//g; s/\x1b\[[0-9;?]*[A-Za-z]//g' |
                 sed --unbuffered "s/^/${report_tag}: console: /" &
               console_stream=$!
               outcome="timed out"
               console_error=""
-              while [ "$(date +%s%N)" -lt "$boot_deadline" ]; do
+              until bound_passed; do
                 if [ -z "$boot_milliseconds" ] && [ -n "$boot_mark" ] &&
                   ${serial_search} "$boot_mark" serial.log; then
                   boot_milliseconds=$((($(date +%s%N) - boot_start) / 1000000))
-                  boot_deadline=$(($(date +%s%N) + probe_bound))
+                  bound_start "$qemu" "$probe_bound"
                 fi
                 if grep --text --extended-regexp "$error_pattern" serial.log |
                   grep --text --extended-regexp --invert-match "$exemption_pattern" |
@@ -1034,13 +1032,19 @@ let
               run_seconds=$(format_seconds "$run_milliseconds")
               limit_text="limit ${boot_bound_seconds}s"
               if [ "$outcome" = success ] && [ "$ending" = power_off ]; then
-                shutdown_deadline=$(($(date +%s%N) + ${toString boot_bound_nanoseconds}))
-                while qemu_running && [ "$(date +%s%N)" -lt "$shutdown_deadline" ]; do
+                bound_start "$qemu" ${toString boot_bound_milliseconds}
+                while qemu_running; do
+                  if bound_passed; then
+                    break
+                  fi
                   sleep 0.05
                 done
                 if qemu_running; then
                   outcome="no power off"
                 fi
+              fi
+              if [ -n "$bound_reason" ]; then
+                limit_text="$limit_text, $bound_reason"
               fi
               if qemu_running; then
                 qemu_stop
@@ -1506,7 +1510,9 @@ let
     inherit core realization_offers channels;
     inherit (emulation) probe_step probe_summary probe_success_report;
   };
+  progress_bound = callPackage ./progress_bound { };
   deploy_rehearsal = callPackage ./deploy_rehearsal {
+    inherit progress_bound;
     inherit
       core
       machine_value

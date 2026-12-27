@@ -30,7 +30,8 @@ the first report of an invocation that ended with an error status, a panic or an
 protection fault) or a check in error, which it looks for before success, so an error in the same
 reading as the last report still fails, on the report of success once the console states every
 report of `prerequisite_reports` as well, or at its bound of
-20 seconds from the start of QEMU, and shows the reports of the console and, on an error, the
+20 seconds from the start of QEMU, which `progress_bound` ends only for a machine that sleeps or
+loops, and shows the reports of the console and, on an error, the
 lines around the first one.
 
 A gate that tests the start of a real machine states how its machine differs from that default.
@@ -114,8 +115,9 @@ devices, so the firmware starts it before the network, and its `image`, a
 raw image the disk starts with in place of emptiness, such as a disk of data that an install must
 keep. A boot may state its `ending`: `cut` by default, where the gate ends QEMU once the boot
 reported its success, as a plug pulled, or `power_off`, where the program of its probes ends with
-`power_off_invocation`, `poweroff` of the machine, and the gate waits up to 20 seconds after the
-success for the machine to power off on its own, through the last stage of its init, which
+`power_off_invocation`, `poweroff` of the machine, and the gate waits, with a
+`progress_bound` of 20 seconds after the success, for the machine to power off on its own, through
+the last stage of its init, which
 unmounts every file system, and fails the boot with `no power off` where QEMU still runs, so a
 boot that a later boot of the same disk follows leaves no file system unclean behind. The first
 boot takes the `probe_bound_seconds` of the gate. The gate reports the time of every boot, such as `nani: boot 2 ready after 9.4s (limit 20s),

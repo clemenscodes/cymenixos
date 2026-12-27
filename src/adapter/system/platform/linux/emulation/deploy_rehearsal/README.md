@@ -18,7 +18,7 @@ The gate runs in one build, in this order:
   packet a machine such as oro declares, which virtio and e1000 of QEMU refuse,
   its card and its hardware address on the network, and a reset restarts it in place.
   The gate types the passphrase at the prompt of its console and waits for `cymenixos: activated`
-  within 20 seconds, a bound against a deadlock alone.
+  with a `progress_bound` of 20 seconds, a bound against a deadlock alone.
 - The deployer starts through its kernel with its own card, from a disk whose store contains its
   generation and the new generation, its closure and its image in memory, registered in the
   database of its Nix, as on the machine of the owner. Its service `deployment` sets the address

@@ -26,6 +26,7 @@
   report_program,
   rest_invocation,
   card_emulator,
+  progress_bound,
 }:
 let
   inherit (builtins)
@@ -391,6 +392,7 @@ let
       ];
       requiredSystemFeatures = [ "kvm" ];
       buildPhase = ''
+        source ${progress_bound}
         format_seconds() {
           tenths=$((($1 + 50) / 100))
           printf '%d.%ds' "$((tenths / 10))" "$((tenths % 10))"
@@ -480,16 +482,16 @@ let
           await_bound="$3"
           await_line="''${4:-1}"
           await_start=$(date +%s%N)
-          await_deadline=$((await_start + await_bound * 1000000000))
+          bound_start "''${processes[''${await_console##*/}]}" "$((await_bound * 1000))"
           until tail --lines +"$await_line" "$await_console.log" |
             grep --quiet --text --fixed-strings -- "$await_text"; do
             check_consoles
             if [ "$prompt_inputs" = 1 ]; then
               type_passphrase
             fi
-            if [ "$(date +%s%N)" -ge "$await_deadline" ]; then
+            if bound_passed; then
               await_time=$(elapsed_text "$await_start")
-              await_limit="limit ''${await_bound}s"
+              await_limit="limit ''${await_bound}s, $bound_reason"
               error_end "$await_console: no '$await_text' after $await_time ($await_limit)"
             fi
             sleep 0.05
