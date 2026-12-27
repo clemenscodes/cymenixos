@@ -422,4 +422,31 @@ in
       account = true;
     };
   }
+  {
+    name =
+      "age with the replacement of a check claims a test value below its directory, "
+      + "which the evaluation never reads";
+    outcome =
+      let
+        replaced = age.implementation {
+          settings = filling {
+            type = age.settings;
+            value.replacement = {
+              identity_file = "/check/identities";
+              directory = "/check/secrets";
+            };
+          };
+        };
+      in
+      {
+        test_value = replaced.interface.claim "/check/secrets/passphrase.age";
+        claimed = replaced.interface.claim ./password.age;
+        unclaimed = replaced.interface.claim ./wifi.yaml;
+      };
+    expectation = {
+      test_value = true;
+      claimed = true;
+      unclaimed = false;
+    };
+  }
 ]

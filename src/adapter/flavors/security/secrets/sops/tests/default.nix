@@ -417,4 +417,31 @@ in
     outcome = map program_name root_work.programs;
     expectation = [ "sops" ];
   }
+  {
+    name =
+      "sops with the replacement of a check claims its test document alone "
+      + "among the test values, which the evaluation never reads";
+    outcome =
+      let
+        replaced = sops.implementation {
+          settings = filling {
+            type = sops.settings;
+            value.replacement = {
+              identity_file = "/check/identities";
+              document = "/check/document.yaml";
+            };
+          };
+        };
+      in
+      {
+        document = replaced.interface.claim "/check/document.yaml";
+        test_value = replaced.interface.claim "/check/encrypted/passphrase.age";
+        claimed = replaced.interface.claim ./machine.yaml;
+      };
+    expectation = {
+      document = true;
+      test_value = false;
+      claimed = true;
+    };
+  }
 ]

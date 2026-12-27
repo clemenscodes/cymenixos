@@ -14,6 +14,7 @@ let
     attrNames
     attrValues
     concatMap
+    dirOf
     elem
     filter
     hashString
@@ -230,7 +231,20 @@ adapter {
       account_offers = concatMap (received_offers preferences) (
         attrNames preferences
       );
-      claimed_presence = stated: claim_presence stated.source;
+      test_value_presence =
+        source: hasPrefix "${dirOf replacement.document}/" "${source}";
+      replacement_claim =
+        source:
+        if test_value_presence source then
+          "${source}" == replacement.document
+        else
+          claim_presence source;
+      replaced_placement = placement // {
+        claim = replacement_claim;
+      };
+      stated_placement =
+        if replacement_presence then replaced_placement else placement;
+      claimed_presence = stated: stated_placement.claim stated.source;
       claimed_offers = filter claimed_presence (machine_offers ++ account_offers);
       provision_presence = stated: stated.provision_path != null;
       placed_presence = stated: !(provision_presence stated);
@@ -370,7 +384,7 @@ adapter {
         ++ map nesting_error (unique (enclosing_paths ++ private_collisions))
         ++ optionals work_presence stated_decryption_errors;
       outcome = {
-        interface = placement // {
+        interface = stated_placement // {
           realization = {
             probes = optional work_presence { probes = [ placement_probe ]; };
             root = optional work_presence {
@@ -387,7 +401,7 @@ adapter {
     in
     {
       inherit errors;
-      interface = placement // {
+      interface = stated_placement // {
         realization = if errors == [ ] then outcome.interface.realization else { };
       };
     };

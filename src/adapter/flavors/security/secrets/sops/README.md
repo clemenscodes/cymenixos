@@ -66,8 +66,10 @@ file to that owner.
 Where its setting `replacement`, none by default, states a check, every secret reads its `document`
 in place of its source,
 and the `identity_file` of the replacement decrypts it, so a check of a machine replaces every
-secret of the machine with one of its own. An adapter that has no secret to place offers no work and
-needs no decryption.
+secret of the machine with one of its own. Its `claim` then recognizes that `document` by its path
+and claims no other file beside it, and it reads neither, since the test values are built and an
+evaluation builds nothing. An adapter that has no secret to place offers no work and needs no
+decryption.
 
 `sops` is a program of the generation, for the owner who edits a file of secrets.
 

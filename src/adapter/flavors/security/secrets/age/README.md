@@ -54,7 +54,8 @@ Where its setting `replacement`, none by default, states a check, every secret r
 `<directory>/<path>.age` of the replacement in place of its source, the path being where it is placed
 below the place of the secrets, such as `home/alice/gh/token`, and the `identity_file` of the
 replacement decrypts it, so a check of a machine replaces every secret of the machine with one of
-its own. An adapter that has no secret to place offers no work and needs no decryption. The `decryption`
+its own. Its `claim` then recognizes a file below that directory by its path and never reads it,
+since the test values are built and an evaluation builds nothing. An adapter that has no secret to place offers no work and needs no decryption. The `decryption`
 of its interface, which reads a secret of a setting such as the passphrase of the unlocking, then
 runs `cymenixos card decryption --identity` with that identity in place of the race of the cards.
 

@@ -223,7 +223,11 @@ adapter {
       account_offers = concatMap (received_offers preferences) (
         attrNames preferences
       );
-      claimed_presence = stated: claim_presence stated.source;
+      test_value_presence = source: hasPrefix "${replacement.directory}/" "${source}";
+      replacement_claim = source: test_value_presence source || claim_presence source;
+      stated_placement =
+        if replacement_presence then replaced_placement else placement;
+      claimed_presence = stated: stated_placement.claim stated.source;
       claimed_offers = filter claimed_presence (machine_offers ++ account_offers);
       provision_presence = stated: stated.provision_path != null;
       placed_presence = stated: !(provision_presence stated);
@@ -357,16 +361,12 @@ adapter {
         ++ map duplicate_error (duplicates secret_paths)
         ++ map nesting_error (unique (enclosing_paths ++ private_collisions))
         ++ optionals work_presence stated_decryption_errors;
-      replaced_placement =
-        if replacement_presence then
-          placement
-          // {
-            decryption = "${identity_decryption replacement.identity_file}/bin/identity_decryption";
-          }
-        else
-          placement;
+      replaced_placement = placement // {
+        claim = replacement_claim;
+        decryption = "${identity_decryption replacement.identity_file}/bin/identity_decryption";
+      };
       outcome = {
-        interface = replaced_placement // {
+        interface = stated_placement // {
           realization = {
             probes = optional work_presence { probes = [ placement_probe ]; };
             root = optional work_presence {
@@ -383,7 +383,7 @@ adapter {
     in
     {
       inherit errors;
-      interface = replaced_placement // {
+      interface = stated_placement // {
         realization = if errors == [ ] then outcome.interface.realization else { };
       };
     };
