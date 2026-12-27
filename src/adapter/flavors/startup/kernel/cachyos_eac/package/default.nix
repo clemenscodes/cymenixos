@@ -10,11 +10,11 @@ let
   inherit (lib) concatMapStrings hasPrefix;
   version = "7.3.7-3";
   release = "${version}-cachyos-eac";
-  mirror = "https://mirror.cachyos.org/repo/x86_64/cachyos";
+  archive_directory = "https://archive.cachyos.org/archive/cachyos";
   archive =
     name: sha256:
     fetchurl {
-      url = "${mirror}/${name}-${version}-x86_64.pkg.tar.zst";
+      url = "${archive_directory}/${name}-${version}-x86_64.pkg.tar.zst";
       inherit sha256;
     };
   hashes = {
