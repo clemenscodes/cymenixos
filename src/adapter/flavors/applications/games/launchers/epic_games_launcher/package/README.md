@@ -1,7 +1,7 @@
 # Package
 
 The package of the Epic Games Launcher: the `.deb` that Epic offers for Linux at
-`launcher.epicgames.com`, its version 0.133.0, fixed by its hash. It contains the program
+`launcher.epicgames.com`, its version 0.139.0, fixed by its hash. It contains the program
 `EpicGamesLauncher`, the library `libEOSSDK-Linux-Shipping.so` of the Epic Online Services below
 `lib/epic-games-launcher` and its desktop entry. The program stays byte for byte as Epic built it
 and finds the library beside it through its own runtime path.
@@ -21,5 +21,6 @@ come from the graphics of the machine. The wrapper names the modules of GIO of g
 `GIO_EXTRA_MODULES` for the TLS of libsoup, the schemas of GSettings in `XDG_DATA_DIRS`, `python3`
 in `PATH`, which the `proton` script runs through `/usr/bin/env`, and, where the argument
 `keyboard_registry` names one, that directory of the data of the layouts of the keyboard as the
-default of `XKB_CONFIG_ROOT`, from which Wine reads the layout of the keyboard. When Epic publishes a new
-version, the hash changes and the build fails until it names the new one.
+default of `XKB_CONFIG_ROOT`, from which Wine reads the layout of the keyboard. The address of the
+`.deb` names the version and the build, so a new release of Epic leaves this file and its hash as
+they are, for as long as Epic offers it there.

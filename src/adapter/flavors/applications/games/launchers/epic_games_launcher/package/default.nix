@@ -50,8 +50,10 @@ let
   registry_argument = lib.concatMapStrings (
     variable: " \\\n  --set-default ${variable.name} ${variable.value}"
   ) keyboard_variables;
-  installer_host = "https://launcher-public-service-prod06.ol.epicgames.com";
-  installer_location = "${installer_host}/launcher/api/installer/download";
+  version = "0.139.0";
+  build = "${version}%2Bg4a988bb";
+  installer_host = "https://content-download-egs.distro.on.epicgames.com";
+  installer_location = "${installer_host}/Builds/EGLv2/${build}/Linux";
   wine_libraries = [
     alsa-lib
     cups
@@ -99,10 +101,10 @@ let
 in
 stdenv.mkDerivation {
   pname = "epic-games-launcher";
-  version = "0.133.0";
+  inherit version;
   src = fetchurl {
     url = "${installer_location}/EpicGamesLauncher-x86_64.deb";
-    hash = "sha256-sHQXtJ7cPuwVszkLtRKgNmcvM07tf007y8+ySUXDXfo=";
+    hash = "sha256-9pkGu0u60zAeh328FZ4/CwfV0SvFeRVztNmXx9qByXM=";
   };
   nativeBuildInputs = [
     dpkg
