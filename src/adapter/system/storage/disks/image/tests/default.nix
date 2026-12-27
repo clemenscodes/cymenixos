@@ -321,7 +321,7 @@ in
   {
     name =
       "the writer copies a partition in large blocks to its exact byte and leaves its empty"
-      + " blocks out, onto a disk it creates anew, so no block left out holds older content";
+      + " blocks out, onto a disk it creates anew, so no older content remains in a block left out";
     outcome = {
       root = ext4_presence (
         "dd if=content.raw of=disk.raw bs=1M oflag=seek_bytes "
