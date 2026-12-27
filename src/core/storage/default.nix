@@ -179,6 +179,7 @@ let
       "initramfs"
     ]) { default = "start"; };
     subvolumes = field (type.map subvolume_mount) { default = { }; };
+    renewed_mount_points = list_field type.text;
     pool_compatibility = field (type.option type.text) { default = null; };
     writer = field (type.option type.text) { default = null; };
     installation = field (type.option file_system_installation) {
@@ -663,6 +664,50 @@ in
     ++ disk_errors
     ++ (if format_presence then [ ] else [ format_error ])
     ++ (if compatibility_presence then [ ] else [ compatibility_error ]);
+  renewal_errors =
+    {
+      directory,
+      file_systems,
+      persisted_directories,
+    }:
+    let
+      containment =
+        path:
+        let
+          prefix = if path == "/" then path else "${path}/";
+        in
+        path == directory || substring 0 (stringLength prefix) directory == prefix;
+      deeper_path =
+        first: second:
+        if stringLength second > stringLength first then second else first;
+      deepest_path = paths: foldl' deeper_path "" (filter containment paths);
+      mounts =
+        file_system: [ file_system ] ++ attrValues (file_system.subvolumes or { });
+      mount_point = mount: mount.mount_point;
+      mount_point_presence = path: path != null;
+      mount_points = filter mount_point_presence (
+        map mount_point (concatMap mounts file_systems)
+      );
+      renewed_mount_points = concatMap (
+        file_system: file_system.renewed_mount_points or [ ]
+      ) file_systems;
+      directory_mount = deepest_path mount_points;
+      persisted_path = deepest_path persisted_directories;
+      persistence_presence =
+        persisted_path != ""
+        && stringLength persisted_path >= stringLength directory_mount;
+      renewal_error = error.mismatch.type {
+        path = [ ];
+        expectation =
+          "${directory} on a file system that outlasts a start or"
+          + " below a persisted directory";
+        finding = "the file system at ${directory_mount}, which every start empties";
+      };
+    in
+    if elem directory_mount renewed_mount_points && !persistence_presence then
+      [ renewal_error ]
+    else
+      [ ];
   place_mount_point =
     { place, file_systems }:
     let

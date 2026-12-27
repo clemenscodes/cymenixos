@@ -759,4 +759,52 @@ in
     });
     expectation = [ ];
   }
+  {
+    name =
+      "a directory a machine starts from is an error on a file system a start empties, unless a"
+      + " persisted directory or a file system that stays contains it";
+    outcome =
+      let
+        root = {
+          mount_point = "/";
+          renewed_mount_points = [ "/" ];
+        };
+        renewal_errors =
+          file_systems: persisted_directories:
+          map core.error.description (
+            storage.renewal_errors {
+              directory = "/system/files";
+              inherit file_systems persisted_directories;
+            }
+          );
+        volume = mount_point: { inherit mount_point; };
+        layered_root = {
+          mount_point = null;
+          subvolumes.root.mount_point = "/";
+          renewed_mount_points = [ "/" ];
+        };
+      in
+      {
+        renewed = renewal_errors [ root (volume "/store") ] [ "/system/file" ];
+        layered = renewal_errors [ layered_root ] [ ];
+        persisted = renewal_errors [ root ] [ "/system/files" ];
+        ancestor = renewal_errors [ root ] [ "/system" ];
+        volume = renewal_errors [ root (volume "/system") ] [ ];
+        lasting = renewal_errors [ (volume "/") ] [ ];
+      };
+    expectation =
+      let
+        renewal_description =
+          "the configuration: expected /system/files on a file system that outlasts a start or"
+          + " below a persisted directory, found the file system at /, which every start empties";
+      in
+      {
+        renewed = [ renewal_description ];
+        layered = [ renewal_description ];
+        persisted = [ ];
+        ancestor = [ ];
+        volume = [ ];
+        lasting = [ ];
+      };
+  }
 ]

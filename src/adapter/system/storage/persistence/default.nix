@@ -36,6 +36,7 @@ port {
     installation = structure.field (type.option installation) {
       default = null;
     };
+    directories = structure.field (type.list type.text) { default = [ ]; };
   };
   settings = structure "persistence" {
     location = structure.field location { cost = cost.reboot; };

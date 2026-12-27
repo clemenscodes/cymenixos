@@ -30,8 +30,11 @@ the tree with the pool and the EFI system partition it fills, each the place the
 An evaluation refuses a pool whose adapter states no table, a file system, a subpool or an unlocking
 whose adapter states no installation, and the errors of `boot_errors` of `src/core/storage`: a
 bootloader that names a partition the machine does not declare or one without the type of its
-kind, and boot files on a format it cannot read. The README of the port `system.storage.disks` states how the concepts that follow
-this adapter plug into it.
+kind, and boot files on a format it cannot read. It refuses as well, through `renewal_errors`, a
+machine whose `/usr/lib` is on a file system that every start empties and is not persisted: the
+installation writes the packages there, the first start deletes them, and the machine finds no
+activation. The README of the port `system.storage.disks` states how the concepts that follow this
+adapter plug into it.
 
 A machine whose unlocking reads the key of a disk from a file, and whose bootloader packs that
 file into the archive of the early files, needs its boot files on an encrypted partition: on a

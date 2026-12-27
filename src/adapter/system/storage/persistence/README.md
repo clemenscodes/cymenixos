@@ -18,7 +18,8 @@ Its adapter also reads the `directories` and `files` that other adapters persist
 `persistence`, such as the state of the
 connection of the network, in the same form as its settings.
 
-Its interface states its `installation`: the `probe` and the `creation` of every directory the
+Its interface states its `directories`, the path of every directory it persists, and its
+`installation`: the `probe` and the `creation` of every directory the
 persistence keeps on its location, below the root they receive, such as `/mnt` during an
 installation, and its `mount`, none by default, which binds every kept directory below that root
 as a start does, so an installation writes into the location what it writes at a kept path.

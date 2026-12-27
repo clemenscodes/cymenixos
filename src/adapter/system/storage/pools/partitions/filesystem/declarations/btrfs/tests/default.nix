@@ -275,7 +275,20 @@ in
         home.mount_point = "/home";
         logs.mount_point = "/var/log";
       };
+      renewed_mount_points = [ ];
     };
+  }
+  {
+    name = "the interface of a btrfs states the mount point of a subvolume a start empties";
+    outcome =
+      (outcome {
+        mount_point = "/";
+        subvolumes = {
+          root = renewed;
+          logs.mount_point = "/var/log";
+        };
+      }).interface.renewed_mount_points;
+    expectation = [ "/" ];
   }
   {
     name = "the swap file of a btrfs is created and located by the tools of btrfs";

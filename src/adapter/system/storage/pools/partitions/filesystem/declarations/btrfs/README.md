@@ -19,7 +19,8 @@ yet there.
 The `lifetime` of a subvolume is `installation` by default, so its content lasts from the
 installation on, or `start`, so its content lasts a single start: the initramfs then mounts the
 top of the file system, deletes the subvolume with every subvolume beneath it, creates it empty and
-unmounts the top again, before it mounts the subvolume.
+unmounts the top again, before it mounts the subvolume. The interface states the mount points of
+such subvolumes in `renewed_mount_points`.
 
 The initramfs loads `btrfs` and, before it, the modules of every checksum btrfs may use,
 `crc32c`, `xxhash64`, `sha256` and `blake2b-256`, which btrfs requests only once it mounts and

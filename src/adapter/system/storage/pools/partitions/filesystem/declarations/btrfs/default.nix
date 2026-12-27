@@ -496,6 +496,8 @@ in
           map (subvolume_error root_collision) excess_names
         else
           [ ];
+      renewal_presence = name: settings.subvolumes.${name}.lifetime == "start";
+      subvolume_mount_point = name: settings.subvolumes.${name}.mount_point;
       root_realization = {
         programs = [ btrfs-progs ];
       };
@@ -544,6 +546,9 @@ in
         mount_point = top_level_mount_point;
         mount_stage = "initramfs";
         subvolumes = mapAttrs (_: subvolume_mount) settings.subvolumes;
+        renewed_mount_points = map subvolume_mount_point (
+          filter renewal_presence subvolume_names
+        );
         writer = "${writer}/bin/btrfs-writer";
         inherit installation swap_file;
         realization = {

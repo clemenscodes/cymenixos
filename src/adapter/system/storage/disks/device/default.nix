@@ -238,6 +238,13 @@ let
             attrValues partition_file_systems ++ attrValues volume_file_systems;
         }
       );
+      renewal_errors = cymenixos.storage.renewal_errors {
+        directory = "/usr/lib";
+        file_systems =
+          attrValues partition_file_systems ++ attrValues volume_file_systems;
+        persisted_directories =
+          if persistence == null then [ ] else persistence.directories;
+      };
       boot_mount = bootloader.files.mount_point;
       mount_member =
         file_system:
@@ -284,6 +291,7 @@ let
       errors = concatLists [
         secret_errors
         boot_errors
+        renewal_errors
         (concatMap pool_errors pool_names)
         (file_system_errors partition_file_systems)
         (file_system_errors volume_file_systems)

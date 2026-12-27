@@ -70,6 +70,9 @@ the bootloader state for that format, since the bootloader and the firmware read
 features go beyond it. It knows no partition by its name or its mount point, only by the place the
 bootloader names, and no type of a table: the adapter of a pool types the partitions the
 bootloader names and decides whether its table keeps the code for the BIOS in a gap.
+`renewal_errors` checks that a directory a machine starts from outlasts a start: the file system
+that contains it is none that states it among its `renewed_mount_points`, the mount points a start
+empties, unless a persisted directory contains it as well.
 
 `installation_status` is the status with which the `probe` of every layer of the storage ends, so
 the program that installs the storage knows no tool: 0, the `conformity` of the layer, which

@@ -132,7 +132,11 @@ let
     unlocking = key_unlocking;
   };
   nested_machine =
-    { vault_volumes, root_volume }:
+    {
+      vault_volumes,
+      root_volume,
+      storage_settings ? { },
+    }:
     platform.machine {
       system = {
         platform.adapter = "linux";
@@ -196,7 +200,8 @@ let
             factors.phrase.adapter = "passphrase";
             policy = cymenixos.authentication.factor "phrase";
           };
-        };
+        }
+        // storage_settings;
       };
       flavors = {
         default_flavor = "console";
@@ -287,6 +292,58 @@ in
           root_volume = "root";
         }).outcome.errors;
     expectation = [ ];
+  }
+  {
+    name =
+      "a machine whose root every start empties is an error until it persists /usr/lib, where the"
+      + " installation writes the packages the machine starts from";
+    outcome =
+      let
+        renewed_volumes = nested_volumes // {
+          root.filesystem = {
+            adapter = "zfs";
+            adapters.zfs.lifetime = "start";
+          };
+        };
+        renewed_machine =
+          storage_settings:
+          error_descriptions (nested_machine {
+            vault_volumes = renewed_volumes;
+            root_volume = "root";
+            inherit storage_settings;
+          });
+        persistence = path: {
+          persistence = {
+            adapter = "bind_mount";
+            directories = [
+              {
+                mode = "0755";
+                inherit path;
+              }
+            ];
+            location = {
+              pool = "system";
+              partition = "disk";
+              volume = "persist";
+            };
+          };
+        };
+      in
+      {
+        absent = builtins.length (renewed_machine { });
+        foreign = renewed_machine (persistence "/var/log");
+        persisted = renewed_machine (persistence "/usr/lib");
+      };
+    expectation = {
+      absent = 1;
+      foreign = [
+        (
+          "system.storage.disks: expected /usr/lib on a file system that outlasts a start or"
+          + " below a persisted directory, found the file system at /, which every start empties"
+        )
+      ];
+      persisted = [ ];
+    };
   }
   {
     name = "an encrypted dataset and a subpool below a dataset are errors";

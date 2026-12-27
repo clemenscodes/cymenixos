@@ -444,6 +444,7 @@ adapter {
       };
       installed_file_bindings = map installed_file_binding files;
       outcome.interface = {
+        directories = map persisted_path directories;
         installation =
           installation_programs installed_directories installed_bindings
             installed_file_bindings;

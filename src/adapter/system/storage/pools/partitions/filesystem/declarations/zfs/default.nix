@@ -115,7 +115,8 @@ in
       inherit (node) mount_point;
       firmware_driver = "zfs_x64.efi";
       dataset = device.path;
-      renewal_invocations = optionals (settings.lifetime == "start") [
+      renewal_presence = settings.lifetime == "start";
+      renewal_invocations = optionals renewal_presence [
         (process.invocation zfs_program [
           "rollback"
           "-r"
@@ -155,6 +156,9 @@ in
         device = dataset;
         inherit mount_point installation;
         mount_stage = "initramfs";
+        renewed_mount_points = optionals (renewal_presence && mount_point != null) [
+          mount_point
+        ];
         pool_compatibility = dependencies.subpool.compatibility;
         realization = {
           root = [ { programs = [ zfs ]; } ] ++ mount_ownership node;

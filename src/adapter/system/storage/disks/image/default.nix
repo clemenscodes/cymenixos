@@ -288,6 +288,7 @@ let
     let
       inherit (dependencies)
         disks
+        persistence
         partition_file_systems
         volume_file_systems
         ;
@@ -302,10 +303,17 @@ let
       errors = image_writer.errors {
         inherit stated_root format_errors;
         container_errors = container_errors stated_root;
-        medium_errors = cymenixos.storage.boot_errors {
-          pools.${pool_name} = pool;
-          inherit bootloader file_systems;
-        };
+        medium_errors =
+          cymenixos.storage.boot_errors {
+            pools.${pool_name} = pool;
+            inherit bootloader file_systems;
+          }
+          ++ cymenixos.storage.renewal_errors {
+            directory = "/usr/lib";
+            inherit file_systems;
+            persisted_directories =
+              if persistence == null then [ ] else persistence.directories;
+          };
       };
       disk = image_writer.disk {
         inherit stated_root disks;
