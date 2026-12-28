@@ -12,7 +12,7 @@ offered ones, its `services`, every service of probes the configuration runs bes
 with its `name`, its `ledger` and its `records`, each the `invocation`, the `expectation` and the
 `retry_bound` of one of its steps, its `error_reports`, its `error_commands` and its `report_tag`.
 The report of every record of a service is a report the start must show, so no required report can
-name a text no step reports, and `machine_probe` waits up to 100 seconds for the end of every
+name a text no step reports, and `machine_probe` waits up to 900 seconds for the end of every
 service, its `<ledger>.done`, before its own summary, so the machine never powers off while a
 service still probes. The gate `machine` of CymenixOS is the check `machine` of its configuration
 with its scenario.
@@ -44,7 +44,8 @@ Every check changes only what QEMU cannot be, and names no adapter to do so:
 
 Every start of the machine ends within the bound of the gate once its activation reports
 `cymenixos: activated`, the readiness of the machine itself, and its probes run within their own
-bound after it.
+bound of 1800 seconds after it, which exceeds the bound of every probe and of every wait for a
+service, so the probe that never passed names itself before the start ends.
 
 The starts fail on any line of their console that `console_error_reports` names, and every start,
 the installer included, fails on an error of `cymenixos`.

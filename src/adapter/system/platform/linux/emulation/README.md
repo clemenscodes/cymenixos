@@ -141,7 +141,7 @@ serial console when it starts on `ttyS0`, and a write to a descriptor of the con
 that hangup, such as the output a service inherits, ends with an error of input and output. The
 cases in `tests` state both.
 `retried_invocation` yields the invocation it receives, repeated every 250 milliseconds for up to
-15 seconds until it succeeds, `account_process_probe` the invocation that finds a program by
+300 seconds until it succeeds, `account_process_probe` the invocation that finds a program by
 its exact name among the processes of an account, and `login_program` a program service of the adapter `shell`
 that waits until elogind lists its sessions, and then logs an account
 in on a terminal through agetty. `session_output_commands` yields the commands a gate runs on an
@@ -255,8 +255,8 @@ structures of its `channels` and its `paths`, so both read a machine as the plat
 
 `probe_step { ledger; invocation; expectation; retry_bound; }` runs one probe without stopping the
 service around it: it repeats the invocation every 250 milliseconds within `retry_bound`
-milliseconds, 15 seconds by default and once where it is 0, keeps the output of every try to
-itself, and reports `probe: <expectation>` with the uptime once the probe passes, or prints the
+milliseconds, `probe_retry_bound` by default, 300 seconds, and once where it is 0, keeps the
+output of every try to itself, and reports `probe: <expectation>` with the uptime once the probe passes, or prints the
 output of the last try and `error: probe: <expectation> failed` and appends the expectation to the
 file `ledger`. `probe_summary ledger` then reports the count of the failures as an error, or
 `probe: every probe of <subject> passed`, `probe_success_report ledger`, which names the subject of

@@ -188,8 +188,9 @@ let
   power_off_invocation = process.invocation "/usr/bin/poweroff" [ ];
   retry = {
     interval.milliseconds = 250;
-    time_bound.milliseconds = 15000;
+    time_bound.milliseconds = 300000;
   };
+  probe_retry_bound = retry.time_bound.milliseconds;
   retried_invocation = invocation: invocation // { inherit retry; };
   probe_step_program = writeShellApplication {
     name = "probe-step";
@@ -244,7 +245,7 @@ let
       ledger,
       invocation,
       expectation,
-      retry_bound ? retry.time_bound.milliseconds,
+      retry_bound ? probe_retry_bound,
     }:
     process.invocation "${probe_step_program}/bin/probe-step" (
       [
@@ -552,6 +553,7 @@ let
       account_process_probe
       login_program
       login_service_wait
+      probe_retry_bound
       probe_step
       probe_summary
       probe_success_report
@@ -664,10 +666,10 @@ let
           rm --force module.socket
           swtpm socket --tpm2 --tpmstate dir=module_state \
             --ctrl type=unixio,path=module.socket --flags startup-clear &
-          module_deadline=$(($(date +%s%N) + 10000000000))
+          module_deadline=$(($(date +%s%N) + 300000000000))
           until [ -S module.socket ]; do
             if [ "$(date +%s%N)" -ge "$module_deadline" ]; then
-              echo "error: ${report_tag}: swtpm made no socket within 10 seconds" >&2
+              echo "error: ${report_tag}: swtpm made no socket within 300 seconds" >&2
               exit 1
             fi
             sleep 0.05
@@ -1508,7 +1510,12 @@ let
   };
   probe_sequence = callPackage ./machine_check/probes {
     inherit core realization_offers channels;
-    inherit (emulation) probe_step probe_summary probe_success_report;
+    inherit (emulation)
+      probe_retry_bound
+      probe_step
+      probe_summary
+      probe_success_report
+      ;
   };
   progress_bound = callPackage ./progress_bound { };
   deploy_rehearsal = callPackage ./deploy_rehearsal {

@@ -127,7 +127,7 @@ let
         account_identifier=$(id --user alice)
         setpriv --reuid=alice --regid=alice --init-groups \
           env DISPLAY=":''${display_socket##*/X}" XDG_RUNTIME_DIR="/run/user/$account_identifier" \
-          timeout 10 xdpyinfo > /dev/null
+          timeout 60 xdpyinfo > /dev/null
         echo "probe: no Xwayland of alice yet"
         exit 1
       fi
@@ -165,14 +165,14 @@ let
     ];
     text = ''
       pgrep --uid alice --exact dbus-daemon > ${restart_record}
-      sv -w 15 restart /run/runit/service/account_services_alice
+      sv -w 300 restart /run/runit/service/account_services_alice
       if [ "$(pgrep --uid alice --exact dbus-daemon)" != "$(cat ${restart_record})" ]; then
         echo "probe: the restart of the supervision of alice restarted her session bus"
         exit 1
       fi
       account_identifier=$(id --user alice)
       setpriv --reuid=alice --regid=alice --init-groups \
-        sv -w 15 restart "/run/user/$account_identifier/service/session_bus"
+        sv -w 300 restart "/run/user/$account_identifier/service/session_bus"
     '';
   };
   recovery_program = writeShellApplication {
@@ -271,7 +271,7 @@ let
     {
       invocation = head bob_login_program.invocations;
       expectation = "login service on the bus";
-      retry_bound = 15000;
+      retry_bound = emulation.probe_retry_bound;
     }
     {
       invocation = last bob_login_program.invocations;

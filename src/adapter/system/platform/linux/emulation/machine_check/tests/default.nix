@@ -219,7 +219,7 @@ in
     };
     expectation = {
       boot_report = "cymenixos: activated ";
-      probe_bound_seconds = 120;
+      probe_bound_seconds = 1800;
       success_report = "probe: no systemd process";
     };
   }

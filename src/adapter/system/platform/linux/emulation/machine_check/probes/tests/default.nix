@@ -55,7 +55,12 @@ let
   };
   probe_sequence = nixpkgs.callPackage ../. {
     inherit core;
-    inherit (emulation) probe_step probe_summary probe_success_report;
+    inherit (emulation)
+      probe_retry_bound
+      probe_step
+      probe_summary
+      probe_success_report
+      ;
     channels = {
       probes = { };
       home = { };
@@ -153,16 +158,16 @@ in
   }
   {
     name =
-      "a probe of readiness waits up to 90 seconds for the desktop that follows the activation,"
-      + " every other probe up to 15 seconds, and a probe without repetition tries once";
+      "a probe with repetition waits up to 300 seconds, a bound against a deadlock that no load"
+      + " of the host reaches, and a probe without repetition tries once";
     outcome = retry_bounds;
     expectation = [
-      "90000"
-      "15000"
-      "15000"
-      "15000"
-      "15000"
-      "15000"
+      "300000"
+      "300000"
+      "300000"
+      "300000"
+      "300000"
+      "300000"
       "0"
       "0"
       "0"

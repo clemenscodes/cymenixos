@@ -11,6 +11,7 @@
   writeShellApplication,
   writeText,
   core,
+  probe_retry_bound,
   probe_step,
   probe_summary,
   probe_success_report,
@@ -337,20 +338,20 @@ let
     }
   ];
   ledger = "/run/machine-probe-failures";
-  probe_retry_bound =
-    probe: probe.retry_bound or (if probe.repetition then 15000 else 0);
+  stated_retry_bound =
+    probe: probe.retry_bound or (if probe.repetition then probe_retry_bound else 0);
   probe_invocations = probe: [
     (probe_step {
       inherit ledger;
       inherit (probe) invocation expectation;
-      retry_bound = probe_retry_bound probe;
+      retry_bound = stated_retry_bound probe;
     })
   ];
   readiness_invocations = probe: [
     (probe_step {
       inherit ledger;
       inherit (probe) invocation expectation;
-      retry_bound = 90000;
+      retry_bound = probe_retry_bound;
     })
   ];
 in

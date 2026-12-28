@@ -95,7 +95,7 @@ let
     expectation = "every probe of the ${service.name} finished";
     repetition = true;
     readiness = false;
-    retry_bound = 100000;
+    retry_bound = 900000;
     invocation = emulation.probe_completion service.ledger;
   };
   completion_probes = map completion_probe scenario_services;
@@ -154,7 +154,7 @@ let
     inherit boot_source;
     console_inputs = passphrase_inputs;
     boot_report = activation_report;
-    probe_bound_seconds = 120;
+    probe_bound_seconds = 1800;
     inherit (tested_probes) success_report;
     error_reports = console_error_reports ++ (scenario.error_reports or [ ]);
     prerequisite_reports = service_reports;

@@ -16,6 +16,7 @@ let
   ];
   inherit (emulation)
     login_service_wait
+    probe_retry_bound
     probe_step
     probe_summary
     rest_invocation
@@ -99,9 +100,9 @@ let
     inherit invocation expectation retry_bound;
   };
   records = [
-    (record login_service_wait "login service on the bus" 15000)
+    (record login_service_wait "login service on the bus" probe_retry_bound)
     (record login_service_probe "sessions of the login service listed" 0)
-    (record machine_session_invocation machine_text 15000)
+    (record machine_session_invocation machine_text probe_retry_bound)
   ];
   record_step =
     stated: step stated.invocation stated.expectation stated.retry_bound;

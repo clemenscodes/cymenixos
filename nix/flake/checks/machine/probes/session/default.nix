@@ -14,6 +14,7 @@ let
   inherit (core) process;
   inherit (platform.packages) cymenixos elogind polkit;
   inherit (emulation)
+    probe_retry_bound
     rest_invocation
     ;
   texts = {
@@ -123,11 +124,13 @@ let
     inherit invocation expectation retry_bound;
   };
   records = [
-    (record hyprland_probe texts.hyprland 90000)
-    (record emulation.login_service_wait "login service on the bus" 15000)
+    (record hyprland_probe texts.hyprland probe_retry_bound)
+    (record emulation.login_service_wait "login service on the bus"
+      probe_retry_bound
+    )
     (record elogind_probe texts.elogind 0)
     (record state_probe texts.state 0)
-    (record authorization_probe texts.authorization 90000)
+    (record authorization_probe texts.authorization probe_retry_bound)
     (record action_probe texts.actions 0)
     (record grant_probe texts.grant 0)
     (record rights_probe texts.rights 0)

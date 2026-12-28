@@ -44,6 +44,7 @@ let
             dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
             org.freedesktop.DBus.NameHasOwner string:org.freedesktop.Notifications)
           if ! grep --quiet "boolean true" <<< "$owner_answer"; then
+            echo "probe: no service of the notifications on the session bus of ${account}"
             exit 1
           fi
           ${setpriv_prefix} \

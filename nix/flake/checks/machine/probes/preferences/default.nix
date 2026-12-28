@@ -10,6 +10,7 @@ let
   inherit (core) process;
   inherit (emulation)
     account_process_probe
+    probe_retry_bound
     probe_step
     probe_summary
     rest_invocation
@@ -70,11 +71,13 @@ let
     inherit invocation expectation retry_bound;
   };
   records = [
-    (record placement_probe "kitty configuration in home of alice" 15000)
+    (record placement_probe "kitty configuration in home of alice"
+      probe_retry_bound
+    )
     (record ownership_probe "kitty configuration owned by alice" 0)
     (record preference_probe "socket of alice preferred" 0)
-    (record agent_probe "key agent of alice running" 15000)
-    (record bus_probe "session bus of bob running" 15000)
+    (record agent_probe "key agent of alice running" probe_retry_bound)
+    (record bus_probe "session bus of bob running" probe_retry_bound)
     (record absence_probe absence_text 0)
   ];
   record_step =

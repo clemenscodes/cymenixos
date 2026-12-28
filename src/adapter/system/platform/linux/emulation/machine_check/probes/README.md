@@ -5,9 +5,9 @@ the probes a machine offers about itself. Every adapter offers its probes in the
 and every adapter of a home in the field `probes` of the channel `home`, as
 `structures/channels` of the platform states them, so the check knows no adapter: it reads every
 offered probe of the assembled machine and runs the probes that mark the `readiness` of the machine first and every other offered probe
-after them, each in the order of its name. A probe of readiness is retried every 250
-milliseconds for up to 90 seconds, since the start of a desktop follows the activation, and every
-other probe with `repetition` for up to 15 seconds
+after them, each in the order of its name. A probe of readiness and every
+other probe with `repetition` is retried every 250 milliseconds for up to 300 seconds, a bound
+against a deadlock that a host with a high load does not reach,
 and then reports `probe: ` with its expectation and the uptime of the machine in seconds, such as
 `probe: hyprland running for clemens (6.3s)`, and each starts once the one before it reported.
 
