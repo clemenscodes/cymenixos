@@ -1,7 +1,8 @@
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
+
 use crate::Error;
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
 
 const SECTOR_BYTE_COUNTS: [u64; 2] = [512, 4096];
 
@@ -38,6 +39,9 @@ impl ValueObject for SectorSize {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
+    use alloc::vec;
+    use alloc::vec::Vec;
 
     #[test]
     fn a_sector_of_512_or_4096_bytes_is_a_sector_size() {

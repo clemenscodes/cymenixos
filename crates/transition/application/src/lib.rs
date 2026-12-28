@@ -1,3 +1,4 @@
+pub mod account;
 pub mod account_kind;
 pub mod activation_occasion;
 pub mod boot;
@@ -5,14 +6,22 @@ pub mod card;
 pub mod composition;
 pub mod current;
 pub mod database;
+pub mod entry;
 pub mod explanation;
 pub mod flavor;
+pub mod generation;
 pub mod home;
 pub mod key_admission;
 pub mod machine_root;
 pub mod machine_update;
 pub mod network_wake;
+pub mod next_start;
+pub mod package;
+pub mod package_materialization;
+mod passphrase_choice;
+pub mod permission;
 pub mod port;
+pub mod reference;
 pub mod remote_deployment;
 pub mod remote_switch;
 pub mod remote_unlock;
@@ -26,7 +35,6 @@ mod entry_creation;
 mod error;
 #[cfg(test)]
 mod fixture;
-pub mod package_materialization;
 mod synchronizer;
 
 pub use error::Error;

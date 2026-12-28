@@ -1,6 +1,7 @@
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
+
 pub mod parts;
 
 use parts::ArrangementParts;
@@ -32,6 +33,29 @@ impl From<ArrangementParts> for Arrangement {
             table_name,
             preservation,
         } = parts;
+        Self {
+            name,
+            identifier,
+            type_code,
+            extent,
+            position,
+            table_name,
+            preservation,
+        }
+    }
+}
+
+impl From<Arrangement> for ArrangementParts {
+    fn from(arrangement: Arrangement) -> Self {
+        let Arrangement {
+            name,
+            identifier,
+            type_code,
+            extent,
+            position,
+            table_name,
+            preservation,
+        } = arrangement;
         Self {
             name,
             identifier,

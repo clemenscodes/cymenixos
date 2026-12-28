@@ -1,4 +1,4 @@
-use transition_core_reference::reference::Reference;
+use crate::reference::Reference;
 
 pub trait ReferenceSource {
     type Error: core::error::Error;

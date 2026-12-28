@@ -1,6 +1,6 @@
-use domain_driven_design_core::factory::Factory;
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
+use domain_driven_design_application::factory::Factory;
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
 
 use crate::Error;
 use crate::layout::Layout;
@@ -15,9 +15,12 @@ impl Layer for LayoutFactory {
 
 impl Factory<Layout> for LayoutFactory {
     type Blueprint<'blueprint> = LayoutParts<'blueprint>;
-    type Error = Error;
+    type FactoryError = Error;
 
-    fn try_create_product(&self, blueprint: Self::Blueprint<'_>) -> Result<Layout, Self::Error> {
+    fn try_create_product(
+        &self,
+        blueprint: Self::Blueprint<'_>,
+    ) -> Result<Layout, Self::FactoryError> {
         Layout::try_from(blueprint)
     }
 }
@@ -26,6 +29,7 @@ impl Factory<Layout> for LayoutFactory {
 mod tests {
     use super::*;
     use crate::fixture;
+    use alloc::vec;
     use transition_core_storage_inventory::inventory::Inventory;
 
     #[test]

@@ -51,12 +51,12 @@ members = [
   "crates/plan/adapter/process_replacement/execve",
   "crates/plan/adapter/program_runner/child_process",
   "crates/plan/presentation/command_line",
-  "crates/transition/adapter/account_database/etc_files",
-  "crates/transition/adapter/file_system/standard",
-  "crates/transition/adapter/plan_runner/child_process",
-  "crates/transition/adapter/profile_store/nix_profile",
-  "crates/transition/adapter/record_reader/json_file",
-  "crates/transition/adapter/state_store/file_system",
+  "crates/transition/infrastructure/account_database/etc_files",
+  "crates/transition/infrastructure/file_system/standard",
+  "crates/transition/infrastructure/plan_runner/child_process",
+  "crates/transition/infrastructure/profile_store/nix_profile",
+  "crates/transition/infrastructure/record_reader/json_file",
+  "crates/transition/infrastructure/state_store/file_system",
   "crates/transition/application",
   "crates/transition/core/account",
   "crates/transition/core/generation",
@@ -78,12 +78,12 @@ plan_adapter_process_replacement_execve = { path = "crates/plan/adapter/process_
 plan_adapter_program_runner_child_process = { path = "crates/plan/adapter/program_runner/child_process" }
 plan_application = { path = "crates/plan/application" }
 plan_core_plan = { path = "crates/plan/core/plan" }
-transition_adapter_account_database_etc_files = { path = "crates/transition/adapter/account_database/etc_files" }
-transition_adapter_file_system_standard = { path = "crates/transition/adapter/file_system/standard" }
-transition_adapter_plan_runner_child_process = { path = "crates/transition/adapter/plan_runner/child_process" }
-transition_adapter_profile_store_nix_profile = { path = "crates/transition/adapter/profile_store/nix_profile" }
-transition_adapter_record_reader_json_file = { path = "crates/transition/adapter/record_reader/json_file" }
-transition_adapter_state_store_file_system = { path = "crates/transition/adapter/state_store/file_system" }
+transition_infrastructure_account_database_etc_files = { path = "crates/transition/infrastructure/account_database/etc_files" }
+transition_infrastructure_file_system_standard = { path = "crates/transition/infrastructure/file_system/standard" }
+transition_infrastructure_plan_runner_child_process = { path = "crates/transition/infrastructure/plan_runner/child_process" }
+transition_infrastructure_profile_store_nix_profile = { path = "crates/transition/infrastructure/profile_store/nix_profile" }
+transition_infrastructure_record_reader_json_file = { path = "crates/transition/infrastructure/record_reader/json_file" }
+transition_infrastructure_state_store_file_system = { path = "crates/transition/infrastructure/state_store/file_system" }
 transition_application = { path = "crates/transition/application" }
 transition_core_account = { path = "crates/transition/core/account" }
 transition_core_generation = { path = "crates/transition/core/generation" }
@@ -376,14 +376,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "transition_adapter_account_database_etc_files"
+name = "transition_infrastructure_account_database_etc_files"
 version = "0.1.0"
 dependencies = [
  "transition_application",
 ]
 
 [[package]]
-name = "transition_adapter_file_system_standard"
+name = "transition_infrastructure_file_system_standard"
 version = "0.1.0"
 dependencies = [
  "transition_application",
@@ -391,21 +391,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "transition_adapter_plan_runner_child_process"
+name = "transition_infrastructure_plan_runner_child_process"
 version = "0.1.0"
 dependencies = [
  "transition_application",
 ]
 
 [[package]]
-name = "transition_adapter_profile_store_nix_profile"
+name = "transition_infrastructure_profile_store_nix_profile"
 version = "0.1.0"
 dependencies = [
  "transition_application",
 ]
 
 [[package]]
-name = "transition_adapter_record_reader_json_file"
+name = "transition_infrastructure_record_reader_json_file"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -417,7 +417,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "transition_adapter_state_store_file_system"
+name = "transition_infrastructure_state_store_file_system"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -458,12 +458,12 @@ name = "transition_presentation_command_line"
 version = "0.1.0"
 dependencies = [
  "clap",
- "transition_adapter_account_database_etc_files",
- "transition_adapter_file_system_standard",
- "transition_adapter_plan_runner_child_process",
- "transition_adapter_profile_store_nix_profile",
- "transition_adapter_record_reader_json_file",
- "transition_adapter_state_store_file_system",
+ "transition_infrastructure_account_database_etc_files",
+ "transition_infrastructure_file_system_standard",
+ "transition_infrastructure_plan_runner_child_process",
+ "transition_infrastructure_profile_store_nix_profile",
+ "transition_infrastructure_record_reader_json_file",
+ "transition_infrastructure_state_store_file_system",
  "transition_application",
 ]
 
@@ -563,11 +563,11 @@ Expected: exit code 1; the build of the gates `rust` and `clippy` fails, because
 
 - [ ] **Step 3: Write the implementation**
 
-Create `crates/transition/adapter/account_database/etc_files/Cargo.toml`:
+Create `crates/transition/infrastructure/account_database/etc_files/Cargo.toml`:
 
 ```text
 [package]
-name = "transition_adapter_account_database_etc_files"
+name = "transition_infrastructure_account_database_etc_files"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
@@ -579,17 +579,17 @@ transition_application.workspace = true
 workspace = true
 ```
 
-Create `crates/transition/adapter/account_database/etc_files/README.md`:
+Create `crates/transition/infrastructure/account_database/etc_files/README.md`:
 
 ```markdown
-# transition_adapter_account_database_etc_files
+# transition_infrastructure_account_database_etc_files
 
 The adapter of the port `account_database` that writes `/etc/passwd`, `/etc/group` and
 `/etc/shadow`, every account with its own group of its identifier, a locked password where it has
 no hash, and creates the home of every account that lacks one, owned by it.
 ```
 
-Create `crates/transition/adapter/account_database/etc_files/src/error/mod.rs`:
+Create `crates/transition/infrastructure/account_database/etc_files/src/error/mod.rs`:
 
 ```text
 use core::fmt;
@@ -610,7 +610,7 @@ impl fmt::Display for Error {
 impl core::error::Error for Error {}
 ```
 
-Create `crates/transition/adapter/account_database/etc_files/src/lib.rs`:
+Create `crates/transition/infrastructure/account_database/etc_files/src/lib.rs`:
 
 ```text
 mod error;
@@ -713,11 +713,11 @@ impl account_database::AccountDatabase for AccountDatabase {
 }
 ```
 
-Create `crates/transition/adapter/file_system/standard/Cargo.toml`:
+Create `crates/transition/infrastructure/file_system/standard/Cargo.toml`:
 
 ```text
 [package]
-name = "transition_adapter_file_system_standard"
+name = "transition_infrastructure_file_system_standard"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
@@ -730,10 +730,10 @@ transition_core_link.workspace = true
 workspace = true
 ```
 
-Create `crates/transition/adapter/file_system/standard/README.md`:
+Create `crates/transition/infrastructure/file_system/standard/README.md`:
 
 ```markdown
-# transition_adapter_file_system_standard
+# transition_infrastructure_file_system_standard
 
 The adapter of the port `file_system` over the standard library: it reads what is at a path,
 writes a link through a temporary link renamed onto its path, so a link is replaced at once,
@@ -741,7 +741,7 @@ removes an entry, reads a text, copies a file once, and writes a text through a 
 renamed onto its path.
 ```
 
-Create `crates/transition/adapter/file_system/standard/src/error/mod.rs`:
+Create `crates/transition/infrastructure/file_system/standard/src/error/mod.rs`:
 
 ```text
 use core::fmt;
@@ -762,7 +762,7 @@ impl fmt::Display for Error {
 impl core::error::Error for Error {}
 ```
 
-Create `crates/transition/adapter/file_system/standard/src/lib.rs`:
+Create `crates/transition/infrastructure/file_system/standard/src/lib.rs`:
 
 ```text
 mod error;
@@ -865,11 +865,11 @@ impl file_system::FileSystem for FileSystem {
 }
 ```
 
-Create `crates/transition/adapter/plan_runner/child_process/Cargo.toml`:
+Create `crates/transition/infrastructure/plan_runner/child_process/Cargo.toml`:
 
 ```text
 [package]
-name = "transition_adapter_plan_runner_child_process"
+name = "transition_infrastructure_plan_runner_child_process"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
@@ -881,16 +881,16 @@ transition_application.workspace = true
 workspace = true
 ```
 
-Create `crates/transition/adapter/plan_runner/child_process/README.md`:
+Create `crates/transition/infrastructure/plan_runner/child_process/README.md`:
 
 ```markdown
-# transition_adapter_plan_runner_child_process
+# transition_infrastructure_plan_runner_child_process
 
 The adapter of the port `plan_runner` that starts a plan as a program, since a plan is an
 executable, waits until it ends, and reports every status but success as an error.
 ```
 
-Create `crates/transition/adapter/plan_runner/child_process/src/error/mod.rs`:
+Create `crates/transition/infrastructure/plan_runner/child_process/src/error/mod.rs`:
 
 ```text
 use core::fmt;
@@ -911,7 +911,7 @@ impl fmt::Display for Error {
 impl core::error::Error for Error {}
 ```
 
-Create `crates/transition/adapter/plan_runner/child_process/src/lib.rs`:
+Create `crates/transition/infrastructure/plan_runner/child_process/src/lib.rs`:
 
 ```text
 mod error;
@@ -952,11 +952,11 @@ impl plan_runner::PlanRunner for PlanRunner {
 }
 ```
 
-Create `crates/transition/adapter/profile_store/nix_profile/Cargo.toml`:
+Create `crates/transition/infrastructure/profile_store/nix_profile/Cargo.toml`:
 
 ```text
 [package]
-name = "transition_adapter_profile_store_nix_profile"
+name = "transition_infrastructure_profile_store_nix_profile"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
@@ -968,10 +968,10 @@ transition_application.workspace = true
 workspace = true
 ```
 
-Create `crates/transition/adapter/profile_store/nix_profile/README.md`:
+Create `crates/transition/infrastructure/profile_store/nix_profile/README.md`:
 
 ```markdown
-# transition_adapter_profile_store_nix_profile
+# transition_infrastructure_profile_store_nix_profile
 
 The adapter of the port `profile_store` over a profile of Nix in
 `/nix/var/nix/profiles/cymenixos`: every generation is a link `machine-<number>-link`, which retains
@@ -979,7 +979,7 @@ it from the collection of garbage, and `machine` names the newest. A generation 
 newest adds no link.
 ```
 
-Create `crates/transition/adapter/profile_store/nix_profile/src/error/mod.rs`:
+Create `crates/transition/infrastructure/profile_store/nix_profile/src/error/mod.rs`:
 
 ```text
 use core::fmt;
@@ -1000,7 +1000,7 @@ impl fmt::Display for Error {
 impl core::error::Error for Error {}
 ```
 
-Create `crates/transition/adapter/profile_store/nix_profile/src/lib.rs`:
+Create `crates/transition/infrastructure/profile_store/nix_profile/src/lib.rs`:
 
 ```text
 mod error;
@@ -1118,11 +1118,11 @@ impl profile_store::ProfileStore for ProfileStore {
 }
 ```
 
-Create `crates/transition/adapter/record_reader/json_file/Cargo.toml`:
+Create `crates/transition/infrastructure/record_reader/json_file/Cargo.toml`:
 
 ```text
 [package]
-name = "transition_adapter_record_reader_json_file"
+name = "transition_infrastructure_record_reader_json_file"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
@@ -1139,16 +1139,16 @@ serde_json.workspace = true
 workspace = true
 ```
 
-Create `crates/transition/adapter/record_reader/json_file/README.md`:
+Create `crates/transition/infrastructure/record_reader/json_file/README.md`:
 
 ```markdown
-# transition_adapter_record_reader_json_file
+# transition_infrastructure_record_reader_json_file
 
 The adapter of the port `record_reader` that reads the records of a generation from its files of
 JSON: `configuration.json`, `accounts.json`, `boot.json` and `manifest.json`.
 ```
 
-Create `crates/transition/adapter/record_reader/json_file/src/account_document/mod.rs`:
+Create `crates/transition/infrastructure/record_reader/json_file/src/account_document/mod.rs`:
 
 ```text
 use serde::Deserialize;
@@ -1196,7 +1196,7 @@ impl From<AccountDocument> for Account {
 }
 ```
 
-Create `crates/transition/adapter/record_reader/json_file/src/boot_document/mod.rs`:
+Create `crates/transition/infrastructure/record_reader/json_file/src/boot_document/mod.rs`:
 
 ```text
 use serde::Deserialize;
@@ -1243,7 +1243,7 @@ impl From<BootDocument> for BootRecord {
 }
 ```
 
-Create `crates/transition/adapter/record_reader/json_file/src/error/mod.rs`:
+Create `crates/transition/infrastructure/record_reader/json_file/src/error/mod.rs`:
 
 ```text
 use core::fmt;
@@ -1264,7 +1264,7 @@ impl fmt::Display for Error {
 impl core::error::Error for Error {}
 ```
 
-Create `crates/transition/adapter/record_reader/json_file/src/lib.rs`:
+Create `crates/transition/infrastructure/record_reader/json_file/src/lib.rs`:
 
 ```text
 mod account_document;
@@ -1335,7 +1335,7 @@ impl record_reader::RecordReader for RecordReader {
 }
 ```
 
-Create `crates/transition/adapter/record_reader/json_file/src/link_document/mod.rs`:
+Create `crates/transition/infrastructure/record_reader/json_file/src/link_document/mod.rs`:
 
 ```text
 use serde::Deserialize;
@@ -1367,7 +1367,7 @@ impl From<&Link> for LinkDocument {
 }
 ```
 
-Create `crates/transition/adapter/record_reader/json_file/src/manifest_document/mod.rs`:
+Create `crates/transition/infrastructure/record_reader/json_file/src/manifest_document/mod.rs`:
 
 ```text
 use std::collections::BTreeMap;
@@ -1428,11 +1428,11 @@ impl From<ManifestDocument> for ManifestEntry {
 }
 ```
 
-Create `crates/transition/adapter/state_store/file_system/Cargo.toml`:
+Create `crates/transition/infrastructure/state_store/file_system/Cargo.toml`:
 
 ```text
 [package]
-name = "transition_adapter_state_store_file_system"
+name = "transition_infrastructure_state_store_file_system"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
@@ -1448,17 +1448,17 @@ serde_json.workspace = true
 workspace = true
 ```
 
-Create `crates/transition/adapter/state_store/file_system/README.md`:
+Create `crates/transition/infrastructure/state_store/file_system/README.md`:
 
 ```markdown
-# transition_adapter_state_store_file_system
+# transition_infrastructure_state_store_file_system
 
 The adapter of the port `state_store`: the links the last activation managed and the allocation of
 the identifiers of the accounts in `/var/lib/cymenixos`, which survive a start, and the link to the
 current generation in `/run/cymenixos`, which a start forgets.
 ```
 
-Create `crates/transition/adapter/state_store/file_system/src/error/mod.rs`:
+Create `crates/transition/infrastructure/state_store/file_system/src/error/mod.rs`:
 
 ```text
 use core::fmt;
@@ -1479,7 +1479,7 @@ impl fmt::Display for Error {
 impl core::error::Error for Error {}
 ```
 
-Create `crates/transition/adapter/state_store/file_system/src/lib.rs`:
+Create `crates/transition/infrastructure/state_store/file_system/src/lib.rs`:
 
 ```text
 mod error;
@@ -4083,12 +4083,12 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
-transition_adapter_account_database_etc_files.workspace = true
-transition_adapter_file_system_standard.workspace = true
-transition_adapter_plan_runner_child_process.workspace = true
-transition_adapter_profile_store_nix_profile.workspace = true
-transition_adapter_record_reader_json_file.workspace = true
-transition_adapter_state_store_file_system.workspace = true
+transition_infrastructure_account_database_etc_files.workspace = true
+transition_infrastructure_file_system_standard.workspace = true
+transition_infrastructure_plan_runner_child_process.workspace = true
+transition_infrastructure_profile_store_nix_profile.workspace = true
+transition_infrastructure_record_reader_json_file.workspace = true
+transition_infrastructure_state_store_file_system.workspace = true
 transition_application.workspace = true
 
 [lints]
@@ -4146,12 +4146,12 @@ use transition_application::composition;
 pub struct Composition;
 
 impl composition::Composition for Composition {
-    type FileSystem = transition_adapter_file_system_standard::FileSystem;
-    type RecordReader = transition_adapter_record_reader_json_file::RecordReader;
-    type StateStore = transition_adapter_state_store_file_system::StateStore;
-    type AccountDatabase = transition_adapter_account_database_etc_files::AccountDatabase;
-    type ProfileStore = transition_adapter_profile_store_nix_profile::ProfileStore;
-    type PlanRunner = transition_adapter_plan_runner_child_process::PlanRunner;
+    type FileSystem = transition_infrastructure_file_system_standard::FileSystem;
+    type RecordReader = transition_infrastructure_record_reader_json_file::RecordReader;
+    type StateStore = transition_infrastructure_state_store_file_system::StateStore;
+    type AccountDatabase = transition_infrastructure_account_database_etc_files::AccountDatabase;
+    type ProfileStore = transition_infrastructure_profile_store_nix_profile::ProfileStore;
+    type PlanRunner = transition_infrastructure_plan_runner_child_process::PlanRunner;
 }
 ```
 

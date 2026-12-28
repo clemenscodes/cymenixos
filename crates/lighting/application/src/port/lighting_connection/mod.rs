@@ -1,6 +1,6 @@
-use lighting_core_lighting::color::Color;
-use lighting_core_lighting::controller::Controller;
-use lighting_core_lighting::mode_settings::ModeSettings;
+use crate::color::Color;
+use crate::controller::Controller;
+use crate::mode_settings::ModeSettings;
 
 pub trait LightingConnection {
     type Error: core::error::Error;

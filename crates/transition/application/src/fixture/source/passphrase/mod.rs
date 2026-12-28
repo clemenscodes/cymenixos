@@ -13,7 +13,7 @@ impl PassphraseSource for PassphraseSourceFixture {
         Ok(self.passphrase.clone())
     }
 
-    fn try_read_new_passphrase(&self, _: &str) -> Result<String, Self::Error> {
+    fn try_read_repetition(&self, _: &str) -> Result<String, Self::Error> {
         Ok(self.passphrase.clone())
     }
 

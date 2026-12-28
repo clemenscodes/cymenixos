@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use crate::device::Device;
 use crate::server_address::ServerAddress;
 

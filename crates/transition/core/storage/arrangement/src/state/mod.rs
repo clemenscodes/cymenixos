@@ -1,7 +1,8 @@
 use core::fmt;
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub enum State {
@@ -31,6 +32,10 @@ impl ValueObject for State {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::String;
+    use alloc::string::ToString;
+    use alloc::vec;
+    use alloc::vec::Vec;
 
     #[test]
     fn a_state_shows_its_word() {

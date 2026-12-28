@@ -1,5 +1,7 @@
 pub mod node;
 
+use alloc::vec::Vec;
+
 use crate::tree::node::TreeNode;
 
 const SEPARATOR: u8 = 0;
@@ -38,6 +40,8 @@ mod tests {
     use super::*;
     use crate::tree::node::TreeNodeParts;
     use crate::tree::node::kind::NodeKind;
+    use alloc::borrow::ToOwned;
+    use alloc::vec;
 
     fn node_factory(path: &str, kind: NodeKind) -> TreeNode {
         TreeNode::from(TreeNodeParts {

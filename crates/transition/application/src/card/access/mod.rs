@@ -5,15 +5,15 @@ pub mod sealing_challenge;
 pub mod sealing_secret;
 
 use crate::Error;
+use crate::card::decryption::CardDecryption;
+use crate::card::race::CardRace;
 use crate::card::roll::card_fingerprint;
 use crate::composition::Composition;
 use crate::port::card_reader::CardChallenge;
 use crate::port::card_reader::CardGathering;
-use crate::port::card_reader::CardReader;
 use crate::port::card_reader::CredentialAbsence;
 use crate::port::card_reader::secret_pair::SecretPair;
 use crate::port::program_runner::ProgramRunner;
-use crate::port::secret::decryption::SecretDecryption;
 use crate::port::secret::decryption::card_recipient::CardRecipient;
 use crate::port::secret::decryption::decryption_request::DecryptionRequest;
 use crate::port::secret::decryption::recipient_need::RecipientNeed;
@@ -29,24 +29,24 @@ use sealing_secret::SealingSecret;
 pub const SEALING_SALT: &str = "KG6BYUy8TcrtQz5WM4l670zvx/poQWDnemOEJ5JmgZ8=";
 
 pub struct CardAccess<C: Composition> {
-    card_reader: C::CardReader,
+    card_race: CardRace<C>,
     program_runner: C::ProgramRunner,
-    secret_decryption: C::SecretDecryption,
+    card_decryption: CardDecryption<C>,
     secret_encryption: C::SecretEncryption,
 }
 
 impl<C: Composition> From<CardAccessParts<C>> for CardAccess<C> {
     fn from(parts: CardAccessParts<C>) -> Self {
         let CardAccessParts {
-            card_reader,
+            card_race,
             program_runner,
-            secret_decryption,
+            card_decryption,
             secret_encryption,
         } = parts;
         Self {
-            card_reader,
+            card_race,
             program_runner,
-            secret_decryption,
+            card_decryption,
             secret_encryption,
         }
     }
@@ -88,7 +88,7 @@ fn reseal_recipients(coverage: &RecipientCoverage, request: &ResealingRequest) -
 
 impl<C: Composition> CardAccess<C> {
     pub fn try_make_credential(&self, relying_party: &str) -> Result<(), Error> {
-        self.card_reader
+        self.card_race
             .try_make_credential(relying_party)
             .map_err(|error| card_error(&error))
     }
@@ -99,19 +99,19 @@ impl<C: Composition> CardAccess<C> {
         absence: CredentialAbsence,
         gathering: CardGathering,
     ) -> Result<Vec<String>, Error> {
-        self.card_reader
+        self.card_race
             .try_read_secrets(challenge, absence, gathering, &[])
             .map_err(|error| card_error(&error))
     }
 
     pub fn try_decrypt_secrets(&self, request: &DecryptionRequest) -> Result<Vec<Vec<u8>>, Error> {
-        self.secret_decryption
+        self.card_decryption
             .try_decrypt_secrets(request)
             .map_err(|error| card_error(&error))
     }
 
     pub fn try_read_card_recipients(&self) -> Result<Vec<CardRecipient>, Error> {
-        self.secret_decryption
+        self.card_decryption
             .try_read_card_recipients(&answered_need)
             .map_err(|error| card_error(&error))
     }
@@ -142,7 +142,7 @@ impl<C: Composition> CardAccess<C> {
             salt,
         };
         let pairs = self
-            .card_reader
+            .card_race
             .try_read_secret_pairs(&factor_challenge, SEALING_SALT, absence, gathering, &[])
             .map_err(|error| card_error(&error))?;
         Ok(pairs
@@ -220,7 +220,7 @@ impl<C: Composition> CardAccess<C> {
             }
         };
         let card_recipients = self
-            .secret_decryption
+            .card_decryption
             .try_read_card_recipients(&need)
             .map_err(|error| card_error(&error))?;
         let candidates = reseal_candidates(&card_recipients, request);
@@ -264,14 +264,18 @@ impl<C: Composition> CardAccess<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::card::decryption::decryption_reach::DecryptionReach;
+    use crate::fixture::card_decryption::card_decryption_factory;
+    use crate::fixture::card_race::card_race_factory;
     use crate::fixture::card_reader::CardReaderFixture;
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::program_runner::ProgramRunnerFixture;
     use crate::fixture::secret::decryption::SecretDecryptionFixture;
     use crate::fixture::secret::encryption::SecretEncryptionFixture;
-    use transition_core_storage_declaration::enrollment::passphrase_secret::PassphraseSecret;
-    use transition_core_storage_declaration::enrollment::passphrase_secret::parts::PassphraseSecretParts;
-    use transition_core_storage_declaration::tool::Tool;
+    use crate::port::card_reader::card_reach::CardReach;
+    use crate::storage::declaration::enrollment::passphrase_secret::PassphraseSecret;
+    use crate::storage::declaration::enrollment::passphrase_secret::parts::PassphraseSecretParts;
+    use crate::storage::declaration::tool::Tool;
 
     const DECRYPTION: &str = "/nix/store/a-secrets/bin/card_decryption";
 
@@ -283,9 +287,15 @@ mod tests {
 
     fn access_factory(secrets: &[&str]) -> CardAccess<CompositionFixture> {
         CardAccess::from(CardAccessParts {
-            card_reader: CardReaderFixture::with_secrets(secrets),
+            card_race: card_race_factory(
+                CardReach::Everywhere,
+                CardReaderFixture::with_secrets(secrets),
+            ),
             program_runner: decryption_runner(),
-            secret_decryption: SecretDecryptionFixture::with_secret("sealed-passphrase"),
+            card_decryption: card_decryption_factory(
+                DecryptionReach::Race,
+                SecretDecryptionFixture::with_secret("sealed-passphrase"),
+            ),
             secret_encryption: SecretEncryptionFixture::default(),
         })
     }
@@ -306,11 +316,11 @@ mod tests {
     fn resealing_factory(file_recipients: &[&str]) -> CardAccess<CompositionFixture> {
         let recipients = card_recipients();
         CardAccess::from(CardAccessParts {
-            card_reader: CardReaderFixture::default(),
+            card_race: card_race_factory(CardReach::Everywhere, CardReaderFixture::default()),
             program_runner: ProgramRunnerFixture::default(),
-            secret_decryption: SecretDecryptionFixture::with_card_recipients(
-                "machine-key",
-                &recipients,
+            card_decryption: card_decryption_factory(
+                DecryptionReach::Race,
+                SecretDecryptionFixture::with_card_recipients("machine-key", &recipients),
             ),
             secret_encryption: SecretEncryptionFixture::with_file_recipients(file_recipients),
         })
@@ -338,7 +348,10 @@ mod tests {
         let outcome = access.try_make_credential("oro");
 
         assert_eq!(outcome, Ok(()));
-        assert_eq!(access.card_reader.credentials(), vec!["oro".to_owned()]);
+        assert_eq!(
+            access.card_race.card_reader().credentials(),
+            vec!["oro".to_owned()]
+        );
     }
 
     #[test]
@@ -359,7 +372,10 @@ mod tests {
                 b"sealed-passphrase".to_vec()
             ])
         );
-        assert_eq!(access.secret_decryption.files(), encrypted_files);
+        assert_eq!(
+            access.card_decryption.secret_decryption().files(),
+            encrypted_files
+        );
     }
 
     #[test]
@@ -374,7 +390,7 @@ mod tests {
 
         assert!(secrets.is_ok());
         assert_eq!(
-            access.secret_decryption.purposes(),
+            access.card_decryption.secret_decryption().purposes(),
             vec![Some("the passphrase of the disks of oro".to_owned())]
         );
     }
@@ -429,13 +445,16 @@ mod tests {
             relying_party: "nani".to_owned(),
             salt: "factor-salt".to_owned(),
         };
-        assert_eq!(access.card_reader.challenges(), vec![factor_challenge]);
         assert_eq!(
-            access.card_reader.sealing_salts(),
+            access.card_race.card_reader().challenges(),
+            vec![factor_challenge]
+        );
+        assert_eq!(
+            access.card_race.card_reader().sealing_salts(),
             vec![SEALING_SALT.to_owned()]
         );
         assert_eq!(
-            access.card_reader.gatherings(),
+            access.card_race.card_reader().gatherings(),
             vec![CardGathering::Collection { card_count: 0 }]
         );
     }
@@ -490,7 +509,10 @@ mod tests {
             relying_party: "nani".to_owned(),
             salt: SEALING_SALT.to_owned(),
         };
-        assert_eq!(access.card_reader.challenges(), vec![sealing_challenge]);
+        assert_eq!(
+            access.card_race.card_reader().challenges(),
+            vec![sealing_challenge]
+        );
     }
 
     #[test]
@@ -583,7 +605,8 @@ mod tests {
 
         assert!(notes.is_ok());
         let delivered: Vec<String> = access
-            .secret_decryption
+            .card_decryption
+            .secret_decryption()
             .delivered_recipients()
             .into_iter()
             .map(|card_recipient| card_recipient.recipient)
@@ -615,7 +638,7 @@ mod tests {
 
         assert!(notes.is_ok());
         assert_eq!(
-            access.secret_decryption.purposes(),
+            access.card_decryption.secret_decryption().purposes(),
             vec![Some("the reseal of 2 files".to_owned())]
         );
     }
@@ -632,7 +655,10 @@ mod tests {
             .to_owned();
         assert_eq!(notes, Err(Error::Card { description }));
         assert_eq!(access.secret_encryption.records(), Vec::<String>::new());
-        assert_eq!(access.secret_decryption.files(), Vec::<String>::new());
+        assert_eq!(
+            access.card_decryption.secret_decryption().files(),
+            Vec::<String>::new()
+        );
     }
 
     #[test]

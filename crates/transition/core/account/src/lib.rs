@@ -1,7 +1,8 @@
-pub mod account;
+#![no_std]
+
+extern crate alloc;
+
 pub mod allocation;
-pub mod identifier_source;
-pub mod password_source;
 
 mod error;
 

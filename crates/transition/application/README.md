@@ -1,6 +1,9 @@
 # transition_application
 
-The use cases of the transitions of a machine. A machine generation contains every flavor of the
+The use cases of the transitions of a machine and every port they need. The cores below
+`crates/transition/core` are private to this crate: every value that crosses a port is a type of
+the application, translated from and into those of the cores, and no adapter and no presentation
+names a core. A machine generation contains every flavor of the
 machine, the configurations an account chooses at boot: its record `flavors` names them and the
 default flavor, which is one of them, and every flavor generation is the directory
 `flavors/<flavor>` inside it, with the records a generation has. `activate` reads the managed
@@ -103,7 +106,7 @@ through the file system.
 ## The storage
 
 The module `storage` is the bounded context of the storage of a machine, built with the building
-blocks of `domain_driven_design_core` on the concepts below `crates/transition/core/storage`. The
+blocks of `domain_driven_design_application` on the concepts below `crates/transition/core/storage`. The
 `StorageService`, an application service, handles three commands and one query: the
 `InstallationRequest`, which installs the storage a generation declares in `storage.json` on the
 real disks, mounts it below `/mnt`, reads the paths `/mnt/nix/store` lacks from the
@@ -143,6 +146,12 @@ stays imported and retains its encryption in use.
 
 The `Deployment` boots a generation on the running machine and refuses one whose change costs a
 migration or an installation while the storage on the disks does not agree with its declaration.
+Before the boot or the switch it renews the code of the bootloader where the declaration states
+some.
+
+A disk or a partition that is absent may still appear, since the kernel and udev list it a moment
+later. `device_search` asks the port `disk_finder` again every 250 milliseconds, for 15 seconds at
+most, and its error names what is absent.
 
 The driven ports of the storage live below `port/storage`, each a `DrivenPort`, so only an adapter
 fills one: the declaration source, the disk finder, the partition table, the content reader, the
@@ -186,3 +195,117 @@ through the port `file_system`, and then seals every value for every recipient. 
 written as plaintext, since the port of the encryption receives it in memory.
 Before a division without recipients, the presentation reads the recipients of every card the
 port `secret::decryption` reaches through `SecretDivision`, which refuses where it reaches none.
+
+## The cards of FIDO2
+
+`CardRace` reads the hmac-secrets of the cards and creates their credentials, through the single
+steps of the port `card_reader`. With the reach `Everywhere` it races the cards here against those
+of every machine that forwards its cards here and against the routes of the request, and with the
+reach `Here`, a location in the race of another machine, it asks the cards here alone.
+
+- Every card and every location is asked at the same time. With the gathering `Race` the first
+  secret decides the race. A `Collection` with a count ends once that many cards answered, and one
+  without a count takes every card once. The `decision` receives the outcomes and returns
+  `RaceDecision::Open` or `Closed`, and the adapter asks it after every outcome. Once a race is
+  closed, every card, every request on another machine and every request for a PIN ends, and no
+  card is asked any more. In a collection with a count, a card here that still waits for its touch
+  ends with the time of its touch.
+- A card whose touch ran out or was refused is asked again after a pause of a second while the race
+  is open. A location without a card lists its cards again every second, and the race says once
+  that it waits. A card without the credential of the relying party is never asked again.
+- Where the absence of the request is `Creation`, every card without the credential receives it,
+  one card after another, since each asks for its PIN, and is then asked for its secret. A refused
+  PIN is asked for again, with a prompt that says so, and a blocked one ends the request.
+- One window of the port `CardNotice` tells the owner what to touch. A `Race` reads `Touch ONE card
+  for <subject>.`, a collection with a count `Touch EVERY card for <subject>, one after another.`
+  with the cards that answered and the cards still to touch, and one without a count asks for every
+  plugged card. The window closes once the race ends, whatever its outcome, and a location in the
+  race of another machine shows none.
+- Where no location answers, the error names every location.
+
+## The cards of PIV
+
+`CardDecryption` decrypts the files of a request and reads the recipients of the cards through the
+port `secret::decryption`. Its reach is the `Race` of every location, one `Location` as the worker
+of a race, or an `Identity`, a file of keys instead of a card.
+
+- The race starts a worker for the card here and for every forwarded one, names the locations it
+  waits on once, and ends with the first worker that decrypts, or, for recipients, once the
+  recipients answer the request. Every other worker is stopped then.
+- A location without a card is opened again every second and says once that it waits.
+- A worker finds the tokens with a key of the files before it asks for anything, asks for the PIN
+  once and logs in on the first of them. A refused PIN is asked for again, and a locked token ends
+  the worker. Only a PIN the first token accepted reaches the others, and a token that refuses it
+  stays out of the race, so no card spends a try on a PIN another card refused.
+- Every token is asked for one touch, and a touch that came too late is asked for up to three more
+  times. A window says what to touch from the request for the PIN until the worker has its answer.
+
+## The typed passphrase
+
+`passphrase_choice` asks for a new passphrase and for its repetition until both are equal, and the
+prompt of the repetition then says that they differed.
+
+## The waits of a deployment
+
+`remote_deployment::host_wait` waits for the host through single probes of the port `remote_host`
+and the port `clock`, and notes every step with its seconds in the `activity_log`. Between two
+probes it pauses for two seconds.
+
+| Wait | Its end |
+|---|---|
+| the host keys of the running system before the start | an answer, or the error of the third probe |
+| the running system stops | another host key or none, or an error after two minutes |
+| the system in memory answers | a session with its seeded key, whose generation is then checked, or an error with the last answer after ten minutes |
+| the endpoint of the unlocking answers | its challenge, or an error with the last complaint after fifteen minutes; every new complaint is noted once |
+| the installed system admits the account | a session, or an error after five minutes |
+| the system in memory powers off, for a cold start | no host key any more, then a pause of 15 seconds, or an error after two minutes |
+
+## The declaration of a storage
+
+The storage a machine generation declares, as the command line reads it from the generation: the
+`Declaration`, its disks by their roles and serials, its pools, its unlocking, the layers below its
+root, the code of its bootloader and the name of the pool of its root.
+
+A `Pool` names its disks by their roles and states the partition table of every role, a `Table` of
+the core of the table, and the layer of every partition, a `PartitionLayer`: its name, its
+number in the table and its `Container`. A `Container` is what a device contains: its `Opening`
+where the unlocking opens it under a name of the device mapper, the tool of its shrinkage, and
+either its `Subpool` with its `Volume`s, or its `FileSystem`, with the mount points of its
+subvolumes and its `Replication`, `First` where the first disk of the pool has it, and `Every`
+where every disk has a copy, as every copy of the EFI system partition. A `Volume` of a subpool
+names its raw device and its tools and contains a `Container` of its own, so a volume opens at most
+once on its raw device and contains a file system or a further subpool, nested to any depth.
+
+Every layer states its `Tools`, the programs its adapter of the module system wrote: the probe, the
+creation, the growth, the migration, the shrinkage, the mount, the opening and the closing, each
+where the format has one. The domain never runs a tool and never reads its path: a `Tool` is the
+name of a program that an adapter of the command line runs, so the decisions stay free of every
+format.
+
+The `Unlocking` states the `KeySource`, the path of the key file of its factor in the root, and its
+`Overhead`, the bytes its header takes at the end of a partition it encrypts in situ. Its
+`Enrollment` names the `Card`s of the unlocking and its `PassphraseSecret`, none or the `source`,
+the `name` and the `decryption` of the secret of the passphrase, a `Tool` that prints the
+passphrase when a deployment runs it with the source and the name. The
+`BootCode` names its `DiskCode`, the program that writes the code of the bootloader for the BIOS
+with the pool and the BIOS boot partition it fills, none where the code lives in the gap of a
+table of MBR, its `SystemCode`, the tree of the EFI system partition with the pool and the partition
+it fills, the tree of the boot files and the mount point of the boot files. The installation fills
+exactly the partitions they name, on every disk of their pool, and knows no partition by a kind.
+
+## The loss of an overwrite
+
+What an overwrite of a disk destroys, so the command line names it to the account before it asks for
+consent: the `Loss` of a disk by its serial, a `Content` for the disk itself and every partition on
+it, each with its device, its `ByteSize`, the `Format` of its signature where it has one and its
+`Label`. A content reads as one line, such as `/dev/vdb2 412.0 GiB ext4 "home"`, and a device
+without a signature says so.
+
+## The permissions
+
+`permission` states the permissions a generation records: every effective grant with its principal, an
+account or the identity of a service, the resource it reaches with its kind, its actions, the
+description of its condition where it has one, the role it comes from where it comes from one,
+and the mechanisms that realize it on the machine. A grant reads as the sentence an account reads,
+such as `the account alice has audio.use through the role desktop, in an active local session,
+by session_access_control_list`.

@@ -1,3 +1,5 @@
+use alloc::string::String;
+
 use crate::entry::Entry;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

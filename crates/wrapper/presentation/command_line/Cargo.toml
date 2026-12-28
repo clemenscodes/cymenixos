@@ -8,13 +8,12 @@ publish.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
-wrapper_adapter_capability_controller_linux.workspace = true
-wrapper_adapter_loader_glibc.workspace = true
-wrapper_adapter_process_replacement_execve.workspace = true
-wrapper_adapter_session_source_etc_environment.workspace = true
-wrapper_adapter_target_source_executable_trailer.workspace = true
+wrapper_infrastructure_capability_controller_linux.workspace = true
+wrapper_infrastructure_loader_glibc.workspace = true
+wrapper_infrastructure_process_replacement_execve.workspace = true
+wrapper_infrastructure_session_source_etc_environment.workspace = true
+wrapper_infrastructure_target_source_executable_trailer.workspace = true
 wrapper_application.workspace = true
-wrapper_core_handoff.workspace = true
 
 [lints]
 workspace = true

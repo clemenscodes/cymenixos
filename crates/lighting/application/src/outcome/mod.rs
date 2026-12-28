@@ -1,9 +1,8 @@
 pub mod parts;
 
-use lighting_core_lighting::lighting_state::LightingState;
-
 use crate::completion::Completion;
 use crate::finding::Finding;
+use crate::lighting_state::LightingState;
 use parts::OutcomeParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

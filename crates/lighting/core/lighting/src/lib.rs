@@ -1,3 +1,7 @@
+#![no_std]
+
+extern crate alloc;
+
 pub mod action;
 pub mod appearance;
 pub mod brightness_adjustment;

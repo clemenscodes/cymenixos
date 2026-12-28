@@ -1,5 +1,6 @@
-use domain_driven_design_core::port::DrivenPort;
-use transition_core_storage_declaration::device_path::DevicePath;
+use domain_driven_design_application::port::DrivenPort;
+
+use crate::storage::declaration::device_path::DevicePath;
 
 pub trait SignatureEraser: DrivenPort {
     type Error: core::error::Error;

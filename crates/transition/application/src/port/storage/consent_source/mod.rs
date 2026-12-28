@@ -1,7 +1,8 @@
-use domain_driven_design_core::port::DrivenPort;
-use transition_core_storage_layer::consent::Consent;
-use transition_core_storage_loss::loss::Loss;
-use transition_core_storage_report::storage_report::StorageReport;
+use domain_driven_design_application::port::DrivenPort;
+
+use crate::storage::layer::consent::Consent;
+use crate::storage::loss::Loss;
+use crate::storage::report::storage_report::StorageReport;
 
 pub trait ConsentSource: DrivenPort {
     type Error: core::error::Error;

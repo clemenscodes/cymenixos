@@ -1,4 +1,4 @@
-use lighting_core_lighting::controller::parts::ControllerParts;
+use crate::controller::parts::ControllerParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct ServerRecord {

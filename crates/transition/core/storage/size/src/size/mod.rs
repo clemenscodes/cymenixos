@@ -1,7 +1,8 @@
 use core::fmt;
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
 
 use crate::Error;
 use crate::quantity::Quantity;
@@ -45,6 +46,8 @@ impl ValueObject for Size {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::borrow::ToOwned;
+    use alloc::string::ToString;
 
     #[test]
     fn a_text_with_a_unit_is_an_amount() {

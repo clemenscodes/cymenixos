@@ -1,5 +1,8 @@
 pub mod parts;
 
+use alloc::string::String;
+use alloc::vec;
+
 use crate::Error;
 use crate::color::Color;
 use crate::look::Look;
@@ -113,6 +116,7 @@ mod tests {
     use crate::direction::Direction;
     use crate::look::parts::LookParts;
     use crate::range::parts::RangeParts;
+    use alloc::borrow::ToOwned;
 
     fn wave_mode() -> Mode {
         let speed_range = Range::from(RangeParts {

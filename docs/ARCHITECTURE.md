@@ -33,8 +33,10 @@ tool, and an adapter names only its port and the ports its port depends on, each
 never by its key. So a change of the tree moves directories and keys, and no adapter changes.
 Every tool is an adapter beneath its port, and a second tool for the same port is a second
 adapter beside the first, so no caller changes. A family of crates below `crates` has the same
-four layers: `core` contains a crate for every concept, `application` is one crate, every adapter
-is a crate beneath the directory of its port, and every program is a crate below `presentation`.
+four layers: `core` contains a crate for every concept, `application` is one crate with every port,
+every adapter is a crate below `infrastructure`, beneath the directory of its port, and every
+program is a crate below `presentation`. The family is a bounded context: its core is private to
+it, `no_std` and without a dependency, and everyone else asks its application.
 
 ## The core of the module system
 
@@ -1399,7 +1401,7 @@ configuration, incomplete, or waiting for a migration its adapter can perform in
 
 The command line `cymenixos` reads that document and walks the layers from the disks down to the
 mount points, in the bounded context of the storage of the family `transition`, built with the
-building blocks of `crates/domain_driven_design`: the domain decides every settlement, the
+building blocks of the repository `ddd`: the domain decides every settlement, the
 `SettlementRule` from the state of the parent of a layer, the phase and the finding of its probe,
 and driven ports reach the disks by their serials below `/dev/disk/by-id`, the partition tables
 through `sfdisk`, the signatures through `blkid` and `lsblk`, the programs of the layers, and the

@@ -1,18 +1,17 @@
 use std::collections::BTreeMap;
 
-use transition_core_account::account::Account;
-use transition_core_account::account::parts::AccountParts;
-use transition_core_account::identifier_source::IdentifierSource;
-use transition_core_account::password_source::PasswordSource;
-use transition_core_entry::entry::Entry;
-use transition_core_generation::manifest::Manifest;
-
+use crate::account::Account;
+use crate::account::identifier_source::IdentifierSource;
+use crate::account::parts::AccountParts;
+use crate::account::password_source::PasswordSource;
 use crate::boot::record::BootRecord;
+use crate::entry::Entry;
 use crate::fixture;
 use crate::fixture::error::FixtureError;
 use crate::fixture::error::absence_error;
 use crate::flavor::record::FlavorRecord;
 use crate::flavor::record::parts::FlavorRecordParts;
+use crate::generation::manifest::Manifest;
 use crate::port::record_reader::RecordReader;
 
 const FLAVORS: [&str; 2] = ["desktop", "gaming"];

@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
 use transition_application::explanation::explanation_outcome::ExplanationOutcome;
-use transition_core_reference::reference_adapter::ReferenceAdapter;
-use transition_core_reference::reference_instance::ReferenceInstance;
-use transition_core_reference::reference_node::ReferenceNode;
-use transition_core_reference::setting_record::SettingRecord;
-use transition_core_reference::setting_value::SettingValue;
-use transition_core_reference::value_origin::ValueOrigin;
+use transition_application::reference::reference_adapter::ReferenceAdapter;
+use transition_application::reference::reference_instance::ReferenceInstance;
+use transition_application::reference::reference_node::ReferenceNode;
+use transition_application::reference::setting_record::SettingRecord;
+use transition_application::reference::setting_value::SettingValue;
+use transition_application::reference::value_origin::ValueOrigin;
 
 const ABSENT_DESCRIPTION: &str = "no description";
 
@@ -142,11 +142,11 @@ pub fn describe(outcome: &ExplanationOutcome) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use transition_core_reference::reference_adapter::parts::ReferenceAdapterParts;
-    use transition_core_reference::reference_instance::parts::ReferenceInstanceParts;
-    use transition_core_reference::reference_node::parts::ReferenceNodeParts;
-    use transition_core_reference::setting_record::parts::SettingRecordParts;
-    use transition_core_reference::setting_value::parts::SettingValueParts;
+    use transition_application::reference::reference_adapter::parts::ReferenceAdapterParts;
+    use transition_application::reference::reference_instance::parts::ReferenceInstanceParts;
+    use transition_application::reference::reference_node::parts::ReferenceNodeParts;
+    use transition_application::reference::setting_record::parts::SettingRecordParts;
+    use transition_application::reference::setting_value::parts::SettingValueParts;
 
     use super::*;
 

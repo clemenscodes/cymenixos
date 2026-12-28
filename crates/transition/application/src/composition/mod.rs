@@ -1,6 +1,8 @@
 use crate::port::account_database::AccountDatabase;
 use crate::port::activity_log::ActivityLog;
+use crate::port::card_notice::CardNotice;
 use crate::port::card_reader::CardReader;
+use crate::port::clock::Clock;
 use crate::port::file_system::FileSystem;
 use crate::port::generation_comparison::GenerationComparison;
 use crate::port::hash_function::HashFunction;
@@ -35,6 +37,8 @@ pub trait Composition {
     type WakeSender: WakeSender;
     type BroadcastSource: BroadcastSource;
     type CardReader: CardReader;
+    type CardNotice: CardNotice;
+    type Clock: Clock;
     type PassphraseSource: PassphraseSource;
     type SecretDecryption: SecretDecryption;
     type SecretEncryption: SecretEncryption;

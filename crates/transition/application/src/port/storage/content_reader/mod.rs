@@ -1,7 +1,8 @@
-use domain_driven_design_core::port::DrivenPort;
-use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_loss::content::Content;
-use transition_core_storage_loss::signature::Signature;
+use domain_driven_design_application::port::DrivenPort;
+
+use crate::storage::declaration::device_path::DevicePath;
+use crate::storage::loss::content::Content;
+use crate::storage::loss::signature::Signature;
 
 pub trait ContentReader: DrivenPort {
     type Error: core::error::Error;

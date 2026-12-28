@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
 members = [
-  "crates/domain_driven_design/core",
   "crates/transition/core/package",
   "crates/transition/core/storage/size",
   "crates/transition/core/storage/partition",
@@ -10,69 +9,67 @@ members = [
   "crates/transition/core/storage/inventory",
   "crates/transition/core/storage/arrangement",
   "crates/transition/core/storage/layer",
-  "crates/transition/core/storage/declaration",
-  "crates/transition/core/storage/loss",
   "crates/transition/core/storage/report",
   "crates/lighting/core/lighting",
   "crates/lighting/application",
-  "crates/lighting/adapter/configuration_source/json_file",
-  "crates/lighting/adapter/lighting_server/openrgb_sdk",
-  "crates/lighting/adapter/pause/thread",
-  "crates/lighting/adapter/state_store/json_file",
+  "crates/lighting/infrastructure/configuration_source/json_file",
+  "crates/lighting/infrastructure/lighting_server/openrgb_sdk",
+  "crates/lighting/infrastructure/pause/thread",
+  "crates/lighting/infrastructure/state_store/json_file",
   "crates/lighting/presentation/command_line",
-  "crates/transition/adapter/account_database/etc_files",
-  "crates/transition/adapter/file_system/standard",
-  "crates/transition/adapter/package_store/nix_daemon",
-  "crates/transition/adapter/generation_comparison/nvd",
-  "crates/transition/adapter/privilege_elevation/sudo",
-  "crates/transition/adapter/program_runner/child_process",
-  "crates/transition/adapter/hash_function/secure_hash_algorithm",
-  "crates/transition/adapter/activity_log/standard_error",
-  "crates/transition/adapter/volume_growth/child_process",
-  "crates/transition/adapter/remote_host/ssh_client",
-  "crates/transition/adapter/secret/decryption/pkcs11",
-  "crates/transition/adapter/secret/encryption/age",
-  "crates/transition/adapter/secret/extraction/sops",
-  "crates/transition/adapter/card_reader/libfido2",
-  "crates/transition/adapter/card_notice/pinentry",
-  "crates/transition/adapter/source/passphrase/pinentry",
-  "crates/transition/adapter/source/passphrase/terminal",
-  "crates/transition/adapter/wake_sender/udp_socket",
-  "crates/transition/adapter/source/broadcast/proc_route",
-  "crates/transition/adapter/profile_store/nix_profile",
-  "crates/transition/adapter/record_reader/json_file",
-  "crates/transition/adapter/source/reference/json_file",
-  "crates/transition/adapter/state_store/file_system",
+  "crates/transition/infrastructure/account_database/etc_files",
+  "crates/transition/infrastructure/file_system/standard",
+  "crates/transition/infrastructure/package_store/nix_daemon",
+  "crates/transition/infrastructure/generation_comparison/nvd",
+  "crates/transition/infrastructure/privilege_elevation/sudo",
+  "crates/transition/infrastructure/program_runner/child_process",
+  "crates/transition/infrastructure/hash_function/secure_hash_algorithm",
+  "crates/transition/infrastructure/activity_log/standard_error",
+  "crates/transition/infrastructure/volume_growth/child_process",
+  "crates/transition/infrastructure/remote_host/ssh_client",
+  "crates/transition/infrastructure/secret/decryption/pkcs11",
+  "crates/transition/infrastructure/secret/encryption/age",
+  "crates/transition/infrastructure/secret/extraction/sops",
+  "crates/transition/infrastructure/card_reader/libfido2",
+  "crates/transition/infrastructure/clock/standard",
+  "crates/transition/infrastructure/card_notice/pinentry",
+  "crates/transition/infrastructure/source/passphrase/pinentry",
+  "crates/transition/infrastructure/source/passphrase/terminal",
+  "crates/transition/infrastructure/wake_sender/udp_socket",
+  "crates/transition/infrastructure/source/broadcast/proc_route",
+  "crates/transition/infrastructure/profile_store/nix_profile",
+  "crates/transition/infrastructure/record_reader/json_file",
+  "crates/transition/infrastructure/source/reference/json_file",
+  "crates/transition/infrastructure/state_store/file_system",
   "crates/transition/application",
-  "crates/transition/adapter/storage/report_sink/standard_output",
-  "crates/transition/adapter/storage/tree_copy/standard",
-  "crates/transition/adapter/storage/mount_table/util_linux",
-  "crates/transition/adapter/storage/closure_store/nix_store",
-  "crates/transition/adapter/storage/closure_supply/network",
-  "crates/transition/adapter/storage/closure_supply/socket",
-  "crates/transition/adapter/storage/closure_supply/store",
-  "crates/transition/adapter/storage/key_store/run_directory",
-  "crates/transition/adapter/storage/consent_source/terminal",
-  "crates/transition/adapter/storage/layer_tool/child_process",
-  "crates/transition/adapter/storage/signature_eraser/wipefs",
-  "crates/transition/adapter/storage/content_reader/util_linux",
-  "crates/transition/adapter/storage/partition_table/sfdisk",
-  "crates/transition/adapter/storage/disk_finder/device_directory",
-  "crates/transition/adapter/storage/declaration_source/json_file",
+  "crates/transition/infrastructure/storage/report_sink/standard_output",
+  "crates/transition/infrastructure/storage/tree_copy/standard",
+  "crates/transition/infrastructure/storage/mount_table/util_linux",
+  "crates/transition/infrastructure/storage/closure_store/nix_store",
+  "crates/transition/infrastructure/storage/closure_supply/network",
+  "crates/transition/infrastructure/storage/closure_supply/socket",
+  "crates/transition/infrastructure/storage/closure_supply/store",
+  "crates/transition/infrastructure/storage/key_store/run_directory",
+  "crates/transition/infrastructure/storage/consent_source/terminal",
+  "crates/transition/infrastructure/storage/layer_tool/child_process",
+  "crates/transition/infrastructure/storage/signature_eraser/wipefs",
+  "crates/transition/infrastructure/storage/content_reader/util_linux",
+  "crates/transition/infrastructure/storage/partition_table/sfdisk",
+  "crates/transition/infrastructure/storage/disk_finder/device_directory",
+  "crates/transition/infrastructure/storage/declaration_source/json_file",
   "crates/transition/core/account",
   "crates/transition/core/generation",
   "crates/transition/core/entry",
   "crates/transition/core/menu",
-  "crates/transition/core/permission",
   "crates/transition/core/reference",
   "crates/transition/presentation/command_line",
   "crates/wrapper/core/handoff",
   "crates/wrapper/application",
-  "crates/wrapper/adapter/capability_controller/linux",
-  "crates/wrapper/adapter/loader/glibc",
-  "crates/wrapper/adapter/process_replacement/execve",
-  "crates/wrapper/adapter/session_source/etc_environment",
-  "crates/wrapper/adapter/target_source/executable_trailer",
+  "crates/wrapper/infrastructure/capability_controller/linux",
+  "crates/wrapper/infrastructure/loader/glibc",
+  "crates/wrapper/infrastructure/process_replacement/execve",
+  "crates/wrapper/infrastructure/session_source/etc_environment",
+  "crates/wrapper/infrastructure/target_source/executable_trailer",
   "crates/wrapper/presentation/command_line",
 ]
 
@@ -82,95 +79,90 @@ version = "0.1.0"
 publish = false
 
 [workspace.dependencies]
-domain_driven_design_core = { path = "crates/domain_driven_design/core" }
+domain_driven_design_application = { git = "https://github.com/clemenscodes/ddd", rev = "1a4b6417288a24ff3619f5c4e35027a26b27c392" }
 transition_core_storage_disk = { path = "crates/transition/core/storage/disk" }
 transition_core_storage_inventory = { path = "crates/transition/core/storage/inventory" }
 transition_core_storage_partition = { path = "crates/transition/core/storage/partition" }
-transition_core_storage_declaration = { path = "crates/transition/core/storage/declaration" }
 transition_core_storage_layer = { path = "crates/transition/core/storage/layer" }
-transition_core_storage_loss = { path = "crates/transition/core/storage/loss" }
 transition_core_storage_arrangement = { path = "crates/transition/core/storage/arrangement" }
 transition_core_storage_report = { path = "crates/transition/core/storage/report" }
 transition_core_storage_size = { path = "crates/transition/core/storage/size" }
 transition_core_storage_table = { path = "crates/transition/core/storage/table" }
-lighting_adapter_configuration_source_json_file = { path = "crates/lighting/adapter/configuration_source/json_file" }
-lighting_adapter_lighting_server_openrgb_sdk = { path = "crates/lighting/adapter/lighting_server/openrgb_sdk" }
-lighting_adapter_pause_thread = { path = "crates/lighting/adapter/pause/thread" }
-lighting_adapter_state_store_json_file = { path = "crates/lighting/adapter/state_store/json_file" }
+lighting_infrastructure_configuration_source_json_file = { path = "crates/lighting/infrastructure/configuration_source/json_file" }
+lighting_infrastructure_lighting_server_openrgb_sdk = { path = "crates/lighting/infrastructure/lighting_server/openrgb_sdk" }
+lighting_infrastructure_pause_thread = { path = "crates/lighting/infrastructure/pause/thread" }
+lighting_infrastructure_state_store_json_file = { path = "crates/lighting/infrastructure/state_store/json_file" }
 lighting_application = { path = "crates/lighting/application" }
 lighting_core_lighting = { path = "crates/lighting/core/lighting" }
 lighting_presentation_command_line = { path = "crates/lighting/presentation/command_line" }
 wrapper_presentation_command_line = { path = "crates/wrapper/presentation/command_line" }
-transition_adapter_account_database_etc_files = { path = "crates/transition/adapter/account_database/etc_files" }
-transition_adapter_file_system_standard = { path = "crates/transition/adapter/file_system/standard" }
-transition_adapter_package_store_nix_daemon = { path = "crates/transition/adapter/package_store/nix_daemon" }
-transition_adapter_generation_comparison_nvd = { path = "crates/transition/adapter/generation_comparison/nvd" }
-transition_adapter_privilege_elevation_sudo = { path = "crates/transition/adapter/privilege_elevation/sudo" }
-transition_adapter_program_runner_child_process = { path = "crates/transition/adapter/program_runner/child_process" }
-transition_adapter_hash_function_secure_hash_algorithm = { path = "crates/transition/adapter/hash_function/secure_hash_algorithm" }
-transition_adapter_activity_log_standard_error = { path = "crates/transition/adapter/activity_log/standard_error" }
-transition_adapter_volume_growth_child_process = { path = "crates/transition/adapter/volume_growth/child_process" }
-transition_adapter_remote_host_ssh_client = { path = "crates/transition/adapter/remote_host/ssh_client" }
-transition_adapter_secret_decryption_pkcs11 = { path = "crates/transition/adapter/secret/decryption/pkcs11" }
-transition_adapter_secret_encryption_age = { path = "crates/transition/adapter/secret/encryption/age" }
-transition_adapter_secret_extraction_sops = { path = "crates/transition/adapter/secret/extraction/sops" }
-transition_adapter_wake_sender_udp_socket = { path = "crates/transition/adapter/wake_sender/udp_socket" }
-transition_adapter_source_broadcast_proc_route = { path = "crates/transition/adapter/source/broadcast/proc_route" }
-transition_adapter_card_reader_libfido2 = { path = "crates/transition/adapter/card_reader/libfido2" }
-transition_adapter_card_notice_pinentry = { path = "crates/transition/adapter/card_notice/pinentry" }
+transition_infrastructure_account_database_etc_files = { path = "crates/transition/infrastructure/account_database/etc_files" }
+transition_infrastructure_file_system_standard = { path = "crates/transition/infrastructure/file_system/standard" }
+transition_infrastructure_package_store_nix_daemon = { path = "crates/transition/infrastructure/package_store/nix_daemon" }
+transition_infrastructure_generation_comparison_nvd = { path = "crates/transition/infrastructure/generation_comparison/nvd" }
+transition_infrastructure_privilege_elevation_sudo = { path = "crates/transition/infrastructure/privilege_elevation/sudo" }
+transition_infrastructure_program_runner_child_process = { path = "crates/transition/infrastructure/program_runner/child_process" }
+transition_infrastructure_hash_function_secure_hash_algorithm = { path = "crates/transition/infrastructure/hash_function/secure_hash_algorithm" }
+transition_infrastructure_activity_log_standard_error = { path = "crates/transition/infrastructure/activity_log/standard_error" }
+transition_infrastructure_volume_growth_child_process = { path = "crates/transition/infrastructure/volume_growth/child_process" }
+transition_infrastructure_remote_host_ssh_client = { path = "crates/transition/infrastructure/remote_host/ssh_client" }
+transition_infrastructure_secret_decryption_pkcs11 = { path = "crates/transition/infrastructure/secret/decryption/pkcs11" }
+transition_infrastructure_secret_encryption_age = { path = "crates/transition/infrastructure/secret/encryption/age" }
+transition_infrastructure_secret_extraction_sops = { path = "crates/transition/infrastructure/secret/extraction/sops" }
+transition_infrastructure_wake_sender_udp_socket = { path = "crates/transition/infrastructure/wake_sender/udp_socket" }
+transition_infrastructure_source_broadcast_proc_route = { path = "crates/transition/infrastructure/source/broadcast/proc_route" }
+transition_infrastructure_card_reader_libfido2 = { path = "crates/transition/infrastructure/card_reader/libfido2" }
+transition_infrastructure_clock_standard = { path = "crates/transition/infrastructure/clock/standard" }
+transition_infrastructure_card_notice_pinentry = { path = "crates/transition/infrastructure/card_notice/pinentry" }
 fido_device = { git = "https://github.com/clemenscodes/fido_device", rev = "65867d4ae6883da4accd85a39a2fd49635294f15" }
-transition_adapter_source_passphrase_pinentry = { path = "crates/transition/adapter/source/passphrase/pinentry" }
-transition_adapter_source_passphrase_terminal = { path = "crates/transition/adapter/source/passphrase/terminal" }
-transition_adapter_profile_store_nix_profile = { path = "crates/transition/adapter/profile_store/nix_profile" }
-transition_adapter_record_reader_json_file = { path = "crates/transition/adapter/record_reader/json_file" }
-transition_adapter_source_reference_json_file = { path = "crates/transition/adapter/source/reference/json_file" }
-transition_adapter_state_store_file_system = { path = "crates/transition/adapter/state_store/file_system" }
-transition_adapter_storage_declaration_source_json_file = { path = "crates/transition/adapter/storage/declaration_source/json_file" }
-transition_adapter_storage_disk_finder_device_directory = { path = "crates/transition/adapter/storage/disk_finder/device_directory" }
-transition_adapter_storage_partition_table_sfdisk = { path = "crates/transition/adapter/storage/partition_table/sfdisk" }
-transition_adapter_storage_content_reader_util_linux = { path = "crates/transition/adapter/storage/content_reader/util_linux" }
-transition_adapter_storage_signature_eraser_wipefs = { path = "crates/transition/adapter/storage/signature_eraser/wipefs" }
-transition_adapter_storage_layer_tool_child_process = { path = "crates/transition/adapter/storage/layer_tool/child_process" }
-transition_adapter_storage_consent_source_terminal = { path = "crates/transition/adapter/storage/consent_source/terminal" }
-transition_adapter_storage_key_store_run_directory = { path = "crates/transition/adapter/storage/key_store/run_directory" }
-transition_adapter_storage_closure_store_nix_store = { path = "crates/transition/adapter/storage/closure_store/nix_store" }
-transition_adapter_storage_closure_supply_network = { path = "crates/transition/adapter/storage/closure_supply/network" }
-transition_adapter_storage_closure_supply_socket = { path = "crates/transition/adapter/storage/closure_supply/socket" }
-transition_adapter_storage_closure_supply_store = { path = "crates/transition/adapter/storage/closure_supply/store" }
-transition_adapter_storage_mount_table_util_linux = { path = "crates/transition/adapter/storage/mount_table/util_linux" }
-transition_adapter_storage_tree_copy_standard = { path = "crates/transition/adapter/storage/tree_copy/standard" }
-transition_adapter_storage_report_sink_standard_output = { path = "crates/transition/adapter/storage/report_sink/standard_output" }
+transition_infrastructure_source_passphrase_pinentry = { path = "crates/transition/infrastructure/source/passphrase/pinentry" }
+transition_infrastructure_source_passphrase_terminal = { path = "crates/transition/infrastructure/source/passphrase/terminal" }
+transition_infrastructure_profile_store_nix_profile = { path = "crates/transition/infrastructure/profile_store/nix_profile" }
+transition_infrastructure_record_reader_json_file = { path = "crates/transition/infrastructure/record_reader/json_file" }
+transition_infrastructure_source_reference_json_file = { path = "crates/transition/infrastructure/source/reference/json_file" }
+transition_infrastructure_state_store_file_system = { path = "crates/transition/infrastructure/state_store/file_system" }
+transition_infrastructure_storage_declaration_source_json_file = { path = "crates/transition/infrastructure/storage/declaration_source/json_file" }
+transition_infrastructure_storage_disk_finder_device_directory = { path = "crates/transition/infrastructure/storage/disk_finder/device_directory" }
+transition_infrastructure_storage_partition_table_sfdisk = { path = "crates/transition/infrastructure/storage/partition_table/sfdisk" }
+transition_infrastructure_storage_content_reader_util_linux = { path = "crates/transition/infrastructure/storage/content_reader/util_linux" }
+transition_infrastructure_storage_signature_eraser_wipefs = { path = "crates/transition/infrastructure/storage/signature_eraser/wipefs" }
+transition_infrastructure_storage_layer_tool_child_process = { path = "crates/transition/infrastructure/storage/layer_tool/child_process" }
+transition_infrastructure_storage_consent_source_terminal = { path = "crates/transition/infrastructure/storage/consent_source/terminal" }
+transition_infrastructure_storage_key_store_run_directory = { path = "crates/transition/infrastructure/storage/key_store/run_directory" }
+transition_infrastructure_storage_closure_store_nix_store = { path = "crates/transition/infrastructure/storage/closure_store/nix_store" }
+transition_infrastructure_storage_closure_supply_network = { path = "crates/transition/infrastructure/storage/closure_supply/network" }
+transition_infrastructure_storage_closure_supply_socket = { path = "crates/transition/infrastructure/storage/closure_supply/socket" }
+transition_infrastructure_storage_closure_supply_store = { path = "crates/transition/infrastructure/storage/closure_supply/store" }
+transition_infrastructure_storage_mount_table_util_linux = { path = "crates/transition/infrastructure/storage/mount_table/util_linux" }
+transition_infrastructure_storage_tree_copy_standard = { path = "crates/transition/infrastructure/storage/tree_copy/standard" }
+transition_infrastructure_storage_report_sink_standard_output = { path = "crates/transition/infrastructure/storage/report_sink/standard_output" }
 transition_application = { path = "crates/transition/application" }
 transition_core_account = { path = "crates/transition/core/account" }
 transition_core_generation = { path = "crates/transition/core/generation" }
 transition_core_entry = { path = "crates/transition/core/entry" }
 transition_core_package = { path = "crates/transition/core/package" }
 transition_core_menu = { path = "crates/transition/core/menu" }
-transition_core_permission = { path = "crates/transition/core/permission" }
 transition_core_reference = { path = "crates/transition/core/reference" }
-wrapper_adapter_capability_controller_linux = { path = "crates/wrapper/adapter/capability_controller/linux" }
-wrapper_adapter_loader_glibc = { path = "crates/wrapper/adapter/loader/glibc" }
-wrapper_adapter_process_replacement_execve = { path = "crates/wrapper/adapter/process_replacement/execve" }
-wrapper_adapter_session_source_etc_environment = { path = "crates/wrapper/adapter/session_source/etc_environment" }
-wrapper_adapter_target_source_executable_trailer = { path = "crates/wrapper/adapter/target_source/executable_trailer" }
+wrapper_infrastructure_capability_controller_linux = { path = "crates/wrapper/infrastructure/capability_controller/linux" }
+wrapper_infrastructure_loader_glibc = { path = "crates/wrapper/infrastructure/loader/glibc" }
+wrapper_infrastructure_process_replacement_execve = { path = "crates/wrapper/infrastructure/process_replacement/execve" }
+wrapper_infrastructure_session_source_etc_environment = { path = "crates/wrapper/infrastructure/session_source/etc_environment" }
+wrapper_infrastructure_target_source_executable_trailer = { path = "crates/wrapper/infrastructure/target_source/executable_trailer" }
 wrapper_application = { path = "crates/wrapper/application" }
 wrapper_core_handoff = { path = "crates/wrapper/core/handoff" }
 aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "alloc"] }
 age = { version = "=0.12.1", default-features = false, features = ["armor"] }
 age-core = "=0.12.0"
-aes = "=0.8.4"
 base64 = "=0.22.1"
 bech32 = "=0.11.1"
 clap = { version = "=4.6.10", features = ["derive"] }
 cryptoki = "=0.12.1"
-hmac = "=0.12.1"
 p256 = "=0.13.2"
 rand_core = { version = "=0.6.4", features = ["getrandom"] }
 rustix = { version = "=1.1.6", features = ["fs", "mount", "process", "thread"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 sha2 = "=0.10.9"
-tokio = { version = "=1.54.1", default-features = false, features = ["rt", "sync"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

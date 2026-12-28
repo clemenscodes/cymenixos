@@ -1,6 +1,8 @@
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+use alloc::vec::Vec;
+
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
 use transition_core_storage_partition::identifier::Identifier;
 use transition_core_storage_partition::name::Name;
 use transition_core_storage_table::designation::Designation;
@@ -64,6 +66,7 @@ impl ValueObject for Inventory {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
     use transition_core_storage_disk::extent::Extent;
     use transition_core_storage_disk::extent::parts::ExtentParts;
     use transition_core_storage_partition::type_code::TypeCode;

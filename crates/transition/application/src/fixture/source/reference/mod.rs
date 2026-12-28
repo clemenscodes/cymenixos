@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
 
-use transition_core_reference::reference::Reference;
-
 use crate::fixture::error::FixtureError;
 use crate::fixture::error::absence_error;
 use crate::port::source::reference::ReferenceSource;
+use crate::reference::Reference;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct ReferenceSourceFixture {

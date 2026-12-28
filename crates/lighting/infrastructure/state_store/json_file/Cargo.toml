@@ -1,0 +1,13 @@
+[package]
+name = "lighting_infrastructure_state_store_json_file"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+lighting_application.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

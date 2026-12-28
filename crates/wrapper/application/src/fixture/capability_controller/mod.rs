@@ -1,7 +1,6 @@
 use core::cell::RefCell;
 
-use wrapper_core_handoff::capability_set::CapabilitySet;
-
+use crate::capability_set::CapabilitySet;
 use crate::fixture::error::FixtureError;
 use crate::port::capability_controller::CapabilityController;
 

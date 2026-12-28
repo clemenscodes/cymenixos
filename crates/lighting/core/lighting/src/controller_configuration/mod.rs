@@ -1,5 +1,8 @@
 pub mod parts;
 
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use crate::action::Action;
 use crate::check::Check;
 use parts::ControllerConfigurationParts;

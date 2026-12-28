@@ -1,6 +1,7 @@
 pub mod parts;
 
-use std::collections::BTreeMap;
+use alloc::collections::BTreeMap;
+use alloc::string::String;
 
 use parts::FirmwareParts;
 
@@ -38,6 +39,7 @@ impl Firmware {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::borrow::ToOwned;
 
     #[test]
     fn a_firmware_names_the_byte_of_every_flavor_it_starts_and_of_no_other() {

@@ -1,6 +1,6 @@
 use core::convert::Infallible;
 
-use wrapper_core_handoff::invocation::Invocation;
+use crate::invocation::Invocation;
 
 pub trait ProcessReplacement {
     type Error: core::error::Error;

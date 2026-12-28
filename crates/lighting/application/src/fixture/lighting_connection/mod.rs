@@ -1,15 +1,14 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use lighting_core_lighting::color::Color;
-use lighting_core_lighting::controller::Controller;
-use lighting_core_lighting::mode_settings::ModeSettings;
-use lighting_core_lighting::zone::Zone;
-use lighting_core_lighting::zone::parts::ZoneParts;
-
+use crate::color::Color;
+use crate::controller::Controller;
 use crate::fixture::error::Error;
 use crate::fixture::server_record::ServerRecord;
+use crate::mode_settings::ModeSettings;
 use crate::port::lighting_connection;
+use crate::zone::Zone;
+use crate::zone::parts::ZoneParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LightingConnection {

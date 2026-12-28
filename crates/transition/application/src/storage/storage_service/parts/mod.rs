@@ -16,4 +16,5 @@ pub struct StorageServiceParts<C: StorageComposition> {
     pub tree_copy: C::TreeCopy,
     pub report_sink: C::ReportSink,
     pub transition: Transition<C>,
+    pub clock: C::Clock,
 }

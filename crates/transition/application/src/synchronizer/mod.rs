@@ -4,23 +4,23 @@ pub(crate) mod parts;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
-use transition_core_entry::content::Content;
-use transition_core_entry::entry::Entry;
 use transition_core_entry::expansion::Expansion;
 use transition_core_entry::expansion::parts::ExpansionParts;
-use transition_core_generation::cost::Cost;
-use transition_core_package::location::PackageLocation;
-use transition_core_package::locations::PackageLocations;
 
 use crate::Error;
 use crate::activation_occasion::ActivationOccasion;
 use crate::composition::Composition;
 use crate::current::generation::CurrentGeneration;
+use crate::entry::Entry;
+use crate::entry::content::Content;
 use crate::entry_creation::EntryCreation;
 use crate::error::file_system_error;
 use crate::error::profile_error;
 use crate::error::record_error;
 use crate::error::state_error;
+use crate::generation::cost::Cost;
+use crate::package::location::PackageLocation;
+use crate::package::locations::PackageLocations;
 use crate::package_materialization::PackageMaterialization;
 use crate::package_materialization::entry_sources;
 use crate::package_materialization::parts::PackageMaterializationParts;
@@ -121,9 +121,8 @@ impl<C: Composition> Synchronizer<'_, C> {
         let present_locations = PackageLocations::from(
             previous_locations
                 .locations()
-                .iter()
+                .into_iter()
                 .chain(current_locations.locations())
-                .map(|(source, location)| (source.clone(), location.clone()))
                 .collect::<BTreeMap<String, PackageLocation>>(),
         );
         self.state_store
@@ -154,7 +153,7 @@ impl<C: Composition> Synchronizer<'_, C> {
                 current_locations
                     .maybe_location(source)
                     .or_else(|| previous_locations.maybe_location(source))
-                    .map(PackageLocation::path)
+                    .map(|location| location.path())
             })
             .collect();
         let retained_paths = retained_location_paths(
@@ -298,17 +297,20 @@ impl<C: Composition> Synchronizer<'_, C> {
     }
 
     pub(crate) fn try_expand_entries(&self, entries: &[Entry]) -> Result<Vec<Entry>, Error> {
+        let core_entries: Vec<_> = entries.iter().cloned().map(Into::into).collect();
         let mut entry_names = BTreeMap::new();
         loop {
             let parts = ExpansionParts {
-                entries: entries.to_owned(),
+                entries: core_entries.clone(),
                 entry_names: entry_names.clone(),
             };
             let expansion = Expansion::from(parts);
             if expansion.unread_mirrors().is_empty() {
-                return Ok(expansion.entries().to_vec());
+                let expanded_entries = expansion.entries().iter().cloned();
+                return Ok(expanded_entries.map(Entry::from).collect());
             }
-            for mirror in expansion.unread_mirrors() {
+            for unread_mirror in expansion.unread_mirrors() {
+                let mirror = Entry::from(unread_mirror.clone());
                 let Content::Mirror { source } = mirror.content() else {
                     continue;
                 };
@@ -328,8 +330,8 @@ fn retained_location_paths(
     current_locations: &PackageLocations,
     trees: &[String],
 ) -> BTreeSet<String> {
-    let current_paths = current_locations
-        .locations()
+    let locations = current_locations.locations();
+    let current_paths = locations
         .values()
         .map(PackageLocation::path)
         .chain(trees.iter().cloned());
@@ -347,8 +349,8 @@ fn retained_location_paths(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use transition_core_package::digest::PackageDigest;
-    use transition_core_package::location::PackageLocationParts;
+    use crate::package::digest::PackageDigest;
+    use crate::package::location::PackageLocationParts;
 
     const SOURCE: &str = "/nix/store/00000000000000000000000000000001-polkit-127";
     const TREE: &str = "/usr/lib/00000000000000000000000000000002-desktop";

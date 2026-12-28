@@ -1,14 +1,17 @@
-use domain_driven_design_core::port::DrivenPort;
-use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_declaration::disk_declaration::DiskDeclaration;
-use transition_core_storage_declaration::partition_index::PartitionIndex;
+pub mod search_outcome;
 
+use domain_driven_design_application::port::DrivenPort;
+
+use crate::storage::declaration::device_path::DevicePath;
+use crate::storage::declaration::disk_declaration::DiskDeclaration;
+use crate::storage::declaration::partition_index::PartitionIndex;
 use crate::storage::device_presence::DevicePresence;
+use search_outcome::SearchOutcome;
 
 pub trait DiskFinder: DrivenPort {
     type Error: core::error::Error;
 
-    fn try_find_disk(&self, disk: &DiskDeclaration) -> Result<DevicePath, Self::Error>;
+    fn try_find_disk(&self, disk: &DiskDeclaration) -> Result<SearchOutcome, Self::Error>;
 
     fn try_read_partition_presence(
         &self,
@@ -20,7 +23,7 @@ pub trait DiskFinder: DrivenPort {
         &self,
         disk: &DevicePath,
         index: PartitionIndex,
-    ) -> Result<DevicePath, Self::Error>;
+    ) -> Result<SearchOutcome, Self::Error>;
 
     fn try_read_device_presence(&self, device: &DevicePath) -> Result<DevicePresence, Self::Error>;
 

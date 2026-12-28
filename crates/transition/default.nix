@@ -10,8 +10,11 @@ rustPlatform.buildRustPackage {
   src = workspace.source;
   cargoLock = {
     lockFile = workspace.lock_file;
-    outputHashes."fido_device-0.1.0" =
-      "sha256-d8c7ies2StxfzYoOq687SVkBuSU5ms5mUdR+YsRYwyw=";
+    outputHashes = {
+      "domain_driven_design_application-0.5.0" =
+        "sha256-emen88BSdzAm9NUSHKmqabkaR24gCCHAHcAIqYiUGNc=";
+      "fido_device-0.1.0" = "sha256-d8c7ies2StxfzYoOq687SVkBuSU5ms5mUdR+YsRYwyw=";
+    };
   };
   cargoBuildFlags = [
     "--package"

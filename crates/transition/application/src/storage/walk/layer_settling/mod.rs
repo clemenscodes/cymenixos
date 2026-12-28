@@ -1,11 +1,11 @@
-use domain_driven_design_core::layer::ApplicationLayer;
-use domain_driven_design_core::layer::Layer;
-use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_declaration::serial::Serial;
-use transition_core_storage_declaration::tools::Tools;
+use domain_driven_design_application::layer::ApplicationLayer;
+use domain_driven_design_application::layer::Layer;
 use transition_core_storage_layer::growth_mode::GrowthMode;
 use transition_core_storage_layer::layer_state::LayerState;
 
+use crate::storage::declaration::device_path::DevicePath;
+use crate::storage::declaration::serial::Serial;
+use crate::storage::declaration::tools::Tools;
 use crate::storage::walk::layer_kind::LayerKind;
 
 pub(crate) struct LayerSettling<'tools> {

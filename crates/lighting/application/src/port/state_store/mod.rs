@@ -1,4 +1,4 @@
-use lighting_core_lighting::lighting_state::LightingState;
+use crate::lighting_state::LightingState;
 
 pub trait StateStore {
     type Error: core::error::Error;

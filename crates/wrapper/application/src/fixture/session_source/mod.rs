@@ -1,7 +1,6 @@
-use wrapper_core_handoff::session_variable::SessionVariable;
-
 use crate::fixture::error::FixtureError;
 use crate::port::session_source::SessionSource;
+use crate::session_variable::SessionVariable;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct SessionSourceFixture {

@@ -1,4 +1,7 @@
 const DIGEST_BYTE_COUNT: usize = 20;
+use alloc::borrow::ToOwned;
+use alloc::string::String;
+
 use crate::Error;
 
 const DIGEST_LENGTH: usize = 32;

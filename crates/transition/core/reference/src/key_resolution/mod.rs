@@ -1,4 +1,7 @@
-use std::collections::BTreeMap;
+use alloc::borrow::ToOwned;
+use alloc::collections::BTreeMap;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 use crate::node_key::NodeKey;
 
@@ -22,6 +25,20 @@ impl KeyResolution {
                 node_segment == requested_segment || Self::placeholder_name(node_segment).is_some()
             })
             .count()
+    }
+
+    #[must_use]
+    pub fn closest_key<'key>(node_keys: &[&'key str], requested: &NodeKey) -> &'key str {
+        let mut closest_key = "";
+        let mut closest_length = 0;
+        for node_key in node_keys {
+            let length = Self::shared_length(node_key, requested);
+            if closest_key.is_empty() || length > closest_length {
+                closest_key = node_key;
+                closest_length = length;
+            }
+        }
+        closest_key
     }
 
     #[must_use]

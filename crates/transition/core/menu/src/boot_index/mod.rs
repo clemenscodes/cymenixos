@@ -37,6 +37,7 @@ impl fmt::Display for BootIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
 
     #[test]
     fn a_boot_number_joins_the_byte_of_the_flavor_and_the_ordinal_as_upper_case_hexadecimal() {

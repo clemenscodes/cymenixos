@@ -1,33 +1,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::InfrastructureLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::port::DrivenPort;
-use domain_driven_design_core::port::Port;
-use transition_core_storage_arrangement::layout::Layout;
-use transition_core_storage_declaration::declaration::Declaration;
-use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_declaration::disk_declaration::DiskDeclaration;
-use transition_core_storage_declaration::partition_index::PartitionIndex;
-use transition_core_storage_declaration::tool::Tool;
-use transition_core_storage_disk::disk::Disk;
-use transition_core_storage_disk::disk::parts::DiskParts;
-use transition_core_storage_disk::extent::Extent;
-use transition_core_storage_disk::extent::parts::ExtentParts;
-use transition_core_storage_disk::sector_size::SectorSize;
-use transition_core_storage_inventory::inventory::Inventory;
-use transition_core_storage_layer::consent::Consent;
-use transition_core_storage_layer::finding::Finding;
-use transition_core_storage_loss::content::Content;
-use transition_core_storage_loss::format::Format;
-use transition_core_storage_loss::loss::Loss;
-use transition_core_storage_loss::signature::Signature;
-use transition_core_storage_report::report_entry::ReportEntry;
-use transition_core_storage_report::storage_report::StorageReport;
-use transition_core_storage_size::quantity::Quantity;
-use transition_core_storage_table::table::Table;
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::InfrastructureLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::port::DrivenPort;
+use domain_driven_design_application::port::Port;
 
 use crate::fixture::error::FixtureError;
 use crate::fixture::storage::journal::StorageJournal;
@@ -38,6 +16,7 @@ use crate::port::storage::consent_source::ConsentSource;
 use crate::port::storage::content_reader::ContentReader;
 use crate::port::storage::declaration_source::DeclarationSource;
 use crate::port::storage::disk_finder::DiskFinder;
+use crate::port::storage::disk_finder::search_outcome::SearchOutcome;
 use crate::port::storage::key_store::KeyStore;
 use crate::port::storage::layer_tool::LayerTool;
 use crate::port::storage::mount_table::MountTable;
@@ -46,10 +25,32 @@ use crate::port::storage::report_sink::ReportSink;
 use crate::port::storage::signature_eraser::SignatureEraser;
 use crate::port::storage::tree_copy::CopyOwnership;
 use crate::port::storage::tree_copy::TreeCopy;
+use crate::storage::arrangement::layout::Layout;
+use crate::storage::declaration::Declaration;
+use crate::storage::declaration::device_path::DevicePath;
+use crate::storage::declaration::disk_declaration::DiskDeclaration;
+use crate::storage::declaration::partition_index::PartitionIndex;
+use crate::storage::declaration::tool::Tool;
 use crate::storage::declaration_presence::DeclarationPresence;
 use crate::storage::device_presence::DevicePresence;
+use crate::storage::disk::Disk;
+use crate::storage::disk::extent::Extent;
+use crate::storage::disk::extent::parts::ExtentParts;
+use crate::storage::disk::parts::DiskParts;
+use crate::storage::disk::sector_size::SectorSize;
+use crate::storage::inventory::Inventory;
 use crate::storage::key_presence::KeyPresence;
+use crate::storage::layer::consent::Consent;
+use crate::storage::layer::finding::Finding;
+use crate::storage::loss::Loss;
+use crate::storage::loss::content::Content;
+use crate::storage::loss::format::Format;
+use crate::storage::loss::signature::Signature;
 use crate::storage::mount_presence::MountPresence;
+use crate::storage::report::report_entry::ReportEntry;
+use crate::storage::report::storage_report::StorageReport;
+use crate::storage::size::quantity::Quantity;
+use crate::storage::table::Table;
 
 const GIBIBYTE: u64 = 1024 * 1024 * 1024;
 
@@ -128,9 +129,9 @@ impl DeclarationSource for StorageFake {
 impl DiskFinder for StorageFake {
     type Error = FixtureError;
 
-    fn try_find_disk(&self, disk: &DiskDeclaration) -> Result<DevicePath, Self::Error> {
+    fn try_find_disk(&self, disk: &DiskDeclaration) -> Result<SearchOutcome, Self::Error> {
         let path = format!("/dev/{}", disk.role());
-        Ok(DevicePath::from(path))
+        Ok(SearchOutcome::Device(DevicePath::from(path)))
     }
 
     fn try_read_partition_presence(
@@ -145,9 +146,9 @@ impl DiskFinder for StorageFake {
         &self,
         disk: &DevicePath,
         index: PartitionIndex,
-    ) -> Result<DevicePath, Self::Error> {
+    ) -> Result<SearchOutcome, Self::Error> {
         let path = format!("{disk}{index}");
-        Ok(DevicePath::from(path))
+        Ok(SearchOutcome::Device(DevicePath::from(path)))
     }
 
     fn try_read_device_presence(&self, _: &DevicePath) -> Result<DevicePresence, Self::Error> {
@@ -350,7 +351,9 @@ impl MountTable for StorageFake {
 impl TreeCopy for StorageFake {
     type Error = FixtureError;
 
-    fn try_write_tree(&self, _: &str, _: &str) -> Result<(), Self::Error> {
+    fn try_write_tree(&self, source: &str, target: &str) -> Result<(), Self::Error> {
+        let tree = format!("{source} into {target}");
+        self.journal.borrow_mut().trees.push(tree);
         Ok(())
     }
 

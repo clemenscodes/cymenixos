@@ -1,3 +1,7 @@
+#![no_std]
+
+extern crate alloc;
+
 pub mod area;
 pub mod arrangement;
 pub mod comparison;

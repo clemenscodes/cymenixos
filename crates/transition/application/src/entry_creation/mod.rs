@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 
-use transition_core_entry::content::Content;
-use transition_core_entry::entry::Entry;
-use transition_core_entry::entry::parts::EntryParts;
-use transition_core_entry::operation::Operation;
 use transition_core_entry::synchronization::Synchronization;
 use transition_core_entry::synchronization::parts::SynchronizationParts;
 
 use crate::Error;
+use crate::entry::Entry;
+use crate::entry::content::Content;
+use crate::entry::operation::Operation;
+use crate::entry::parts::EntryParts;
 use crate::error::file_system_error;
 use crate::port::file_system::FileSystem;
 
@@ -50,18 +50,19 @@ impl<F: FileSystem> EntryCreation<'_, F> {
                     .file_system
                     .try_read_presence(entry_path)
                     .map_err(|error| file_system_error(entry_path, &error))?;
-                presences.insert(entry_path.to_owned(), presence);
+                presences.insert(entry_path.to_owned(), presence.into());
             }
         }
         let parts = SynchronizationParts {
-            desired_entries,
-            previous_entries,
+            desired_entries: desired_entries.into_iter().map(Into::into).collect(),
+            previous_entries: previous_entries.into_iter().map(Into::into).collect(),
             presences,
         };
         let synchronization = Synchronization::from(parts);
         let mut home_operations: BTreeMap<String, Vec<Operation>> = BTreeMap::new();
-        for operation in synchronization.operations() {
-            let path = match operation {
+        for core_operation in synchronization.operations() {
+            let operation = Operation::from(core_operation.clone());
+            let path = match &operation {
                 Operation::Creation { entry } => entry.path(),
                 Operation::Removal { path } => path.as_str(),
             };
@@ -73,8 +74,8 @@ impl<F: FileSystem> EntryCreation<'_, F> {
                 Some(home) => home_operations
                     .entry(home.clone())
                     .or_default()
-                    .push(operation.clone()),
-                None => self.try_conduct_operation(operation)?,
+                    .push(operation),
+                None => self.try_conduct_operation(&operation)?,
             }
         }
         Ok(home_operations)

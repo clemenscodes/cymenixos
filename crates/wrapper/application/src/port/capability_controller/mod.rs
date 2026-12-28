@@ -1,4 +1,4 @@
-use wrapper_core_handoff::capability_set::CapabilitySet;
+use crate::capability_set::CapabilitySet;
 
 pub trait CapabilityController {
     type Error: core::error::Error;

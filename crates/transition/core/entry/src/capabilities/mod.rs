@@ -1,5 +1,9 @@
+use alloc::borrow::ToOwned;
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
 use core::fmt;
-use std::collections::BTreeMap;
 
 use crate::Error;
 
@@ -204,6 +208,8 @@ impl fmt::Display for Capabilities {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
+    use alloc::vec;
 
     const NET_RAW: u64 = 1 << 13;
     const IPC_LOCK: u64 = 1 << 14;

@@ -2,6 +2,7 @@ pub mod account_database;
 pub mod activity_log;
 pub mod card_notice;
 pub mod card_reader;
+pub mod clock;
 pub mod file_system;
 pub mod generation_comparison;
 pub mod hash_function;

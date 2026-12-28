@@ -1,6 +1,10 @@
 pub mod parts;
 
-use std::collections::BTreeSet;
+use alloc::borrow::ToOwned;
+use alloc::collections::BTreeSet;
+use alloc::format;
+use alloc::vec;
+use alloc::vec::Vec;
 
 use crate::content::Content;
 use crate::entry::Entry;
@@ -102,7 +106,8 @@ impl Expansion {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeMap;
+    use alloc::collections::BTreeMap;
+    use alloc::string::String;
 
     mod fixture {
         use super::*;

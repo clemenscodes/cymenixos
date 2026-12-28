@@ -1,4 +1,4 @@
-use lighting_core_lighting::configuration::Configuration;
+use crate::configuration::Configuration;
 
 pub trait ConfigurationSource {
     type Error: core::error::Error;

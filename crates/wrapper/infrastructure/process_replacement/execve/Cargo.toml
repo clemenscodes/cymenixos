@@ -1,0 +1,11 @@
+[package]
+name = "wrapper_infrastructure_process_replacement_execve"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+wrapper_application.workspace = true
+
+[lints]
+workspace = true

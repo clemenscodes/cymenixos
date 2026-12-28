@@ -1,4 +1,4 @@
-use wrapper_core_handoff::session_variable::SessionVariable;
+use crate::session_variable::SessionVariable;
 
 pub trait SessionSource {
     type Error: core::error::Error;

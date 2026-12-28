@@ -1,20 +1,25 @@
-use core::cell::RefCell;
+use std::sync::Mutex;
 
 use crate::port::activity_log::ActivityLog;
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
+#[derive(Debug, Default)]
 pub struct ActivityLogFixture {
-    lines: RefCell<Vec<String>>,
+    lines: Mutex<Vec<String>>,
 }
 
 impl ActivityLogFixture {
     pub fn lines(&self) -> Vec<String> {
-        self.lines.borrow().clone()
+        self.lines
+            .lock()
+            .map(|lines| lines.clone())
+            .unwrap_or_default()
     }
 }
 
 impl ActivityLog for ActivityLogFixture {
     fn record(&self, line: &str) {
-        self.lines.borrow_mut().push(line.to_owned());
+        if let Ok(mut lines) = self.lines.lock() {
+            lines.push(line.to_owned());
+        }
     }
 }

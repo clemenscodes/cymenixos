@@ -1,4 +1,5 @@
 use core::cell::RefCell;
+use std::collections::BTreeMap;
 
 use crate::fixture::error::FixtureError;
 use crate::port::card_reader::CardRoute;
@@ -8,6 +9,9 @@ use crate::port::remote_host::InstallationPassphrase;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
+use crate::port::remote_host::answer_absence::AnswerAbsence;
+use crate::port::remote_host::host_presence::HostPresence;
+use crate::port::remote_host::probe_outcome::ProbeOutcome;
 use crate::storage::secret_copy::SecretCopy;
 
 pub const FIRMWARE_DIGEST: &str =
@@ -20,6 +24,7 @@ pub struct RemoteHostFixture {
     challenge: RefCell<String>,
     unlock_lines: RefCell<Vec<String>>,
     image_presence: RefCell<Option<ImagePresence>>,
+    silences: RefCell<BTreeMap<String, u32>>,
 }
 
 impl RemoteHostFixture {
@@ -29,6 +34,37 @@ impl RemoteHostFixture {
 
     pub fn mark_image_presence(&self, presence: ImagePresence) {
         *self.image_presence.borrow_mut() = Some(presence);
+    }
+
+    pub fn set_silence(&self, phase: &str, probes: u32) {
+        self.silences.borrow_mut().insert(phase.to_owned(), probes);
+    }
+
+    fn silence(&self, phase: &str) -> bool {
+        let mut silences = self.silences.borrow_mut();
+        let Some(probes) = silences.get_mut(phase).filter(|probes| **probes > 0) else {
+            return false;
+        };
+        *probes -= 1;
+        true
+    }
+
+    fn probe_outcome<Answer>(&self, phase: &str, answer: Answer) -> ProbeOutcome<Answer> {
+        if self.silence(phase) {
+            return ProbeOutcome::Absence(AnswerAbsence {
+                program: "probe".to_owned(),
+                report: format!("{phase} silent"),
+            });
+        }
+        ProbeOutcome::Answer(answer)
+    }
+
+    fn host_presence(&self, phase: &str) -> HostPresence {
+        if self.silence(phase) {
+            HostPresence::Presence
+        } else {
+            HostPresence::Absence
+        }
     }
 
     pub fn requests(&self) -> Vec<String> {
@@ -58,6 +94,10 @@ fn address_text(address: &RemoteAddress) -> String {
 
 impl RemoteHost for RemoteHostFixture {
     type Error = FixtureError;
+
+    fn account(&self) -> &'static str {
+        "root"
+    }
 
     fn try_read_image_presence(
         &self,
@@ -99,7 +139,23 @@ impl RemoteHost for RemoteHostFixture {
         )
     }
 
-    fn try_await_image(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
+    fn try_retain_source_keys(&self, _: &RemoteAddress) -> Result<ProbeOutcome<()>, Self::Error> {
+        Ok(self.probe_outcome("source keys", ()))
+    }
+
+    fn try_read_source_presence(&self, _: &RemoteAddress) -> Result<HostPresence, Self::Error> {
+        Ok(self.host_presence("source"))
+    }
+
+    fn try_read_presence(&self, _: &RemoteAddress) -> Result<HostPresence, Self::Error> {
+        Ok(self.host_presence("presence"))
+    }
+
+    fn try_probe_image(&self, _: &RemoteAddress) -> Result<ProbeOutcome<()>, Self::Error> {
+        Ok(self.probe_outcome("image", ()))
+    }
+
+    fn try_check_image_generation(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
         self.try_record("session", format!("session {}", address_text(address)))
     }
 
@@ -199,9 +255,17 @@ impl RemoteHost for RemoteHostFixture {
         Ok(FIRMWARE_DIGEST.to_owned())
     }
 
-    fn try_await_endpoint(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
+    fn try_probe_endpoint(
+        &self,
+        address: &RemoteAddress,
+    ) -> Result<ProbeOutcome<String>, Self::Error> {
         self.try_record("endpoint", format!("endpoint {}", address_text(address)))?;
-        Ok(self.challenge.borrow().clone())
+        let challenge = self.challenge.borrow().clone();
+        Ok(self.probe_outcome("endpoint", challenge))
+    }
+
+    fn try_probe_admission(&self, _: &RemoteAddress) -> Result<ProbeOutcome<()>, Self::Error> {
+        Ok(self.probe_outcome("admission", ()))
     }
 
     fn try_open_shell(&self, address: &RemoteAddress) -> Result<(), Self::Error> {

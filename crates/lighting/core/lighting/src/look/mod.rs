@@ -1,5 +1,8 @@
 pub mod parts;
 
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use crate::color::Color;
 use crate::direction::Direction;
 use crate::percentage::Percentage;

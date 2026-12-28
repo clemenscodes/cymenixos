@@ -1,6 +1,6 @@
 # lighting_core_lighting
 
-The domain of the lighting. A `configuration` names its servers and every `device` by the
+The domain of the lighting, private to the family: only `lighting_application` names it. A `configuration` names its servers and every `device` by the
 `controller_identity` of its controller, with its look of illumination, maybe its look of darkness,
 and the sizes of its zones. A `look` is an effect, its colors, its speed, its brightness and its
 direction. A `controller` is what a server reports: its name, its serial, its modes, its active

@@ -1,5 +1,7 @@
 pub mod parts;
 
+use alloc::vec::Vec;
+
 use crate::color::Color;
 use crate::direction::Direction;
 use parts::ModeSettingsParts;
@@ -20,6 +22,23 @@ impl From<ModeSettingsParts> for ModeSettings {
             brightness,
             direction,
         } = parts;
+        Self {
+            colors,
+            speed,
+            brightness,
+            direction,
+        }
+    }
+}
+
+impl From<ModeSettings> for ModeSettingsParts {
+    fn from(mode_settings: ModeSettings) -> Self {
+        let ModeSettings {
+            colors,
+            speed,
+            brightness,
+            direction,
+        } = mode_settings;
         Self {
             colors,
             speed,

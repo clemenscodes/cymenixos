@@ -8,4 +8,4 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-domain_driven_design_core.workspace = true
+domain_driven_design_application.workspace = true

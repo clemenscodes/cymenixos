@@ -2,12 +2,12 @@ pub mod parts;
 
 use core::fmt;
 
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
-use transition_core_storage_declaration::serial::Serial;
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
 use transition_core_storage_layer::report::Report;
 
+use crate::serial::Serial;
 use crate::subject::Subject;
 use parts::ReportEntryParts;
 
@@ -31,6 +31,21 @@ impl From<ReportEntryParts> for ReportEntry {
             serial,
             report,
         } = parts;
+        Self {
+            subject,
+            serial,
+            report,
+        }
+    }
+}
+
+impl From<ReportEntry> for ReportEntryParts {
+    fn from(report_entry: ReportEntry) -> Self {
+        let ReportEntry {
+            subject,
+            serial,
+            report,
+        } = report_entry;
         Self {
             subject,
             serial,
@@ -65,6 +80,7 @@ impl fmt::Display for ReportEntry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
 
     #[test]
     fn an_entry_reads_as_its_report_and_its_subject() {

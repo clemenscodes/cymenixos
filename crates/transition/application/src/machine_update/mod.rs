@@ -11,7 +11,6 @@ use crate::flavor::generation::FlavorGeneration;
 use crate::port::generation_comparison::GenerationComparison;
 use crate::port::package_store::ConfigurationRequest;
 use crate::port::package_store::PackageStore;
-use crate::port::privilege_elevation::ElevatedSelection;
 use crate::port::privilege_elevation::ElevatedTransition;
 use crate::port::privilege_elevation::Privilege;
 use crate::port::privilege_elevation::PrivilegeElevation;
@@ -53,7 +52,7 @@ impl<C: Composition> From<MachineUpdateParts<C>> for MachineUpdate<C> {
     }
 }
 
-fn update_error(phase: UpdatePhase, description: &impl fmt::Display) -> Error {
+pub(crate) fn update_error(phase: UpdatePhase, description: &impl fmt::Display) -> Error {
     Error::MachineUpdate {
         phase,
         description: description.to_string(),
@@ -87,21 +86,6 @@ impl<C: Composition> MachineUpdate<C> {
         };
         self.privilege_elevation
             .try_elevate_transition(&transition)
-            .map_err(|error| update_error(UpdatePhase::Elevation, &error))
-    }
-
-    pub fn try_read_privilege(&self) -> Result<Privilege, Error> {
-        self.privilege_elevation
-            .try_read_privilege()
-            .map_err(|error| update_error(UpdatePhase::Elevation, &error))
-    }
-
-    pub fn try_elevate_selection(
-        &self,
-        selection: &ElevatedSelection,
-    ) -> Result<TransitionStatus, Error> {
-        self.privilege_elevation
-            .try_elevate_selection(selection)
             .map_err(|error| update_error(UpdatePhase::Elevation, &error))
     }
 
@@ -160,23 +144,6 @@ mod tests {
             },
             transition_kind,
         }
-    }
-
-    #[test]
-    fn an_account_selects_the_next_start_through_the_elevation_with_its_flavor_and_generation() {
-        let update = update_factory(TransitionStatus::Success, None);
-        let selection = ElevatedSelection {
-            flavor: "eac".to_owned(),
-            ordinal: Some(3),
-        };
-
-        let privilege = update.try_read_privilege();
-        let status = update.try_elevate_selection(&selection);
-
-        let selections = update.privilege_elevation.selections();
-        assert_eq!(privilege, Ok(Privilege::Account));
-        assert_eq!(status, Ok(TransitionStatus::Success));
-        assert_eq!(selections, vec![selection]);
     }
 
     #[test]

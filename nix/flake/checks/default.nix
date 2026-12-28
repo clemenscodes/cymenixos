@@ -30,6 +30,13 @@ let
     root = repository;
     fileset = unions (map source_part source_names);
   };
+  crate_source = toSource {
+    root = repository;
+    fileset = unions [
+      (repository_path "Cargo.toml")
+      (repository_path "crates")
+    ];
+  };
   core = import (repository_path "src/core");
   inherit (core) module_system;
   platform =
@@ -116,6 +123,7 @@ let
   };
 in
 {
+  card_race = callPackage ./card_race { inherit cymenixos; };
   comment = callPackage ./comment { inherit source; };
   core = callPackage ./core { inherit source; };
   deadnix = callPackage ./deadnix { inherit source; };
@@ -123,9 +131,14 @@ in
   evaluation = callPackage ./evaluation {
     directories = map directory_record case_directories;
   };
+  deployment_wait = callPackage ./deployment_wait { inherit cymenixos; };
   inherit deploy_rehearsal machine minimal;
   nixos_paths = callPackage ./nixos_paths { inherit (machine) generation; };
   systemd = callPackage ./systemd { inherit (machine) generation; };
+  explanation = callPackage ./explanation {
+    inherit cymenixos;
+    inherit (machine) generation;
+  };
   flash_protection = callPackage ./flash_protection {
     inherit board_image;
     inherit emulation platform;
@@ -142,6 +155,7 @@ in
     inherit source;
     formatter = callPackage ../formatter { };
   };
+  layer = callPackage ./layer { source = crate_source; };
   line = callPackage ./line { inherit source; };
   readme = callPackage ./readme { inherit source; };
   statix = callPackage ./statix { inherit source; };

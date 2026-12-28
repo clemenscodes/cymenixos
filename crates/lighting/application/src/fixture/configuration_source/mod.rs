@@ -1,5 +1,4 @@
-use lighting_core_lighting::configuration::Configuration;
-
+use crate::configuration::Configuration;
 use crate::fixture::error::Error;
 use crate::port::configuration_source;
 

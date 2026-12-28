@@ -1,9 +1,8 @@
 use core::cell::RefCell;
 use core::convert::Infallible;
 
-use wrapper_core_handoff::invocation::Invocation;
-
 use crate::fixture::error::FixtureError;
+use crate::invocation::Invocation;
 use crate::port::process_replacement::ProcessReplacement;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]

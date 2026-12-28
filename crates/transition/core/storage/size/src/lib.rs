@@ -1,3 +1,7 @@
+#![no_std]
+
+extern crate alloc;
+
 pub mod decimal;
 pub mod quantity;
 pub mod share;

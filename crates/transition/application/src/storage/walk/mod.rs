@@ -13,55 +13,20 @@ pub(crate) mod unlocked;
 
 use std::collections::BTreeMap;
 
-use domain_driven_design_core::factory::Factory;
 use transition_core_storage_arrangement::comparison::Comparison;
-use transition_core_storage_arrangement::layout::parts::LayoutParts;
-use transition_core_storage_arrangement::layout_factory::LayoutFactory;
 use transition_core_storage_arrangement::observation::Observation;
 use transition_core_storage_arrangement::state::State;
 use transition_core_storage_arrangement::verdict::Verdict;
-use transition_core_storage_declaration::boot_code::disk_code::DiskCode;
-use transition_core_storage_declaration::container::Container;
-use transition_core_storage_declaration::declaration::Declaration;
-use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_declaration::file_system::FileSystem;
-use transition_core_storage_declaration::layer_name::LayerName;
-use transition_core_storage_declaration::opening::Opening;
-use transition_core_storage_declaration::partition_index::PartitionIndex;
-use transition_core_storage_declaration::partition_layer::PartitionLayer;
-use transition_core_storage_declaration::pool::Pool;
-use transition_core_storage_declaration::pool_name::PoolName;
-use transition_core_storage_declaration::replication::Replication;
-use transition_core_storage_declaration::role::Role;
-use transition_core_storage_declaration::role_table::RoleTable;
-use transition_core_storage_declaration::serial::Serial;
-use transition_core_storage_declaration::subpool::Subpool;
-use transition_core_storage_declaration::tool::Tool;
-use transition_core_storage_declaration::tools::Tools;
-use transition_core_storage_declaration::volume::Volume;
-use transition_core_storage_inventory::inventory::Inventory;
 use transition_core_storage_layer::action::Action;
 use transition_core_storage_layer::combination::Combination;
-use transition_core_storage_layer::consent::Consent;
-use transition_core_storage_layer::finding::Finding;
 use transition_core_storage_layer::growth_mode::GrowthMode;
 use transition_core_storage_layer::layer_state::LayerState;
 use transition_core_storage_layer::layer_state::reachability::Reachability;
 use transition_core_storage_layer::migration_admission::MigrationAdmission;
 use transition_core_storage_layer::phase::Phase;
-use transition_core_storage_layer::report::Report;
-use transition_core_storage_layer::report::change::Change;
 use transition_core_storage_layer::settlement_rule::SettlementRule;
 use transition_core_storage_layer::settlement_rule::approach::Approach;
 use transition_core_storage_layer::settlement_rule::finding_parts::FindingParts;
-use transition_core_storage_partition::name::Name;
-use transition_core_storage_report::report_entry::ReportEntry;
-use transition_core_storage_report::report_entry::parts::ReportEntryParts;
-use transition_core_storage_report::storage_report::StorageReport;
-use transition_core_storage_report::subject::Subject;
-use transition_core_storage_table::scheme::carrier::Carrier;
-use transition_core_storage_table::scheme::slots::Slots;
-use transition_core_storage_table::table::Table;
 
 use crate::Error;
 use crate::error::storage_error;
@@ -74,14 +39,49 @@ use crate::port::storage::partition_table::PartitionTable;
 use crate::port::storage::report_sink::ReportSink;
 use crate::port::storage::signature_eraser::SignatureEraser;
 use crate::port::storage::tree_copy::TreeCopy;
+use crate::storage::arrangement::layout::Layout;
+use crate::storage::arrangement::layout::parts::LayoutParts;
+use crate::storage::arrangement::layout::source::LayoutSource;
 use crate::storage::composition::StorageComposition;
+use crate::storage::declaration::Declaration;
+use crate::storage::declaration::boot_code::disk_code::DiskCode;
+use crate::storage::declaration::container::Container;
+use crate::storage::declaration::device_path::DevicePath;
+use crate::storage::declaration::file_system::FileSystem;
+use crate::storage::declaration::layer_name::LayerName;
+use crate::storage::declaration::opening::Opening;
+use crate::storage::declaration::partition_index::PartitionIndex;
+use crate::storage::declaration::partition_layer::PartitionLayer;
+use crate::storage::declaration::pool::Pool;
+use crate::storage::declaration::pool_name::PoolName;
+use crate::storage::declaration::replication::Replication;
+use crate::storage::declaration::role::Role;
+use crate::storage::declaration::role_table::RoleTable;
+use crate::storage::declaration::serial::Serial;
+use crate::storage::declaration::subpool::Subpool;
+use crate::storage::declaration::tool::Tool;
+use crate::storage::declaration::tools::Tools;
+use crate::storage::declaration::volume::Volume;
 use crate::storage::device_presence::DevicePresence;
+use crate::storage::inventory::Inventory;
 use crate::storage::key_choice::KeyChoice;
 use crate::storage::key_presence::KeyPresence;
+use crate::storage::layer::consent::Consent;
+use crate::storage::layer::finding::Finding;
+use crate::storage::layer::report::Report;
+use crate::storage::layer::report::change::Change;
 use crate::storage::mount_presence::MountPresence;
+use crate::storage::partition::name::Name;
+use crate::storage::report::report_entry::ReportEntry;
+use crate::storage::report::report_entry::parts::ReportEntryParts;
+use crate::storage::report::storage_report::StorageReport;
+use crate::storage::report::subject::Subject;
 use crate::storage::report_mode::ReportMode;
 use crate::storage::storage_service::INSTALLATION_ROOT;
 use crate::storage::storage_service::StorageService;
+use crate::storage::table::Table;
+use crate::storage::table::scheme::carrier::Carrier;
+use crate::storage::table::scheme::slots::Slots;
 use closing::Closing;
 use container_owner::ContainerOwner;
 use container_settling::ContainerSettling;
@@ -353,11 +353,7 @@ impl<C: StorageComposition> Walk<'_, C> {
             let description = format!("no disk states the role {role}");
             Error::StorageDeclaration { description }
         })?;
-        let device = self
-            .service
-            .disk_finder()
-            .try_find_disk(disk)
-            .map_err(|error| storage_error("disk finder", &error))?;
+        let device = self.service.try_find_disk(disk)?;
         let serial = disk.serial().clone();
         let table = Self::try_role_table(pool, role)?;
         let location = DiskLocation {
@@ -373,8 +369,8 @@ impl<C: StorageComposition> Walk<'_, C> {
         let parts = FindingParts {
             parent: LayerState::Present,
             phase: self.phase,
-            finding: inspection.finding,
-            consent: self.consent(&serial),
+            finding: inspection.finding.into(),
+            consent: self.consent(&serial).into(),
             growth_mode: GrowthMode::Absence,
             migration_admission: MigrationAdmission::Acceptance,
         };
@@ -382,7 +378,7 @@ impl<C: StorageComposition> Walk<'_, C> {
         self.try_perform_table_action(settlement.action(), pool, &device, table, inspection)?;
         if let Some(report) = settlement.maybe_report() {
             let subject = format!("pool {} disk {role}", pool.name());
-            self.record(&subject, &serial, report);
+            self.record(&subject, &serial, Report::from(report));
         }
         self.disks.insert(location.clone(), device);
         self.table_states.insert(location, settlement.state());
@@ -433,7 +429,8 @@ impl<C: StorageComposition> Walk<'_, C> {
             disk,
             inventory: &inventory,
         };
-        let comparison = Comparison::try_from(layout_parts).map_err(|error| {
+        let source = LayoutSource::from(layout_parts);
+        let comparison = Comparison::try_from(source.parts()).map_err(|error| {
             let description = format!("{} {role}: {error}", pool.name());
             Error::StorageDeclaration { description }
         })?;
@@ -448,7 +445,7 @@ impl<C: StorageComposition> Walk<'_, C> {
                 state: State::Absent,
             } = observation
             {
-                absent_names.push(name.clone());
+                absent_names.push(Name::from(name.clone()));
             }
         }
         let finding = match comparison.verdict() {
@@ -479,12 +476,10 @@ impl<C: StorageComposition> Walk<'_, C> {
             disk,
             inventory,
         };
-        let layout = LayoutFactory
-            .try_create_product(blueprint)
-            .map_err(|error| {
-                let description = format!("{device}: {error}");
-                Error::StorageDeclaration { description }
-            })?;
+        let layout = Layout::try_from(blueprint).map_err(|error| {
+            let description = format!("{device}: {error}");
+            Error::StorageDeclaration { description }
+        })?;
         partition_table
             .try_write_layout(device, &layout)
             .map_err(|error| storage_error("partition table", &error))
@@ -501,11 +496,7 @@ impl<C: StorageComposition> Walk<'_, C> {
             if !names.contains(&name) {
                 continue;
             }
-            let partition_device = self
-                .service
-                .disk_finder()
-                .try_find_partition(device, partition.index())
-                .map_err(|error| storage_error("disk finder", &error))?;
+            let partition_device = self.service.try_find_partition(device, partition.index())?;
             self.try_erase_device(&partition_device)?;
         }
         Ok(())
@@ -533,11 +524,7 @@ impl<C: StorageComposition> Walk<'_, C> {
     ) -> Result<(), Error> {
         for entry in inventory.entries() {
             let index = Self::try_entry_index(entry.position())?;
-            let partition_device = self
-                .service
-                .disk_finder()
-                .try_find_partition(device, index)
-                .map_err(|error| storage_error("disk finder", &error))?;
+            let partition_device = self.service.try_find_partition(device, index)?;
             let sector_count = self
                 .service
                 .disk_finder()
@@ -574,11 +561,7 @@ impl<C: StorageComposition> Walk<'_, C> {
             Action::Overwrite => {
                 for entry in inventory.entries() {
                     let index = Self::try_entry_index(entry.position())?;
-                    let partition_device = self
-                        .service
-                        .disk_finder()
-                        .try_find_partition(device, index)
-                        .map_err(|error| storage_error("disk finder", &error))?;
+                    let partition_device = self.service.try_find_partition(device, index)?;
                     self.try_erase_device(&partition_device)?;
                 }
                 self.try_erase_device(device)?;
@@ -604,11 +587,7 @@ impl<C: StorageComposition> Walk<'_, C> {
         let table = Self::try_role_table(pool, role)?;
         match table.scheme().carrier() {
             Carrier::Disk => Ok(disk.clone()),
-            Carrier::Table => self
-                .service
-                .disk_finder()
-                .try_find_partition(disk, index)
-                .map_err(|error| storage_error("disk finder", &error)),
+            Carrier::Table => self.service.try_find_partition(disk, index),
         }
     }
 
@@ -1147,8 +1126,8 @@ impl<C: StorageComposition> Walk<'_, C> {
                 let parts = FindingParts {
                     parent: settling.parent,
                     phase: self.phase,
-                    finding,
-                    consent: self.consent(&settling.serial),
+                    finding: finding.into(),
+                    consent: self.consent(&settling.serial).into(),
                     growth_mode: settling.growth_mode,
                     migration_admission: settling.kind.migration_admission(),
                 };
@@ -1157,7 +1136,7 @@ impl<C: StorageComposition> Walk<'_, C> {
         };
         self.try_perform(settlement.action(), settling)?;
         if let Some(report) = settlement.maybe_report() {
-            self.record(&settling.subject, &settling.serial, report);
+            self.record(&settling.subject, &settling.serial, Report::from(report));
         }
         Ok(settlement.state())
     }
@@ -1430,11 +1409,7 @@ impl<C: StorageComposition> Walk<'_, C> {
                     let description = format!("no disk states the role {role}");
                     Error::StorageDeclaration { description }
                 })?;
-                let device = self
-                    .service
-                    .disk_finder()
-                    .try_find_disk(disk)
-                    .map_err(|error| storage_error("disk finder", &error))?;
+                let device = self.service.try_find_disk(disk)?;
                 let location = DiskLocation {
                     pool: pool.name().clone(),
                     role: role.clone(),
@@ -1549,7 +1524,7 @@ impl<C: StorageComposition> Walk<'_, C> {
 
 #[cfg(test)]
 mod tests {
-    use domain_driven_design_core::command::SynchronousCommandHandler;
+    use domain_driven_design_application::command::SynchronousCommandHandler;
 
     use crate::fixture::storage::declaration_factory::STORAGE_SERIAL;
     use crate::fixture::storage::declaration_factory::encrypted_volume_declaration_factory;

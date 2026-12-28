@@ -9,12 +9,11 @@ path = "src/lib.rs"
 
 [dependencies]
 clap.workspace = true
-lighting_adapter_configuration_source_json_file.workspace = true
-lighting_adapter_lighting_server_openrgb_sdk.workspace = true
-lighting_adapter_pause_thread.workspace = true
-lighting_adapter_state_store_json_file.workspace = true
+lighting_infrastructure_configuration_source_json_file.workspace = true
+lighting_infrastructure_lighting_server_openrgb_sdk.workspace = true
+lighting_infrastructure_pause_thread.workspace = true
+lighting_infrastructure_state_store_json_file.workspace = true
 lighting_application.workspace = true
-lighting_core_lighting.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

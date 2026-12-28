@@ -1,6 +1,7 @@
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
+
 pub mod parts;
 
 use transition_core_storage_disk::extent::Extent;
@@ -31,6 +32,27 @@ impl From<EntryParts> for Entry {
             identifier,
             name,
         } = parts;
+        Self {
+            node,
+            position,
+            extent,
+            type_code,
+            identifier,
+            name,
+        }
+    }
+}
+
+impl From<Entry> for EntryParts {
+    fn from(entry: Entry) -> Self {
+        let Entry {
+            node,
+            position,
+            extent,
+            type_code,
+            identifier,
+            name,
+        } = entry;
         Self {
             node,
             position,

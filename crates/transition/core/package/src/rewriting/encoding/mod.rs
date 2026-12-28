@@ -1,4 +1,6 @@
-use std::collections::BTreeMap;
+use alloc::collections::BTreeMap;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 const HASH_LENGTH: usize = 32;
 const LONGEST_NAME_LENGTH: usize = 256;

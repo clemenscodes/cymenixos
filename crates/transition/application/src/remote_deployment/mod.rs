@@ -1,4 +1,5 @@
 pub mod deployment_machine;
+mod host_wait;
 pub mod machine_artifacts;
 pub mod parts;
 
@@ -6,6 +7,7 @@ use core::fmt;
 
 use crate::Error;
 use crate::card::access::card_seal::CardSeal;
+use crate::card::race::CardRace;
 use crate::card::roll::CardCoverage;
 use crate::card::roll::card_fingerprint;
 use crate::card::roll::try_call_roll;
@@ -13,9 +15,9 @@ use crate::flavor::generation::FlavorGeneration;
 use crate::flavor::generation::parts::FlavorGenerationParts;
 use crate::network_wake::WakeRequest;
 use crate::network_wake::try_send_wake;
+use crate::passphrase_choice::try_choose_passphrase;
 use crate::port::card_reader::CardChallenge;
 use crate::port::card_reader::CardGathering;
-use crate::port::card_reader::CardReader;
 use crate::port::card_reader::CardRoute;
 use crate::port::card_reader::CredentialAbsence;
 use crate::port::card_reader::secret_pair::SecretPair;
@@ -32,14 +34,19 @@ use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
 use crate::port::secret::encryption::SecretEncryption;
 use crate::port::source::broadcast::BroadcastSource;
-use crate::port::source::passphrase::PassphraseSource;
 use crate::port::source::reference::ReferenceSource;
 use crate::port::storage::declaration_source::DeclarationSource;
 use crate::port::storage::report_sink::ReportSink;
+use crate::reference::Reference;
+use crate::reference::reference_instance::ReferenceInstance;
+use crate::reference::setting_value::SettingValue;
 use crate::remote_unlock::UnlockPorts;
 use crate::remote_unlock::derived_key;
 use crate::remote_unlock::try_answer_challenge;
 use crate::storage::composition::StorageComposition;
+use crate::storage::declaration::Declaration;
+use crate::storage::declaration::enrollment::Enrollment;
+use crate::storage::declaration::unlocking::Unlocking;
 use crate::storage::declaration_presence::DeclarationPresence;
 use crate::storage::secret_copy::SecretCopy;
 use crate::synchronizer::record_path;
@@ -48,14 +55,9 @@ use crate::window_heading::DeploymentWindows;
 use crate::window_heading::WindowHeading;
 use crate::window_heading::set_window_heading;
 use deployment_machine::DeploymentMachine;
+use host_wait::HostWait;
 use machine_artifacts::MachineArtifacts;
 use parts::RemoteDeploymentParts;
-use transition_core_reference::reference::Reference;
-use transition_core_reference::reference_instance::ReferenceInstance;
-use transition_core_reference::setting_value::SettingValue;
-use transition_core_storage_declaration::declaration::Declaration;
-use transition_core_storage_declaration::enrollment::Enrollment;
-use transition_core_storage_declaration::unlocking::Unlocking;
 
 const ATTRIBUTE_SEPARATOR: char = '#';
 const IMAGE_FILE: &str = "memory.tar";
@@ -98,7 +100,7 @@ pub struct RemoteDeployment<C: StorageComposition> {
     remote_host: C::RemoteHost,
     package_store: C::PackageStore,
     declaration_source: C::DeclarationSource,
-    card_reader: C::CardReader,
+    card_race: CardRace<C>,
     passphrase_source: C::PassphraseSource,
     secret_encryption: C::SecretEncryption,
     program_runner: C::ProgramRunner,
@@ -107,6 +109,8 @@ pub struct RemoteDeployment<C: StorageComposition> {
     broadcast_source: C::BroadcastSource,
     report_sink: C::ReportSink,
     record_reader: C::RecordReader,
+    clock: C::Clock,
+    activity_log: C::ActivityLog,
 }
 
 impl<C: StorageComposition> From<RemoteDeploymentParts<C>> for RemoteDeployment<C> {
@@ -115,7 +119,7 @@ impl<C: StorageComposition> From<RemoteDeploymentParts<C>> for RemoteDeployment<
             remote_host,
             package_store,
             declaration_source,
-            card_reader,
+            card_race,
             passphrase_source,
             secret_encryption,
             program_runner,
@@ -124,12 +128,14 @@ impl<C: StorageComposition> From<RemoteDeploymentParts<C>> for RemoteDeployment<
             broadcast_source,
             report_sink,
             record_reader,
+            clock,
+            activity_log,
         } = parts;
         Self {
             remote_host,
             package_store,
             declaration_source,
-            card_reader,
+            card_race,
             passphrase_source,
             secret_encryption,
             program_runner,
@@ -138,6 +144,8 @@ impl<C: StorageComposition> From<RemoteDeploymentParts<C>> for RemoteDeployment<
             broadcast_source,
             report_sink,
             record_reader,
+            clock,
+            activity_log,
         }
     }
 }
@@ -212,6 +220,14 @@ fn try_check_location(location: &str) -> Result<(), Error> {
 }
 
 impl<C: StorageComposition> RemoteDeployment<C> {
+    fn host_wait(&self) -> HostWait<'_, C> {
+        HostWait {
+            remote_host: &self.remote_host,
+            clock: &self.clock,
+            activity_log: &self.activity_log,
+        }
+    }
+
     fn try_realise_output(
         &self,
         location: &str,
@@ -295,10 +311,12 @@ impl<C: StorageComposition> RemoteDeployment<C> {
                     .map_err(|error| remote_error("enrollment", &error))?;
                 String::from_utf8(content).map_err(|error| remote_error("enrollment", &error))
             }
-            None => self
-                .passphrase_source
-                .try_read_new_passphrase("Enter the new disk passphrase.")
-                .map_err(|error| remote_error("enrollment", &error)),
+            None => try_choose_passphrase(
+                &self.passphrase_source,
+                &self.activity_log,
+                "Enter the new disk passphrase.",
+            )
+            .map_err(|error| remote_error("enrollment", &error)),
         }
     }
 
@@ -338,14 +356,14 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             };
             let secrets = if let Some(sealing) = card.maybe_sealing() {
                 let pairs = self
-                    .card_reader
+                    .card_race
                     .try_read_secret_pairs(&challenge, sealing.salt(), absence, gathering, routes)
                     .map_err(|error| remote_error("enrollment", &error))?;
                 let firmware_digest = maybe_firmware_digest.as_deref();
                 self.try_report_seals(&pairs, passphrase, firmware_digest)?;
                 pairs.into_iter().map(|pair| pair.secret).collect()
             } else {
-                self.card_reader
+                self.card_race
                     .try_read_secrets(&challenge, absence, gathering, routes)
                     .map_err(|error| remote_error("enrollment", &error))?
             };
@@ -498,6 +516,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             host.try_send_image_secrets(address, &request.image_secrets)
                 .map_err(|error| remote_error("image secrets", &error))?;
         }
+        self.host_wait().try_retain_source_keys(address)?;
         host.try_start_image(address, image)
             .map_err(|error| remote_error("image start", &error))
     }
@@ -548,8 +567,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
                 .try_restart(address)
                 .map_err(|error| remote_error("restart", &error));
         }
-        host.try_power_off(address)
-            .map_err(|error| remote_error("power off", &error))?;
+        self.host_wait().try_power_off(address)?;
         for hardware_address in hardware_addresses {
             let request = WakeRequest {
                 hardware_address: hardware_address.clone(),
@@ -602,8 +620,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             ImagePresence::Presence => {}
             ImagePresence::Staleness | ImagePresence::Absence => {
                 self.try_start_image(request, &artifacts.image)?;
-                host.try_await_image(address)
-                    .map_err(|error| remote_error("image session", &error))?;
+                self.host_wait().try_await_image(address)?;
             }
         }
         let windows =
@@ -648,17 +665,16 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         if !card_unlock {
             return Ok(Vec::new());
         }
-        let challenge_text = host
-            .try_await_endpoint(address)
-            .map_err(|error| remote_error("endpoint", &error))?;
+        let challenge_text = self.host_wait().try_await_endpoint(address)?;
         let ports = UnlockPorts {
             remote_host: &self.remote_host,
-            card_reader: &self.card_reader,
+            card_race: &self.card_race,
             passphrase_source: &self.passphrase_source,
         };
         set_window_heading(&windows.heading(&address.host, DeploymentPart::Unlock, 0));
         try_answer_challenge(&ports, address, &challenge_text)?;
         set_window_heading(&WindowHeading::default());
+        self.host_wait().try_await_admission(address)?;
         host.try_open_shell(address)
             .map_err(|error| remote_error("shell", &error))?;
         Ok(Vec::new())
@@ -671,9 +687,13 @@ mod tests {
     use std::rc::Rc;
 
     use super::*;
+    use crate::port::card_reader::card_reach::CardReach;
     use std::collections::BTreeMap;
 
+    use crate::fixture::activity_log::ActivityLogFixture;
+    use crate::fixture::card_race::card_race_factory;
     use crate::fixture::card_reader::CardReaderFixture;
+    use crate::fixture::clock::ClockFixture;
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::package_store::PackageStoreFixture;
     use crate::fixture::program_runner::ProgramRunnerFixture;
@@ -690,19 +710,19 @@ mod tests {
     use crate::fixture::storage::storage_fake::StorageFakeParts;
     use crate::fixture::storage::world::StorageWorld;
     use crate::fixture::wake_sender::WakeSenderFixture;
-    use transition_core_reference::reference::parts::ReferenceParts;
-    use transition_core_reference::reference_instance::parts::ReferenceInstanceParts;
-    use transition_core_reference::reference_node::ReferenceNode;
-    use transition_core_reference::reference_node::parts::ReferenceNodeParts;
-    use transition_core_reference::setting_value::parts::SettingValueParts;
-    use transition_core_reference::value_origin::ValueOrigin;
-    use transition_core_storage_declaration::enrollment::card::Card;
-    use transition_core_storage_declaration::enrollment::card::parts::CardParts;
-    use transition_core_storage_declaration::enrollment::card::sealing::Sealing;
-    use transition_core_storage_declaration::enrollment::parts::EnrollmentParts;
-    use transition_core_storage_declaration::enrollment::passphrase_secret::PassphraseSecret;
-    use transition_core_storage_declaration::enrollment::passphrase_secret::parts::PassphraseSecretParts;
-    use transition_core_storage_declaration::tool::Tool;
+    use crate::reference::parts::ReferenceParts;
+    use crate::reference::reference_instance::parts::ReferenceInstanceParts;
+    use crate::reference::reference_node::ReferenceNode;
+    use crate::reference::reference_node::parts::ReferenceNodeParts;
+    use crate::reference::setting_value::parts::SettingValueParts;
+    use crate::reference::value_origin::ValueOrigin;
+    use crate::storage::declaration::enrollment::card::Card;
+    use crate::storage::declaration::enrollment::card::parts::CardParts;
+    use crate::storage::declaration::enrollment::card::sealing::Sealing;
+    use crate::storage::declaration::enrollment::parts::EnrollmentParts;
+    use crate::storage::declaration::enrollment::passphrase_secret::PassphraseSecret;
+    use crate::storage::declaration::enrollment::passphrase_secret::parts::PassphraseSecretParts;
+    use crate::storage::declaration::tool::Tool;
 
     #[test]
     fn an_image_given_as_the_directory_of_its_build_is_its_archive() {
@@ -866,7 +886,10 @@ mod tests {
             remote_host,
             package_store,
             declaration_source,
-            card_reader: CardReaderFixture::with_secrets(&["first", "second"]),
+            card_race: card_race_factory(
+                CardReach::Everywhere,
+                CardReaderFixture::with_secrets(&["first", "second"]),
+            ),
             passphrase_source: PassphraseSourceFixture {
                 passphrase: "typed-passphrase".to_owned(),
             },
@@ -877,6 +900,8 @@ mod tests {
             broadcast_source: BroadcastSourceFixture::from(&[BROADCAST][..]),
             report_sink,
             record_reader: RecordReaderFixture::default(),
+            clock: ClockFixture::default(),
+            activity_log: ActivityLogFixture::default(),
         })
     }
 
@@ -1096,11 +1121,11 @@ mod tests {
             Some(installation)
         );
         assert_eq!(
-            deployment.card_reader.credentials(),
+            deployment.card_race.card_reader().credentials(),
             vec!["oro where absent".to_owned()]
         );
         assert_eq!(
-            deployment.card_reader.gatherings(),
+            deployment.card_race.card_reader().gatherings(),
             vec![
                 CardGathering::Collection { card_count: 0 },
                 CardGathering::Race
@@ -1148,7 +1173,7 @@ mod tests {
             .collect();
         assert_eq!(seal_lines, vec![seal("first"), seal("second")]);
         assert_eq!(
-            deployment.card_reader.sealing_salts(),
+            deployment.card_race.card_reader().sealing_salts(),
             vec![SEALING_SALT.to_owned()]
         );
     }
@@ -1169,7 +1194,8 @@ mod tests {
             .position(|request| request == "cards of 192.0.2.1:22");
         assert!(session.is_some() && cards.is_some() && session < cards);
         let route_names: Vec<Vec<String>> = deployment
-            .card_reader
+            .card_race
+            .card_reader()
             .routes()
             .iter()
             .map(|routes| routes.iter().map(|route| route.name.clone()).collect())
@@ -1206,7 +1232,7 @@ mod tests {
             vec![format!("admission {keys} on 192.0.2.1:22")]
         );
         assert_eq!(
-            deployment.card_reader.credentials(),
+            deployment.card_race.card_reader().credentials(),
             vec!["oro where absent".to_owned()]
         );
     }
@@ -1274,7 +1300,10 @@ mod tests {
         let outcome = deployment.try_deploy(&request);
 
         assert_eq!(outcome, Ok(Vec::new()));
-        assert_eq!(deployment.card_reader.credentials(), Vec::<String>::new());
+        assert_eq!(
+            deployment.card_race.card_reader().credentials(),
+            Vec::<String>::new()
+        );
         assert_eq!(
             installation_request(&deployment.remote_host.requests()).as_deref(),
             Some(

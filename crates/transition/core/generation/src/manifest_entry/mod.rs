@@ -1,5 +1,8 @@
 pub mod parts;
 
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use crate::cost::Cost;
 use parts::ManifestEntryParts;
 

@@ -1,12 +1,12 @@
 use std::process::ExitCode;
 
 use lighting_application::Error;
+use lighting_application::brightness_adjustment::BrightnessAdjustment;
 use lighting_application::completion::Completion;
 use lighting_application::lighting::Lighting;
 use lighting_application::lighting::parts::LightingParts;
+use lighting_application::lighting_state::LightingState;
 use lighting_application::outcome::Outcome;
-use lighting_core_lighting::brightness_adjustment::BrightnessAdjustment;
-use lighting_core_lighting::lighting_state::LightingState;
 
 use crate::arguments::Arguments;
 use crate::command::Command;

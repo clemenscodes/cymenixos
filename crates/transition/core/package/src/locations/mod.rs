@@ -1,4 +1,7 @@
-use std::collections::BTreeMap;
+use alloc::borrow::ToOwned;
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::string::String;
 
 use crate::location::PackageLocation;
 use crate::rewriting::REWRITING_REVISION;

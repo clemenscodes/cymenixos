@@ -1,8 +1,9 @@
-use domain_driven_design_core::layer::ApplicationLayer;
-use domain_driven_design_core::layer::Layer;
-use transition_core_storage_inventory::inventory::Inventory;
-use transition_core_storage_layer::finding::Finding;
-use transition_core_storage_partition::name::Name;
+use domain_driven_design_application::layer::ApplicationLayer;
+use domain_driven_design_application::layer::Layer;
+
+use crate::storage::inventory::Inventory;
+use crate::storage::layer::finding::Finding;
+use crate::storage::partition::name::Name;
 
 pub(crate) struct TableInspection {
     pub(crate) finding: Finding,

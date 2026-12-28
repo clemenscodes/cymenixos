@@ -1,5 +1,6 @@
 pub mod parts;
 
+use alloc::string::String;
 use core::fmt;
 
 use parts::ServerAddressParts;
@@ -13,6 +14,13 @@ pub struct ServerAddress {
 impl From<ServerAddressParts> for ServerAddress {
     fn from(parts: ServerAddressParts) -> Self {
         let ServerAddressParts { host, port } = parts;
+        Self { host, port }
+    }
+}
+
+impl From<ServerAddress> for ServerAddressParts {
+    fn from(server_address: ServerAddress) -> Self {
+        let ServerAddress { host, port } = server_address;
         Self { host, port }
     }
 }

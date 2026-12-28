@@ -1,3 +1,5 @@
+use alloc::string::String;
+
 use crate::capabilities::Capabilities;
 use crate::mode::Mode;
 

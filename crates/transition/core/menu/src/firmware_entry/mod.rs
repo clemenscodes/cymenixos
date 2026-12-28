@@ -45,6 +45,9 @@ mod tests {
     use super::*;
     use crate::boot_entry::parts::BootEntryParts;
     use crate::boot_index::parts::BootIndexParts;
+    use alloc::borrow::ToOwned;
+    use alloc::string::ToString;
+    use alloc::vec;
 
     #[test]
     fn a_firmware_entry_names_its_boot_number_its_flavor_its_ordinal_and_its_start() {

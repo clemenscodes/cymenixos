@@ -1,8 +1,8 @@
-use transition_core_storage_declaration::declaration::Declaration;
-use transition_core_storage_declaration::serial::Serial;
 use transition_core_storage_layer::phase::Phase;
 
 use crate::storage::composition::StorageComposition;
+use crate::storage::declaration::Declaration;
+use crate::storage::declaration::serial::Serial;
 use crate::storage::key_choice::KeyChoice;
 use crate::storage::report_mode::ReportMode;
 use crate::storage::storage_service::StorageService;

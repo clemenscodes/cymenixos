@@ -1,7 +1,8 @@
 pub mod parts;
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
+use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
+use alloc::string::String;
 
 use crate::Error;
 use parts::AllocationParts;
@@ -111,6 +112,10 @@ impl Allocation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::borrow::ToOwned;
+    use alloc::format;
+    use alloc::vec;
+    use alloc::vec::Vec;
 
     #[test]
     fn new_accounts_receive_the_lowest_free_identifiers_from_1000_on() -> Result<(), Error> {

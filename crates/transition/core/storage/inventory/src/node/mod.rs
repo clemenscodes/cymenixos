@@ -1,7 +1,10 @@
+use alloc::borrow::ToOwned;
+use alloc::string::String;
 use core::fmt;
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Node {
@@ -27,11 +30,12 @@ impl Layer for Node {
 
 impl ValueObject for Node {}
 
-impl domain_driven_design_core::identifier::Identifier for Node {}
+impl domain_driven_design_application::identifier::Identifier for Node {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
 
     #[test]
     fn a_node_displays_its_path() {

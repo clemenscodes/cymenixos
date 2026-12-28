@@ -1,7 +1,9 @@
+use alloc::borrow::ToOwned;
 use core::fmt;
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
 
 use crate::Error;
 use crate::decimal::Decimal;
@@ -103,6 +105,10 @@ impl ValueObject for Quantity {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::String;
+    use alloc::string::ToString;
+    use alloc::vec;
+    use alloc::vec::Vec;
 
     #[test]
     fn an_amount_in_mebibytes_is_its_count_of_bytes() {

@@ -1,7 +1,7 @@
 use core::fmt;
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
 
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
 use transition_core_storage_disk::sector_size::SectorSize;
 use transition_core_storage_partition::identifier::Identifier;
 use transition_core_storage_partition::name::Name;
@@ -119,6 +119,7 @@ impl Layer for Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
 
     #[test]
     fn an_overflow_states_the_need_and_the_capacity_in_units() {

@@ -1,5 +1,7 @@
 pub mod parts;
 
+use alloc::vec::Vec;
+
 use crate::controller_identity::ControllerIdentity;
 use crate::look::Look;
 use crate::zone_size::ZoneSize;

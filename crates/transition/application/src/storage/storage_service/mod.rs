@@ -1,18 +1,11 @@
 pub mod parts;
 
-use domain_driven_design_core::application_service::ApplicationService;
-use domain_driven_design_core::command::SynchronousCommandHandler;
-use domain_driven_design_core::layer::ApplicationLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::query::SynchronousQueryHandler;
-use transition_core_storage_declaration::declaration::Declaration;
-use transition_core_storage_declaration::serial::Serial;
-use transition_core_storage_layer::consent::Consent;
+use domain_driven_design_application::application_service::ApplicationService;
+use domain_driven_design_application::command::SynchronousCommandHandler;
+use domain_driven_design_application::layer::ApplicationLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::query::SynchronousQueryHandler;
 use transition_core_storage_layer::phase::Phase;
-use transition_core_storage_loss::loss::Loss;
-use transition_core_storage_loss::loss::parts::LossParts;
-use transition_core_storage_report::report_verdict::ReportVerdict;
-use transition_core_storage_report::storage_report::StorageReport;
 
 use crate::Error;
 use crate::error::storage_error;
@@ -28,31 +21,40 @@ use crate::port::storage::partition_table::PartitionTable;
 use crate::port::storage::report_sink::ReportSink;
 use crate::port::storage::tree_copy::CopyOwnership;
 use crate::port::storage::tree_copy::TreeCopy;
+use crate::storage::arrangement::layout::Layout;
+use crate::storage::arrangement::layout::parts::LayoutParts;
 use crate::storage::boot_code_request::BootCodeRequest;
 use crate::storage::closure_source::ClosureSource;
 use crate::storage::composition::StorageComposition;
 use crate::storage::confirmation::Confirmation;
+use crate::storage::declaration::Declaration;
+use crate::storage::declaration::device_path::DevicePath;
+use crate::storage::declaration::disk_declaration::DiskDeclaration;
+use crate::storage::declaration::partition_index::PartitionIndex;
+use crate::storage::declaration::serial::Serial;
 use crate::storage::declaration_presence::DeclarationPresence;
+use crate::storage::device_search::try_await_device;
 use crate::storage::inspection_outcome::InspectionOutcome;
 use crate::storage::inspection_request::InspectionRequest;
 use crate::storage::installation_request::InstallationRequest;
+use crate::storage::inventory::Inventory;
 use crate::storage::key_choice::KeyChoice;
 use crate::storage::key_presence::KeyPresence;
+use crate::storage::layer::consent::Consent;
+use crate::storage::loss::Loss;
+use crate::storage::loss::parts::LossParts;
 use crate::storage::migration_request::MigrationRequest;
+use crate::storage::report::report_verdict::ReportVerdict;
+use crate::storage::report::storage_report::StorageReport;
 use crate::storage::report_mode::ReportMode;
 use crate::storage::secret_copy::SecretCopy;
+use crate::storage::table::scheme::carrier::Carrier;
 use crate::storage::table_request::TableRequest;
 use crate::storage::walk::Walk;
 use crate::storage::walk::encryption_creation::EncryptionCreation;
 use crate::storage::walk::parts::WalkParts;
 use crate::transition::Transition;
-use domain_driven_design_core::factory::Factory;
 use parts::StorageServiceParts;
-use transition_core_storage_arrangement::layout::parts::LayoutParts;
-use transition_core_storage_arrangement::layout_factory::LayoutFactory;
-use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_inventory::inventory::Inventory;
-use transition_core_storage_table::scheme::carrier::Carrier;
 
 pub const INSTALLATION_ROOT: &str = "/mnt";
 const RUNNING_ROOT: &str = "";
@@ -72,6 +74,7 @@ pub struct StorageService<C: StorageComposition> {
     tree_copy: C::TreeCopy,
     report_sink: C::ReportSink,
     transition: Transition<C>,
+    clock: C::Clock,
 }
 
 impl<C: StorageComposition> Layer for StorageService<C> {
@@ -97,6 +100,7 @@ impl<C: StorageComposition> From<StorageServiceParts<C>> for StorageService<C> {
             tree_copy,
             report_sink,
             transition,
+            clock,
         } = parts;
         Self {
             declaration_source,
@@ -113,6 +117,7 @@ impl<C: StorageComposition> From<StorageServiceParts<C>> for StorageService<C> {
             tree_copy,
             report_sink,
             transition,
+            clock,
         }
     }
 }
@@ -129,6 +134,20 @@ impl<C: StorageComposition> StorageService<C> {
 
     pub(crate) fn disk_finder(&self) -> &C::DiskFinder {
         &self.disk_finder
+    }
+
+    pub(crate) fn try_find_disk(&self, disk: &DiskDeclaration) -> Result<DevicePath, Error> {
+        try_await_device(&self.clock, &|| self.disk_finder.try_find_disk(disk))
+    }
+
+    pub(crate) fn try_find_partition(
+        &self,
+        disk: &DevicePath,
+        index: PartitionIndex,
+    ) -> Result<DevicePath, Error> {
+        try_await_device(&self.clock, &|| {
+            self.disk_finder.try_find_partition(disk, index)
+        })
     }
 
     pub(crate) fn partition_table(&self) -> &C::PartitionTable {
@@ -224,10 +243,7 @@ impl<C: StorageComposition> StorageService<C> {
                 let description = format!("no disk states the serial {serial}");
                 Error::StorageDeclaration { description }
             })?;
-            let device = self
-                .disk_finder
-                .try_find_disk(disk)
-                .map_err(|error| storage_error("disk finder", &error))?;
+            let device = self.try_find_disk(disk)?;
             let disk_contents = self
                 .content_reader
                 .try_read_contents(&device)
@@ -593,12 +609,10 @@ impl<C: StorageComposition> SynchronousCommandHandler<TableRequest> for StorageS
             disk: disk_value,
             inventory: &inventory,
         };
-        let layout = LayoutFactory
-            .try_create_product(blueprint)
-            .map_err(|error| {
-                let description = format!("{device}: {error}");
-                Error::StorageDeclaration { description }
-            })?;
+        let layout = Layout::try_from(blueprint).map_err(|error| {
+            let description = format!("{device}: {error}");
+            Error::StorageDeclaration { description }
+        })?;
         self.partition_table
             .try_write_layout(&device, &layout)
             .map_err(|error| storage_error("partition table", &error))
@@ -632,7 +646,7 @@ mod tests {
     use crate::fixture::storage::service_fixture::ServiceFixture;
     use crate::fixture::storage::service_fixture::ServiceFixtureParts;
     use crate::fixture::storage::world::StorageWorld;
-    use transition_core_storage_layer::finding::Finding;
+    use crate::storage::layer::finding::Finding;
 
     fn occupied_world(consent: Consent) -> StorageWorld {
         let mut world = StorageWorld {

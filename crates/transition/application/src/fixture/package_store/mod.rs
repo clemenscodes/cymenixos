@@ -1,11 +1,10 @@
 use core::cell::RefCell;
 use std::collections::BTreeMap;
 
-use transition_core_package::closure::Closure;
-use transition_core_package::package::Package;
-
 use crate::fixture::error::FixtureError;
 use crate::fixture::error::absence_error;
+use crate::package::Package;
+use crate::package::closure::Closure;
 use crate::port::package_store::ConfigurationOutput;
 use crate::port::package_store::ConfigurationRequest;
 use crate::port::package_store::PackageStore;

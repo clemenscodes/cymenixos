@@ -1,5 +1,9 @@
 pub mod parts;
 
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use parts::BootEntryParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

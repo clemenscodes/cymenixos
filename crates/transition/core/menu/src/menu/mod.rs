@@ -1,5 +1,10 @@
 pub mod parts;
 
+use alloc::format;
+use alloc::string::String;
+use alloc::string::ToString;
+use alloc::vec;
+use alloc::vec::Vec;
 use core::fmt;
 
 use crate::boot_entry::BootEntry;
@@ -198,7 +203,8 @@ impl fmt::Display for Menu {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeMap;
+    use alloc::borrow::ToOwned;
+    use alloc::collections::BTreeMap;
 
     use crate::boot_entry::parts::BootEntryParts;
     use crate::firmware::parts::FirmwareParts;

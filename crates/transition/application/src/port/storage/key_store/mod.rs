@@ -1,5 +1,6 @@
+use domain_driven_design_application::port::DrivenPort;
+
 use crate::storage::key_presence::KeyPresence;
-use domain_driven_design_core::port::DrivenPort;
 
 pub trait KeyStore: DrivenPort {
     type Error: core::error::Error;

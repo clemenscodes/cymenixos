@@ -1,5 +1,7 @@
 pub mod parts;
 
+use alloc::vec::Vec;
+
 use crate::session_variable::SessionVariable;
 use parts::RestorationParts;
 
@@ -41,7 +43,9 @@ impl Restoration {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::ffi::OsString;
+    use alloc::borrow::ToOwned;
+    use alloc::string::String;
+    use alloc::vec;
 
     use crate::session_variable::parts::SessionVariableParts;
 
@@ -52,8 +56,8 @@ mod tests {
         })
     }
 
-    fn names_factory(names: &[&str]) -> Vec<OsString> {
-        names.iter().map(OsString::from).collect()
+    fn names_factory(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
     }
 
     #[test]

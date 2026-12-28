@@ -1,12 +1,12 @@
-use domain_driven_design_core::layer::ApplicationLayer;
-use domain_driven_design_core::layer::Layer;
-use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_declaration::file_system::FileSystem;
-use transition_core_storage_declaration::pool::Pool;
-use transition_core_storage_declaration::serial::Serial;
-use transition_core_storage_declaration::volume::Volume;
+use domain_driven_design_application::layer::ApplicationLayer;
+use domain_driven_design_application::layer::Layer;
 use transition_core_storage_layer::layer_state::LayerState;
 
+use crate::storage::declaration::device_path::DevicePath;
+use crate::storage::declaration::file_system::FileSystem;
+use crate::storage::declaration::pool::Pool;
+use crate::storage::declaration::serial::Serial;
+use crate::storage::declaration::volume::Volume;
 use crate::storage::walk::container_owner::ContainerOwner;
 use crate::storage::walk::container_settling::ContainerSettling;
 

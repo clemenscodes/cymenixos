@@ -1,7 +1,9 @@
 use crate::composition::Composition;
 use crate::fixture::account_database::AccountDatabaseFixture;
 use crate::fixture::activity_log::ActivityLogFixture;
+use crate::fixture::card_notice::CardNoticeFixture;
 use crate::fixture::card_reader::CardReaderFixture;
+use crate::fixture::clock::ClockFixture;
 use crate::fixture::file_system::FileSystemFixture;
 use crate::fixture::generation_comparison::GenerationComparisonFixture;
 use crate::fixture::hash_function::HashFunctionFixture;
@@ -39,6 +41,8 @@ impl Composition for CompositionFixture {
     type WakeSender = WakeSenderFixture;
     type BroadcastSource = BroadcastSourceFixture;
     type CardReader = CardReaderFixture;
+    type CardNotice = CardNoticeFixture;
+    type Clock = ClockFixture;
     type PassphraseSource = PassphraseSourceFixture;
     type SecretDecryption = SecretDecryptionFixture;
     type SecretEncryption = SecretEncryptionFixture;

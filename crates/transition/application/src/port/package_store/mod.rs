@@ -1,4 +1,4 @@
-use transition_core_package::closure::Closure;
+use crate::package::closure::Closure;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ConfigurationOutput {

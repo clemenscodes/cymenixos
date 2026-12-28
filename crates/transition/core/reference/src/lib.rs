@@ -1,9 +1,6 @@
+#![no_std]
+
+extern crate alloc;
+
 pub mod key_resolution;
 pub mod node_key;
-pub mod reference;
-pub mod reference_adapter;
-pub mod reference_instance;
-pub mod reference_node;
-pub mod setting_record;
-pub mod setting_value;
-pub mod value_origin;

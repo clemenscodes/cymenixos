@@ -1,48 +1,22 @@
-pub mod parts;
-
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-
-use transition_core_permission::grant::Grant;
+use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
+use alloc::vec::Vec;
 
 use crate::cost::Cost;
-use crate::home::Home;
 use crate::manifest_entry::ManifestEntry;
-use parts::ManifestParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct Manifest {
     entries: Vec<ManifestEntry>,
-    grants: Vec<Grant>,
-    homes: Vec<Home>,
 }
 
-impl From<ManifestParts> for Manifest {
-    fn from(parts: ManifestParts) -> Self {
-        let ManifestParts {
-            entries,
-            grants,
-            homes,
-        } = parts;
-        Self {
-            entries,
-            grants,
-            homes,
-        }
+impl From<Vec<ManifestEntry>> for Manifest {
+    fn from(entries: Vec<ManifestEntry>) -> Self {
+        Self { entries }
     }
 }
 
 impl Manifest {
-    #[must_use]
-    pub fn grants(&self) -> &[Grant] {
-        &self.grants
-    }
-
-    #[must_use]
-    pub fn homes(&self) -> &[Home] {
-        &self.homes
-    }
-
     #[must_use]
     pub fn change_cost(&self, next: &Self) -> Cost {
         let current_instances = self.instance_entries();
@@ -118,11 +92,9 @@ impl Manifest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use transition_core_permission::grant::parts::GrantParts;
-    use transition_core_permission::principal::Principal;
-
-    use crate::home::parts::HomeParts;
     use crate::manifest_entry::parts::ManifestEntryParts;
+    use alloc::borrow::ToOwned;
+    use alloc::vec;
 
     mod fixture {
         use super::*;
@@ -145,12 +117,7 @@ mod tests {
         }
 
         pub fn manifest_factory(entries: Vec<ManifestEntry>) -> Manifest {
-            let parts = ManifestParts {
-                entries,
-                grants: Vec::new(),
-                homes: Vec::new(),
-            };
-            Manifest::from(parts)
+            Manifest::from(entries)
         }
     }
 
@@ -259,49 +226,5 @@ mod tests {
         let cost = current_manifest.change_cost(&next_manifest);
 
         assert_eq!(cost, Cost::Activation);
-    }
-
-    #[test]
-    fn a_manifest_records_its_grants() {
-        let principal = Principal::Account {
-            name: "alice".to_owned(),
-        };
-        let grant_parts = GrantParts {
-            principal,
-            resource_name: "kvm".to_owned(),
-            kind_name: "kvm".to_owned(),
-            action_names: vec!["use".to_owned()],
-            condition_description: None,
-            role_name: None,
-            mechanism_names: vec!["device_group".to_owned()],
-        };
-        let grant = Grant::from(grant_parts);
-        let parts = ManifestParts {
-            entries: Vec::new(),
-            grants: vec![grant.clone()],
-            homes: Vec::new(),
-        };
-
-        let manifest = Manifest::from(parts);
-
-        assert_eq!(manifest.grants(), [grant]);
-    }
-
-    #[test]
-    fn a_manifest_records_the_home_of_every_account() {
-        let home_parts = HomeParts {
-            account_name: "alice".to_owned(),
-            entries: Vec::new(),
-        };
-        let home = Home::from(home_parts);
-        let parts = ManifestParts {
-            entries: Vec::new(),
-            grants: Vec::new(),
-            homes: vec![home.clone()],
-        };
-
-        let manifest = Manifest::from(parts);
-
-        assert_eq!(manifest.homes(), [home]);
     }
 }

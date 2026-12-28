@@ -1,0 +1,12 @@
+[package]
+name = "transition_infrastructure_file_system_standard"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+transition_application.workspace = true
+rustix.workspace = true
+
+[lints]
+workspace = true

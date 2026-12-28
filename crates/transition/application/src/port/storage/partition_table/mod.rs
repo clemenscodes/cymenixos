@@ -1,10 +1,11 @@
-use domain_driven_design_core::port::DrivenPort;
-use transition_core_storage_arrangement::layout::Layout;
-use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_declaration::partition_index::PartitionIndex;
-use transition_core_storage_disk::disk::Disk;
-use transition_core_storage_disk::extent::Extent;
-use transition_core_storage_inventory::inventory::Inventory;
+use domain_driven_design_application::port::DrivenPort;
+
+use crate::storage::arrangement::layout::Layout;
+use crate::storage::declaration::device_path::DevicePath;
+use crate::storage::declaration::partition_index::PartitionIndex;
+use crate::storage::disk::Disk;
+use crate::storage::disk::extent::Extent;
+use crate::storage::inventory::Inventory;
 
 pub trait PartitionTable: DrivenPort {
     type Error: core::error::Error;

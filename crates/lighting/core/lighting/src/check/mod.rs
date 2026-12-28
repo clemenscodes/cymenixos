@@ -1,3 +1,5 @@
+use alloc::string::String;
+
 use crate::color::Color;
 use crate::conformity::Conformity;
 use crate::controller::Controller;

@@ -3,13 +3,12 @@ pub mod parts;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use lighting_core_lighting::server_address::ServerAddress;
-
 use crate::fixture::error::Error;
 use crate::fixture::lighting_connection::LightingConnection;
 use crate::fixture::reachability::Reachability;
 use crate::fixture::server_record::ServerRecord;
 use crate::port::lighting_server;
+use crate::server_address::ServerAddress;
 use parts::LightingServerParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

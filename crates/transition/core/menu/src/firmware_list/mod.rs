@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use core::fmt;
 
 use crate::firmware_entry::FirmwareEntry;
@@ -25,6 +26,7 @@ impl fmt::Display for FirmwareList {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
 
     #[test]
     fn an_empty_firmware_list_is_no_text() {

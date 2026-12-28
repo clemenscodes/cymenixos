@@ -1,7 +1,12 @@
-use crate::window_heading::WindowHeading;
+pub mod answer_absence;
+pub mod host_presence;
+pub mod probe_outcome;
 
 use crate::port::card_reader::CardRoute;
 use crate::storage::secret_copy::SecretCopy;
+use crate::window_heading::WindowHeading;
+use host_presence::HostPresence;
+use probe_outcome::ProbeOutcome;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RemoteAddress {
@@ -43,6 +48,8 @@ pub struct DeploymentPreparation {
 pub trait RemoteHost {
     type Error: core::error::Error;
 
+    fn account(&self) -> &str;
+
     fn try_read_image_presence(
         &self,
         address: &RemoteAddress,
@@ -59,7 +66,21 @@ pub trait RemoteHost {
 
     fn try_start_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error>;
 
-    fn try_await_image(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
+    fn try_retain_source_keys(
+        &self,
+        address: &RemoteAddress,
+    ) -> Result<ProbeOutcome<()>, Self::Error>;
+
+    fn try_read_source_presence(
+        &self,
+        address: &RemoteAddress,
+    ) -> Result<HostPresence, Self::Error>;
+
+    fn try_read_presence(&self, address: &RemoteAddress) -> Result<HostPresence, Self::Error>;
+
+    fn try_probe_image(&self, address: &RemoteAddress) -> Result<ProbeOutcome<()>, Self::Error>;
+
+    fn try_check_image_generation(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
 
     fn try_reach_image_cards(&self, address: &RemoteAddress) -> Result<CardRoute, Self::Error>;
 
@@ -103,7 +124,13 @@ pub trait RemoteHost {
         image: &str,
     ) -> Result<String, Self::Error>;
 
-    fn try_await_endpoint(&self, address: &RemoteAddress) -> Result<String, Self::Error>;
+    fn try_probe_endpoint(
+        &self,
+        address: &RemoteAddress,
+    ) -> Result<ProbeOutcome<String>, Self::Error>;
+
+    fn try_probe_admission(&self, address: &RemoteAddress)
+    -> Result<ProbeOutcome<()>, Self::Error>;
 
     fn try_open_shell(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
 

@@ -1,3 +1,6 @@
+use alloc::string::String;
+use alloc::vec::Vec;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Package {
     source: String,
@@ -27,6 +30,25 @@ impl From<PackageParts> for Package {
         } = parts;
         licenses.sort();
         licenses.dedup();
+        Self {
+            source,
+            name,
+            version,
+            licenses,
+            references,
+        }
+    }
+}
+
+impl From<Package> for PackageParts {
+    fn from(package: Package) -> Self {
+        let Package {
+            source,
+            name,
+            version,
+            licenses,
+            references,
+        } = package;
         Self {
             source,
             name,
@@ -67,6 +89,8 @@ impl Package {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::borrow::ToOwned;
+    use alloc::vec;
 
     #[test]
     fn the_licenses_of_a_package_are_sorted_and_each_appears_once() {

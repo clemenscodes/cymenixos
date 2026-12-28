@@ -1,5 +1,7 @@
 pub mod parts;
 
+use alloc::string::String;
+
 use parts::SessionVariableParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

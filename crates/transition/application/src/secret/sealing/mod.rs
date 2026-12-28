@@ -4,8 +4,8 @@ pub mod splitting_request;
 
 use crate::Error;
 use crate::composition::Composition;
+use crate::passphrase_choice::try_choose_passphrase;
 use crate::port::secret::encryption::SecretEncryption;
-use crate::port::source::passphrase::PassphraseSource;
 use parts::SecretSealingParts;
 use splitting_request::SplittingRequest;
 
@@ -18,6 +18,7 @@ pub struct SealingRequest {
 pub struct SecretSealing<C: Composition> {
     passphrase_source: C::PassphraseSource,
     secret_encryption: C::SecretEncryption,
+    activity_log: C::ActivityLog,
 }
 
 impl<C: Composition> From<SecretSealingParts<C>> for SecretSealing<C> {
@@ -25,10 +26,12 @@ impl<C: Composition> From<SecretSealingParts<C>> for SecretSealing<C> {
         let SecretSealingParts {
             passphrase_source,
             secret_encryption,
+            activity_log,
         } = parts;
         Self {
             passphrase_source,
             secret_encryption,
+            activity_log,
         }
     }
 }
@@ -53,10 +56,12 @@ impl<C: Composition> SecretSealing<C> {
                 &"a sealed passphrase names at least one recipient",
             ));
         }
-        let passphrase = self
-            .passphrase_source
-            .try_read_new_passphrase("Enter the passphrase you want to seal.")
-            .map_err(|error| sealing_error(&error))?;
+        let passphrase = try_choose_passphrase(
+            &self.passphrase_source,
+            &self.activity_log,
+            "Enter the passphrase you want to seal.",
+        )
+        .map_err(|error| sealing_error(&error))?;
         let secret = passphrase.as_bytes();
         self.secret_encryption
             .try_encrypt_secret(secret, &request.recipients, &request.encrypted_file)
@@ -92,6 +97,7 @@ impl<C: Composition> SecretSealing<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixture::activity_log::ActivityLogFixture;
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::secret::encryption::SecretEncryptionFixture;
     use crate::fixture::source::passphrase::PassphraseSourceFixture;
@@ -103,6 +109,7 @@ mod tests {
                 passphrase: "typed-passphrase".to_owned(),
             },
             secret_encryption: SecretEncryptionFixture::default(),
+            activity_log: ActivityLogFixture::default(),
         })
     }
 

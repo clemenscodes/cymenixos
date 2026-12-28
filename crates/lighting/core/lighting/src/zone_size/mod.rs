@@ -1,5 +1,7 @@
 pub mod parts;
 
+use alloc::string::String;
+
 use parts::ZoneSizeParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]

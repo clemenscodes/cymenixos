@@ -7,4 +7,5 @@ pub struct StorageJournal {
     pub losses: Vec<String>,
     pub entries: Vec<String>,
     pub stores: Vec<String>,
+    pub trees: Vec<String>,
 }

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use transition_core_storage_layer::consent::Consent;
-use transition_core_storage_layer::finding::Finding;
+use crate::storage::layer::consent::Consent;
+use crate::storage::layer::finding::Finding;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct StorageWorld {

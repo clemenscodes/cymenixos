@@ -1,7 +1,7 @@
-use transition_core_storage_declaration::device_path::DevicePath;
+use domain_driven_design_application::port::DrivenPort;
 
+use crate::storage::declaration::device_path::DevicePath;
 use crate::storage::mount_presence::MountPresence;
-use domain_driven_design_core::port::DrivenPort;
 
 pub trait MountTable: DrivenPort {
     type Error: core::error::Error;

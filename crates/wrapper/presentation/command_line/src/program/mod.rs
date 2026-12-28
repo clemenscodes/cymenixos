@@ -1,10 +1,10 @@
 use std::io::Write as _;
 use std::process::ExitCode;
 
+use wrapper_application::call::Call;
+use wrapper_application::call::parts::CallParts;
 use wrapper_application::handoff::Handoff;
 use wrapper_application::handoff::parts::HandoffParts;
-use wrapper_core_handoff::call::Call;
-use wrapper_core_handoff::call::parts::CallParts;
 
 use crate::composition::Composition;
 

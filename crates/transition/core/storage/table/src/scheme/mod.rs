@@ -1,6 +1,7 @@
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
+
 pub mod carrier;
 pub mod identity;
 pub mod limit;
@@ -36,6 +37,27 @@ impl From<SchemeParts> for Scheme {
             limit,
             carrier,
         } = parts;
+        Self {
+            designation,
+            identity,
+            reserve,
+            slots,
+            limit,
+            carrier,
+        }
+    }
+}
+
+impl From<Scheme> for SchemeParts {
+    fn from(scheme: Scheme) -> Self {
+        let Scheme {
+            designation,
+            identity,
+            reserve,
+            slots,
+            limit,
+            carrier,
+        } = scheme;
         Self {
             designation,
             identity,

@@ -1,9 +1,8 @@
-use transition_core_account::account::Account;
-use transition_core_entry::entry::Entry;
-use transition_core_generation::manifest::Manifest;
-
+use crate::account::Account;
 use crate::boot::record::BootRecord;
+use crate::entry::Entry;
 use crate::flavor::record::FlavorRecord;
+use crate::generation::manifest::Manifest;
 
 pub trait RecordReader {
     type Error: core::error::Error;

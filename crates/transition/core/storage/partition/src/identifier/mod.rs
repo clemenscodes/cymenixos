@@ -1,7 +1,9 @@
+use alloc::string::String;
 use core::fmt;
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Identifier {
@@ -34,7 +36,7 @@ impl Layer for Identifier {
 
 impl ValueObject for Identifier {}
 
-impl domain_driven_design_core::identifier::Identifier for Identifier {}
+impl domain_driven_design_application::identifier::Identifier for Identifier {}
 
 #[cfg(test)]
 mod tests {

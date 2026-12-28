@@ -84,10 +84,10 @@ mod tests {
     use crate::fixture::storage::storage_fake::StorageFake;
     use crate::fixture::storage::storage_fake::StorageFakeParts;
     use crate::fixture::storage::world::StorageWorld;
-    use transition_core_storage_declaration::declaration::Declaration;
-    use transition_core_storage_declaration::enrollment::Enrollment;
-    use transition_core_storage_declaration::enrollment::parts::EnrollmentParts;
-    use transition_core_storage_declaration::tool::Tool;
+    use crate::storage::declaration::Declaration;
+    use crate::storage::declaration::enrollment::Enrollment;
+    use crate::storage::declaration::enrollment::parts::EnrollmentParts;
+    use crate::storage::declaration::tool::Tool;
 
     const ADDITION: &str = "/nix/store/a-luks-addition/bin/luks-addition";
 

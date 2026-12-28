@@ -4,11 +4,10 @@ pub mod package_file;
 
 use std::io::Read;
 
-use transition_core_entry::entry::Entry;
-use transition_core_entry::operation::Operation;
-use transition_core_entry::presence::Presence;
-use transition_core_package::source::node::SourceNode;
-
+use crate::entry::Entry;
+use crate::entry::operation::Operation;
+use crate::entry::presence::Presence;
+use crate::package::source::node::SourceNode;
 use crate::port::file_system::copy_currency::CopyCurrency;
 use crate::port::file_system::entry_owner::EntryOwner;
 use crate::port::file_system::package_file::PackageFile;

@@ -1,5 +1,6 @@
-pub mod call;
-pub mod capability_set;
-pub mod invocation;
+#![no_std]
+
+extern crate alloc;
+
 pub mod restoration;
 pub mod session_variable;

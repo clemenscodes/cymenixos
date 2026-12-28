@@ -1,6 +1,5 @@
-use lighting_core_lighting::server_address::ServerAddress;
-
 use crate::port::lighting_connection::LightingConnection;
+use crate::server_address::ServerAddress;
 
 pub trait LightingServer {
     type Error: core::error::Error;

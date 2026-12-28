@@ -4,13 +4,12 @@ pub mod parts;
 
 use std::collections::BTreeSet;
 
-use transition_core_entry::presence::Presence;
-
 use crate::Error;
 use crate::card::access::answered_need;
+use crate::card::decryption::CardDecryption;
 use crate::composition::Composition;
+use crate::entry::presence::Presence;
 use crate::port::file_system::FileSystem;
-use crate::port::secret::decryption::SecretDecryption;
 use crate::port::secret::decryption::card_recipient::CardRecipient;
 use crate::port::secret::decryption::decryption_request::DecryptionRequest;
 use crate::port::secret::encryption::SecretEncryption;
@@ -19,7 +18,7 @@ use kind_file::KindFile;
 use parts::SecretDivisionParts;
 
 pub struct SecretDivision<C: Composition> {
-    secret_decryption: C::SecretDecryption,
+    card_decryption: CardDecryption<C>,
     secret_encryption: C::SecretEncryption,
     file_system: C::FileSystem,
 }
@@ -32,12 +31,12 @@ struct Assignment {
 impl<C: Composition> From<SecretDivisionParts<C>> for SecretDivision<C> {
     fn from(parts: SecretDivisionParts<C>) -> Self {
         let SecretDivisionParts {
-            secret_decryption,
+            card_decryption,
             secret_encryption,
             file_system,
         } = parts;
         Self {
-            secret_decryption,
+            card_decryption,
             secret_encryption,
             file_system,
         }
@@ -64,7 +63,7 @@ fn kind_file_name<'request>(kind_files: &'request [KindFile], kind: &str) -> Opt
 impl<C: Composition> SecretDivision<C> {
     pub fn try_read_card_recipients(&self) -> Result<Vec<CardRecipient>, Error> {
         let card_recipients = self
-            .secret_decryption
+            .card_decryption
             .try_read_card_recipients(&answered_need)
             .map_err(|error| division_error(&error))?;
         if card_recipients.is_empty() {
@@ -75,12 +74,28 @@ impl<C: Composition> SecretDivision<C> {
         Ok(card_recipients)
     }
 
-    pub fn try_divide(&self, request: &DivisionRequest) -> Result<Vec<String>, Error> {
-        if request.recipients.is_empty() {
-            return Err(division_error(
-                &"a divided document names at least one recipient",
-            ));
+    fn try_find_recipients(
+        &self,
+        request: &DivisionRequest,
+        announcement: &dyn Fn(&[CardRecipient]),
+    ) -> Result<Vec<String>, Error> {
+        if !request.recipients.is_empty() {
+            return Ok(request.recipients.clone());
         }
+        let card_recipients = self.try_read_card_recipients()?;
+        announcement(&card_recipients);
+        Ok(card_recipients
+            .into_iter()
+            .map(|card_recipient| card_recipient.recipient)
+            .collect())
+    }
+
+    pub fn try_divide(
+        &self,
+        request: &DivisionRequest,
+        announcement: &dyn Fn(&[CardRecipient]),
+    ) -> Result<Vec<String>, Error> {
+        let recipients = self.try_find_recipients(request, announcement)?;
         if request.kind_files.is_empty() {
             return Err(division_error(
                 &"a divided document names at least one kind and its file",
@@ -91,7 +106,7 @@ impl<C: Composition> SecretDivision<C> {
             encrypted_files: vec![request.document.clone()],
         };
         let content = self
-            .secret_decryption
+            .card_decryption
             .try_decrypt_secrets(&decryption_request)
             .map_err(|error| division_error(&error))?
             .into_iter()
@@ -105,7 +120,7 @@ impl<C: Composition> SecretDivision<C> {
         for assignment in assignments {
             let text = assignment.text.as_bytes();
             self.secret_encryption
-                .try_encrypt_secret(text, &request.recipients, &assignment.encrypted_file)
+                .try_encrypt_secret(text, &recipients, &assignment.encrypted_file)
                 .map_err(|error| division_error(&error))?;
             encrypted_files.push(assignment.encrypted_file);
         }
@@ -184,6 +199,8 @@ impl<C: Composition> SecretDivision<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::card::decryption::decryption_reach::DecryptionReach;
+    use crate::fixture::card_decryption::card_decryption_factory;
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::file_system::FileSystemFixture;
     use crate::fixture::secret::decryption::SecretDecryptionFixture;
@@ -197,11 +214,13 @@ mod tests {
         file_system: FileSystemFixture,
     ) -> SecretDivision<CompositionFixture> {
         SecretDivision::from(SecretDivisionParts {
-            secret_decryption,
+            card_decryption: card_decryption_factory(DecryptionReach::Race, secret_decryption),
             secret_encryption: SecretEncryptionFixture::default(),
             file_system,
         })
     }
+
+    fn no_announcement(_card_recipients: &[CardRecipient]) {}
 
     fn request_factory() -> DivisionRequest {
         DivisionRequest {
@@ -228,7 +247,7 @@ mod tests {
             FileSystemFixture::default(),
         );
 
-        let outcome = division.try_divide(&request_factory());
+        let outcome = division.try_divide(&request_factory(), &no_announcement);
 
         assert_eq!(
             outcome,
@@ -247,7 +266,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            division.secret_decryption.files(),
+            division.card_decryption.secret_decryption().files(),
             vec!["/machine/connection/secrets.age".to_owned()]
         );
     }
@@ -259,11 +278,11 @@ mod tests {
             FileSystemFixture::default(),
         );
 
-        let outcome = division.try_divide(&request_factory());
+        let outcome = division.try_divide(&request_factory(), &no_announcement);
 
         assert!(outcome.is_ok());
         assert_eq!(
-            division.secret_decryption.purposes(),
+            division.card_decryption.secret_decryption().purposes(),
             vec![Some(
                 "the division of /machine/connection/secrets.age".to_owned()
             )]
@@ -277,7 +296,7 @@ mod tests {
         let division =
             division_factory(SecretDecryptionFixture::with_secret(DOCUMENT), file_system);
 
-        let outcome = division.try_divide(&request_factory());
+        let outcome = division.try_divide(&request_factory(), &no_announcement);
 
         assert_eq!(
             outcome,
@@ -297,7 +316,7 @@ mod tests {
             FileSystemFixture::default(),
         );
 
-        let outcome = division.try_divide(&request_factory());
+        let outcome = division.try_divide(&request_factory(), &no_announcement);
 
         assert_eq!(
             outcome,
@@ -320,8 +339,8 @@ mod tests {
         );
 
         let outcomes = [
-            assignment_absence.try_divide(&request_factory()),
-            kind_absence.try_divide(&request_factory()),
+            assignment_absence.try_divide(&request_factory(), &no_announcement),
+            kind_absence.try_divide(&request_factory(), &no_announcement),
         ];
 
         assert_eq!(
@@ -344,7 +363,7 @@ mod tests {
             FileSystemFixture::default(),
         );
 
-        let outcome = division.try_divide(&request_factory());
+        let outcome = division.try_divide(&request_factory(), &no_announcement);
 
         assert_eq!(
             outcome,
@@ -370,12 +389,15 @@ mod tests {
         };
 
         let outcomes = [
-            division.try_divide(&recipient_absence),
-            division.try_divide(&kind_absence),
+            division.try_divide(&recipient_absence, &no_announcement),
+            division.try_divide(&kind_absence, &no_announcement),
         ];
 
         assert!(outcomes.iter().all(Result::is_err));
-        assert_eq!(division.secret_decryption.files(), Vec::<String>::new());
+        assert_eq!(
+            division.card_decryption.secret_decryption().files(),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
@@ -425,7 +447,7 @@ mod tests {
             FileSystemFixture::default(),
         );
 
-        let outcome = division.try_divide(&request_factory());
+        let outcome = division.try_divide(&request_factory(), &no_announcement);
 
         assert!(outcome.is_err());
         assert_eq!(division.secret_encryption.records(), Vec::<String>::new());

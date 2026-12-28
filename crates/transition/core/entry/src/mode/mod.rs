@@ -1,3 +1,4 @@
+use alloc::borrow::ToOwned;
 use core::fmt;
 
 use crate::Error;
@@ -55,6 +56,8 @@ impl fmt::Display for Mode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::String;
+    use alloc::string::ToString;
 
     #[test]
     fn a_mode_of_four_octal_digits_parses() {

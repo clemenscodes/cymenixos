@@ -1,11 +1,13 @@
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
-use transition_core_storage_declaration::serial::Serial;
+use alloc::vec::Vec;
+
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
 use transition_core_storage_layer::report::Report;
 
 use crate::report_entry::ReportEntry;
 use crate::report_verdict::ReportVerdict;
+use crate::serial::Serial;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct StorageReport {
@@ -85,6 +87,7 @@ mod tests {
     use super::*;
     use crate::report_entry::parts::ReportEntryParts;
     use crate::subject::Subject;
+    use alloc::vec;
 
     fn entry(subject: &str, serial: &str, report: Report) -> ReportEntry {
         let parts = ReportEntryParts {

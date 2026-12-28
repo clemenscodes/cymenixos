@@ -1,6 +1,7 @@
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
+
 pub mod parts;
 
 use parts::ExtentParts;
@@ -17,6 +18,19 @@ impl From<ExtentParts> for Extent {
             start,
             sector_count,
         } = parts;
+        Self {
+            start,
+            sector_count,
+        }
+    }
+}
+
+impl From<Extent> for ExtentParts {
+    fn from(extent: Extent) -> Self {
+        let Extent {
+            start,
+            sector_count,
+        } = extent;
         Self {
             start,
             sector_count,

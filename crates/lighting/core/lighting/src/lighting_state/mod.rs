@@ -32,6 +32,19 @@ impl From<LightingStateParts> for LightingState {
     }
 }
 
+impl From<LightingState> for LightingStateParts {
+    fn from(lighting_state: LightingState) -> Self {
+        let LightingState {
+            appearance,
+            brightness,
+        } = lighting_state;
+        Self {
+            appearance,
+            brightness,
+        }
+    }
+}
+
 impl LightingState {
     #[must_use]
     pub fn appearance(&self) -> Appearance {

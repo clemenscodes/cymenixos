@@ -1,8 +1,7 @@
 use std::cell::RefCell;
 
-use lighting_core_lighting::lighting_state::LightingState;
-
 use crate::fixture::error::Error;
+use crate::lighting_state::LightingState;
 use crate::port::state_store;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

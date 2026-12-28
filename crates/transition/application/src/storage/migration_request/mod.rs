@@ -1,5 +1,5 @@
-use domain_driven_design_core::layer::ApplicationLayer;
-use domain_driven_design_core::layer::Layer;
+use domain_driven_design_application::layer::ApplicationLayer;
+use domain_driven_design_application::layer::Layer;
 
 use crate::storage::confirmation::Confirmation;
 use crate::storage::key_choice::KeyChoice;

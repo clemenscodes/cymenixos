@@ -1,11 +1,10 @@
 use core::cell::RefCell;
 
-use transition_core_account::allocation::Allocation;
-use transition_core_entry::entry::Entry;
-use transition_core_package::locations::PackageLocations;
-
+use crate::account::allocation::Allocation;
 use crate::current::generation::CurrentGeneration;
+use crate::entry::Entry;
 use crate::fixture::error::FixtureError;
+use crate::package::locations::PackageLocations;
 use crate::port::state_store::StateStore;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]

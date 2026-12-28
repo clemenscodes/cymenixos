@@ -1,10 +1,10 @@
 pub mod error;
 
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::InfrastructureLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::port::DrivenPort;
-use domain_driven_design_core::port::Port;
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::InfrastructureLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::port::DrivenPort;
+use domain_driven_design_application::port::Port;
 use transition_application::port::storage::closure_supply::ClosureSupply;
 use transition_application::storage::closure_source::ClosureSource;
 
@@ -12,13 +12,13 @@ use error::Error;
 
 pub enum ClosureSupplyChoice {
     Store {
-        supply: transition_adapter_storage_closure_supply_store::ClosureSupply,
+        supply: transition_infrastructure_storage_closure_supply_store::ClosureSupply,
     },
     Socket {
-        supply: transition_adapter_storage_closure_supply_socket::ClosureSupply,
+        supply: transition_infrastructure_storage_closure_supply_socket::ClosureSupply,
     },
     Network {
-        supply: transition_adapter_storage_closure_supply_network::ClosureSupply,
+        supply: transition_infrastructure_storage_closure_supply_network::ClosureSupply,
     },
 }
 

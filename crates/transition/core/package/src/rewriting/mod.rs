@@ -1,7 +1,8 @@
 pub mod encoding;
-pub mod reader;
 
-use std::collections::BTreeMap;
+use alloc::collections::BTreeMap;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 use crate::rewriting::encoding::EncodedReferences;
 use crate::rewriting::encoding::EncodedReferencesParts;
@@ -77,6 +78,7 @@ impl ReferenceRewriting {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::borrow::ToOwned;
 
     fn rewriting_factory() -> ReferenceRewriting {
         ReferenceRewriting::from(ReferenceRewritingParts {

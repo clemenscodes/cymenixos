@@ -7,14 +7,18 @@ use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
 use std::process::ExitCode;
 
-use domain_driven_design_core::command::SynchronousCommandHandler;
-use domain_driven_design_core::query::SynchronousQueryHandler;
+use domain_driven_design_application::command::SynchronousCommandHandler;
+use domain_driven_design_application::query::SynchronousQueryHandler;
 use transition_application::Error;
-
 use transition_application::card::access::CardAccess;
 use transition_application::card::access::parts::CardAccessParts;
 use transition_application::card::access::resealing_request::ResealingRequest;
 use transition_application::card::access::sealing_challenge::SealingChallenge;
+use transition_application::card::decryption::CardDecryption;
+use transition_application::card::decryption::decryption_reach::DecryptionReach;
+use transition_application::card::decryption::parts::CardDecryptionParts;
+use transition_application::card::race::CardRace;
+use transition_application::card::race::parts::CardRaceParts;
 use transition_application::card::roll::CardCoverage;
 use transition_application::card::roll::NamedCard;
 use transition_application::explanation::Explanation;
@@ -29,16 +33,22 @@ use transition_application::machine_update::parts::MachineUpdateParts;
 use transition_application::network_wake::NetworkWake;
 use transition_application::network_wake::WakeRequest;
 use transition_application::network_wake::parts::NetworkWakeParts;
+use transition_application::next_start::NextStart;
+use transition_application::next_start::next_start_outcome::NextStartOutcome;
+use transition_application::next_start::parts::NextStartParts;
+use transition_application::permission::grant::Grant;
 use transition_application::port::card_reader::CardChallenge;
 use transition_application::port::card_reader::CardGathering;
 use transition_application::port::card_reader::CredentialAbsence;
+use transition_application::port::card_reader::card_reach::CardReach;
 use transition_application::port::package_store::ConfigurationOutput;
 use transition_application::port::package_store::ConfigurationRequest;
-use transition_application::port::privilege_elevation::ElevatedSelection;
-use transition_application::port::privilege_elevation::Privilege;
 use transition_application::port::privilege_elevation::TransitionKind;
 use transition_application::port::privilege_elevation::TransitionStatus;
 use transition_application::port::remote_host::RemoteAddress;
+use transition_application::port::secret::decryption::card_recipient::CardRecipient;
+use transition_application::port::secret::decryption::decryption_request::DecryptionRequest;
+use transition_application::port::secret::decryption::token_location::TokenLocation;
 use transition_application::port::secret::extraction::extraction_request::ExtractionRequest;
 use transition_application::remote_deployment::AdmissionRequest;
 use transition_application::remote_deployment::DeploymentRequest;
@@ -65,28 +75,30 @@ use transition_application::secret::sealing::SecretSealing;
 use transition_application::secret::sealing::named_secret::NamedSecret;
 use transition_application::secret::sealing::parts::SecretSealingParts;
 use transition_application::secret::sealing::splitting_request::SplittingRequest;
-use transition_application::storage::boot_code_request::BootCodeRequest;
 use transition_application::storage::closure_source::ClosureSource;
 use transition_application::storage::confirmation::Confirmation;
+use transition_application::storage::declaration::enrollment::passphrase_secret::PassphraseSecret;
+use transition_application::storage::declaration::enrollment::passphrase_secret::parts::PassphraseSecretParts;
+use transition_application::storage::declaration::serial::Serial;
+use transition_application::storage::declaration::tool::Tool;
 use transition_application::storage::deployment::Deployment;
 use transition_application::storage::deployment::parts::DeploymentParts;
 use transition_application::storage::inspection_request::InspectionRequest;
 use transition_application::storage::installation_request::InstallationRequest;
 use transition_application::storage::key_choice::KeyChoice;
 use transition_application::storage::migration_request::MigrationRequest;
+use transition_application::storage::report::report_verdict::ReportVerdict;
+use transition_application::storage::report::storage_report::StorageReport;
 use transition_application::storage::storage_service::INSTALLATION_ROOT;
 use transition_application::storage::storage_service::StorageService;
 use transition_application::storage::storage_service::parts::StorageServiceParts;
 use transition_application::storage::table_request::TableRequest;
 use transition_application::transition::Transition;
 use transition_application::transition::parts::TransitionParts;
-use transition_core_permission::grant::Grant;
-use transition_core_storage_declaration::enrollment::passphrase_secret::PassphraseSecret;
-use transition_core_storage_declaration::enrollment::passphrase_secret::parts::PassphraseSecretParts;
-use transition_core_storage_declaration::serial::Serial;
-use transition_core_storage_declaration::tool::Tool;
-use transition_core_storage_report::report_verdict::ReportVerdict;
-use transition_core_storage_report::storage_report::StorageReport;
+use transition_infrastructure_remote_host_ssh_client::RemoteHostParts;
+use transition_infrastructure_secret_decryption_pkcs11::parts::SecretDecryptionParts;
+use transition_infrastructure_secret_decryption_pkcs11::recipient_lines;
+use transition_infrastructure_secret_decryption_pkcs11::worker_text;
 
 use crate::arguments::request::Request;
 use crate::arguments::request::card_request::CardRequest;
@@ -104,20 +116,6 @@ use crate::report_lines::machine_generation;
 use crate::report_lines::package_line;
 use crate::report_lines::selection_line;
 use crate::report_lines::switch_line;
-use transition_adapter_card_notice_pinentry::CardNotice;
-use transition_adapter_card_reader_libfido2::CardReader;
-use transition_adapter_card_reader_libfido2::card_reach::CardReach;
-use transition_adapter_card_reader_libfido2::parts::CardReaderParts;
-use transition_adapter_remote_host_ssh_client::RemoteHostParts;
-use transition_adapter_secret_decryption_pkcs11::SecretDecryption;
-use transition_adapter_secret_decryption_pkcs11::decryption_reach::DecryptionReach;
-use transition_adapter_secret_decryption_pkcs11::parts::SecretDecryptionParts;
-use transition_adapter_secret_decryption_pkcs11::recipient_lines;
-use transition_adapter_secret_decryption_pkcs11::token_location::TokenLocation;
-use transition_adapter_secret_decryption_pkcs11::worker_text;
-use transition_adapter_source_passphrase_pinentry::PassphraseSource;
-use transition_application::port::secret::decryption::card_recipient::CardRecipient;
-use transition_application::port::secret::decryption::decryption_request::DecryptionRequest;
 
 pub struct Program {
     request: Request,
@@ -135,6 +133,7 @@ pub struct Program {
     card_access: CardAccess<Composition>,
     key_admission: KeyAdmission<Composition>,
     machine_update: MachineUpdate<Composition>,
+    next_start: NextStart<Composition>,
     explanation: Explanation<Composition>,
 }
 
@@ -205,6 +204,7 @@ impl From<Request> for Program {
         let secret_retrieval = secret_retrieval();
         let key_admission = key_admission();
         let machine_update = machine_update();
+        let next_start = next_start();
         let explanation = explanation();
         Self {
             request,
@@ -222,6 +222,7 @@ impl From<Request> for Program {
             card_access,
             key_admission,
             machine_update,
+            next_start,
             explanation,
         }
     }
@@ -285,6 +286,7 @@ fn secret_sealing() -> SecretSealing<Composition> {
     SecretSealing::from(SecretSealingParts {
         passphrase_source: ().into(),
         secret_encryption: ().into(),
+        activity_log: ().into(),
     })
 }
 
@@ -293,6 +295,13 @@ fn machine_update() -> MachineUpdate<Composition> {
         package_store: ().into(),
         state_store: ().into(),
         generation_comparison: ().into(),
+        privilege_elevation: ().into(),
+    })
+}
+
+fn next_start() -> NextStart<Composition> {
+    NextStart::from(NextStartParts {
+        transition: running_transition(),
         privilege_elevation: ().into(),
     })
 }
@@ -306,7 +315,7 @@ fn explanation() -> Explanation<Composition> {
 
 fn secret_division(request: &Request) -> SecretDivision<Composition> {
     SecretDivision::from(SecretDivisionParts {
-        secret_decryption: secret_decryption(request),
+        card_decryption: card_decryption(request),
         secret_encryption: ().into(),
         file_system: ().into(),
     })
@@ -328,7 +337,7 @@ fn key_admission() -> KeyAdmission<Composition> {
 
 const PROGRAM_PATH: &str = "/proc/self/exe";
 
-fn card_reader(request: &Request) -> CardReader<PassphraseSource, CardNotice> {
+fn card_race(request: &Request) -> CardRace<Composition> {
     let reach = match request {
         Request::Card {
             request:
@@ -365,10 +374,13 @@ fn card_reader(request: &Request) -> CardReader<PassphraseSource, CardNotice> {
         | Request::Table { .. }
         | Request::Migrate { .. } => CardReach::Everywhere,
     };
-    CardReader::from(CardReaderParts {
+    CardRace::from(CardRaceParts {
         reach,
+        card_reader: ().into(),
         passphrase_source: ().into(),
         card_notice: ().into(),
+        clock: ().into(),
+        activity_log: ().into(),
     })
 }
 
@@ -432,27 +444,31 @@ fn decryption_reach(request: &Request) -> DecryptionReach {
         | Request::Split { .. }
         | Request::Extract { .. }
         | Request::Table { .. }
-        | Request::Migrate { .. } => DecryptionReach::Race {
-            program: PROGRAM_PATH.to_owned(),
-        },
+        | Request::Migrate { .. } => DecryptionReach::Race,
     }
 }
 
-fn secret_decryption(request: &Request) -> SecretDecryption<PassphraseSource, CardNotice> {
-    let reach = decryption_reach(request);
-    SecretDecryption::from(SecretDecryptionParts {
-        reach,
+fn card_decryption(request: &Request) -> CardDecryption<Composition> {
+    let secret_decryption_parts = SecretDecryptionParts {
+        program: PROGRAM_PATH.to_owned(),
+    };
+    CardDecryption::from(CardDecryptionParts {
+        reach: decryption_reach(request),
+        secret_decryption: secret_decryption_parts.into(),
         passphrase_source: ().into(),
         card_notice: ().into(),
+        clock: ().into(),
+        activity_log: ().into(),
     })
 }
 
 fn remote_unlock(request: &Request) -> RemoteUnlock<Composition> {
     RemoteUnlock::from(RemoteUnlockParts {
         remote_host: ().into(),
-        card_reader: card_reader(request),
+        card_race: card_race(request),
         passphrase_source: ().into(),
         program_runner: MachineRoot::Running.into(),
+        activity_log: ().into(),
     })
 }
 
@@ -466,9 +482,9 @@ fn remote_switch(request: &Request) -> RemoteSwitch<Composition> {
 
 fn card_access(request: &Request) -> CardAccess<Composition> {
     CardAccess::from(CardAccessParts {
-        card_reader: card_reader(request),
+        card_race: card_race(request),
         program_runner: MachineRoot::Running.into(),
-        secret_decryption: secret_decryption(request),
+        card_decryption: card_decryption(request),
         secret_encryption: ().into(),
     })
 }
@@ -480,7 +496,7 @@ fn remote_deployment(request: &Request) -> RemoteDeployment<Composition> {
         remote_host: remote_host_parts.into(),
         package_store: ().into(),
         declaration_source: ().into(),
-        card_reader: card_reader(request),
+        card_race: card_race(request),
         passphrase_source: ().into(),
         secret_encryption: ().into(),
         program_runner: MachineRoot::Running.into(),
@@ -489,6 +505,8 @@ fn remote_deployment(request: &Request) -> RemoteDeployment<Composition> {
         broadcast_source: ().into(),
         report_sink: ().into(),
         record_reader: ().into(),
+        clock: ().into(),
+        activity_log: ().into(),
     })
 }
 
@@ -545,6 +563,7 @@ fn storage_service(closure_source: &ClosureSource) -> StorageService<Composition
         tree_copy: ().into(),
         report_sink: ().into(),
         transition,
+        clock: ().into(),
     };
     StorageService::from(parts)
 }
@@ -793,21 +812,21 @@ impl Program {
     }
 
     fn try_write_hierarchy(&self, generation: &str, contents: bool) -> Result<Vec<String>, Error> {
-        self.transition.try_write_hierarchy(generation)?;
-        if !contents {
-            self.transition.try_set_hierarchy_rights(generation)?;
+        if contents {
+            self.transition.try_write_hierarchy(generation)?;
+        } else {
+            self.transition.try_install_hierarchy(generation)?;
         }
-        Ok(self.package_lines())
+        Ok(package_lines(&self.transition))
     }
 
     fn try_activate(&self, entry: &str) -> Result<Vec<String>, Error> {
         let entry_generation = try_resolve_generation(entry)?;
-        let generation = self.transition.try_read_store_path(&entry_generation)?;
-        self.transition.try_activate(&generation)?;
+        let generation = self.transition.try_activate_location(&entry_generation)?;
         let ordinal = self
             .transition
             .try_read_generation_ordinal(machine_generation(&generation))?;
-        let mut lines = self.package_lines();
+        let mut lines = package_lines(&self.transition);
         lines.push(activation_line(&generation, ordinal));
         Ok(lines)
     }
@@ -826,7 +845,6 @@ impl Program {
             if root.is_some() {
                 self.transition.try_boot(&store_generation)?;
             } else {
-                self.try_renew_boot_code(&store_generation)?;
                 self.deployment.try_boot(&store_generation)?;
             }
             let ordinal = self
@@ -848,27 +866,15 @@ impl Program {
             return self.update_exit_code(location, build_arguments, TransitionKind::Switch);
         };
         let outcome = try_resolve_store_path(generation_path).and_then(|store_generation| {
-            self.try_renew_boot_code(&store_generation)?;
-            self.transition.try_switch(&store_generation)?;
+            self.deployment.try_switch(&store_generation)?;
             let ordinal = self
                 .transition
                 .try_read_generation_ordinal(&store_generation)?;
-            let mut lines = self.package_lines();
+            let mut lines = package_lines(self.deployment.transition());
             lines.push(switch_line(ordinal));
             Ok(lines)
         });
         outcome_exit_code(outcome)
-    }
-
-    fn package_lines(&self) -> Vec<String> {
-        self.transition
-            .maybe_package_summary()
-            .filter(|summary| summary.creations() > 0 || summary.removals() > 0)
-            .map(|summary| {
-                package_line(summary.packages(), summary.creations(), summary.removals())
-            })
-            .into_iter()
-            .collect()
     }
 
     fn start_exit_code(&self) -> ExitCode {
@@ -877,13 +883,15 @@ impl Program {
             Err(error) => error_exit_code(&error),
         }
     }
+}
 
-    fn try_renew_boot_code(&self, store_generation: &str) -> Result<(), Error> {
-        let request = BootCodeRequest {
-            generation: store_generation.to_owned(),
-        };
-        self.storage.dispatch_command(request)
-    }
+fn package_lines(transition: &Transition<Composition>) -> Vec<String> {
+    transition
+        .maybe_package_summary()
+        .filter(|summary| summary.creations() > 0 || summary.removals() > 0)
+        .map(|summary| package_line(summary.packages(), summary.creations(), summary.removals()))
+        .into_iter()
+        .collect()
 }
 
 fn card_recipient_lines(card_recipients: &[CardRecipient]) -> Vec<String> {
@@ -907,6 +915,13 @@ fn outcome_exit_code(outcome: Result<Vec<String>, Error>) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(error) => error_exit_code(&error),
+    }
+}
+
+fn status_exit_code(status: TransitionStatus) -> ExitCode {
+    match status {
+        TransitionStatus::Success => ExitCode::SUCCESS,
+        TransitionStatus::Refusal { status } => ExitCode::from(status),
     }
 }
 
@@ -987,29 +1002,12 @@ fn error_exit_code(error: &Error) -> ExitCode {
 
 impl Program {
     fn next_exit_code(&self, flavor: &str, ordinal: Option<usize>) -> ExitCode {
-        let privilege = match self.machine_update.try_read_privilege() {
-            Ok(privilege) => privilege,
-            Err(error) => return error_exit_code(&error),
-        };
-        match privilege {
-            Privilege::Root => {
-                let outcome = self
-                    .transition
-                    .try_select_next(flavor, ordinal)
-                    .map(|selection| vec![selection_line(flavor, ordinal, &selection)]);
-                outcome_exit_code(outcome)
+        match self.next_start.try_select(flavor, ordinal) {
+            Ok(NextStartOutcome::Selection { entry }) => {
+                outcome_exit_code(Ok(vec![selection_line(flavor, ordinal, &entry)]))
             }
-            Privilege::Account => {
-                let selection = ElevatedSelection {
-                    flavor: flavor.to_owned(),
-                    ordinal,
-                };
-                match self.machine_update.try_elevate_selection(&selection) {
-                    Ok(TransitionStatus::Success) => ExitCode::SUCCESS,
-                    Ok(TransitionStatus::Refusal { status }) => ExitCode::from(status),
-                    Err(error) => error_exit_code(&error),
-                }
-            }
+            Ok(NextStartOutcome::Elevation { status }) => status_exit_code(status),
+            Err(error) => error_exit_code(&error),
         }
     }
 
@@ -1028,8 +1026,7 @@ impl Program {
             transition_kind,
         };
         match self.machine_update.try_update_machine(&request) {
-            Ok(TransitionStatus::Success) => ExitCode::SUCCESS,
-            Ok(TransitionStatus::Refusal { status }) => ExitCode::from(status),
+            Ok(status) => status_exit_code(status),
             Err(error) => error_exit_code(&error),
         }
     }
@@ -1426,26 +1423,19 @@ impl Program {
                 file_name: file_name.to_owned(),
             });
         }
-        let recipients = if recipients.is_empty() {
-            let card_recipients = self.secret_division.try_read_card_recipients()?;
-            for line in card_recipient_lines(&card_recipients) {
-                writeln!(std::io::stdout(), "cymenixos: {line}").ok();
-            }
-            card_recipients
-                .into_iter()
-                .map(|card_recipient| card_recipient.recipient)
-                .collect()
-        } else {
-            recipients.to_vec()
-        };
         let request = DivisionRequest {
             document: document.to_owned(),
             directory: directory.to_owned(),
             kind_files,
-            recipients,
+            recipients: recipients.to_vec(),
+        };
+        let announcement = |card_recipients: &[CardRecipient]| {
+            for line in card_recipient_lines(card_recipients) {
+                writeln!(std::io::stdout(), "cymenixos: {line}").ok();
+            }
         };
         self.secret_division
-            .try_divide(&request)
+            .try_divide(&request, &announcement)
             .map(|files| files.iter().map(|file| format!("sealed {file}")).collect())
     }
 
@@ -1664,8 +1654,8 @@ fn compose_rights_section(subject: &str, grants: &[Grant]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use transition_core_permission::grant::parts::GrantParts;
-    use transition_core_permission::principal::Principal;
+    use transition_application::permission::grant::parts::GrantParts;
+    use transition_application::permission::principal::Principal;
 
     #[test]
     fn a_section_of_rights_names_every_grant_on_a_line() {
@@ -1760,12 +1750,7 @@ mod tests {
 
         let reach = decryption_reach(&request);
 
-        assert_eq!(
-            reach,
-            DecryptionReach::Race {
-                program: PROGRAM_PATH.to_owned()
-            }
-        );
+        assert_eq!(reach, DecryptionReach::Race);
     }
 
     #[test]

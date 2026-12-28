@@ -1,6 +1,7 @@
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::value_object::ValueObject;
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::value_object::ValueObject;
+
 pub mod parts;
 
 use transition_core_storage_size::quantity::Quantity;
@@ -20,6 +21,19 @@ impl From<DiskParts> for Disk {
             capacity,
             sector_size,
         } = parts;
+        Self {
+            capacity,
+            sector_size,
+        }
+    }
+}
+
+impl From<Disk> for DiskParts {
+    fn from(disk: Disk) -> Self {
+        let Disk {
+            capacity,
+            sector_size,
+        } = disk;
         Self {
             capacity,
             sector_size,

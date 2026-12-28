@@ -1,5 +1,7 @@
 pub mod parts;
 
+use alloc::borrow::ToOwned;
+
 use crate::Error;
 use parts::ColorParts;
 

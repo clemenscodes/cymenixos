@@ -1,11 +1,11 @@
-use domain_driven_design_core::layer::ApplicationLayer;
-use domain_driven_design_core::layer::Layer;
-use domain_driven_design_core::query::Query;
-use transition_core_storage_declaration::serial::Serial;
-use transition_core_storage_report::storage_report::StorageReport;
+use domain_driven_design_application::layer::ApplicationLayer;
+use domain_driven_design_application::layer::Layer;
+use domain_driven_design_application::query::Query;
 
 use crate::Error;
+use crate::storage::declaration::serial::Serial;
 use crate::storage::key_choice::KeyChoice;
+use crate::storage::report::storage_report::StorageReport;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct InspectionRequest {

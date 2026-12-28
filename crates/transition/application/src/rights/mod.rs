@@ -1,13 +1,12 @@
 pub mod parts;
 
-use transition_core_permission::grant::Grant;
-use transition_core_permission::principal::Principal;
-
 use crate::Error;
 use crate::composition::Composition;
 use crate::current::generation::CurrentGeneration;
 use crate::error::record_error;
 use crate::error::state_error;
+use crate::permission::grant::Grant;
+use crate::permission::principal::Principal;
 use crate::port::record_reader::RecordReader;
 use crate::port::state_store::StateStore;
 use crate::synchronizer::record_path;
@@ -79,9 +78,9 @@ impl<C: Composition> Rights<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use transition_core_generation::manifest::Manifest;
-    use transition_core_generation::manifest::parts::ManifestParts;
-    use transition_core_permission::grant::parts::GrantParts;
+    use crate::generation::manifest::Manifest;
+    use crate::generation::manifest::parts::ManifestParts;
+    use crate::permission::grant::parts::GrantParts;
 
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::record_reader::RecordReaderFixture;
@@ -139,16 +138,17 @@ mod tests {
     -> Result<(), Error> {
         let store_generation = "/nix/store/00000000000000000000000000000001-generation";
         let rights = rights_factory(Some(store_generation));
-        let location = transition_core_package::location::PackageLocation::from(
-            transition_core_package::location::PackageLocationParts {
-                digest: transition_core_package::digest::PackageDigest::from(&[0_u8; 32]),
+        let location = crate::package::location::PackageLocation::from(
+            crate::package::location::PackageLocationParts {
+                digest: crate::package::digest::PackageDigest::from(&[0_u8; 32]),
                 name: "generation".to_owned(),
             },
         );
         let location_path = location.path();
-        let locations = transition_core_package::locations::PackageLocations::from(
-            std::collections::BTreeMap::from([(store_generation.to_owned(), location)]),
-        );
+        let locations =
+            crate::package::locations::PackageLocations::from(std::collections::BTreeMap::from([
+                (store_generation.to_owned(), location),
+            ]));
         rights
             .state_store
             .try_write_package_locations(&locations)

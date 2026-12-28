@@ -1,5 +1,7 @@
 pub mod kind;
 
+use alloc::string::String;
+
 use crate::tree::node::kind::NodeKind;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

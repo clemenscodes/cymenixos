@@ -1,8 +1,8 @@
-use domain_driven_design_core::port::DrivenPort;
-use transition_core_storage_declaration::declaration::Declaration;
-use transition_core_storage_table::table::Table;
+use domain_driven_design_application::port::DrivenPort;
 
+use crate::storage::declaration::Declaration;
 use crate::storage::declaration_presence::DeclarationPresence;
+use crate::storage::table::Table;
 
 pub trait DeclarationSource: DrivenPort {
     type Error: core::error::Error;

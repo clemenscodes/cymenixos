@@ -1,9 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use transition_core_storage_declaration::declaration::Declaration;
-use transition_core_storage_table::table::Table;
-
+use crate::fixture::clock::ClockFixture;
 use crate::fixture::composition::CompositionFixture;
 use crate::fixture::record_reader::RecordReaderFixture;
 use crate::fixture::rooted_transition_factory;
@@ -12,8 +10,10 @@ use crate::fixture::storage::storage_fake::StorageFake;
 use crate::fixture::storage::storage_fake::StorageFakeParts;
 use crate::fixture::storage::world::StorageWorld;
 use crate::machine_root::MachineRoot;
+use crate::storage::declaration::Declaration;
 use crate::storage::storage_service::StorageService;
 use crate::storage::storage_service::parts::StorageServiceParts;
+use crate::storage::table::Table;
 
 pub const STORAGE_GENERATION: &str = "/nix/store/a-generation";
 
@@ -66,6 +66,7 @@ impl From<ServiceFixtureParts> for ServiceFixture {
             tree_copy: fake(),
             report_sink: fake(),
             transition,
+            clock: ClockFixture::default(),
         };
         let service = StorageService::from(service_parts);
         Self { service, journal }

@@ -1,8 +1,7 @@
-use transition_core_account::allocation::Allocation;
-use transition_core_entry::entry::Entry;
-use transition_core_package::locations::PackageLocations;
-
+use crate::account::allocation::Allocation;
 use crate::current::generation::CurrentGeneration;
+use crate::entry::Entry;
+use crate::package::locations::PackageLocations;
 
 pub trait StateStore {
     type Error: core::error::Error;

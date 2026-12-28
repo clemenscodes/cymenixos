@@ -2,19 +2,20 @@ pub mod parts;
 
 use core::convert::Infallible;
 
-use wrapper_core_handoff::call::Call;
-use wrapper_core_handoff::invocation::Invocation;
-use wrapper_core_handoff::invocation::parts::InvocationParts;
 use wrapper_core_handoff::restoration::Restoration;
 use wrapper_core_handoff::restoration::parts::RestorationParts;
 
 use crate::Error;
+use crate::call::Call;
 use crate::composition::Composition;
+use crate::invocation::Invocation;
+use crate::invocation::parts::InvocationParts;
 use crate::port::capability_controller::CapabilityController;
 use crate::port::loader::Loader;
 use crate::port::process_replacement::ProcessReplacement;
 use crate::port::session_source::SessionSource;
 use crate::port::target_source::TargetSource;
+use crate::session_variable::SessionVariable;
 use parts::HandoffParts;
 
 pub struct Handoff<C: Composition> {
@@ -65,8 +66,8 @@ impl<C: Composition> Handoff<C> {
                     description: error.to_string(),
                 })?;
         let restoration_parts = RestorationParts {
-            session_variables,
-            received_names: call.variable_names().to_vec(),
+            session_variables: session_variables.into_iter().map(Into::into).collect(),
+            received_names: call.text_variable_names(),
             dropped_names: self.loader.dropped_variable_names(),
         };
         let restoration = Restoration::from(restoration_parts);
@@ -80,7 +81,11 @@ impl<C: Composition> Handoff<C> {
         let invocation_parts = InvocationParts {
             program,
             arguments: call.arguments().to_vec(),
-            variables: restoration.variables().to_vec(),
+            variables: restoration
+                .variables()
+                .iter()
+                .map(SessionVariable::from)
+                .collect(),
         };
         let invocation = Invocation::from(invocation_parts);
         self.process_replacement
@@ -95,8 +100,8 @@ impl<C: Composition> Handoff<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::capability_set::CapabilitySet;
     use std::ffi::OsString;
-    use wrapper_core_handoff::capability_set::CapabilitySet;
 
     use crate::fixture;
 

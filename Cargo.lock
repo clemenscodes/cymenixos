@@ -293,15 +293,15 @@ checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 
 [[package]]
 name = "const-oid"
-version = "0.9.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c2459377285ad874054d797f3ccebf984978aa39129f6eafde5cdc8315b612f8"
-
-[[package]]
-name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+
+[[package]]
+name = "const-oid"
+version = "0.9.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2459377285ad874054d797f3ccebf984978aa39129f6eafde5cdc8315b612f8"
 
 [[package]]
 name = "cookie-factory"
@@ -465,11 +465,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "domain_driven_design_core"
-version = "0.1.0"
-dependencies = [
- "tokio",
-]
+name = "domain_driven_design_application"
+version = "0.5.0"
+source = "git+https://github.com/clemenscodes/ddd?rev=1a4b6417288a24ff3619f5c4e35027a26b27c392#1a4b6417288a24ff3619f5c4e35027a26b27c392"
 
 [[package]]
 name = "ecdsa"
@@ -938,41 +936,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lighting_adapter_configuration_source_json_file"
-version = "0.1.0"
-dependencies = [
- "lighting_application",
- "lighting_core_lighting",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "lighting_adapter_lighting_server_openrgb_sdk"
-version = "0.1.0"
-dependencies = [
- "lighting_application",
- "lighting_core_lighting",
-]
-
-[[package]]
-name = "lighting_adapter_pause_thread"
-version = "0.1.0"
-dependencies = [
- "lighting_application",
-]
-
-[[package]]
-name = "lighting_adapter_state_store_json_file"
-version = "0.1.0"
-dependencies = [
- "lighting_application",
- "lighting_core_lighting",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "lighting_application"
 version = "0.1.0"
 dependencies = [
@@ -984,16 +947,47 @@ name = "lighting_core_lighting"
 version = "0.1.0"
 
 [[package]]
+name = "lighting_infrastructure_configuration_source_json_file"
+version = "0.1.0"
+dependencies = [
+ "lighting_application",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lighting_infrastructure_lighting_server_openrgb_sdk"
+version = "0.1.0"
+dependencies = [
+ "lighting_application",
+]
+
+[[package]]
+name = "lighting_infrastructure_pause_thread"
+version = "0.1.0"
+dependencies = [
+ "lighting_application",
+]
+
+[[package]]
+name = "lighting_infrastructure_state_store_json_file"
+version = "0.1.0"
+dependencies = [
+ "lighting_application",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lighting_presentation_command_line"
 version = "0.1.0"
 dependencies = [
  "clap",
- "lighting_adapter_configuration_source_json_file",
- "lighting_adapter_lighting_server_openrgb_sdk",
- "lighting_adapter_pause_thread",
- "lighting_adapter_state_store_json_file",
  "lighting_application",
- "lighting_core_lighting",
+ "lighting_infrastructure_configuration_source_json_file",
+ "lighting_infrastructure_lighting_server_openrgb_sdk",
+ "lighting_infrastructure_pause_thread",
+ "lighting_infrastructure_state_store_json_file",
  "serde",
  "serde_json",
 ]
@@ -1626,15 +1620,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tokio"
-version = "1.54.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3"
-dependencies = [
- "pin-project-lite",
-]
-
-[[package]]
 name = "toml"
 version = "0.5.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1644,387 +1629,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "transition_adapter_account_database_etc_files"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_activity_log_standard_error"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_card_notice_pinentry"
-version = "0.1.0"
-dependencies = [
- "rustix",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_card_reader_libfido2"
-version = "0.1.0"
-dependencies = [
- "aes",
- "base64",
- "fido_device",
- "hmac",
- "p256",
- "rand_core",
- "rustix",
- "sha2 0.10.9",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_file_system_standard"
-version = "0.1.0"
-dependencies = [
- "rustix",
- "transition_application",
- "transition_core_entry",
- "transition_core_package",
-]
-
-[[package]]
-name = "transition_adapter_generation_comparison_nvd"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_hash_function_secure_hash_algorithm"
-version = "0.1.0"
-dependencies = [
- "sha2 0.10.9",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_package_store_nix_daemon"
-version = "0.1.0"
-dependencies = [
- "rustix",
- "serde_json",
- "transition_application",
- "transition_core_package",
-]
-
-[[package]]
-name = "transition_adapter_privilege_elevation_sudo"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_profile_store_nix_profile"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_program_runner_child_process"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_record_reader_json_file"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "transition_application",
- "transition_core_account",
- "transition_core_entry",
- "transition_core_generation",
- "transition_core_permission",
-]
-
-[[package]]
-name = "transition_adapter_remote_host_ssh_client"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_secret_decryption_pkcs11"
-version = "0.1.0"
-dependencies = [
- "age",
- "age-core",
- "base64",
- "bech32",
- "cryptoki",
- "p256",
- "rustix",
- "serde_json",
- "sha2 0.10.9",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_secret_encryption_age"
-version = "0.1.0"
-dependencies = [
- "age",
- "age-core",
- "base64",
- "bech32",
- "p256",
- "rand_core",
- "sha2 0.10.9",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_secret_extraction_sops"
-version = "0.1.0"
-dependencies = [
- "aes-gcm",
- "base64",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_source_broadcast_proc_route"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_source_passphrase_pinentry"
-version = "0.1.0"
-dependencies = [
- "rustix",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_source_passphrase_terminal"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_source_reference_json_file"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "transition_application",
- "transition_core_reference",
-]
-
-[[package]]
-name = "transition_adapter_state_store_file_system"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "transition_application",
- "transition_core_account",
- "transition_core_entry",
- "transition_core_package",
-]
-
-[[package]]
-name = "transition_adapter_storage_closure_store_nix_store"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_storage_closure_supply_network"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_storage_closure_supply_socket"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_storage_closure_supply_store"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_storage_consent_source_terminal"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
- "transition_core_storage_layer",
- "transition_core_storage_loss",
- "transition_core_storage_report",
-]
-
-[[package]]
-name = "transition_adapter_storage_content_reader_util_linux"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "serde",
- "serde_json",
- "transition_application",
- "transition_core_storage_declaration",
- "transition_core_storage_loss",
-]
-
-[[package]]
-name = "transition_adapter_storage_declaration_source_json_file"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "serde",
- "serde_json",
- "transition_application",
- "transition_core_storage_declaration",
- "transition_core_storage_partition",
- "transition_core_storage_size",
- "transition_core_storage_table",
-]
-
-[[package]]
-name = "transition_adapter_storage_disk_finder_device_directory"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
- "transition_core_storage_declaration",
-]
-
-[[package]]
-name = "transition_adapter_storage_key_store_run_directory"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_storage_layer_tool_child_process"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
- "transition_core_storage_declaration",
- "transition_core_storage_layer",
-]
-
-[[package]]
-name = "transition_adapter_storage_mount_table_util_linux"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
- "transition_core_storage_declaration",
-]
-
-[[package]]
-name = "transition_adapter_storage_partition_table_sfdisk"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "serde",
- "serde_json",
- "transition_application",
- "transition_core_storage_arrangement",
- "transition_core_storage_declaration",
- "transition_core_storage_disk",
- "transition_core_storage_inventory",
- "transition_core_storage_partition",
- "transition_core_storage_size",
- "transition_core_storage_table",
-]
-
-[[package]]
-name = "transition_adapter_storage_report_sink_standard_output"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
- "transition_core_storage_declaration",
- "transition_core_storage_layer",
- "transition_core_storage_loss",
- "transition_core_storage_report",
-]
-
-[[package]]
-name = "transition_adapter_storage_signature_eraser_wipefs"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
- "transition_core_storage_declaration",
-]
-
-[[package]]
-name = "transition_adapter_storage_tree_copy_standard"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_volume_growth_child_process"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
-name = "transition_adapter_wake_sender_udp_socket"
-version = "0.1.0"
-dependencies = [
- "transition_application",
-]
-
-[[package]]
 name = "transition_application"
 version = "0.1.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "transition_core_account",
  "transition_core_entry",
  "transition_core_generation",
  "transition_core_menu",
  "transition_core_package",
- "transition_core_permission",
  "transition_core_reference",
  "transition_core_storage_arrangement",
- "transition_core_storage_declaration",
  "transition_core_storage_disk",
  "transition_core_storage_inventory",
  "transition_core_storage_layer",
- "transition_core_storage_loss",
  "transition_core_storage_partition",
  "transition_core_storage_report",
  "transition_core_storage_size",
@@ -2042,10 +1660,6 @@ version = "0.1.0"
 [[package]]
 name = "transition_core_generation"
 version = "0.1.0"
-dependencies = [
- "transition_core_entry",
- "transition_core_permission",
-]
 
 [[package]]
 name = "transition_core_menu"
@@ -2056,10 +1670,6 @@ name = "transition_core_package"
 version = "0.1.0"
 
 [[package]]
-name = "transition_core_permission"
-version = "0.1.0"
-
-[[package]]
 name = "transition_core_reference"
 version = "0.1.0"
 
@@ -2067,7 +1677,7 @@ version = "0.1.0"
 name = "transition_core_storage_arrangement"
 version = "0.1.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "transition_core_storage_disk",
  "transition_core_storage_inventory",
  "transition_core_storage_partition",
@@ -2076,18 +1686,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "transition_core_storage_declaration"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_core_storage_table",
-]
-
-[[package]]
 name = "transition_core_storage_disk"
 version = "0.1.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "transition_core_storage_size",
 ]
 
@@ -2095,7 +1697,7 @@ dependencies = [
 name = "transition_core_storage_inventory"
 version = "0.1.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "transition_core_storage_disk",
  "transition_core_storage_partition",
  "transition_core_storage_table",
@@ -2105,22 +1707,14 @@ dependencies = [
 name = "transition_core_storage_layer"
 version = "0.1.0"
 dependencies = [
- "domain_driven_design_core",
-]
-
-[[package]]
-name = "transition_core_storage_loss"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_core_storage_declaration",
+ "domain_driven_design_application",
 ]
 
 [[package]]
 name = "transition_core_storage_partition"
 version = "0.1.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "transition_core_storage_size",
 ]
 
@@ -2128,8 +1722,7 @@ dependencies = [
 name = "transition_core_storage_report"
 version = "0.1.0"
 dependencies = [
- "domain_driven_design_core",
- "transition_core_storage_declaration",
+ "domain_driven_design_application",
  "transition_core_storage_layer",
 ]
 
@@ -2137,16 +1730,346 @@ dependencies = [
 name = "transition_core_storage_size"
 version = "0.1.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
 ]
 
 [[package]]
 name = "transition_core_storage_table"
 version = "0.1.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "transition_core_storage_disk",
  "transition_core_storage_partition",
+]
+
+[[package]]
+name = "transition_infrastructure_account_database_etc_files"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_activity_log_standard_error"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_card_notice_pinentry"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_card_reader_libfido2"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "fido_device",
+ "rustix",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_clock_standard"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_file_system_standard"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_generation_comparison_nvd"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_hash_function_secure_hash_algorithm"
+version = "0.1.0"
+dependencies = [
+ "sha2 0.10.9",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_package_store_nix_daemon"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "serde_json",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_privilege_elevation_sudo"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_profile_store_nix_profile"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_program_runner_child_process"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_record_reader_json_file"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_remote_host_ssh_client"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_secret_decryption_pkcs11"
+version = "0.1.0"
+dependencies = [
+ "age",
+ "age-core",
+ "base64",
+ "bech32",
+ "cryptoki",
+ "p256",
+ "rustix",
+ "serde_json",
+ "sha2 0.10.9",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_secret_encryption_age"
+version = "0.1.0"
+dependencies = [
+ "age",
+ "age-core",
+ "base64",
+ "bech32",
+ "p256",
+ "rand_core",
+ "sha2 0.10.9",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_secret_extraction_sops"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "base64",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_source_broadcast_proc_route"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_source_passphrase_pinentry"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_source_passphrase_terminal"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_source_reference_json_file"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_state_store_file_system"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_closure_store_nix_store"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_closure_supply_network"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_closure_supply_socket"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_closure_supply_store"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_consent_source_terminal"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_content_reader_util_linux"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "serde",
+ "serde_json",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_declaration_source_json_file"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "serde",
+ "serde_json",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_disk_finder_device_directory"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_key_store_run_directory"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_layer_tool_child_process"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_mount_table_util_linux"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_partition_table_sfdisk"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "serde",
+ "serde_json",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_report_sink_standard_output"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_signature_eraser_wipefs"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_storage_tree_copy_standard"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_application",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_volume_growth_child_process"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_infrastructure_wake_sender_udp_socket"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
 ]
 
 [[package]]
@@ -2154,51 +2077,48 @@ name = "transition_presentation_command_line"
 version = "0.1.0"
 dependencies = [
  "clap",
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "lighting_presentation_command_line",
  "serde_json",
- "transition_adapter_account_database_etc_files",
- "transition_adapter_activity_log_standard_error",
- "transition_adapter_card_notice_pinentry",
- "transition_adapter_card_reader_libfido2",
- "transition_adapter_file_system_standard",
- "transition_adapter_generation_comparison_nvd",
- "transition_adapter_hash_function_secure_hash_algorithm",
- "transition_adapter_package_store_nix_daemon",
- "transition_adapter_privilege_elevation_sudo",
- "transition_adapter_profile_store_nix_profile",
- "transition_adapter_program_runner_child_process",
- "transition_adapter_record_reader_json_file",
- "transition_adapter_remote_host_ssh_client",
- "transition_adapter_secret_decryption_pkcs11",
- "transition_adapter_secret_encryption_age",
- "transition_adapter_secret_extraction_sops",
- "transition_adapter_source_broadcast_proc_route",
- "transition_adapter_source_passphrase_pinentry",
- "transition_adapter_source_reference_json_file",
- "transition_adapter_state_store_file_system",
- "transition_adapter_storage_closure_store_nix_store",
- "transition_adapter_storage_closure_supply_network",
- "transition_adapter_storage_closure_supply_socket",
- "transition_adapter_storage_closure_supply_store",
- "transition_adapter_storage_consent_source_terminal",
- "transition_adapter_storage_content_reader_util_linux",
- "transition_adapter_storage_declaration_source_json_file",
- "transition_adapter_storage_disk_finder_device_directory",
- "transition_adapter_storage_key_store_run_directory",
- "transition_adapter_storage_layer_tool_child_process",
- "transition_adapter_storage_mount_table_util_linux",
- "transition_adapter_storage_partition_table_sfdisk",
- "transition_adapter_storage_report_sink_standard_output",
- "transition_adapter_storage_signature_eraser_wipefs",
- "transition_adapter_storage_tree_copy_standard",
- "transition_adapter_volume_growth_child_process",
- "transition_adapter_wake_sender_udp_socket",
  "transition_application",
- "transition_core_permission",
- "transition_core_reference",
- "transition_core_storage_declaration",
- "transition_core_storage_report",
+ "transition_infrastructure_account_database_etc_files",
+ "transition_infrastructure_activity_log_standard_error",
+ "transition_infrastructure_card_notice_pinentry",
+ "transition_infrastructure_card_reader_libfido2",
+ "transition_infrastructure_clock_standard",
+ "transition_infrastructure_file_system_standard",
+ "transition_infrastructure_generation_comparison_nvd",
+ "transition_infrastructure_hash_function_secure_hash_algorithm",
+ "transition_infrastructure_package_store_nix_daemon",
+ "transition_infrastructure_privilege_elevation_sudo",
+ "transition_infrastructure_profile_store_nix_profile",
+ "transition_infrastructure_program_runner_child_process",
+ "transition_infrastructure_record_reader_json_file",
+ "transition_infrastructure_remote_host_ssh_client",
+ "transition_infrastructure_secret_decryption_pkcs11",
+ "transition_infrastructure_secret_encryption_age",
+ "transition_infrastructure_secret_extraction_sops",
+ "transition_infrastructure_source_broadcast_proc_route",
+ "transition_infrastructure_source_passphrase_pinentry",
+ "transition_infrastructure_source_reference_json_file",
+ "transition_infrastructure_state_store_file_system",
+ "transition_infrastructure_storage_closure_store_nix_store",
+ "transition_infrastructure_storage_closure_supply_network",
+ "transition_infrastructure_storage_closure_supply_socket",
+ "transition_infrastructure_storage_closure_supply_store",
+ "transition_infrastructure_storage_consent_source_terminal",
+ "transition_infrastructure_storage_content_reader_util_linux",
+ "transition_infrastructure_storage_declaration_source_json_file",
+ "transition_infrastructure_storage_disk_finder_device_directory",
+ "transition_infrastructure_storage_key_store_run_directory",
+ "transition_infrastructure_storage_layer_tool_child_process",
+ "transition_infrastructure_storage_mount_table_util_linux",
+ "transition_infrastructure_storage_partition_table_sfdisk",
+ "transition_infrastructure_storage_report_sink_standard_output",
+ "transition_infrastructure_storage_signature_eraser_wipefs",
+ "transition_infrastructure_storage_tree_copy_standard",
+ "transition_infrastructure_volume_growth_child_process",
+ "transition_infrastructure_wake_sender_udp_socket",
  "wrapper_presentation_command_line",
 ]
 
@@ -2311,45 +2231,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "wrapper_adapter_capability_controller_linux"
-version = "0.1.0"
-dependencies = [
- "rustix",
- "wrapper_application",
- "wrapper_core_handoff",
-]
-
-[[package]]
-name = "wrapper_adapter_loader_glibc"
-version = "0.1.0"
-dependencies = [
- "wrapper_application",
-]
-
-[[package]]
-name = "wrapper_adapter_process_replacement_execve"
-version = "0.1.0"
-dependencies = [
- "wrapper_application",
- "wrapper_core_handoff",
-]
-
-[[package]]
-name = "wrapper_adapter_session_source_etc_environment"
-version = "0.1.0"
-dependencies = [
- "wrapper_application",
- "wrapper_core_handoff",
-]
-
-[[package]]
-name = "wrapper_adapter_target_source_executable_trailer"
-version = "0.1.0"
-dependencies = [
- "wrapper_application",
-]
-
-[[package]]
 name = "wrapper_application"
 version = "0.1.0"
 dependencies = [
@@ -2361,16 +2242,51 @@ name = "wrapper_core_handoff"
 version = "0.1.0"
 
 [[package]]
+name = "wrapper_infrastructure_capability_controller_linux"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "wrapper_application",
+]
+
+[[package]]
+name = "wrapper_infrastructure_loader_glibc"
+version = "0.1.0"
+dependencies = [
+ "wrapper_application",
+]
+
+[[package]]
+name = "wrapper_infrastructure_process_replacement_execve"
+version = "0.1.0"
+dependencies = [
+ "wrapper_application",
+]
+
+[[package]]
+name = "wrapper_infrastructure_session_source_etc_environment"
+version = "0.1.0"
+dependencies = [
+ "wrapper_application",
+]
+
+[[package]]
+name = "wrapper_infrastructure_target_source_executable_trailer"
+version = "0.1.0"
+dependencies = [
+ "wrapper_application",
+]
+
+[[package]]
 name = "wrapper_presentation_command_line"
 version = "0.1.0"
 dependencies = [
- "wrapper_adapter_capability_controller_linux",
- "wrapper_adapter_loader_glibc",
- "wrapper_adapter_process_replacement_execve",
- "wrapper_adapter_session_source_etc_environment",
- "wrapper_adapter_target_source_executable_trailer",
  "wrapper_application",
- "wrapper_core_handoff",
+ "wrapper_infrastructure_capability_controller_linux",
+ "wrapper_infrastructure_loader_glibc",
+ "wrapper_infrastructure_process_replacement_execve",
+ "wrapper_infrastructure_session_source_etc_environment",
+ "wrapper_infrastructure_target_source_executable_trailer",
 ]
 
 [[package]]

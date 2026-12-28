@@ -1,6 +1,8 @@
 pub mod parts;
 
-use std::collections::BTreeSet;
+use alloc::borrow::ToOwned;
+use alloc::collections::BTreeSet;
+use alloc::vec::Vec;
 
 use crate::content::Content;
 use crate::entry::Entry;
@@ -70,7 +72,8 @@ mod tests {
     use super::*;
     use crate::entry::parts::EntryParts;
     use crate::mode::Mode;
-    use std::collections::BTreeMap;
+    use alloc::collections::BTreeMap;
+    use alloc::vec;
 
     mod fixture {
         use super::*;

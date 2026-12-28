@@ -1,8 +1,8 @@
-use domain_driven_design_core::layer::ApplicationLayer;
-use domain_driven_design_core::layer::Layer;
-use transition_core_storage_declaration::serial::Serial;
+use domain_driven_design_application::layer::ApplicationLayer;
+use domain_driven_design_application::layer::Layer;
 
 use crate::storage::closure_source::ClosureSource;
+use crate::storage::declaration::serial::Serial;
 use crate::storage::key_choice::KeyChoice;
 use crate::storage::secret_copy::SecretCopy;
 

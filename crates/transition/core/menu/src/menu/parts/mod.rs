@@ -1,3 +1,6 @@
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use crate::boot_entry::BootEntry;
 use crate::firmware::Firmware;
 

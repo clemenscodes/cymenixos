@@ -1,4 +1,4 @@
-use transition_core_package::rewriting::ReferenceRewriting;
+use crate::package::rewriting::ReferenceRewriting;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PackageFile {

@@ -8,14 +8,13 @@ pub mod target_source;
 
 use std::ffi::OsString;
 
-use wrapper_core_handoff::call::Call;
-use wrapper_core_handoff::call::parts::CallParts;
-use wrapper_core_handoff::capability_set::CapabilitySet;
-use wrapper_core_handoff::session_variable::SessionVariable;
-use wrapper_core_handoff::session_variable::parts::SessionVariableParts;
-
+use crate::call::Call;
+use crate::call::parts::CallParts;
+use crate::capability_set::CapabilitySet;
 use crate::handoff::Handoff;
 use crate::handoff::parts::HandoffParts;
+use crate::session_variable::SessionVariable;
+use crate::session_variable::parts::SessionVariableParts;
 use capability_controller::CapabilityControllerFixture;
 use composition::CompositionFixture;
 use loader::LoaderFixture;

@@ -1,3 +1,7 @@
+use alloc::format;
+use alloc::string::String;
+use alloc::string::ToString;
+
 use crate::Error;
 use crate::digest::PackageDigest;
 
@@ -64,6 +68,7 @@ impl PackageLocation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::borrow::ToOwned;
 
     fn location_factory() -> PackageLocation {
         PackageLocation::from(PackageLocationParts {

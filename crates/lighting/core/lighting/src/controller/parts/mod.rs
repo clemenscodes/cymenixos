@@ -1,3 +1,6 @@
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use crate::color::Color;
 use crate::mode::Mode;
 use crate::mode_refresh::ModeRefresh;

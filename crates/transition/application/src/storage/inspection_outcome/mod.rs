@@ -1,7 +1,7 @@
-use domain_driven_design_core::layer::ApplicationLayer;
-use domain_driven_design_core::layer::Layer;
-use transition_core_storage_report::storage_report::StorageReport;
+use domain_driven_design_application::layer::ApplicationLayer;
+use domain_driven_design_application::layer::Layer;
 
+use crate::storage::report::storage_report::StorageReport;
 use crate::storage::walk::encryption_creation::EncryptionCreation;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

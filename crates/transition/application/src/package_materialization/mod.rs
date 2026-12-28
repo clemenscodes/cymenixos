@@ -4,25 +4,8 @@ pub mod summary;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
-use transition_core_entry::content::Content;
-use transition_core_entry::entry::Entry;
-use transition_core_entry::entry::parts::EntryParts;
-use transition_core_entry::mode::Mode;
-use transition_core_entry::presence::Presence;
-use transition_core_package::digest::PackageDigest;
-use transition_core_package::location::PackageLocation;
-use transition_core_package::location::PackageLocationParts;
-use transition_core_package::locations::PackageLocations;
-use transition_core_package::package::Package;
 use transition_core_package::record::PackageRecord;
 use transition_core_package::record::PackageRecordParts;
-use transition_core_package::rewriting::REWRITING_REVISION;
-use transition_core_package::rewriting::ReferenceRewriting;
-use transition_core_package::rewriting::ReferenceRewritingParts;
-use transition_core_package::rewriting::reader::RewritingReader;
-use transition_core_package::rewriting::reader::RewritingReaderParts;
-use transition_core_package::source::node::SourceNode;
-use transition_core_package::source::node::kind::SourceKind;
 use transition_core_package::tree::PackageTree;
 use transition_core_package::tree::node::TreeNode;
 use transition_core_package::tree::node::TreeNodeParts;
@@ -31,7 +14,24 @@ use transition_core_package::tree::node::kind::NodeKind;
 use crate::Error;
 use crate::activation_occasion::ActivationOccasion;
 use crate::composition::Composition;
+use crate::entry::Entry;
+use crate::entry::content::Content;
+use crate::entry::mode::Mode;
+use crate::entry::parts::EntryParts;
+use crate::entry::presence::Presence;
 use crate::error::file_system_error;
+use crate::package::Package;
+use crate::package::digest::PackageDigest;
+use crate::package::location::PackageLocation;
+use crate::package::location::PackageLocationParts;
+use crate::package::locations::PackageLocations;
+use crate::package::rewriting::REWRITING_REVISION;
+use crate::package::rewriting::ReferenceRewriting;
+use crate::package::rewriting::ReferenceRewritingParts;
+use crate::package::rewriting::reader::RewritingReader;
+use crate::package::rewriting::reader::RewritingReaderParts;
+use crate::package::source::node::SourceNode;
+use crate::package::source::node::kind::SourceKind;
 use crate::port::activity_log::ActivityLog;
 use crate::port::file_system::FileSystem;
 use crate::port::file_system::copy_currency::CopyCurrency;
@@ -84,7 +84,7 @@ fn node_path(root: &str, relative_path: &str) -> String {
     }
 }
 
-fn location_error(error: &transition_core_package::Error) -> Error {
+fn location_error(error: &crate::package::value_error::ValueError) -> Error {
     Error::PackageLocation {
         description: format!("package: {error}"),
     }
@@ -173,11 +173,11 @@ impl<C: Composition> PackageMaterialization<'_, C> {
             let maybe_previous_location = previous_locations
                 .maybe_location(package.source())
                 .filter(|_| is_previous_revision);
-            let location = match maybe_previous_location {
+            let location = match &maybe_previous_location {
                 Some(previous_location) => previous_location.clone(),
                 None => self.try_compute_location(package, &locations)?,
             };
-            let is_retained_location = match (occasion, maybe_previous_location) {
+            let is_retained_location = match (occasion, &maybe_previous_location) {
                 (ActivationOccasion::Start, Some(previous_location)) => {
                     self.try_read_location_presence(previous_location)?
                 }
@@ -317,7 +317,11 @@ impl<C: Composition> PackageMaterialization<'_, C> {
         let tree = PackageTree::from(tree_nodes);
         let tree_bytes = tree.encoded_bytes();
         let tree_hash = self.hash_function.hash(&tree_bytes);
-        let record = PackageRecord::from(PackageRecordParts { package, tree_hash });
+        let core_package = package.clone().into();
+        let record = PackageRecord::from(PackageRecordParts {
+            package: &core_package,
+            tree_hash,
+        });
         let record_bytes = record.encoded_bytes();
         let record_hash = self.hash_function.hash(&record_bytes);
         Ok(PackageLocation::from(PackageLocationParts {
@@ -507,8 +511,8 @@ fn link_target(target: &str, locations: &PackageLocations) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use transition_core_package::package::PackageParts;
-    use transition_core_package::source::node::SourceNodeParts;
+    use crate::package::PackageParts;
+    use crate::package::source::node::SourceNodeParts;
 
     use crate::fixture::activity_log::ActivityLogFixture;
     use crate::fixture::composition::CompositionFixture;
@@ -887,7 +891,7 @@ mod tests {
         )?;
         let tool_name = locations
             .maybe_location(TOOL)
-            .map(PackageLocation::directory_name)
+            .map(|location| location.directory_name())
             .unwrap_or_default();
         file_system.insert_entry(Entry::from(EntryParts {
             path: "/usr/lib".to_owned(),

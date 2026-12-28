@@ -1,5 +1,5 @@
-use lighting_core_lighting::appearance::Appearance;
-use lighting_core_lighting::lighting_state::LightingState;
+use lighting_application::appearance::Appearance;
+use lighting_application::lighting_state::LightingState;
 use serde::Serialize;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]

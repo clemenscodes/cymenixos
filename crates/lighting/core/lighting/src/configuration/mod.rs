@@ -1,5 +1,8 @@
 pub mod parts;
 
+use alloc::borrow::ToOwned;
+use alloc::vec;
+use alloc::vec::Vec;
 use core::time::Duration;
 
 use crate::Error;

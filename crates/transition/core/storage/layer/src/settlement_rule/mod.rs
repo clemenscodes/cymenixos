@@ -1,9 +1,9 @@
 pub mod approach;
 pub mod finding_parts;
 
-use domain_driven_design_core::domain::DomainService;
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
+use domain_driven_design_application::domain::DomainService;
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
 
 use crate::action::Action;
 use crate::consent::Consent;

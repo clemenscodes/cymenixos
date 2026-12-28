@@ -1,6 +1,7 @@
-use domain_driven_design_core::port::DrivenPort;
-use transition_core_storage_declaration::tool::Tool;
-use transition_core_storage_layer::finding::Finding;
+use domain_driven_design_application::port::DrivenPort;
+
+use crate::storage::declaration::tool::Tool;
+use crate::storage::layer::finding::Finding;
 
 pub trait LayerTool: DrivenPort {
     type Error: core::error::Error;

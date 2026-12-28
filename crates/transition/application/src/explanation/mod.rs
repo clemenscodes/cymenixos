@@ -2,11 +2,6 @@ pub mod explanation_outcome;
 pub mod explanation_request;
 pub mod parts;
 
-use transition_core_reference::node_key::NodeKey;
-use transition_core_reference::reference::Reference;
-use transition_core_reference::reference_instance::ReferenceInstance;
-use transition_core_reference::reference_node::ReferenceNode;
-
 use crate::Error;
 use crate::composition::Composition;
 use crate::current::generation::CurrentGeneration;
@@ -14,6 +9,10 @@ use crate::error::state_error;
 use crate::flavor::generation::FlavorGeneration;
 use crate::port::source::reference::ReferenceSource;
 use crate::port::state_store::StateStore;
+use crate::reference::Reference;
+use crate::reference::node_key::NodeKey;
+use crate::reference::reference_instance::ReferenceInstance;
+use crate::reference::reference_node::ReferenceNode;
 use explanation_outcome::ExplanationOutcome;
 use explanation_request::ExplanationRequest;
 use parts::ExplanationParts;
@@ -138,11 +137,11 @@ impl<C: Composition> Explanation<C> {
 mod tests {
     use std::collections::BTreeMap;
 
-    use transition_core_reference::reference::parts::ReferenceParts;
-    use transition_core_reference::reference_adapter::ReferenceAdapter;
-    use transition_core_reference::reference_adapter::parts::ReferenceAdapterParts;
-    use transition_core_reference::reference_instance::parts::ReferenceInstanceParts;
-    use transition_core_reference::reference_node::parts::ReferenceNodeParts;
+    use crate::reference::parts::ReferenceParts;
+    use crate::reference::reference_adapter::ReferenceAdapter;
+    use crate::reference::reference_adapter::parts::ReferenceAdapterParts;
+    use crate::reference::reference_instance::parts::ReferenceInstanceParts;
+    use crate::reference::reference_node::parts::ReferenceNodeParts;
 
     use super::*;
     use crate::fixture::composition::CompositionFixture;

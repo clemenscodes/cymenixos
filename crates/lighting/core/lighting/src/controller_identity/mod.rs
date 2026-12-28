@@ -1,5 +1,7 @@
 pub mod parts;
 
+use alloc::string::String;
+
 use crate::controller::Controller;
 use crate::identity_match::IdentityMatch;
 use parts::ControllerIdentityParts;

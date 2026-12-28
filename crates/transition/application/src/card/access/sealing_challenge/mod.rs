@@ -1,4 +1,4 @@
-use transition_core_storage_declaration::enrollment::passphrase_secret::PassphraseSecret;
+use crate::storage::declaration::enrollment::passphrase_secret::PassphraseSecret;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SealingChallenge {

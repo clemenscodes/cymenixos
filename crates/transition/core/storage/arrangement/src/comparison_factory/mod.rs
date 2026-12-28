@@ -1,6 +1,6 @@
-use domain_driven_design_core::factory::Factory;
-use domain_driven_design_core::layer::DomainLayer;
-use domain_driven_design_core::layer::Layer;
+use domain_driven_design_application::factory::Factory;
+use domain_driven_design_application::layer::DomainLayer;
+use domain_driven_design_application::layer::Layer;
 
 use crate::Error;
 use crate::comparison::Comparison;
@@ -15,12 +15,12 @@ impl Layer for ComparisonFactory {
 
 impl Factory<Comparison> for ComparisonFactory {
     type Blueprint<'blueprint> = LayoutParts<'blueprint>;
-    type Error = Error;
+    type FactoryError = Error;
 
     fn try_create_product(
         &self,
         blueprint: Self::Blueprint<'_>,
-    ) -> Result<Comparison, Self::Error> {
+    ) -> Result<Comparison, Self::FactoryError> {
         Comparison::try_from(blueprint)
     }
 }
@@ -29,6 +29,7 @@ impl Factory<Comparison> for ComparisonFactory {
 mod tests {
     use super::*;
     use crate::fixture;
+    use alloc::vec;
     use transition_core_storage_inventory::inventory::Inventory;
 
     #[test]

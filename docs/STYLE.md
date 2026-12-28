@@ -188,9 +188,18 @@ they bind wherever they can apply.
 
 - The crates of a family live below `crates/<family>`: `core` contains a crate for every
   concept of the domain, `application` is one crate with the use cases and their driven ports,
-  every adapter is a crate at `adapter/<port>/<tool>`, the path of its port followed by its tool,
-  and every program is a crate below `presentation`. An inner layer never depends on an outer
+  every adapter is a crate at `infrastructure/<port>/<tool>`, the path of its port followed by its
+  tool, and every program is a crate below `presentation`. An inner layer never depends on an outer
   one, so the graph of the crates is the wall between the layers.
+- A family is a bounded context, and its core is private to it: only its application names it. A
+  core is `no_std` and depends on no crate but the cores of its family and
+  `domain_driven_design_application`, and so does the application, which publishes every port in
+  types of its own. Every other crate enters through an adapter that fills a port of the
+  application, and the presentation composes the adapters. A core has a rule: values that only
+  cross a port are types of the application.
+- A decision, a loop or an order of steps that speaks values of the application is a use case and
+  lives in the application. An adapter translates the bytes, files, sockets and programs of its
+  tool, and offers the application single steps.
 - A crate is named for its full path below `crates`, every segment joined by an underscore:
   `crates/transition/core/storage/table` is `transition_core_storage_table`. Its root contains `Cargo.toml`, `README.md` and
   `src`, and nothing else a rule does not name.
@@ -234,7 +243,7 @@ they bind wherever they can apply.
   a wildcard.
 - Deciding and doing are apart. The core and the application decide; an adapter reaches the
   world: the file system, processes, the clock and every other dependency, through a port, a
-  trait the domain or the application declares.
+  trait the application declares.
 - `main.rs` only wires: it contains no `impl`, no function besides `main`, no type and no
   decision.
 

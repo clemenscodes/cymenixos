@@ -1,60 +1,61 @@
-use transition_core_storage_declaration::boot_code::BootCode;
-use transition_core_storage_declaration::boot_code::parts::BootCodeParts;
-use transition_core_storage_declaration::container::Container;
-use transition_core_storage_declaration::container::parts::ContainerParts;
-use transition_core_storage_declaration::declaration::Declaration;
-use transition_core_storage_declaration::declaration::parts::DeclarationParts;
-use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_declaration::disk_declaration::DiskDeclaration;
-use transition_core_storage_declaration::disk_declaration::parts::DiskDeclarationParts;
-use transition_core_storage_declaration::enrollment::Enrollment;
-use transition_core_storage_declaration::file_system::FileSystem;
-use transition_core_storage_declaration::file_system::parts::FileSystemParts;
-use transition_core_storage_declaration::layer_name::LayerName;
-use transition_core_storage_declaration::mapper_name::MapperName;
-use transition_core_storage_declaration::mount_point::MountPoint;
-use transition_core_storage_declaration::opening::Opening;
-use transition_core_storage_declaration::opening::parts::OpeningParts;
-use transition_core_storage_declaration::overhead::Overhead;
-use transition_core_storage_declaration::partition_index::PartitionIndex;
-use transition_core_storage_declaration::partition_layer::PartitionLayer;
-use transition_core_storage_declaration::partition_layer::parts::PartitionLayerParts;
-use transition_core_storage_declaration::pool::Pool;
-use transition_core_storage_declaration::pool::parts::PoolParts;
-use transition_core_storage_declaration::pool_name::PoolName;
-use transition_core_storage_declaration::replication::Replication;
-use transition_core_storage_declaration::role::Role;
-use transition_core_storage_declaration::role_table::RoleTable;
-use transition_core_storage_declaration::role_table::parts::RoleTableParts;
-use transition_core_storage_declaration::serial::Serial;
-use transition_core_storage_declaration::subpool::Subpool;
-use transition_core_storage_declaration::subpool::parts::SubpoolParts;
-use transition_core_storage_declaration::tool::Tool;
-use transition_core_storage_declaration::tools::Tools;
-use transition_core_storage_declaration::tools::parts::ToolsParts;
-use transition_core_storage_declaration::unlocking::Unlocking;
-use transition_core_storage_declaration::unlocking::parts::UnlockingParts;
-use transition_core_storage_declaration::volume::Volume;
-use transition_core_storage_declaration::volume::parts::VolumeParts;
-use transition_core_storage_partition::identifier::Identifier;
-use transition_core_storage_partition::name::Name;
-use transition_core_storage_partition::partition::Partition;
-use transition_core_storage_partition::partition::parts::PartitionParts;
-use transition_core_storage_partition::preservation::Preservation;
-use transition_core_storage_partition::type_code::TypeCode;
-use transition_core_storage_size::share::Share;
-use transition_core_storage_size::size::Size;
-use transition_core_storage_table::designation::Designation;
-use transition_core_storage_table::reference::Reference;
-use transition_core_storage_table::scheme::Scheme;
-use transition_core_storage_table::scheme::carrier::Carrier;
-use transition_core_storage_table::scheme::identity::Identity;
-use transition_core_storage_table::scheme::limit::Limit;
-use transition_core_storage_table::scheme::parts::SchemeParts;
-use transition_core_storage_table::scheme::reserve::Reserve;
-use transition_core_storage_table::scheme::slots::Slots;
-use transition_core_storage_table::table::Table;
-use transition_core_storage_table::table::parts::TableParts;
+use crate::storage::declaration::Declaration;
+use crate::storage::declaration::boot_code::BootCode;
+use crate::storage::declaration::boot_code::parts::BootCodeParts;
+use crate::storage::declaration::container::Container;
+use crate::storage::declaration::container::parts::ContainerParts;
+use crate::storage::declaration::device_path::DevicePath;
+use crate::storage::declaration::disk_declaration::DiskDeclaration;
+use crate::storage::declaration::disk_declaration::parts::DiskDeclarationParts;
+use crate::storage::declaration::enrollment::Enrollment;
+use crate::storage::declaration::file_system::FileSystem;
+use crate::storage::declaration::file_system::parts::FileSystemParts;
+use crate::storage::declaration::layer_name::LayerName;
+use crate::storage::declaration::mapper_name::MapperName;
+use crate::storage::declaration::mount_point::MountPoint;
+use crate::storage::declaration::opening::Opening;
+use crate::storage::declaration::opening::parts::OpeningParts;
+use crate::storage::declaration::overhead::Overhead;
+use crate::storage::declaration::partition_index::PartitionIndex;
+use crate::storage::declaration::partition_layer::PartitionLayer;
+use crate::storage::declaration::partition_layer::parts::PartitionLayerParts;
+use crate::storage::declaration::parts::DeclarationParts;
+use crate::storage::declaration::pool::Pool;
+use crate::storage::declaration::pool::parts::PoolParts;
+use crate::storage::declaration::pool_name::PoolName;
+use crate::storage::declaration::replication::Replication;
+use crate::storage::declaration::role::Role;
+use crate::storage::declaration::role_table::RoleTable;
+use crate::storage::declaration::role_table::parts::RoleTableParts;
+use crate::storage::declaration::serial::Serial;
+use crate::storage::declaration::subpool::Subpool;
+use crate::storage::declaration::subpool::parts::SubpoolParts;
+use crate::storage::declaration::tool::Tool;
+use crate::storage::declaration::tools::Tools;
+use crate::storage::declaration::tools::parts::ToolsParts;
+use crate::storage::declaration::tree_path::TreePath;
+use crate::storage::declaration::unlocking::Unlocking;
+use crate::storage::declaration::unlocking::parts::UnlockingParts;
+use crate::storage::declaration::volume::Volume;
+use crate::storage::declaration::volume::parts::VolumeParts;
+use crate::storage::partition::Partition;
+use crate::storage::partition::identifier::Identifier;
+use crate::storage::partition::name::Name;
+use crate::storage::partition::parts::PartitionParts;
+use crate::storage::partition::preservation::Preservation;
+use crate::storage::partition::type_code::TypeCode;
+use crate::storage::size::Size;
+use crate::storage::size::share::Share;
+use crate::storage::table::Table;
+use crate::storage::table::designation::Designation;
+use crate::storage::table::parts::TableParts;
+use crate::storage::table::reference::Reference;
+use crate::storage::table::scheme::Scheme;
+use crate::storage::table::scheme::carrier::Carrier;
+use crate::storage::table::scheme::identity::Identity;
+use crate::storage::table::scheme::limit::Limit;
+use crate::storage::table::scheme::parts::SchemeParts;
+use crate::storage::table::scheme::reserve::Reserve;
+use crate::storage::table::scheme::slots::Slots;
 
 pub const STORAGE_SERIAL: &str = "S6B0NL0W000001";
 
@@ -80,7 +81,7 @@ pub fn table_factory() -> Table {
         type_code: TypeCode::from("data-code"),
         preservation: Preservation::Creation {
             size: Size::Share {
-                share: Share::Whole,
+                share: Share::WHOLE,
             },
         },
     };
@@ -145,6 +146,24 @@ pub fn dataset_declaration_factory() -> Declaration {
 
 pub fn declaration_factory() -> Declaration {
     partition_declaration_factory(root_partition_layer(), None)
+}
+
+pub fn boot_tree_declaration_factory() -> Declaration {
+    let declaration = declaration_factory();
+    let boot_code_parts = BootCodeParts {
+        disk: None,
+        efi_system: None,
+        boot_tree: Some(TreePath::from("/nix/store/a-boot-tree")),
+        boot_mount_point: MountPoint::from("/boot"),
+    };
+    Declaration::from(DeclarationParts {
+        disks: declaration.disks().to_vec(),
+        pools: declaration.pools().to_vec(),
+        unlocking: declaration.maybe_unlocking().cloned(),
+        root_layers: declaration.root_layers().to_vec(),
+        boot_code: BootCode::from(boot_code_parts),
+        root_pool: declaration.root_pool().clone(),
+    })
 }
 
 fn root_partition_layer() -> PartitionLayer {

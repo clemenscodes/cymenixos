@@ -5,29 +5,20 @@ use core::convert::Infallible;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
-use crate::package_materialization::relocate_entry;
-use crate::port::activity_log::ActivityLog;
-use transition_core_account::account::Account;
-use transition_core_account::allocation::Allocation;
+use transition_core_account::allocation;
 use transition_core_account::allocation::parts::AllocationParts;
-use transition_core_account::identifier_source::IdentifierSource;
-use transition_core_account::password_source::PasswordSource;
-use transition_core_entry::content::Content;
-use transition_core_entry::entry::Entry;
-use transition_core_entry::entry::parts::EntryParts;
-use transition_core_entry::operation::Operation;
-use transition_core_entry::presence::Presence;
-use transition_core_generation::cost::Cost;
 use transition_core_menu::boot_entry::BootEntry;
 use transition_core_menu::boot_entry::parts::BootEntryParts;
 use transition_core_menu::firmware::Firmware as MenuFirmware;
 use transition_core_menu::menu::Menu;
 use transition_core_menu::menu::entry_path;
 use transition_core_menu::menu::parts::MenuParts;
-use transition_core_package::location::PackageLocation;
-use transition_core_package::locations::PackageLocations;
 
 use crate::Error;
+use crate::account::Account;
+use crate::account::allocation::Allocation;
+use crate::account::identifier_source::IdentifierSource;
+use crate::account::password_source::PasswordSource;
 use crate::account_kind::AccountKind;
 use crate::activation_occasion::ActivationOccasion;
 use crate::boot::record::BootRecord;
@@ -42,6 +33,11 @@ use crate::database::account::DatabaseAccount;
 use crate::database::account::parts::DatabaseAccountParts;
 use crate::database::group::DatabaseGroup;
 use crate::database::group::parts::DatabaseGroupParts;
+use crate::entry::Entry;
+use crate::entry::content::Content;
+use crate::entry::operation::Operation;
+use crate::entry::parts::EntryParts;
+use crate::entry::presence::Presence;
 use crate::error::file_system_error;
 use crate::error::profile_error;
 use crate::error::record_error;
@@ -49,10 +45,15 @@ use crate::error::state_error;
 use crate::flavor::generation::FlavorGeneration;
 use crate::flavor::generation::parts::FlavorGenerationParts;
 use crate::flavor::record::FlavorRecord;
+use crate::generation::cost::Cost;
 use crate::home::owner::HomeOwner;
 use crate::machine_root::MachineRoot;
+use crate::package::location::PackageLocation;
+use crate::package::locations::PackageLocations;
+use crate::package_materialization::relocate_entry;
 use crate::package_materialization::summary::PackageSummary;
 use crate::port::account_database::AccountDatabase;
+use crate::port::activity_log::ActivityLog;
 use crate::port::file_system::FileSystem;
 use crate::port::file_system::entry_owner::EntryOwner;
 use crate::port::file_system::entry_owner::EntryOwnerParts;
@@ -269,7 +270,7 @@ impl<C: Composition> Transition<C> {
                 path: format!("{root}{location_path}"),
                 content: Content::File {
                     source: location_path.clone(),
-                    mode: transition_core_entry::mode::Mode::from(DIRECTORY_MODE),
+                    mode: crate::entry::mode::Mode::from(DIRECTORY_MODE),
                     capabilities: None,
                 },
             });
@@ -510,7 +511,7 @@ impl<C: Composition> Transition<C> {
         Ok(())
     }
 
-    pub fn try_set_hierarchy_rights(&self, machine_generation: &str) -> Result<(), Error> {
+    fn try_set_hierarchy_rights(&self, machine_generation: &str) -> Result<(), Error> {
         let path = record_path(machine_generation, "flavors");
         let Ok(flavor_record) = self.record_reader.try_read_flavor_record(&path) else {
             return Ok(());
@@ -535,6 +536,17 @@ impl<C: Composition> Transition<C> {
             .try_write_generation_packages(machine_generation, &tree_sources)?;
         self.package_summary.replace(Some(package_summary));
         Ok(())
+    }
+
+    pub fn try_install_hierarchy(&self, machine_generation: &str) -> Result<(), Error> {
+        self.try_write_hierarchy(machine_generation)?;
+        self.try_set_hierarchy_rights(machine_generation)
+    }
+
+    pub fn try_activate_location(&self, location: &str) -> Result<String, Error> {
+        let generation = self.try_read_store_path(location)?;
+        self.try_activate(&generation)?;
+        Ok(generation)
     }
 
     pub fn try_activate(&self, generation: &str) -> Result<(), Error> {
@@ -1077,8 +1089,7 @@ impl<C: Composition> Transition<C> {
                 cost: cost.to_string(),
             });
         }
-        self.try_write_hierarchy(machine_generation)?;
-        self.try_set_hierarchy_rights(machine_generation)?;
+        self.try_install_hierarchy(machine_generation)?;
         self.try_activate_on(&generation, ActivationOccasion::Switch)?;
         self.try_boot(machine_generation)?;
         synchronizer.try_complete_program(&generation, "switch")?;
@@ -1237,14 +1248,15 @@ impl<C: Composition> Transition<C> {
             .cloned()
             .collect();
         let allocation_parts = AllocationParts {
-            previous_allocation,
+            previous_allocation: previous_allocation.into(),
             account_names,
             service_account_names,
             group_names: group_names.iter().cloned().collect(),
             fixed_identifiers,
         };
-        let allocation =
-            Allocation::try_from(allocation_parts).map_err(|error| Error::AccountAllocation {
+        let allocation = allocation::Allocation::try_from(allocation_parts)
+            .map(Allocation::from)
+            .map_err(|error| Error::AccountAllocation {
                 description: error.to_string(),
             })?;
         Ok((accounts, group_names, allocation))
@@ -1370,12 +1382,12 @@ fn try_realize_groups(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use transition_core_entry::content::Content;
-    use transition_core_entry::entry::Entry;
-    use transition_core_package::digest::PackageDigest;
-    use transition_core_package::location::PackageLocation;
-    use transition_core_package::location::PackageLocationParts;
-    use transition_core_package::locations::PackageLocations;
+    use crate::entry::Entry;
+    use crate::entry::content::Content;
+    use crate::package::digest::PackageDigest;
+    use crate::package::location::PackageLocation;
+    use crate::package::location::PackageLocationParts;
+    use crate::package::locations::PackageLocations;
 
     use crate::boot::record::BootRecord;
     use crate::boot::record::files::Files;
@@ -1415,6 +1427,36 @@ mod tests {
         });
         assert_eq!(outcome, Ok(()));
         assert_eq!(groups, vec![account_group, input, wheel]);
+    }
+
+    #[test]
+    fn an_activation_of_a_location_in_the_hierarchy_marks_the_generation_of_the_store()
+    -> Result<(), Error> {
+        let generation = "/nix/store/a-generation";
+        let location = PackageLocation::from(PackageLocationParts {
+            digest: PackageDigest::from(&[0_u8; 32]),
+            name: "generation".to_owned(),
+        });
+        let path = location.path();
+        let mut records = fixture::records_factory(generation, "a");
+        records.insert_generation(&path, "a");
+        let transition = fixture::transition_factory(records);
+        let locations = PackageLocations::from(BTreeMap::from([(generation.to_owned(), location)]));
+        transition
+            .state_store
+            .try_write_package_locations(&locations)
+            .map_err(|error| state_error(&error))?;
+
+        transition
+            .file_system
+            .insert_entry_names(&format!("{path}/bin"), &["env", "sh"]);
+
+        let outcome = transition.try_activate_location(&path);
+
+        let current = transition.state_store.maybe_current_generation();
+        assert_eq!(outcome, Ok(generation.to_owned()));
+        assert_eq!(current.as_deref(), Some(generation));
+        Ok(())
     }
 
     #[test]
@@ -1476,7 +1518,7 @@ mod tests {
             path: "/usr/bin/mount".to_owned(),
             content: Content::File {
                 source: "/nix/store/b-mount/bin/mount".to_owned(),
-                mode: transition_core_entry::mode::Mode::from(0o4755),
+                mode: crate::entry::mode::Mode::from(0o4755),
                 capabilities: None,
             },
         });
@@ -1503,7 +1545,7 @@ mod tests {
         transition.file_system.insert_entry(Entry::from(EntryParts {
             path: tree.clone(),
             content: Content::Directory {
-                mode: transition_core_entry::mode::Mode::from(0o755),
+                mode: crate::entry::mode::Mode::from(0o755),
             },
         }));
 
@@ -1550,7 +1592,7 @@ mod tests {
         transition.file_system.insert_entry(Entry::from(EntryParts {
             path: tree.clone(),
             content: Content::Directory {
-                mode: transition_core_entry::mode::Mode::from(0o755),
+                mode: crate::entry::mode::Mode::from(0o755),
             },
         }));
         transition
@@ -2006,7 +2048,7 @@ mod tests {
         transition.file_system.insert_entry(Entry::from(EntryParts {
             path: format!("/mnt{tree}"),
             content: Content::Directory {
-                mode: transition_core_entry::mode::Mode::from(0o755),
+                mode: crate::entry::mode::Mode::from(0o755),
             },
         }));
 
