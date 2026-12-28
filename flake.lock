@@ -309,14 +309,15 @@
         "crane": "crane",
         "flake-parts": "flake-parts_2",
         "nixpkgs": "nixpkgs_4",
+        "rust-harness-gates": "rust-harness-gates",
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1798367524,
-        "narHash": "sha256-ZDXBz+eU1gaf0y7A+rhJFgyNEqznXLpbJ1ZdwDjKLm8=",
+        "lastModified": 1798477113,
+        "narHash": "sha256-SQ6dKRnaU0x72gOId6eu2JFU2oUF96MHzJcMP2QN8zQ=",
         "owner": "clemenscodes",
         "repo": "evglow",
-        "rev": "a03d3d0eadd4b2743446d239531e74d81b88fb18",
+        "rev": "11e86d783866b87f70acc45eaaf4543f49b56ace",
         "type": "github"
       },
       "original": {
@@ -822,15 +823,15 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "rust-harness-gates": "rust-harness-gates",
+        "rust-harness-gates": "rust-harness-gates_2",
         "rust-overlay": "rust-overlay_2"
       },
       "locked": {
-        "lastModified": 1798382980,
-        "narHash": "sha256-N/pHuBaC7C/7vZcosDTXTLyKGZYszioTmzUv5wHaHlo=",
+        "lastModified": 1798476989,
+        "narHash": "sha256-Rc35G0hNHts9Jst7MP+uy/WjMlHkfqGezktd5jv+XBE=",
         "owner": "clemenscodes",
         "repo": "hyprhook",
-        "rev": "14ab057a27402410c85894e60a43fba1e4d8a290",
+        "rev": "1c665322577feb5af73efa43124a910fea4a19e4",
         "type": "github"
       },
       "original": {
@@ -2160,6 +2161,35 @@
     "rust-harness-gates": {
       "inputs": {
         "crane": [
+          "evglow",
+          "crane"
+        ],
+        "nixpkgs": [
+          "evglow",
+          "nixpkgs"
+        ],
+        "rust-overlay": [
+          "evglow",
+          "rust-overlay"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798468414,
+        "narHash": "sha256-MqamGOW7xFOyuCf1RQIV0Jzt2luEFBfJscj3CV1opGw=",
+        "owner": "clemenscodes",
+        "repo": "rust-harness-gates",
+        "rev": "e28bd1158f9ef699a7ff747c7fc821e942d1e759",
+        "type": "github"
+      },
+      "original": {
+        "owner": "clemenscodes",
+        "repo": "rust-harness-gates",
+        "type": "github"
+      }
+    },
+    "rust-harness-gates_2": {
+      "inputs": {
+        "crane": [
           "hyprhook",
           "crane"
         ],
@@ -2173,11 +2203,40 @@
         ]
       },
       "locked": {
-        "lastModified": 1798382228,
-        "narHash": "sha256-7JGVHKoFY6TZzx20Ti8miv9GZIzP29U0lf8w+WG76Nc=",
+        "lastModified": 1798468414,
+        "narHash": "sha256-MqamGOW7xFOyuCf1RQIV0Jzt2luEFBfJscj3CV1opGw=",
         "owner": "clemenscodes",
         "repo": "rust-harness-gates",
-        "rev": "5f6896ab7536415c93f065a0f9cdf6bd2ffebe66",
+        "rev": "e28bd1158f9ef699a7ff747c7fc821e942d1e759",
+        "type": "github"
+      },
+      "original": {
+        "owner": "clemenscodes",
+        "repo": "rust-harness-gates",
+        "type": "github"
+      }
+    },
+    "rust-harness-gates_3": {
+      "inputs": {
+        "crane": [
+          "wootswitch",
+          "crane"
+        ],
+        "nixpkgs": [
+          "wootswitch",
+          "nixpkgs"
+        ],
+        "rust-overlay": [
+          "wootswitch",
+          "rust-overlay"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798468414,
+        "narHash": "sha256-MqamGOW7xFOyuCf1RQIV0Jzt2luEFBfJscj3CV1opGw=",
+        "owner": "clemenscodes",
+        "repo": "rust-harness-gates",
+        "rev": "e28bd1158f9ef699a7ff747c7fc821e942d1e759",
         "type": "github"
       },
       "original": {
@@ -2582,14 +2641,15 @@
         "nixpkgs": [
           "nixpkgs"
         ],
+        "rust-harness-gates": "rust-harness-gates_3",
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798368121,
-        "narHash": "sha256-ZAjFQDsF7bvfEWrlD7fJ4EDA3SEPgQ5UjtdXmAfuJtM=",
+        "lastModified": 1798476926,
+        "narHash": "sha256-PbW4Qd/yApRSrYfza3J+6vsqjxYsRbUBObqimmqMcDo=",
         "owner": "clemenscodes",
         "repo": "wootswitch",
-        "rev": "513d5eb7dd47c5a706e89aa1c4f00c5d8d5381a8",
+        "rev": "7f57f6b9bd738ed5e36776e2add69286e03d4d84",
         "type": "github"
       },
       "original": {
