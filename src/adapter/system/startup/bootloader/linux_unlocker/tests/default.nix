@@ -1,6 +1,11 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) match;
+  inherit (builtins)
+    elemAt
+    filter
+    genList
+    match
+    ;
   unlocker =
     cymenixos.tree.nodes."system/startup/bootloader".adapters.linux_unlocker;
   group_layer = {
@@ -61,7 +66,7 @@ let
         value = boot_work;
       };
     in
-    bootloader_view (
+    realization_view (
       unlocker.implementation {
         node = {
           menu.timeout = 5;
@@ -83,11 +88,12 @@ let
         };
       }
     );
-  bootloader_view =
+  realization_view =
     result:
     result
     // {
       interface = builtins.head result.interface.realization.bootloader;
+      emulation = builtins.head result.interface.realization.emulation;
     };
   variants =
     stated: map (stated_error: stated_error.variant) (stated.errors or [ ]);
@@ -95,7 +101,10 @@ let
     public_keys = [ "/keys/card.gpg" ];
     signer = null;
   };
-  inherit (outcome { }) interface;
+  inherit (outcome { }) interface emulation;
+  typed_line = input: "${input.prompt}${input.text}";
+  mount_report = "rescue: /boot mounted";
+  report_presence = line: match ".*${mount_report}.*" line != null;
   pool_interface =
     (outcome {
       layers = [
@@ -188,5 +197,25 @@ in
       [ ]
       [ "unlocker-signature" ]
     ];
+  }
+  {
+    name =
+      "the shell of rescue ends only once the console showed its report, and no typed line shows"
+      + " that report by itself";
+    outcome = {
+      inherit (emulation.rescue) reports;
+      last_input = elemAt emulation.rescue.inputs 2;
+      echoes = filter report_presence (
+        map typed_line (genList (elemAt emulation.rescue.inputs) 2)
+      );
+    };
+    expectation = {
+      reports = [ mount_report ];
+      last_input = {
+        prompt = mount_report;
+        text = "exit";
+      };
+      echoes = [ ];
+    };
   }
 ]

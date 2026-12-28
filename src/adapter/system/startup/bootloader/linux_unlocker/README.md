@@ -52,4 +52,9 @@ the verification.
 
 It reads the values the selected adapters offer in the channel `boot` of the interface `linux`.
 
-In a machine that QEMU emulates it offers in the channel `emulation` a menu that waits one second, a console on `tty0` and `ttyS0`, no signature, since it asks a card of the owner, and the inputs that reach its shell of rescue, `s` at `Entry: ` and a command at `rescue # ` that prints `rescue: <mount point> mounted` where its boot files are mounted.
+In a machine that QEMU emulates it offers in the channel `emulation` a menu that waits one second,
+a console on `tty0` and `ttyS0`, no signature, since it asks a card of the owner, and the inputs
+that reach its shell of rescue, `s` at `Entry: ` and a command at `rescue # ` that prints `rescue:
+<mount point> mounted` where its boot files are mounted. It types `exit` only once the console
+showed that report: the end of the shell hangs up its terminal, which discards what the serial line
+has not sent yet, so a shell that ends in the same line may cut the report off.

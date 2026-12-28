@@ -195,7 +195,8 @@ adapter {
       console_parameters = map (console: "console=${console}") settings.console;
       rescue_command =
         "grep -q ' ${files.mount_point} ' /proc/mounts"
-        + " && printf 'rescue: %s %s\\n' ${files.mount_point} mounted; exit";
+        + " && printf 'rescue: %s %s\\n' ${files.mount_point} mounted";
+      rescue_report = "rescue: ${files.mount_point} mounted";
     in
     if errors != [ ] then
       { inherit errors; }
@@ -223,8 +224,12 @@ adapter {
                   prompt = "rescue # ";
                   text = rescue_command;
                 }
+                {
+                  prompt = rescue_report;
+                  text = "exit";
+                }
               ];
-              reports = [ "rescue: ${files.mount_point} mounted" ];
+              reports = [ rescue_report ];
             };
           }
         ];
