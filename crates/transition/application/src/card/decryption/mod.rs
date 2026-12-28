@@ -24,6 +24,7 @@ use crate::port::secret::decryption::plaintext_outcome::PlaintextOutcome;
 use crate::port::secret::decryption::recipient_need::RecipientNeed;
 use crate::port::secret::decryption::session_outcome::SessionOutcome;
 use crate::port::secret::decryption::token_location::TokenLocation;
+use crate::port::secret::decryption::token_recipients::TokenRecipients;
 use crate::port::secret::decryption::token_session::TokenSession;
 use crate::port::source::passphrase::PassphraseSource;
 use decision::gathered_recipients;
@@ -35,13 +36,14 @@ use error::reader_error;
 use parts::CardDecryptionParts;
 use window_text::card_lines;
 use window_text::decryption_line;
+use window_text::key_absence_line;
+use window_text::key_request_line;
 use window_text::location_names;
 use window_text::pin_prompt;
 use window_text::purpose_text;
 use window_text::race_line;
 use window_text::readable_subject;
 use window_text::touch_notice_text;
-use window_text::waiting_line;
 
 const CARD_PAUSE: Duration = Duration::from_secs(1);
 const TOUCH_RETRIES: u32 = 3;
@@ -130,15 +132,34 @@ impl<C: Composition> CardDecryption<C> {
             DecryptionReach::Race => self.try_gather_recipients(need),
             DecryptionReach::Location { location } => {
                 self.secret_decryption.watch_input();
-                self.try_await_session(location)?
-                    .try_read_card_recipients()
-                    .map_err(|error| reader_error(&error))
+                self.try_read_location_recipients(location)
             }
             DecryptionReach::Identity { identity_file } => self
                 .secret_decryption
                 .try_read_identity_recipients(identity_file)
                 .map_err(|error| reader_error(&error)),
         }
+    }
+
+    fn try_read_location_recipients(
+        &self,
+        location: &TokenLocation,
+    ) -> Result<Vec<CardRecipient>, CardDecryptionError> {
+        let tokens = self
+            .try_await_session(location)?
+            .try_read_token_recipients()
+            .map_err(|error| reader_error(&error))?;
+        let mut card_recipients = Vec::new();
+        for TokenRecipients { serial, recipients } in tokens {
+            if recipients.is_empty() {
+                self.note(&key_absence_line(location, &serial));
+            }
+            card_recipients.extend(recipients.into_iter().map(|recipient| CardRecipient {
+                serial: serial.clone(),
+                recipient,
+            }));
+        }
+        Ok(card_recipients)
     }
 
     fn note(&self, line: &impl fmt::Display) {
@@ -191,7 +212,7 @@ impl<C: Composition> CardDecryption<C> {
         self.secret_decryption
             .try_release_cards(&locations)
             .map_err(|error| reader_error(&error))?;
-        self.note(&waiting_line(&locations));
+        self.note(&key_request_line(&locations));
         let decision =
             |answers: &[LocationRecipients]| need_decision(need(&gathered_recipients(answers)));
         let answers = self
@@ -486,6 +507,33 @@ mod tests {
                 purpose: "the passphrase of the disks of oro".to_owned(),
                 locations: vec!["the card here".to_owned()],
             })
+        );
+    }
+
+    #[test]
+    fn a_card_without_a_key_of_age_is_named_beside_the_recipients_of_the_others() {
+        let session = TokenSessionFixture::with_token_recipients(&[
+            TokenRecipients {
+                serial: "31861924".to_owned(),
+                recipients: vec!["age1yubikey1first".to_owned()],
+            },
+            TokenRecipients {
+                serial: "15580510".to_owned(),
+                recipients: Vec::new(),
+            },
+        ]);
+        let decryption = decryption_here(session);
+
+        let recipients = decryption.try_read_card_recipients(&answered_need);
+
+        let expectation = CardRecipient {
+            serial: "31861924".to_owned(),
+            recipient: "age1yubikey1first".to_owned(),
+        };
+        assert_eq!(recipients, Ok(vec![expectation]));
+        assert_eq!(
+            decryption.activity_log.lines(),
+            vec!["cymenixos: PIV of the card here: card 15580510 has no key of age".to_owned()]
         );
     }
 

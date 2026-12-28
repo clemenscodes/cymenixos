@@ -10,6 +10,7 @@ pub mod recipient_need;
 pub mod session_outcome;
 pub mod token_keys;
 pub mod token_location;
+pub mod token_recipients;
 pub mod token_session;
 
 use crate::card::race_decision::RaceDecision;

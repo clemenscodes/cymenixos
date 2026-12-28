@@ -13,7 +13,6 @@ use cryptoki::slot::Slot;
 use cryptoki::slot::TokenInfo;
 use cryptoki::types::AuthPin;
 use transition_application::card::race_decision::RaceDecision;
-use transition_application::port::secret::decryption::card_recipient::CardRecipient;
 use transition_application::port::secret::decryption::decryption_subject::DecryptionSubject;
 use transition_application::port::secret::decryption::pin_answer::PinAnswer;
 use transition_application::port::secret::decryption::pin_tries::PinTries;
@@ -21,6 +20,7 @@ use transition_application::port::secret::decryption::plaintext_outcome::Plainte
 use transition_application::port::secret::decryption::session_outcome::SessionOutcome;
 use transition_application::port::secret::decryption::token_keys::TokenKeys;
 use transition_application::port::secret::decryption::token_location::TokenLocation;
+use transition_application::port::secret::decryption::token_recipients::TokenRecipients;
 use transition_application::port::secret::decryption::token_session;
 
 use crate::card_key::CardKey;
@@ -122,21 +122,19 @@ impl TokenSession {
 impl token_session::TokenSession for TokenSession {
     type Error = Error;
 
-    fn try_read_card_recipients(&self) -> Result<Vec<CardRecipient>, Self::Error> {
-        let mut card_recipients = Vec::new();
+    fn try_read_token_recipients(&self) -> Result<Vec<TokenRecipients>, Self::Error> {
+        let mut token_recipients = Vec::new();
         for token in 0..self.slots.len() {
             let serial = self.try_read_serial(token)?;
+            let mut recipients = Vec::new();
             for card_key in self.try_read_keys(token)? {
-                if !card_key.retirement() {
-                    continue;
+                if card_key.retirement() {
+                    recipients.push(card_key.try_recipient_text()?);
                 }
-                card_recipients.push(CardRecipient {
-                    serial: serial.clone(),
-                    recipient: card_key.try_recipient_text()?,
-                });
             }
+            token_recipients.push(TokenRecipients { serial, recipients });
         }
-        Ok(card_recipients)
+        Ok(token_recipients)
     }
 
     fn try_find_keys(&self, encrypted_files: &[String]) -> Result<TokenKeys, Self::Error> {

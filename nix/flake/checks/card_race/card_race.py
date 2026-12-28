@@ -66,7 +66,7 @@ class Race:
         listener.listen(16)
         self.sockets.append(listener)
 
-    def set_token(self, name, *steps):
+    def set_token(self, name, *steps, keyless_token=False):
         directory = self.tokens / name
         storage = directory / "tokens"
         storage.mkdir(parents=True)
@@ -86,6 +86,8 @@ class Race:
             check=True,
             stdout=subprocess.DEVNULL,
         )
+        if keyless_token:
+            return
         key = ["--keypairgen", "--key-type", "EC:prime256v1", "--id", "05"]
         subprocess.run(
             [
@@ -433,6 +435,16 @@ def recipients_from_the_first_token():
     race.expect(race.output().count("age1") == 1, "another recipient count")
 
 
+def recipients_without_a_key():
+    race = Race("a card without a key of age is named")
+    race.set_token("here", keyless_token=True)
+    race.set_token("machine")
+    race.expect_status(race.run("card", "recipients"))
+    race.expect(race.output().count("age1") == 1, "another recipient count")
+    race.expect("has no key of age" in race.report(), "no name of the card")
+    race.expect("waiting for a card" not in race.report(), "a wait")
+
+
 cases = [
     race_between_cards_here,
     race_won_by_the_machine,
@@ -451,6 +463,7 @@ cases = [
     decryption_with_a_late_token,
     decryption_won_by_the_machine,
     recipients_from_the_first_token,
+    recipients_without_a_key,
 ]
 for case in cases:
     case()

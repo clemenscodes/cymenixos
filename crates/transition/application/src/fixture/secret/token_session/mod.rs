@@ -4,12 +4,12 @@ use std::rc::Rc;
 
 use crate::card::race_decision::RaceDecision;
 use crate::fixture::error::FixtureError;
-use crate::port::secret::decryption::card_recipient::CardRecipient;
 use crate::port::secret::decryption::decryption_subject::DecryptionSubject;
 use crate::port::secret::decryption::pin_answer::PinAnswer;
 use crate::port::secret::decryption::plaintext_answer::PlaintextAnswer;
 use crate::port::secret::decryption::plaintext_outcome::PlaintextOutcome;
 use crate::port::secret::decryption::token_keys::TokenKeys;
+use crate::port::secret::decryption::token_recipients::TokenRecipients;
 use crate::port::secret::decryption::token_session::TokenSession;
 
 #[derive(Debug, Default)]
@@ -23,6 +23,7 @@ struct TokenScript {
 #[derive(Clone, Debug, Default)]
 pub struct TokenSessionFixture {
     answers: Vec<PlaintextAnswer>,
+    token_recipients: Vec<TokenRecipients>,
     script: Rc<RefCell<TokenScript>>,
 }
 
@@ -30,6 +31,13 @@ impl TokenSessionFixture {
     pub fn with_answers(answers: &[PlaintextAnswer]) -> Self {
         Self {
             answers: answers.to_vec(),
+            ..Self::default()
+        }
+    }
+
+    pub fn with_token_recipients(token_recipients: &[TokenRecipients]) -> Self {
+        Self {
+            token_recipients: token_recipients.to_vec(),
             ..Self::default()
         }
     }
@@ -66,8 +74,8 @@ impl TokenSessionFixture {
 impl TokenSession for TokenSessionFixture {
     type Error = FixtureError;
 
-    fn try_read_card_recipients(&self) -> Result<Vec<CardRecipient>, Self::Error> {
-        Ok(Vec::new())
+    fn try_read_token_recipients(&self) -> Result<Vec<TokenRecipients>, Self::Error> {
+        Ok(self.token_recipients.clone())
     }
 
     fn try_find_keys(&self, _: &[String]) -> Result<TokenKeys, Self::Error> {

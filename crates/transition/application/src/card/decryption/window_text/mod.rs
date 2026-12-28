@@ -45,7 +45,7 @@ pub fn location_names(locations: &[TokenLocation]) -> Vec<String> {
 }
 
 #[must_use]
-pub fn waiting_line(locations: &[TokenLocation]) -> String {
+pub fn key_request_line(locations: &[TokenLocation]) -> String {
     let names: Vec<String> = locations
         .iter()
         .map(|location| match location {
@@ -53,7 +53,15 @@ pub fn waiting_line(locations: &[TokenLocation]) -> String {
             TokenLocation::Machine { name } => format!("in {name}"),
         })
         .collect();
-    format!("cymenixos: waiting for a card {}", names.join(", "))
+    format!(
+        "cymenixos: reads the age keys of the PIV cards {}",
+        names.join(", ")
+    )
+}
+
+#[must_use]
+pub fn key_absence_line(location: &TokenLocation, serial: &str) -> String {
+    format!("cymenixos: PIV of {location}: card {serial} has no key of age")
 }
 
 #[must_use]
@@ -121,16 +129,19 @@ mod tests {
     }
 
     #[test]
-    fn the_race_names_once_every_location_it_waits_on() {
+    fn a_request_for_the_keys_names_every_location_once() {
         let locations = vec![
             TokenLocation::Here,
             TokenLocation::from("nani"),
             TokenLocation::from("oro"),
         ];
 
-        let line = waiting_line(&locations);
+        let line = key_request_line(&locations);
 
-        assert_eq!(line, "cymenixos: waiting for a card here, in nani, in oro");
+        assert_eq!(
+            line,
+            "cymenixos: reads the age keys of the PIV cards here, in nani, in oro"
+        );
     }
 
     #[test]

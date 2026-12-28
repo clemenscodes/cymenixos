@@ -231,7 +231,8 @@ of a race, or an `Identity`, a file of keys instead of a card.
 
 - The race starts a worker for the card here and for every forwarded one, names the locations it
   waits on once, and ends with the first worker that decrypts, or, for recipients, once the
-  recipients answer the request. Every other worker is stopped then.
+  recipients answer the request. Every other worker is stopped then. A request for recipients says
+  that it reads the keys, never that it waits, and names a card without a key of age by its serial.
 - A location without a card is opened again every second and says once that it waits.
 - A worker finds the tokens with a key of the files before it asks for anything, asks for the PIN
   once and logs in on the first of them. A refused PIN is asked for again, and a locked token ends

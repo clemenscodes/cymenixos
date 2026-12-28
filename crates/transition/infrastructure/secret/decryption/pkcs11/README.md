@@ -64,7 +64,7 @@ The recipients of the cards come from the same locations. In the race, every loc
 without a PIN, and prints a line `<serial> <recipient>` for every public key of elliptic curve in a
 retired slot of PIV, whose identifier of PKCS#11 is 5 to 24, the slots of `age-plugin-yubikey`. The
 recipient is the compressed point of that key in Bech32 after `age1yubikey`, and the serial is that
-of the token. The race prints the messages of every worker as they arrive, notes every location
+of the token. A token without such a key is named with its serial in a line of its own. The race prints the messages of every worker as they arrive, notes every location
 whose worker fails, retains every recipient once, and ends as its request needs, as the paragraph
 below states. With an identity file, the recipients are the public keys of its identities, each with
 the serial `identity`.
