@@ -154,7 +154,7 @@ in
     ];
   }
   {
-    name = "codex places its configuration and its skill, and no instructions by default";
+    name = "codex writes its configuration and its skill, and no instructions by default";
     outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [
       ".config/codex/config.toml"
@@ -267,7 +267,7 @@ in
     expectation = text_source "config.toml" (base_text + interface_text);
   }
   {
-    name = "codex keeps its notifications off without the port or with the opt-out";
+    name = "codex retains its notifications off without the port or with the opt-out";
     outcome = [
       (configuration_outcome { } null)
       (configuration_outcome { notifications = true; } null)

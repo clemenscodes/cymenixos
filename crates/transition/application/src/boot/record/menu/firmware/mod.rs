@@ -58,7 +58,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_firmware_keeps_its_entry_template_its_flavors_and_the_path_of_its_list() {
+    fn a_firmware_retains_its_entry_template_its_flavors_and_the_path_of_its_list() {
         let mut flavors = BTreeMap::new();
         flavors.insert("eac".to_owned(), 0xC3);
         let parts = FirmwareParts {

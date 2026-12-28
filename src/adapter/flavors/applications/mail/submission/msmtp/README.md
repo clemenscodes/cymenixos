@@ -9,7 +9,7 @@ of the server against the certificates of the machine. The mechanism of the auth
 server is `auth` of msmtp, `login` or `plain`, and without one msmtp picks one itself, `on`. It
 offers the `password` of the login of every account as the secret `mail/(account)/password` of
 the account in `secrets` of its home, and the password is the output of `cat` of coreutils over the
-path where the adapter of the secrets that claims it places it, below the directory of the account.
+path where the adapter of the secrets that claims it writes it, below the directory of the account.
 
 Every session of the user names the queue of msmtp in `MSMTPQ_Q` and its log in `MSMTPQ_LOG`, below
 `.local/share/msmtp` of the home. Its interface offers `msmtp` of its package as the `program` that
@@ -24,5 +24,5 @@ that interface.
 
 It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`,
 as a `required_map`, so a flavor without one is an error at the adapter, whether or not it
-states a secret, and it reads the path of a secret from the placement of the adapter of the
+states a secret, and it reads the path of a secret from the publication of the adapter of the
 secrets that claims it.

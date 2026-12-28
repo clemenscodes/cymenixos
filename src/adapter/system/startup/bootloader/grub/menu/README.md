@@ -37,7 +37,7 @@ A menu without `Restart` and without a depth states no `fallback` at all.
 The menu of a machine nests its entries: the entry `default` starts the newest generation of the
 default flavor, and the submenu `Flavors` contains a submenu for every flavor with every generation of
 that flavor, newest first, each with the identifier `<flavor>-<ordinal>`. The selection after the
-header sets `default` to that entry and keeps `fallback`, whose numbers reach the newest entry of
+header sets `default` to that entry and retains `fallback`, whose numbers reach the newest entry of
 every other flavor at the top level and then `Restart`, then reads `next_entry` from the environment block `grubenv`
 beside the menu, or on a machine with an EFI system partition at `EFI/cymenixos/grubenv` there,
 on the device GRUB started from, which `start.cfg` of the core image names `loader_device`, with
@@ -67,12 +67,12 @@ of `src/core/startup` states, so the measured program predicts the registers of 
 the menu knows no TPM. An entry that loads several initramfs files, and a GRUB that is no
 application of EFI, are errors of that program, since their starts are not predicted. It receives the
 `firmware_entries` of the kernels, each the name of a flavor, and runs for each, in the same phase
-after the signature, its part `firmware_entry`, which places every generation of that flavor as an
+after the signature, its part `firmware_entry`, which writes every generation of that flavor as an
 entry of the firmware, started from the boot files where the firmware reads them and from copies on
 the EFI system partition otherwise. The menu states `firmware`: the generations of
-such a flavor keep their place in the submenu of the flavor, and each runs `bootnext <number>`
+such a flavor retain their location in the submenu of the flavor, and each runs `bootnext <number>`
 first, so GRUB sets `BootNext` to the entry of that generation and restarts, and the firmware starts
-it once; `BootOrder` keeps GRUB. Where `bootnext` cannot, since the firmware has no such entry, as
+it once; `BootOrder` retains GRUB. Where `bootnext` cannot, since the firmware has no such entry, as
 after an installation that wrote none, or refuses `BootNext`, it prints one line why and the entry
 goes on as every other entry does: it loads the kernel and the initramfs of the same generation
 with the same parameters through GRUB. `bootnext` notes the number it hands to the firmware in the
@@ -81,7 +81,7 @@ variable `CymenixOSBootNext` of the vendor `6c2f5d1e-8a3b-4c7d-9e2f-1a5b7c9d3e4f
 program `firmware-attempt` in the phase `start` of the bootloader, which follows the phase `start`
 every flavor offers, in which the firmware platform `uefi` mounts efivarfs. Where
 GRUB finds it still naming the same entry, the firmware did not start that entry, such as an entry
-whose disk moved to another place on the bus or whose copy is gone, so `bootnext` removes it,
+whose disk moved to another location on the bus or whose copy is gone, so `bootnext` removes it,
 prints one line and the entry starts through GRUB, instead of handing the broken entry to the
 firmware at every start without end. So the entry of a firmware flavor never strands the machine
 in the menu, even where the keyboard is dead at that point, as under the Fast Boot of MSI. The

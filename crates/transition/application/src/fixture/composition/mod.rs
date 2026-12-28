@@ -60,6 +60,6 @@ impl crate::storage::composition::StorageComposition for CompositionFixture {
     type ClosureStore = crate::fixture::storage::storage_fake::StorageFake;
     type ClosureSupply = crate::fixture::storage::storage_fake::StorageFake;
     type MountTable = crate::fixture::storage::storage_fake::StorageFake;
-    type TreePlacement = crate::fixture::storage::storage_fake::StorageFake;
+    type TreeCopy = crate::fixture::storage::storage_fake::StorageFake;
     type ReportSink = crate::fixture::storage::storage_fake::StorageFake;
 }

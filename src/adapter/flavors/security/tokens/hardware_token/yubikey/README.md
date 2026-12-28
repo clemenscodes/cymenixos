@@ -33,7 +33,7 @@ notification on the desktop through the switch `YUBIKEY_TOUCH_DETECTOR_NOTIFY`, 
 detector only offers the event on its socket. Where the adapter states neither, it shows a
 notification where some user of its flavor has a notification service, through a center of
 notifications or a panel that serves them, and none elsewhere. It never watches SSH: its watcher would move
-the socket `SSH_AUTH_SOCK` of the agent aside and put a proxy in its place, and once that agent
+the socket `SSH_AUTH_SOCK` of the agent aside and put a proxy instead of it, and once that agent
 restarts, as at a switch, the proxy reaches no agent, accepts no connection any more and leaves
 every client of SSH waiting, `git` among them. The platform patches the detector with the switch
 `YUBIKEY_TOUCH_DETECTOR_NOSSH`, which the service sets.
@@ -83,20 +83,20 @@ plugged in here and the agent forwarded below `/run/user/<id>/gnupg-remote/<mach
 of that machine, so the pinentry appears next to the card, writes the PIN into a file of the mode
 0600 below `/run/cymenixos/token_signature/image` that its own configuration of the provider names,
 reads the certificate of the key of the URI from its card, and signs every program with it into a
-directory of its own, so each card signs with its own key of `db`. A place may offer several cards
+directory of its own, so each card signs with its own key of `db`. A location may offer several cards
 through one reader, such as two YubiKeys behind the pcscd that a deployment forwards: the worker of
-that place lists every token of a YubiKey with `pkcs11-tool --list-token-slots` and lets each sign
+that location lists every token of a YubiKey with `pkcs11-tool --list-token-slots` and lets each sign
 in turn, with a PIN of its own, the certificate read from that token by its `--token-label` and the
 key of the URI narrowed to that token by `serial=<serial>`, so the certificate and the key always
 come from the same card and never from the first slot, until one card signed every program. The first worker that signed
-every program wins: its programs take the place of the unsigned ones, the other workers stop, and
+every program wins: its programs replace the unsigned ones, the other workers stop, and
 the program removes every PIN and copy again. No PIN of a card ever comes from a terminal.
-Before it looks for a card, it sends `SCD KILLSCD` as the account to the agent of each place, the
+Before it looks for a card, it sends `SCD KILLSCD` as the account to the agent of each location, the
 agent of the account here, the one of `CARD_AGENT_SOCKET` and every forwarded one, since the
-scdaemon of an agent keeps its card for itself and `libykcs11.so` would find it taken.
+scdaemon of an agent retains its card for itself and `libykcs11.so` would find it taken.
 
 `file_program`, `yubikey_file_signature`, the script `file_signature.sh`, writes the detached
-OpenPGP signatures of the boot files with the OpenPGP key of a card. It keeps no keyring: it
+OpenPGP signatures of the boot files with the OpenPGP key of a card. It retains no keyring: it
 creates one below `/run/cymenixos/token_signature/file` at every run, imports the public keys of
 `--public-key`, lets `gpg --card-status` learn the keys of the card plugged into the machine,
 through `pcscd` with `disable-ccid` and `pcsc-shared` in `scdaemon.conf`, and removes the keyring
@@ -126,7 +126,7 @@ it, so two cards with the same key would always sign with the same card; one key
 for each reader lets every card race with the same key, and the card touched first signs every boot
 file. The number of readers comes from `SCD GETINFO reader_list`, and a reader without a card makes
 no keyring. Before that, it sends `SCD KILLSCD` as the account to the agent of the account, since
-the scdaemon of that agent keeps its card for itself and the keyring of a reader would find it
+the scdaemon of that agent retains its card for itself and the keyring of a reader would find it
 taken.
 
 Before any card here signs, the first card here checks the PIN without a touch: the program asks the

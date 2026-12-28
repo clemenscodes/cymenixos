@@ -37,20 +37,20 @@ adapter {
     let
       keys = attrNames dependencies.secrets;
       flavor_names = unique (map flavor_name keys);
-      flavor_placements =
+      flavor_publications =
         flavor:
         let
           flavor_presence = key: flavor_name key == flavor;
-          placement_entry = key: {
+          publication_entry = key: {
             name = key;
             value = dependencies.secrets.${key};
           };
         in
-        listToAttrs (map placement_entry (filter flavor_presence keys));
+        listToAttrs (map publication_entry (filter flavor_presence keys));
       flavor_reading =
         flavor:
         cymenixos.secrets.reading {
-          placements = flavor_placements flavor;
+          publications = flavor_publications flavor;
           path = [
             "adapters"
             "passphrase"

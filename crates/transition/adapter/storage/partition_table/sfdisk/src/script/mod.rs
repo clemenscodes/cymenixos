@@ -1,8 +1,8 @@
 use core::fmt;
 
-use transition_core_storage_placement::layout::Layout;
-use transition_core_storage_placement::placement::Placement;
-use transition_core_storage_placement::slot::Slot;
+use transition_core_storage_arrangement::arrangement::Arrangement;
+use transition_core_storage_arrangement::layout::Layout;
+use transition_core_storage_arrangement::slot::Slot;
 use transition_core_storage_table::scheme::identity::Identity;
 
 use crate::Error;
@@ -45,11 +45,11 @@ impl TryFrom<&Layout> for Script {
             let start = extent.start();
             let sector_count = extent.sector_count();
             let line = match slot {
-                Slot::Partition { placement } => {
-                    let type_code = placement.type_code();
+                Slot::Partition { arrangement } => {
+                    let type_code = arrangement.type_code();
                     let base = format!("start={start}, size={sector_count}, type={type_code}");
                     match scheme.identity() {
-                        Identity::Stored => Self::identity_line(&base, placement),
+                        Identity::Stored => Self::identity_line(&base, arrangement),
                         Identity::Positional => base,
                     }
                 }
@@ -66,9 +66,9 @@ impl TryFrom<&Layout> for Script {
 }
 
 impl Script {
-    fn identity_line(base: &str, placement: &Placement) -> String {
-        let identifier = placement.identifier();
-        match placement.maybe_table_name() {
+    fn identity_line(base: &str, arrangement: &Arrangement) -> String {
+        let identifier = arrangement.identifier();
+        match arrangement.maybe_table_name() {
             Some(name) => {
                 let name_text = name.text();
                 let plain = name_text.chars().all(|character| {
@@ -94,6 +94,7 @@ impl fmt::Display for Script {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use transition_core_storage_arrangement::layout::parts::LayoutParts;
     use transition_core_storage_disk::disk::Disk;
     use transition_core_storage_disk::disk::parts::DiskParts;
     use transition_core_storage_disk::sector_size::SectorSize;
@@ -104,7 +105,6 @@ mod tests {
     use transition_core_storage_partition::partition::parts::PartitionParts;
     use transition_core_storage_partition::preservation::Preservation;
     use transition_core_storage_partition::type_code::TypeCode;
-    use transition_core_storage_placement::layout::parts::LayoutParts;
     use transition_core_storage_size::quantity::Quantity;
     use transition_core_storage_size::size::Size;
     use transition_core_storage_table::designation::Designation;

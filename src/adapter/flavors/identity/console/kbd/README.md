@@ -6,7 +6,7 @@ over it, into the console with `loadkeys` in the initramfs, before any passphras
 volume is requested, and again while the system starts, and it writes the layout to
 `/etc/vconsole.conf`. Where the console knows no layout, because the flavor states no keyboard and
 the port no layout, or because the port declines the keyboard, it loads no keymap and writes no
-file, so the console keeps the keymap of the kernel. Its programs, `loadkeys` and the other tools
+file, so the console retains the keymap of the kernel. Its programs, `loadkeys` and the other tools
 of the console, appear below `/usr/bin`, and `vlock`, which locks the console, authenticates
 through the service `vlock`. It offers the invocation of the start in the phase `start` of the
 channel `services`, the invocation of the initramfs in its phase `console`, which runs once the

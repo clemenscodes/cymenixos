@@ -110,7 +110,7 @@ names.
 
 A setting of the type `type.configuration` names a root of the tree, such as `environment`, and
 the machine assembly assembles its value with that root and hands the outcome to the
-implementation in place of the configuration, as the environment an account declares.
+implementation instead of the configuration, as the environment an account declares.
 
 ### Factors
 
@@ -246,8 +246,8 @@ Every phase ends with the gate at exit code 0, and its tests come first.
    instances, the resolution by entries, the contributions by entries. Every rule has a case in
    the gate `evaluation`.
 2. **The walk and the ports in `src`.** The flake walks `src`. Every port moves into its directory,
-   one port in each, with its key; `src/core` keeps the module system and the general domain. `src/core/composition` yields the structures of `system`,
-   `flavors.(flavor)` and `environment` from the tree in place of the extensions.
+   one port in each, with its key; `src/core` retains the module system and the general domain. `src/core/composition` yields the structures of `system`,
+   `flavors.(flavor)` and `environment` from the tree instead of the extensions.
 3. **The adapters beneath their ports.** Every adapter moves beneath its port with its
    `README.md` and its `foreign_code`, and takes the form of an adapter above. The platform
    Linux reads the adapters from the walk, and the directory `adapter` is gone.
@@ -311,7 +311,7 @@ The chain of the start is the template: `src/flavors/startup/kernel` and its ada
   the core, short lines, and no identifier with a refused word.
 - The system subtree is ported: pools, partitions, subpools with volumes, file systems on both,
   unlocking with its factors, swap with its resumption, persistence and accounts. An error an
-  implementation yields names its path below its node, and the assembly places it after the path
+  implementation yields names its path below its node, and the assembly writes it after the path
   of the instance. Open: the disk image of the platform writes only a root on a
   partition, not yet one on a volume of an encrypted partition.
 - Network and security are ported. A specification runs only on a value without type errors, and
@@ -339,7 +339,7 @@ The chain of the start is the template: `src/flavors/startup/kernel` and its ada
   `BROWSER=brave` and opens every page of HTML with `brave-browser.desktop`; the environment with
   Chromium differs only in the new setting of the manifest.
 - The bootloader receives `early_files`, every file of the machine itself that the initramfs
-  reads, such as a key file or the location of the swap to resume from, in place of
+  reads, such as a key file or the location of the swap to resume from, instead of
   `secret_files`, since the location of the swap is no secret. The archive, now the part
   `early_archive` of `grub_libreboot` at `early_files/initramfs.cpio`, stays readable by root
   alone, since an early file may be a secret.
@@ -348,7 +348,7 @@ The chain of the start is the template: `src/flavors/startup/kernel` and its ada
   port or an adapter where it needs something new. The port `system.accounts.(account)` declares
   its settings `environment` and `login` itself, and `src/core/account` is gone. The registry of
   the checks inherits `concatMap` and the helpers of file sets, and every Nix line of the new tree
-  keeps to 80 characters.
+  stays within 80 characters.
 - The full `nix flake check` passes, and the four gates in QEMU, rebuilt with `--rebuild`, boot
   within 20 seconds from the start of QEMU and yield the same outputs: `boot` in 4.4, `session`
   in 4.7, `transition` with its switch and its rollback in 9.1, and `consumer` in 1.8.
@@ -374,12 +374,12 @@ The chain of the start is the template: `src/flavors/startup/kernel` and its ada
 - The final full `nix flake check` passes, and the five gates in QEMU, rebuilt, boot within 20
   seconds: `boot` in 4.3, `btrfs_root` in 3.6, `session` in 5.1, `transition` in 9.0 and
   `consumer` in 1.9.
-- The decisions of the owner of 2026-11-30 are in place. The port of direnv is
+- The decisions of the owner of 2026-11-30 are present. The port of direnv is
   `environment.shell.project_variables`. The port `system.hardware.firmware.platform` exists
   with the adapter `libreboot`, whose interface states its payload; `grub_libreboot` depends on it
   and refuses a firmware without the payload `grub`, and the gates state it beside the new
   processor `amd`, since QEMU hands them the processor of the host. The registry of sessions
-  places the actions `lock`, `suspension`, `shutdown` and `restart` at the paths `core.login`
+  writes the actions `lock`, `suspension`, `shutdown` and `restart` at the paths `core.login`
   states, so hypridle and sddm never call `loginctl` themselves, and the gate `session` checks the
   action in the running machine. A service of authentication states its `admission`, the
   password, a refusal or a passage of named or ordinary accounts, which `linux_pam` turns into
@@ -392,7 +392,7 @@ The chain of the start is the template: `src/flavors/startup/kernel` and its ada
   `purpose`, `data` or `bios_boot`, and the disk image types every partition and runs the
   installation. The gate `bios_boot` boots such a machine through the BIOS of QEMU, with no
   payload, to its login prompt in 3.1 of at most 20 seconds. The shared run of the gates names its
-  `boot_source`, `payload`, `disk` or `kernel`, in place of a boolean.
+  `boot_source`, `payload`, `disk` or `kernel`, instead of a boolean.
 - The full `nix flake check` passes, and the six gates in QEMU, rebuilt, boot within 20 seconds:
   `bios_boot` in 3.1, `boot` in 4.4, `btrfs_root` in 3.6, `session` in 4.3, `transition` in 9.1
   and `consumer` in 2.2. No question of `docs/ROADMAP.md` is open.

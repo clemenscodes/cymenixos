@@ -88,7 +88,7 @@ in
     expectation = [ ];
   }
   {
-    name = "a synchronization keeps the clock of the hardware in line by default";
+    name = "a synchronization retains the clock of the hardware in line by default";
     outcome = filled.hardware_clock.synchronization;
     expectation = true;
   }

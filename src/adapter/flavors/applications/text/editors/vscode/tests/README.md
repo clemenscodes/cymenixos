@@ -15,7 +15,7 @@ its setting names, and the values its settings refuse.
 A case that reads the settings of an editor calls the implementation of `vscode`, or of `zed`,
 loaded with a `writeText` whose file is its own text, so no case builds a file. The case of both
 editors in one machine calls them with the fonts the machine gives the flavor and checks that the
-settings the machine places are the file `writeText` makes of that very text.
+settings the machine writes are the file `writeText` makes of that very text.
 
 The cases of the keyring read the store of passwords the program starts with from the store each
 keyring offers, and none without a keyring. The cases of the ligatures call it with a monospace font

@@ -82,7 +82,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_menu_keeps_its_path_its_header_and_its_entry_template() {
+    fn a_menu_retains_its_path_its_header_and_its_entry_template() {
         let parts = MenuParts {
             path: "/boot/grub/grub.cfg".to_owned(),
             header: "set timeout=1\n".to_owned(),

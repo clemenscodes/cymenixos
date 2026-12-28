@@ -120,7 +120,7 @@ in
     ];
   }
   {
-    name = "an avahi resolves host names through mDNS and keeps its account";
+    name = "an avahi resolves host names through mDNS and retains its account";
     outcome = {
       inherit (root_work) host_names service_accounts directories;
       files = map (file: file.path) root_work.configuration_files;

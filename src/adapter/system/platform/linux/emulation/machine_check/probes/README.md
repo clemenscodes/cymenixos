@@ -15,7 +15,7 @@ After the offered probes come the probes of the check itself, which know the pla
 oldest process of the account with a display has every session variable with a plain value that
 the homes of the account state; every
 path of a home that the roles of the flavor state, with every persisted directory below it, exists
-and belongs to its account; every placed secret has its owner, its mode and its test value, and
+and belongs to its account; every written secret has its owner, its mode and its test value, and
 every provided secret belongs to root with its mode; once and without a retry, no process of
 systemd runs; once and without a retry, the parameter `init` of the kernel names the
 activation below `/usr/lib`, so the start of the machine reads nothing below `/nix`; once and

@@ -2,7 +2,7 @@
 
 The adapter `grub_libreboot` of the port `system.startup.bootloader`. GRUB already lives in the
 flash of the machine as the payload of Libreboot and reads `/boot/grub/grub.cfg`, so the adapter
-installs no code and writes the menu alone. Every entry keeps the graphics mode of the payload and
+installs no code and writes the menu alone. Every entry retains the graphics mode of the payload and
 runs the `entry_commands` of the settings before it loads the kernel, such as an `echo` of a line.
 
 Its `submenus` come first in the menu, each a `title` and the `menu_path` of another menu that
@@ -18,7 +18,7 @@ each named relative to the directory, and shows the theme. Where it states no fo
 takes the monospace font of the default flavor, and where it states neither colours nor a
 `menu_theme`, a theme filled with the palette of the theme of the default flavor. `theme` and
 `fonts.monospace` of the appearance are the exceptions of those concerns, so
-`theme = null` keeps the colours of GRUB. Invocations of the phase `transition` copy
+`theme = null` retains the colours of GRUB. Invocations of the phase `transition` copy
 the font, the image and the theme at every activation into `grub` in the boot directory, where the
 menu reads them.
 

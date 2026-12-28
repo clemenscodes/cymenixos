@@ -1,6 +1,6 @@
 # Boot menu
 
-The menu of the generations of a machine of the platform Linux and the one place of what every
+The menu of the generations of a machine of the platform Linux and the one location of what every
 menu and every start of a flavor shares. The platform hands it to the declarations as
 `platform.boot_menu`.
 
@@ -15,9 +15,9 @@ menu and every start of a flavor shares. The platform hands it to the declaratio
   parameter `init` that starts the activation of that flavor of that generation.
 - `menu` takes what the bootloader offers in the channel `bootloader`, the interface of the kernel of every flavor by
   its name, and the default flavor, and yields the menu of the first generation, which every writer
-  of the disks places beside the boot files: its `flavor_order`, and its `text`, the header of the
+  of the disks locations beside the boot files: its `flavor_order`, and its `text`, the header of the
   menu and an entry for every flavor in that order, filled from the template of an entry with the
   title, the kernel and the initramfs of the flavor below the boot directory and the name of the
-  generation, and the parameters of its kernel with its activation parameter. The text keeps
+  generation, and the parameters of its kernel with its activation parameter. The text retains
   two placeholders, `@generation_name@` and `@generation@`, which the writer fills with the name
   and the path of the generation it receives.

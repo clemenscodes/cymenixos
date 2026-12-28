@@ -1,6 +1,6 @@
 # Command composition
 
-`linux.command_composition`: the one place that composes the command `cymenixos` of a machine
+`linux.command_composition`: the one location that composes the command `cymenixos` of a machine
 from the values its adapters offer in the channel `root`. `command_values` takes those values,
 `root_values`, and yields the `programs` of every `command.programs` and the `variables` of every
 `command.variables`, each once, and `command` hands them to `command_assembly`, which wraps the

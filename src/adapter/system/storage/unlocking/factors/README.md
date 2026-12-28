@@ -17,6 +17,6 @@ the devices that answer the file of a challenge, one line for each device with t
 unlocking and, where the factor states a `sealing`, the secret of the sealing after a space, both
 from one touch, the `contents`, the programs the initramfs of the
 machine contains for that text, and the `programs`, the same programs linked statically for an
-image that starts without the store, each placed at `/bin` by its name. Its `kernel`, empty by
+image that starts without the store, each written at `/bin` by its name. Its `kernel`, empty by
 default, states the `options` the kernel of such an image builds in to reach the factor. So the
 unlocking derives a key from a card without knowing the kind of the card.

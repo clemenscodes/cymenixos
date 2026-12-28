@@ -96,7 +96,7 @@ let
     desktop = flavors { base_entry = "console"; };
     rescue = flavors { base_entry = "console"; };
   };
-  error_place = entry: { inherit (entry) variant path; };
+  error_location = entry: { inherit (entry) variant path; };
 in
 [
   {
@@ -126,8 +126,8 @@ in
     };
   }
   {
-    name = "a file that states the settings of another port than its place is an error";
-    outcome = map error_place mismatch.errors;
+    name = "a file that states the settings of another port than its location is an error";
+    outcome = map error_location mismatch.errors;
     expectation = [
       {
         variant = "type_mismatch";
@@ -187,7 +187,7 @@ in
   }
   {
     name = "a base entry that names no entry of the collection is an error";
-    outcome = map error_place unknown_base.errors;
+    outcome = map error_location unknown_base.errors;
     expectation = [
       {
         variant = "entry_absence";
@@ -201,7 +201,7 @@ in
   }
   {
     name = "a base entry that names an entry left out is an error";
-    outcome = map error_place omitted_base.errors;
+    outcome = map error_location omitted_base.errors;
     expectation = [
       {
         variant = "entry_absence";
@@ -249,7 +249,7 @@ in
   }
   {
     name = "a child that no constructor of cymenixos made is an error";
-    outcome = map error_place plain_flavors.errors;
+    outcome = map error_location plain_flavors.errors;
     expectation = [
       {
         variant = "type_mismatch";
@@ -258,7 +258,7 @@ in
     ];
   }
   {
-    name = "the place of a recursion takes the constructor of the port it names";
+    name = "the location of a recursion takes the constructor of the port it names";
     outcome = recursive_resolution (subpool {
       adapter = "lvm";
       volumes = subpool.volumes {
@@ -286,8 +286,10 @@ in
     };
   }
   {
-    name = "another constructor at the place of a recursion is an error";
-    outcome = map error_place (recursive_resolution (subpool.volumes { })).errors;
+    name = "another constructor at the location of a recursion is an error";
+    outcome =
+      map error_location
+        (recursive_resolution (subpool.volumes { })).errors;
     expectation = [
       {
         variant = "type_mismatch";

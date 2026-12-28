@@ -46,7 +46,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_value_keeps_its_text_and_shows_it() {
+    fn the_value_retains_its_text_and_shows_it() {
         let text = "sample";
 
         let value = DevicePath::from(text);

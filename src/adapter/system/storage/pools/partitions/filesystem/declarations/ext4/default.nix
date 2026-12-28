@@ -190,7 +190,7 @@ in
     }:
     let
       inherit (node) mount_point options;
-      label = cymenixos.linux.place_devices.file_system_label {
+      label = cymenixos.linux.location_devices.file_system_label {
         inherit entries entry_path;
       };
       inherit (settings) uuid;

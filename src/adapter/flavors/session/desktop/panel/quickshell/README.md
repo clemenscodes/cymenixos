@@ -2,7 +2,7 @@
 
 The adapter `quickshell` of the role `flavors.(flavor).session.desktop.panel`: Quickshell with the
 `configuration` its settings name, `cymenix` by default, whose directory of QML is
-`foreign_code/cymenix` beside this file unless the settings name another, placed at
+`foreign_code/cymenix` beside this file unless the settings name another, written at
 `.config/quickshell/<name>` in the home of its user. Its part `panel_configuration` adds the
 singleton `Commands.qml` to `cymenix`, which the adapter writes with the programs of the actions of
 the login, `lock`, `logout`, `suspension`, `hibernation`, `restart` and `shutdown`, each a list of
@@ -26,7 +26,7 @@ states them. Where the account has icons,
 `QS_ICON_THEME` in the session of its user names the theme of icons of the appearance, with the
 exception of the node laid over it, and Quickshell looks every icon up in it, since the
 configuration `cymenix` names no theme of icons of its own; a configuration of its own that does,
-through the pragma `IconTheme`, keeps its own. It adds the singleton `Widgets.qml` to `cymenix` with
+through the pragma `IconTheme`, retains its own. It adds the singleton `Widgets.qml` to `cymenix` with
 the `widgets` of the `configuration`, each off by default and on only where an adapter of the
 hardware of the flavor states its commands, so a widget polls its program only on a machine that has
 it:
@@ -101,7 +101,7 @@ is an error at `configuration.protocols.audio`. A configuration of its own state
 its QML speaks, or none. It names a protocol, never an adapter.
 
 The configuration `cymenix` reads the values of the kernel it shows, the use of the processor,
-the load, the memory and the temperatures, as files in place, and starts a process only at the
+the load, the memory and the temperatures, as files, and starts a process only at the
 interval of the discovery: one for the use of the disk and one that finds the files of the sensors
 of the temperature, of the device of `temperature.sensor` first and of every other sensor of the
 kernel after, and those of the power supply that `power_supply.sensor` names.
@@ -115,7 +115,7 @@ account, which the port reads as `mail.synchronization`. Where the panel serves 
 states an announcement announces its new mail through the `sender` of the panel, with the summary
 and the body of the push of the synchronizer, as the synchronizer would; a panel that serves no
 notifications announces nothing, and the synchronizer then sends through the center of the
-account. The configuration `cymenix` is a file of the account, kept as it is in
+account. The configuration `cymenix` is a file of the account, retained as it is in
 `foreign_code`.
 
 Beside the dependencies of its port, it depends on what its widgets read, each only where the flavor

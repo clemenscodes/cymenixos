@@ -35,8 +35,8 @@ the policy `Preferences`:
   shows on its first start, after an update and about the default browser, each on by default;
   `configuration_warning`, the warning of `about:config`; and `translation`, the offer to translate
   a page.
-- `passwords`: the `manager` of Firefox; the `primary_password`, which `true` makes an account keep
-  and `false` keeps an account from creating; the `saving_offer` for a new login; and the
+- `passwords`: the `manager` of Firefox; the `primary_password`, which `true` makes an account retain
+  and `false` prevents an account from creating; the `saving_offer` for a new login; and the
   `breach_alerts` of the manager.
 - `home_page`: the sections of the page of a new tab, its `search`, `highlights` and `weather`, and
   its `top_sites` and `stories`, each with its `activation` and its `sponsorship`.
@@ -48,7 +48,7 @@ the policy `Preferences`:
   `resolver` and its `fallback` to the resolver of the system, the `prefetch` of names, and the
   `prediction` of connections, the policy `NetworkPrediction` with its predictor.
 - `tabs.view`: the button and the page of Firefox View.
-- `layout`: the `menu_bar` with its `visibility` and its `lock`, which keeps it as it is, and the
+- `layout`: the `menu_bar` with its `visibility` and its `lock`, which retains it as it is, and the
   `separation` of a `search_bar`, true for a search bar beside the address bar.
 - `network`: the `prefetch` of linked pages, the `punycode` of international domain names, and
   `connections`, their `limits` in `total`, per `server` and for an `urgent_start`, and their

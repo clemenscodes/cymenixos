@@ -2,7 +2,7 @@
 
 The port `flavors.(flavor).applications.terminal`, an `Option` and a role: the emulators of the
 terminal of a user, a list of adapters side by side: its node selects them by their names in
-`adapter`, such as `adapter = [ "kitty" ];`, and keeps the settings of each under `adapters.<name>`,
+`adapter`, such as `adapter = [ "kitty" ];`, and retains the settings of each under `adapters.<name>`,
 and every adapter it selects is an instance of its own at `adapters.<name>`.
 
 Its setting `default_terminal` names one of the adapters it selects, or none: the terminal that
@@ -25,4 +25,4 @@ it reads.
 
 Its settings `bell.audio`, a boolean, states whether the terminal rings its bell
 aloud, `confirmation.closing` whether closing a window asks first, and `scrollback.lines` how many
-lines the terminal keeps above the screen; a setting left out stays with the program.
+lines the terminal retains above the screen; a setting left out stays with the program.

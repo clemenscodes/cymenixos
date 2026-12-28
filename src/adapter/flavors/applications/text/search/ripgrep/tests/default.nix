@@ -114,7 +114,7 @@ in
     expectation = [ ];
   }
   {
-    name = "ripgrep places its file in the home";
+    name = "ripgrep writes its file in the home";
     outcome = entry_paths "files" homes;
     expectation = [ configuration_path ];
   }
@@ -225,7 +225,7 @@ in
     expectation = expected_source (theme_arguments "0xff,0x00,0x00");
   }
   {
-    name = "ripgrep keeps its own colours where the node declines the theme";
+    name = "ripgrep retains its own colours where the node declines the theme";
     outcome = theme_source {
       theme = { inherit palette; };
       node_value.appearance.theme = null;
@@ -251,7 +251,7 @@ in
     expectation = [ ];
   }
   {
-    name = "ripgrep keeps its own colours without a theme";
+    name = "ripgrep retains its own colours without a theme";
     outcome = theme_source { };
     expectation = expected_source default_arguments;
   }

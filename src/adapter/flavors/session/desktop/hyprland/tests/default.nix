@@ -582,7 +582,7 @@ in
 [
   {
     name =
-      "hyprland places its configuration and its language server file, and no preference of"
+      "hyprland writes its configuration and its language server file, and no preference of"
       + " the portals, which the port of the portals declares";
     outcome = map entry_path (desktop_values default_node [ "files" ]);
     expectation = [
@@ -866,7 +866,7 @@ in
     };
   }
   {
-    name = "hyprland keeps its own colors without a theme";
+    name = "hyprland retains its own colors without a theme";
     outcome = line_presence ".*active_border.*" default_text;
     expectation = false;
   }
@@ -1115,7 +1115,7 @@ in
   }
   {
     name =
-      "opening the lid restores its display in the placement of the lid, or in its"
+      "opening the lid restores its display in the layout of the lid, or in its"
       + " preferred mode";
     outcome = map restoration_rule [
       lid_node

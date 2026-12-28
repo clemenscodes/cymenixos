@@ -75,7 +75,7 @@ let
         value = minimal_settings // adapter_settings;
       };
       dependencies.realizations = { inherit name_resolution; };
-      dependencies.secrets = fixture.secret_placements;
+      dependencies.secrets = fixture.secret_publications;
       collection = { };
       entries = { };
       manifest = { };
@@ -109,7 +109,7 @@ let
     };
     settings = filled_settings;
     dependencies.realizations.name_resolution = [ ];
-    dependencies.secrets = fixture.secret_placements;
+    dependencies.secrets = fixture.secret_publications;
     collection = { };
     entries = { };
     manifest = { };
@@ -125,7 +125,7 @@ in
   {
     name =
       "the private key and every preshared key are secrets of the tunnel, and the "
-      + "configuration reads them where they are placed";
+      + "configuration reads them where they are written";
     outcome =
       let
         outcome = text_outcome { } {
@@ -203,7 +203,7 @@ in
     };
   }
   {
-    name = "a wg_quick keeps the configuration of its tunnel private";
+    name = "a wg_quick retains the configuration of its tunnel private";
     outcome = {
       inherit (file) path mode;
       program_presence = map (
@@ -217,7 +217,7 @@ in
     };
   }
   {
-    name = "a peer keeps no alive packet, no preshared key and no endpoint by default";
+    name = "a peer retains no alive packet, no preshared key and no endpoint by default";
     outcome = {
       inherit (filled_peer) keepalive_interval endpoint preshared_key;
     };
@@ -291,7 +291,7 @@ in
     ];
   }
   {
-    name = "a peer keeps no alive packet by default and sends one at its declared interval";
+    name = "a peer retains no alive packet by default and sends one at its declared interval";
     outcome = map (stated_peer: interface_lines { } { peers = [ stated_peer ]; }) [
       peer
       (peer // { keepalive_interval.milliseconds = 25000; })

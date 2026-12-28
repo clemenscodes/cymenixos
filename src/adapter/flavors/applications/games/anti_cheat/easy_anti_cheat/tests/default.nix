@@ -108,7 +108,7 @@ in
     expectation = true;
   }
   {
-    name = "the program of epic is placed at the path where its launcher finds it";
+    name = "the program of epic is written at the path where its launcher finds it";
     outcome = {
       inherit (link) path;
       target = store_presence program_pattern link.target;
@@ -126,7 +126,7 @@ in
     expectation = [ "easy-anti-cheat-players" ];
   }
   {
-    name = "easy anti cheat places no library below /usr/lib";
+    name = "easy anti cheat writes no library below /usr/lib";
     outcome = root_work.programs or [ ];
     expectation = [ ];
   }

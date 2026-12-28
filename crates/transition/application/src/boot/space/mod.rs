@@ -9,7 +9,7 @@ pub struct BootSpaceParts {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub enum BootSpaceDecision {
-    Placement,
+    Sufficiency,
     Removal,
     Growth,
     Release,
@@ -34,7 +34,7 @@ impl BootSpaceRule {
         } = parts;
         let freeable_bytes = available_bytes.saturating_add(stale_bytes);
         if needed_bytes <= available_bytes {
-            BootSpaceDecision::Placement
+            BootSpaceDecision::Sufficiency
         } else if needed_bytes <= freeable_bytes {
             BootSpaceDecision::Removal
         } else if growth_presence {
@@ -71,10 +71,10 @@ mod tests {
     }
 
     #[test]
-    fn files_that_fit_are_placed() {
+    fn files_that_fit_are_written() {
         let decision = BootSpaceRule.decision(parts_factory(10, 10));
 
-        assert_eq!(decision, BootSpaceDecision::Placement);
+        assert_eq!(decision, BootSpaceDecision::Sufficiency);
     }
 
     #[test]

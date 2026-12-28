@@ -18,7 +18,7 @@ let
   socket = "unix:/tmp/alice";
   configuration_path = "/home/alice/.config/kitty/kitty.conf";
   absence_text = "key agent of alice absent for bob";
-  placement_probe = process.invocation "${coreutils}/bin/test" [
+  publication_probe = process.invocation "${coreutils}/bin/test" [
     "-f"
     configuration_path
   ];
@@ -71,7 +71,7 @@ let
     inherit invocation expectation retry_bound;
   };
   records = [
-    (record placement_probe "kitty configuration in home of alice"
+    (record publication_probe "kitty configuration in home of alice"
       probe_retry_bound
     )
     (record ownership_probe "kitty configuration owned by alice" 0)

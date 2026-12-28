@@ -210,7 +210,7 @@ let
 in
 [
   {
-    name = "hypridle places its configuration in the home";
+    name = "hypridle writes its configuration in the home";
     outcome = map entry_path (values { } [ "files" ]);
     expectation = [ ".config/hypr/hypridle.conf" ];
   }

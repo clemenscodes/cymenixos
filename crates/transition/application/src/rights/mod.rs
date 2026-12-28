@@ -61,11 +61,11 @@ impl<C: Composition> Rights<C> {
         let CurrentGeneration::Presence { path } = current else {
             return Err(Error::CurrentGenerationAbsence);
         };
-        let places = self
+        let locations = self
             .state_store
-            .try_read_package_places()
+            .try_read_package_locations()
             .map_err(|error| state_error(&error))?;
-        let generation = places.maybe_hierarchy_path(&path).unwrap_or(path);
+        let generation = locations.maybe_hierarchy_path(&path).unwrap_or(path);
         let manifest_path = record_path(&generation, "manifest");
         let manifest = self
             .record_reader
@@ -135,23 +135,23 @@ mod tests {
     }
 
     #[test]
-    fn the_grants_of_a_generation_in_the_hierarchy_come_from_its_place_and_never_from_the_store()
+    fn the_grants_of_a_generation_in_the_hierarchy_come_from_its_location_and_never_from_the_store()
     -> Result<(), Error> {
         let store_generation = "/nix/store/00000000000000000000000000000001-generation";
         let rights = rights_factory(Some(store_generation));
-        let place = transition_core_package::place::PackagePlace::from(
-            transition_core_package::place::PackagePlaceParts {
+        let location = transition_core_package::location::PackageLocation::from(
+            transition_core_package::location::PackageLocationParts {
                 digest: transition_core_package::digest::PackageDigest::from(&[0_u8; 32]),
                 name: "generation".to_owned(),
             },
         );
-        let place_path = place.path();
-        let places = transition_core_package::places::PackagePlaces::from(
-            std::collections::BTreeMap::from([(store_generation.to_owned(), place)]),
+        let location_path = location.path();
+        let locations = transition_core_package::locations::PackageLocations::from(
+            std::collections::BTreeMap::from([(store_generation.to_owned(), location)]),
         );
         rights
             .state_store
-            .try_write_package_places(&places)
+            .try_write_package_locations(&locations)
             .map_err(|error| state_error(&error))?;
         let manifest = Manifest::from(ManifestParts {
             entries: Vec::new(),
@@ -164,7 +164,7 @@ mod tests {
             homes: Vec::new(),
         });
         let mut records = rights.record_reader.clone();
-        records.insert_manifest(&format!("{place_path}/manifest"), manifest);
+        records.insert_manifest(&format!("{location_path}/manifest"), manifest);
         let rights = Rights::<CompositionFixture>::from(RightsParts {
             record_reader: records,
             state_store: rights.state_store.clone(),

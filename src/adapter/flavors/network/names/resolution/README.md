@@ -7,7 +7,7 @@ own as a record:
 
 - `record.addition` takes the name of the source, such as the name of a network interface, as
   its only argument and the addresses of its nameservers on its standard input, one per line, and
-  keeps them as the record of that source, in place of an earlier one;
+  retains them as the record of that source, instead of an earlier one;
 - `record.removal` takes the name of the source as its only argument and removes its record, and
   a source without a record is no error.
 

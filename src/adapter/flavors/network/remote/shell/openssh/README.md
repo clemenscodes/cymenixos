@@ -3,18 +3,18 @@
 The adapter `openssh` of the port `flavors.(flavor).network.remote.shell`: `sshd` as the
 service `sshd`, in the foreground, on the `ports` of the port, with the account `sshd` for its
 privilege separation and the service `sshd` of the authentication for PAM. Its configuration
-is `/etc/ssh/sshd_config`, the text of `foreign_code/sshd_config` with the settings in place
+is `/etc/ssh/sshd_config`, the text of `foreign_code/sshd_config` with the settings instead
 of its words between `@`: keys only unless `login.password` of the port is `true` instead of
 `false`, no principals file, no lookup of client names, the curated algorithms of OpenSSH, and
 the authorized keys of every account in `/etc/ssh/authorized_keys.d`. It opens every port
 through the channel `firewall` of the interface `linux`. The `known_hosts` of the settings are `/etc/ssh/ssh_known_hosts`, and `/etc/ssh`
-keeps the mode 0755, so that `sshd` reads the authorized keys as the account that logs in.
+retains the mode 0755, so that `sshd` reads the authorized keys as the account that logs in.
 
 Where its setting `private_host_key` states a secret, such as
 `private_host_key = ./ssh_host_ed25519.age`, the adapter offers it as the secret
-`remote_shell/host_key` with the `file` of the `host_key`, or the place the adapter keeps the key at
-by default, as its `provision_path`, so the start places the key there before the service runs, and
-the unlocking of a disk that serves the same key reads it from that path. It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`, as a `required_map`, so a flavor without one is an error at the adapter, whether or not it states a secret, and it reads the path of a secret from the placement of the adapter of the secrets that claims it.
+`remote_shell/host_key` with the `file` of the `host_key`, or the location the adapter retains the key at
+by default, as its `provision_path`, so the start writes the key there before the service runs, and
+the unlocking of a disk that serves the same key reads it from that path. It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`, as a `required_map`, so a flavor without one is an error at the adapter, whether or not it states a secret, and it reads the path of a secret from the publication of the adapter of the secrets that claims it.
 
 Every activation creates the host key at the `file` of the `host_key` of the port, or at
 `/etc/ssh/ssh_host_ed25519_key` where the port names none, if it is

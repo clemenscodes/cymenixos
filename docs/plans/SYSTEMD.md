@@ -21,9 +21,9 @@ pollution found in the generation of nani, built on 2026-12-05.
 | quickshell, the configuration `cymenix` | `PowerMenu.qml`, `BottomBar.qml` | `systemctl` | killed: the menu of power takes the actions of the port `login`, and the bar restarts no service |
 | msmtp | `bin/msmtpq` | `systemd-cat` | killed: the platform builds msmtp `withSystemd = false` |
 | xdg-desktop-portal-hyprland | `bin/hyprland-share-picker` | a second Hyprland of nixpkgs with `uwsm` | killed: its `PATH` names the Hyprland of the platform, and `uwsm` left the generation |
-| bluez | `lib/udev/rules.d/97-hid2hci.rules` | `udevadm` of systemd | killed: the platform builds bluez against eudev; the bluez of nixpkgs that pipewire links keeps the rule, but no manager of devices reads it |
+| bluez | `lib/udev/rules.d/97-hid2hci.rules` | `udevadm` of systemd | killed: the platform builds bluez against eudev; the bluez of nixpkgs that pipewire links retains the rule, but no manager of devices reads it |
 | nfs-utils, through zfs-user | `bin/start-statd` | `systemctl` through its `PATH` | killed: the platform builds nfs-utils `enableSystemd = false` |
-| zfs-user | `lib/udev/vdev_id` | the programs of systemd through its `PATH` | killed: the platform builds zfs with eudev in place of systemd and with its nfs-utils |
+| zfs-user | `lib/udev/vdev_id` | the programs of systemd through its `PATH` | killed: the platform builds zfs with eudev instead of systemd and with its nfs-utils |
 | brave | `bin/brave` | the programs of systemd through its `PATH` | killed: the part `brave` of the adapter `chromium` takes the `udev` of eudev |
 
 No file of the generation of nani names a program of systemd any more, apart from the units below
@@ -38,7 +38,7 @@ every package of the generation of nani that installed units without them: `unit
 those three directories, and `lib/tmpfiles.d`, `lib/sysusers.d` and `lib/dracut` with them, from
 every output of the package after its fixup, or at the end of its installation when the package
 skips the fixup. Nix links the files of its component `nix-cli` into the package, so the overlay replaces that component through `overrideScope`, and the rules of the device mapper link the lvm2 without units. It names the outputs through `getAllOutputNames`, because a package
-with structured attributes, such as cups, keeps `$outputs` as an associative array, and a loop over
+with structured attributes, such as cups, retains `$outputs` as an associative array, and a loop over
 `$outputs` there removed nothing. It applies to auto-cpufreq, cryptsetup, cups, dconf, flatpak, geoclue, glib-networking, hplip, hypridle, hyprsunset,
 linux-pam and the pam with elogind, lvm2, mdadm, ModemManager, mpd-mpris, Nix, OpenLDAP, pcsclite,
 polkit and its agent of KDE, rdma-core, rtkit, thermald, tinysparql, udisks, upower,
@@ -70,7 +70,7 @@ the overlay states how it builds instead:
 | speech-dispatcher, msmtp, nfs-utils, dbus, gcr 4, xdg-desktop-portal | their switch for systemd turned off |
 | linux-pam | the pam of nixpkgs in the overlay, since its build with `libelogind` would depend on itself through libcap; the adapters take that build, `login_pam` |
 | cymenixvim | built anew from its sources with the packages of the platform |
-| rtkit | `libelogind` in place of the `libsystemd` its `meson.build` demands |
+| rtkit | `libelogind` instead of the `libsystemd` its `meson.build` demands |
 
 Since the overlay rebuilds every package below these, some of them run their own tests on this
 machine for the first time. These tests fail for reasons outside systemd, and the overlay skips
@@ -90,7 +90,7 @@ names no `/run/systemd`, so the patch of its state directory skips a source with
 
 nani dropped element, whose Electron of its own the overlay would build from its sources, and the
 configuration of NixOS, so after a deployment and a collection of the garbage no generation of
-NixOS keeps systemd on its disk.
+NixOS retains systemd on its disk.
 
 Since the overlay builds qtbase without systemd, no package of Qt comes from the binary cache any
 more, and qtwebengine would compile a whole Chromium. The polkit agent of KDE reaches it only

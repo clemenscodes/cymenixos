@@ -87,7 +87,7 @@ in
     expectation = [ "element-desktop" ];
   }
   {
-    name = "element keeps its configuration";
+    name = "element retains its configuration";
     outcome = persistent_paths;
     expectation = [ ".config/Element" ];
   }
@@ -187,7 +187,7 @@ in
     };
   }
   {
-    name = "an absence of the theme in its exception keeps the look of element";
+    name = "an absence of the theme in its exception retains the look of element";
     outcome = file_paths (client {
       flavor = catppuccin;
       node.adapters.element.appearance.theme = null;

@@ -18,7 +18,7 @@ impl From<Option<String>> for MachineRoot {
 
 impl MachineRoot {
     #[must_use]
-    pub fn place_path(&self, path: &str) -> String {
+    pub fn location_path(&self, path: &str) -> String {
         match self {
             Self::Running => path.to_owned(),
             Self::Directory { path: root_path } => {
@@ -34,20 +34,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_running_root_places_a_path_where_it_is() {
+    fn the_running_root_writes_a_path_where_it_is() {
         let root = MachineRoot::Running;
 
-        let path = root.place_path("/boot/grub/grub.cfg");
+        let path = root.location_path("/boot/grub/grub.cfg");
 
         assert_eq!(path, "/boot/grub/grub.cfg");
     }
 
     #[test]
-    fn a_directory_root_places_a_path_below_that_directory() {
+    fn a_directory_root_writes_a_path_below_that_directory() {
         let maybe_path = Some("/mnt/".to_owned());
         let root = MachineRoot::from(maybe_path);
 
-        let path = root.place_path("/boot/grub/grub.cfg");
+        let path = root.location_path("/boot/grub/grub.cfg");
 
         assert_eq!(path, "/mnt/boot/grub/grub.cfg");
     }

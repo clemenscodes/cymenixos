@@ -1,10 +1,10 @@
 # Agent
 
 The port `flavors.(flavor).applications.keys.agent`, an `Option` and a role of an account: the agents
-that keep the private keys of an account, request the passphrase of a key where they need one, and
+that retain the private keys of an account, request the passphrase of a key where they need one, and
 sign and decrypt with them, a list of adapters side by side, such as an agent of OpenPGP beside an
 agent of SSH: its node selects them by their names in `adapter`, such as `adapter = [ "gnupg" ];`,
-and keeps the settings of each under `adapters.<name>`. The node of a flavor is the agents of
+and retains the settings of each under `adapters.<name>`. The node of a flavor is the agents of
 every user, and `preferences.(user).applications.keys.agent` states the agents of one user. Its
 setting `trusted_keys` states every public key the account trusts, by the file that contains it and
 by its fingerprint, so a signature by such a key never warns that the key is not certified.

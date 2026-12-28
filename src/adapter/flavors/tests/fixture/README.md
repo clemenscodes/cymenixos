@@ -4,7 +4,7 @@ The machine every case of an adapter of a role of a flavor assembles through the
 and what the cases read of it. `machine` has the users alice and bob, the start and the storage of
 `emulation.system`, and the flavor `console` with the userland, the logging, the stack of
 authentication `linux_pam`, the login on the serial console, the `applications` a case states and the scopes of its `flavor`, each laid over the scope
-of the same name, so `flavor.session.shell` keeps the login. A case may state the entry of alice
+of the same name, so `flavor.session.shell` retains the login. A case may state the entry of alice
 below `preferences`, so it compares what alice chose with what bob receives from the flavor.
 
 `instance` assembles that machine and yields its `errors` and, for the instance of one user at a
@@ -33,7 +33,7 @@ layout `de` and the directories `xdg_user_dirs` of the account.
 
 `secret` is a secret that the adapter of the secrets of the console flavor claims, and
 `unclaimed_secret` one that no adapter claims, so a case can state the secret of a setting and see
-the error of a secret without a claimant. `secret_placements` is the placement every selected
+the error of a secret without a claimant. `secret_publications` is the publication every selected
 adapter of the secrets offers, by its name, for a case that calls an implementation directly with
-its dependency `secrets`, and `placed_secret` names the path of the secret of an account with a name
-in that placement, so no case states a path of the secrets itself.
+its dependency `secrets`, and `published_secret` names the path of the secret of an account with a name
+in that publication, so no case states a path of the secrets itself.

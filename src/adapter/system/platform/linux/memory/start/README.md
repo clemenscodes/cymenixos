@@ -19,15 +19,15 @@ only removing the standby power cleared, while every reboot through the firmware
 
 - It takes the EFI system partition at the mount point the bootloader of the generation declares,
   `efi_system.mount_point` of its installation, which the platform hands it when it builds it, and
-  searches no other place; where that mount point is no mount point on the running system, or the
-  generation declares no EFI system partition, it has none. It places the kernel and the
+  searches no other location; where that mount point is no mount point on the running system, or the
+  generation declares no EFI system partition, it has none. It writes the kernel and the
   initramfs below `EFI/cymenixos/memory` there, `kernel.efi` and `initrd.img`, where they fit with
   4 MiB to spare.
-- Else it places them below the mount point of the boot files the bootloader declares, its
+- Else it writes them below the mount point of the boot files the bootloader declares, its
   `files.mount_point`, where the firmware reads it: a block device that
   `firmware-device-path` names, of vfat, or of ext4 or btrfs whose driver of EfiFs, and on a volume
   of LVM also the volume driver, is in `EFI/cymenixos/drivers` of the EFI system partition, where
-  the part `firmware_driver` of the menu of GRUB places the drivers the firmware loads.
+  the part `firmware_driver` of the menu of GRUB writes the drivers the firmware loads.
 - Under Secure Boot, which the variable `SecureBoot` states, the signer of the bootloader signs the
   kernel, `efi-signature` of the part `signature` of the menu of GRUB, with the same race of the
   cards as every signature: the deployment forwards the socket of pcscd and the agent of GnuPG of

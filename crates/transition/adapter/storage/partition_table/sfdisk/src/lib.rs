@@ -17,6 +17,7 @@ use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::port::DrivenPort;
 use domain_driven_design_core::port::Port;
 use transition_application::port::storage::partition_table;
+use transition_core_storage_arrangement::layout::Layout;
 use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_declaration::partition_index::PartitionIndex;
 use transition_core_storage_disk::disk::Disk;
@@ -25,7 +26,6 @@ use transition_core_storage_disk::extent::Extent;
 use transition_core_storage_disk::sector_size::SectorSize;
 use transition_core_storage_inventory::entry::Entry;
 use transition_core_storage_inventory::inventory::Inventory;
-use transition_core_storage_placement::layout::Layout;
 use transition_core_storage_size::quantity::Quantity;
 
 pub use error::Error;

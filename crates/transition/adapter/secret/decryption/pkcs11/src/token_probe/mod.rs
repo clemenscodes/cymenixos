@@ -6,7 +6,7 @@ use crate::error::Error;
 use crate::key_agreement::KeyAgreement;
 
 pub trait TokenKeys {
-    fn place(&self) -> String;
+    fn location(&self) -> String;
 
     fn token_count(&self) -> usize;
 
@@ -42,8 +42,8 @@ impl<K: TokenKeys> TokenProbe<'_, K> {
 }
 
 impl<K: TokenKeys> KeyAgreement for TokenProbe<'_, K> {
-    fn place(&self) -> String {
-        self.keys.place()
+    fn location(&self) -> String {
+        self.keys.location()
     }
 
     fn try_find_card_key(&self, tag: [u8; TAG_BYTES]) -> Result<Option<CardKey>, Error> {
@@ -68,7 +68,7 @@ impl<K: TokenKeys> KeyAgreement for TokenProbe<'_, K> {
 
     fn try_agree(&self, _: &CardKey, _: &[u8]) -> Result<Vec<u8>, Error> {
         Err(Error::Token {
-            place: self.keys.place(),
+            location: self.keys.location(),
             description: "a probe derives nothing".to_owned(),
         })
     }
@@ -87,7 +87,7 @@ mod tests {
     }
 
     impl TokenKeys for CardKeysFixture {
-        fn place(&self) -> String {
+        fn location(&self) -> String {
             "the card here".to_owned()
         }
 
@@ -129,7 +129,7 @@ mod tests {
     }
 
     #[test]
-    fn every_card_of_a_place_whose_key_seals_a_file_joins_its_race() {
+    fn every_card_of_a_location_whose_key_seals_a_file_joins_its_race() {
         let token_scalars = [7, 9];
 
         let tokens = probed_tokens(&token_scalars, &[7, 9]);

@@ -1,7 +1,7 @@
 # Notifications
 
 The port `flavors.(flavor).session.desktop.notifications`: the center that shows the notifications
-of the session and keeps them until an account dismisses them. It reads the concerns of the
+of the session and retains them until an account dismisses them. It reads the concerns of the
 appearance where the flavor has them: the theme, `flavors.(flavor).appearance.theme`, and the font
 of text, `flavors.(flavor).appearance.fonts.text`. It reads no panel: a user has exactly one
 service of the notifications, and every panel of the desktop,

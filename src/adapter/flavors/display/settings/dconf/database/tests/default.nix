@@ -15,7 +15,7 @@ in
     expectation = "dconf-database";
   }
   {
-    name = "the database of dconf keeps the keyfile it compiles";
+    name = "the database of dconf retains the keyfile it compiles";
     outcome = database.keyfile;
     expectation = "[org/gnome]\nscheme=dark\n";
   }

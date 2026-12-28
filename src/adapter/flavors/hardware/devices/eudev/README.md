@@ -4,7 +4,7 @@ The adapter `eudev` of the port `flavors.(flavor).hardware.devices`. While the s
 the phase `start` of the channel `services` start the daemon of eudev, trigger an event for every
 device, and wait until every event is settled. A
 device of the device mapper, one with the attribute `dm/name`, receives the event `change` in
-place of `add`: the initramfs created it, and the rules of the device mapper treat an `add` without
+location of `add`: the initramfs created it, and the rules of the device mapper treat an `add` without
 the database of its creation as a device that has no table yet and give it no link, so only
 `change`, the event of the kernel once a table is active, links it, such as by the identifier of
 its file system. The

@@ -130,7 +130,7 @@ in
   }
   {
     name =
-      "the root places the driver, its programs, its firmware and the external"
+      "the root writes the driver, its programs, its firmware and the external"
       + " platforms of EGL for Wayland and GBM at the paths of the FHS";
     outcome = map (name: match "(nvidia-x11|egl-[a-z0-9]+)-.*" name != null) (
       program_names { }

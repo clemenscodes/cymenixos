@@ -4,7 +4,7 @@
 
 **Goal:** Build the general domain of `docs/ARCHITECTURE.md` on the module system of M1: the authority of a configuration and the markers of ports, the composition of `machine` and `environment` from packages of concepts, accounts, authentication policies, permissions with resources, conditions, grants and roles, and the assemblies of a machine and of an environment, so that alice cannot state a bootloader and a default text editor outside the text editors is refused.
 
-**Architecture:** The module system gains markers of ports, specifications of structures and the membership, and still knows no machine. The general domain lives directly below `core`, one concept a directory, gathered by `core/default.nix` into the value `core`. `composition` builds the structures `machine` and `environment` from extensions and checks the markers of their places. `machine_assembly` checks a whole machine with the environments it declares and assembles the machine and every environment apart, each under its own authority; `environment_assembly` assembles an environment its account owns.
+**Architecture:** The module system gains markers of ports, specifications of structures and the membership, and still knows no machine. The general domain lives directly below `core`, one concept a directory, gathered by `core/default.nix` into the value `core`. `composition` builds the structures `machine` and `environment` from extensions and checks the markers of their locations. `machine_assembly` checks a whole machine with the environments it declares and assembles the machine and every environment apart, each under its own authority; `environment_assembly` assembles an environment its account owns.
 
 **Tech Stack:** Nix 2.34 with `builtins` alone in `core` and `application`; the gates of M0.
 
@@ -83,7 +83,7 @@ Create `core/module_system/membership/tests/default.nix`:
     };
 in [
   {
-    name = "a structure keeps the specifications it receives";
+    name = "a structure retains the specifications it receives";
     outcome = map (specification: specification.name) environment.specifications;
     expectation = ["default text editor"];
   }
@@ -187,7 +187,7 @@ Create `core/module_system/marker/README.md`:
 
 A marker is a name a port states among its `markers`, as a trait of Carte names its supertraits.
 The module system knows no marker of its own; a domain declares its markers, and its rules read
-them from the ports of its places.
+them from the ports of its locations.
 ```
 
 Create `core/module_system/marker/default.nix`:
@@ -205,7 +205,7 @@ Create `core/module_system/membership/README.md`:
 # Membership
 
 A membership is a specification of a structure: the value of its field `member`, where it states
-one, is among the values of its field `collection`, compared by their digest. It is the place of
+one, is among the values of its field `collection`, compared by their digest. It is the location of
 its own that names one of several adapters, such as the default text editor among the text
 editors of an environment.
 ```
@@ -413,7 +413,7 @@ let
     structure_closure = error: "the structure ${error.structure_name} is closed, so no extension adds the field ${error.field_name}";
     default_absence = error: "the extension of the structure ${error.structure_name} adds the field ${error.field_name} without a default";
     port_mismatch = error: "${path_text error.path}: expected an adapter of the port ${error.expectation}, found an adapter of the port ${error.finding}";
-    dependency_shape = error: "the dependency ${error.dependency_name} of the adapter ${error.adapter_name} of the port ${error.port_name} is no place of adapters";
+    dependency_shape = error: "the dependency ${error.dependency_name} of the adapter ${error.adapter_name} of the port ${error.port_name} is no location of adapters";
     dependency_absence = error: "${path_text error.path}: the dependency ${error.dependency_name} needs an adapter of the port ${error.port_name}, and the configuration selects none";
     dependency_excess = error: "${path_text error.path}: the dependency ${error.dependency_name} takes no more than a single adapter of the port ${error.port_name}, and the configuration selects ${toString error.count}";
     receiver_absence = error: "${path_text error.path}: the adapter contributes to the port ${error.port_name}, which is not among its receivers";
@@ -533,8 +533,8 @@ Replace the whole content of `core/module_system/type/README.md` with:
 ```markdown
 # Type
 
-The types of values and places: `text`, `integer`, `boolean`, `derivation`, `list`, `map`,
-`option`, `enumeration`, a structure from `structure`, and `adapter`, the place of exactly one
+The types of values and locations: `text`, `integer`, `boolean`, `derivation`, `list`, `map`,
+`option`, `enumeration`, a structure from `structure`, and `adapter`, the location of exactly one
 adapter of a port. `errors` checks a value against a type and returns every error with its path.
 `items` and `children` walk a value along its type with `builtins.genericClosure`, so no function
 recurses; the record and the filling compose their results from the same walk through `composition`.
@@ -1248,7 +1248,7 @@ Create `core/authority/README.md`:
 # Authority
 
 Who decides a configuration: the operator of the machine, `machine`, or an account, `account
-<name>`. A port states which of the two its places belong to through a marker, `machine_marker`
+<name>`. A port states which of the two its locations belong to through a marker, `machine_marker`
 or `account_marker`. How a platform realizes the authority of the machine, such as root on Linux,
 is knowledge of its adapters.
 ```
@@ -1278,7 +1278,7 @@ Create `core/error/README.md`:
 
 The errors of the general domain, each a value whose `variant` names its kind, beside those of
 the module system. `description` turns an error of either into the text a person reads, and
-`prefixed_error` moves an error into a place of a larger configuration, such as the environment
+`prefixed_error` moves an error into a location of a larger configuration, such as the environment
 of an account inside the configuration of its machine.
 ```
 
@@ -1478,55 +1478,55 @@ Create `core/permission/default.nix`:
       inherit index;
       entry = builtins.elemAt entries index;
     }) (builtins.length entries);
-  placed_grants = authorization_value:
+  located_grants = authorization_value:
     builtins.concatMap (account_name: let
       account_value = authorization_value.accounts.${account_name};
       account_path = ["accounts" account_name];
     in
-      map (placement: {
+      map (publication: {
         inherit account_name;
         role_name = null;
-        grant = placement.entry;
-        path = account_path ++ ["grants" placement.index];
+        grant = publication.entry;
+        path = account_path ++ ["grants" publication.index];
       }) (indexed_entries (account_value.grants or []))
-      ++ builtins.concatMap (role_placement:
-        map (placement: {
+      ++ builtins.concatMap (role_position:
+        map (publication: {
           inherit account_name;
-          role_name = role_placement.entry.name;
-          grant = placement.entry;
-          path = account_path ++ ["roles" role_placement.index "grants" placement.index];
-        }) (indexed_entries (role_placement.entry.grants or [])))
+          role_name = role_position.entry.name;
+          grant = publication.entry;
+          path = account_path ++ ["roles" role_position.index "grants" publication.index];
+        }) (indexed_entries (role_position.entry.grants or [])))
       (indexed_entries (account_value.roles or [])))
     (builtins.attrNames (authorization_value.accounts or {}));
-  grant_errors = granting_account_name: placed_grant: let
-    granted_resource = placed_grant.grant.resource;
+  grant_errors = granting_account_name: located_grant: let
+    granted_resource = located_grant.grant.resource;
     resource_owner = granted_resource.owner or machine_owner;
-    acknowledgement = placed_grant.grant.acknowledgement or null;
-    action_errors = builtins.concatMap (placement:
-      if builtins.elem placement.entry granted_resource.kind.actions
+    acknowledgement = located_grant.grant.acknowledgement or null;
+    action_errors = builtins.concatMap (publication:
+      if builtins.elem publication.entry granted_resource.kind.actions
       then
-        if builtins.elem placement.entry (granted_resource.kind.escalations or []) && acknowledgement == null
+        if builtins.elem publication.entry (granted_resource.kind.escalations or []) && acknowledgement == null
         then [
           (error.acknowledgement_absence {
-            path = placed_grant.path ++ ["actions" placement.index];
+            path = located_grant.path ++ ["actions" publication.index];
             kind_name = granted_resource.kind.name;
-            action_name = placement.entry;
+            action_name = publication.entry;
           })
         ]
         else []
       else [
         (error.action_absence {
-          path = placed_grant.path ++ ["actions" placement.index];
+          path = located_grant.path ++ ["actions" publication.index];
           kind_name = granted_resource.kind.name;
-          action_name = placement.entry;
+          action_name = publication.entry;
         })
-      ]) (indexed_entries placed_grant.grant.actions);
+      ]) (indexed_entries located_grant.grant.actions);
     ownership_errors =
       if granting_account_name == null || (resource_owner.variant == "account" && resource_owner.account_name == granting_account_name)
       then []
       else [
         (error.ownership_mismatch {
-          path = placed_grant.path ++ ["resource"];
+          path = located_grant.path ++ ["resource"];
           resource_name = granted_resource.name;
           owner = resource_owner;
           account_name = granting_account_name;
@@ -1579,16 +1579,16 @@ in {
     path ? [],
     account_name ? null,
   }:
-    map (error.prefixed_error path) (builtins.concatMap (grant_errors account_name) (placed_grants authorization));
+    map (error.prefixed_error path) (builtins.concatMap (grant_errors account_name) (located_grants authorization));
   effective_grants = {
     authorization,
     account_name,
   }:
-    map (placed_grant: {
-      resource_name = placed_grant.grant.resource.name;
-      inherit (placed_grant.grant) actions;
-      inherit (placed_grant) role_name;
-    }) (builtins.filter (placed_grant: placed_grant.account_name == account_name) (placed_grants authorization));
+    map (located_grant: {
+      resource_name = located_grant.grant.resource.name;
+      inherit (located_grant.grant) actions;
+      inherit (located_grant) role_name;
+    }) (builtins.filter (located_grant: located_grant.account_name == account_name) (located_grants authorization));
 }
 ```
 
@@ -1636,7 +1636,7 @@ git commit --message "feat(core): the authority, the errors, the authentication,
 
 **Interfaces:**
 - Consumes: `module_system`, `authority`, `account`, `permission` and `error` of `core`.
-- Produces: `core.composition { machine_extensions ? [], environment_extensions ? [] }`, which yields `{ machine; environment; account; declaration_errors; }`. An extension is `{ fields; specifications ? []; }`. `environment` is the open structure `environment` with its field `authorization` and every extension of the environment; `machine` is the open structure `machine` with its fields `accounts`, a map of the structure `account`, and `authorization`, and every extension of the machine. `declaration_errors` contains the errors of every extension, an `authority_mismatch` for a place of the other authority and an `authority_absence` for a place of a port without a marker.
+- Produces: `core.composition { machine_extensions ? [], environment_extensions ? [] }`, which yields `{ machine; environment; account; declaration_errors; }`. An extension is `{ fields; specifications ? []; }`. `environment` is the open structure `environment` with its field `authorization` and every extension of the environment; `machine` is the open structure `machine` with its fields `accounts`, a map of the structure `account`, and `authorization`, and every extension of the machine. `declaration_errors` contains the errors of every extension, an `authority_mismatch` for a location of the other authority and an `authority_absence` for a location of a port without a marker.
 
 - [ ] **Step 1: Write the cases first**
 
@@ -1670,7 +1670,7 @@ Create `core/composition/tests/default.nix`:
   };
 in [
   {
-    name = "a place of the machine in an environment is an authority mismatch, and a place without a marker an authority absence";
+    name = "a location of the machine in an environment is an authority mismatch, and a location without a marker an authority absence";
     outcome = domain.declaration_errors;
     expectation = [
       {
@@ -1753,10 +1753,10 @@ Create `core/composition/README.md`:
 
 Composes the general domain from the packages of concepts. Every extension states its `fields`
 and its `specifications`. The fields of `environment_extensions` extend the open structure
-`environment`, and their places take ports with the marker of an account; the fields of
+`environment`, and their locations take ports with the marker of an account; the fields of
 `machine_extensions` extend the open structure `machine`, beside its `accounts` and its
-`authorization`, and their places take ports with the marker of the machine. A place of the other
-authority is an `authority_mismatch`, a place without a marker an `authority_absence`, and both
+`authorization`, and their locations take ports with the marker of the machine. A location of the other
+authority is an `authority_mismatch`, a location without a marker an `authority_absence`, and both
 land in `declaration_errors`, beside the errors of every extension.
 ```
 
@@ -1788,7 +1788,7 @@ Create `core/composition/default.nix`:
     if field_type.variant == "structure"
     then "structure:${field_type.name}"
     else parent;
-  place_ports = field_key: field_type:
+  location_ports = field_key: field_type:
     map (entry: entry.type.port) (builtins.filter (entry: entry.type.variant == "adapter") (builtins.genericClosure {
       startSet = [(type_item (structure_key field_key field_type) field_type)];
       operator = parent: map (child: child // {key = structure_key child.key child.type;}) (type_children parent);
@@ -1818,7 +1818,7 @@ Create `core/composition/default.nix`:
             port_name = port.name;
           })
         ])
-      (place_ports "field:${structure_name}.${field_name}" fields.${field_name}.type))
+      (location_ports "field:${structure_name}.${field_name}" fields.${field_name}.type))
     (builtins.attrNames fields);
   extended_structure = base: extensions:
     builtins.foldl' (current: extension: builtins.foldl' structure.specification (structure.extension current extension.fields) (extension.specifications or [])) base extensions;
@@ -2307,7 +2307,7 @@ machine, against the structures of a composed domain. It checks the whole value,
 the machine declares for its accounts included, then the permissions of the machine and of every
 declared environment. It assembles the machine without those environments, and every declared
 environment as a configuration of its own account, so a selection of an environment never becomes
-a node of the machine. An error inside an environment keeps its full path in the machine.
+a node of the machine. An error inside an environment retains its full path in the machine.
 ```
 
 Create `application/machine_assembly/default.nix`:
@@ -2454,7 +2454,7 @@ with this text:
 | `markers` | the markers the port states, as a trait of Carte names its supertraits |
 
 The general domain declares two markers, `authority.machine_marker` and
-`authority.account_marker`, and a port states the one its places belong to: the machine or the
+`authority.account_marker`, and a port states the one its locations belong to: the machine or the
 environment of an account.
 ```
 
@@ -2509,8 +2509,8 @@ with this text:
 `Machine` and `Environment` are open structures, as in Carte. A package of concepts states an
 extension, its fields and its specifications, and `composition` adds every extension to its
 structure. Every field an extension adds has a default: an `Option` is empty and a list is `[]`.
-A value contains the fields it states and no other. A place of an extension of `environment` takes
-only ports with the marker of an account, and a place of an extension of `machine` only ports with
+A value contains the fields it states and no other. A location of an extension of `environment` takes
+only ports with the marker of an account, and a location of an extension of `machine` only ports with
 the marker of the machine.
 ```
 

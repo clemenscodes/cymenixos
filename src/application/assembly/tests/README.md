@@ -17,6 +17,6 @@ below volumes: a dependency resolves at the depth of its dependent, a collection
 channel of a subpool reach its own depth alone, a map outside the recursion names every depth by
 its full path, a realization offered to an entry reaches the innermost name, and an error names its
 full nested path.
-The cases of the enclosing place resolve the subpool and the volume that encloses a node at depth
+The cases of the enclosing location resolve the subpool and the volume that encloses a node at depth
 1, 2 and 3, `null` outside a recursion, never the node itself, a sibling or a deeper node, and a
 small tree of its own shows that an enclosing node that depends on the node it encloses is a cycle.

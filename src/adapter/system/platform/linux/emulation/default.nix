@@ -370,7 +370,7 @@ let
       board,
       disk_bus,
       disk_size,
-      store_placement,
+      store_supply,
       disk_passphrase,
       root_preparation,
       closure_roots,
@@ -471,15 +471,15 @@ let
           boot_index = optionalString (
             blank_disk ? boot_index
           ) ",bootindex=${toString blank_disk.boot_index}";
-          placement = "${slot}${boot_index}";
-          device = "${device_name},drive=${role},serial=${serial},${sectors}${placement}";
+          publication = "${slot}${boot_index}";
+          device = "${device_name},drive=${role},serial=${serial},${sectors}${publication}";
         in
         "-drive ${drive} -device ${device}";
       writing = disk_image.writing {
         inherit
           machine
           disk_size
-          store_placement
+          store_supply
           disk_passphrase
           root_preparation
           closure_roots
@@ -525,13 +525,11 @@ let
           controller_arguments.${disk_bus}
         ]
         ++ imap0 ordered_drive_arguments disks.disks
-        ++ [ (store_arguments store_file).${store_placement} ];
+        ++ [ (store_arguments store_file).${store_supply} ];
     in
     {
       inherit (writing) store_closure write_commands;
-      store_commands = optionalString (
-        store_placement == "image"
-      ) store_image_commands;
+      store_commands = optionalString (store_supply == "image") store_image_commands;
       device_arguments = machine_device_arguments "${store_image}/store.erofs";
       gate_device_arguments = machine_device_arguments "store.erofs";
       inherit blank_drive_arguments blank_controller_arguments;
@@ -635,7 +633,7 @@ let
         board ? "pc",
         disk_bus ? "virtio",
         disk_size ? null,
-        store_placement ? "image",
+        store_supply ? "image",
         disk_passphrase ? null,
         root_preparation ? null,
         disk_preparation ? null,
@@ -676,7 +674,7 @@ let
           done
         '';
         invocation_error_report = "error: [^ ]+: .* ended with status [0-9]+";
-        package_progress_report = "cymenixos: package [0-9]+ of [0-9]+ placed: ";
+        package_progress_report = "cymenixos: package [0-9]+ of [0-9]+ copied: ";
         invocation_error_reports = optional (
           !rescue_expectation
         ) invocation_error_report;
@@ -723,7 +721,7 @@ let
             board
             disk_bus
             disk_size
-            store_placement
+            store_supply
             disk_passphrase
             root_preparation
             closure_roots
@@ -738,7 +736,7 @@ let
         disk_preparation_commands = optionalString (disk_preparation != null) ''
           ${disk_preparation} ${disk_files}
         '';
-        disk_placement_commands = ''
+        disk_copy_commands = ''
           ${setup.write_commands}${disk_preparation_commands}${setup.store_commands}
         '';
         first_boot = {
@@ -944,7 +942,7 @@ let
                 fi
               done
             }
-            ${disk_placement_commands}${blank_file_commands}
+            ${disk_copy_commands}${blank_file_commands}
             ${persistent_variable_commands}${boot_list_commands}
             ${initial_ramdisk_commands}
             source ${progress_bound}
@@ -1171,7 +1169,7 @@ let
             disk_passphrase
             ;
           disk_size = null;
-          store_placement = "closure";
+          store_supply = "closure";
           root_preparation = getExe root_preparation;
           closure_roots = [ ];
           closure_room = window_closure_room;

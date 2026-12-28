@@ -311,7 +311,7 @@ let
     aliases = { };
   };
   language_outcome = alias_outcome { };
-  error_place = stated_error: {
+  error_location = stated_error: {
     inherit (stated_error) variant path finding;
   };
   fish_records = [
@@ -502,7 +502,7 @@ in
     expectation = [ ];
   }
   {
-    name = "zsh places its files in the home";
+    name = "zsh writes its files in the home";
     outcome = entry_paths "files" realization_values;
     expectation = [
       ".zshenv"
@@ -561,7 +561,7 @@ in
   }
   {
     name = "a offer without a text in the language of zsh is an error at its provider";
-    outcome = map error_place (language_outcome fish_records).errors;
+    outcome = map error_location (language_outcome fish_records).errors;
     expectation = [
       {
         variant = "type_mismatch";
@@ -601,7 +601,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the shell keeps the history of zsh itself by default";
+    name = "the shell retains the history of zsh itself by default";
     outcome = filled_history.history;
     expectation = {
       size = null;
@@ -610,7 +610,7 @@ in
     };
   }
   {
-    name = "the shell keeps the key map of zsh itself by default";
+    name = "the shell retains the key map of zsh itself by default";
     outcome = filled_history.line_editor.key_map;
     expectation = null;
   }
@@ -735,7 +735,7 @@ in
     ]
   ))
   (stated_case
-    "the history of zsh stays in its session and keeps every line by default"
+    "the history of zsh stays in its session and retains every line by default"
     (
       stated_lines { } { } [
         "setopt NO_SHARE_HISTORY"

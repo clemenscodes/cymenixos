@@ -50,11 +50,11 @@ let
   preservation = structure "preservation" {
     identifier = field type.text { cost = cost.installation; };
   };
-  partition_place = structure "partition place" {
+  partition_location = structure "partition location" {
     pool = field type.text { cost = cost.installation; };
     partition = field type.text { cost = cost.installation; };
   };
-  disk_place = structure "disk place" {
+  disk_location = structure "disk location" {
     pool = field type.text { cost = cost.installation; };
     partition = field (type.option type.text) {
       default = null;
@@ -120,8 +120,8 @@ let
     role = field (type.option type.text) { default = null; };
     device = field block_device { };
   };
-  encrypted_place = structure "encrypted place" {
-    place = field (type.list type.text) { };
+  encrypted_location = structure "encrypted location" {
+    location = field (type.list type.text) { };
     copies = field (type.list encrypted_copy) { };
   };
   persisted_directory = structure "persisted directory" {
@@ -228,8 +228,8 @@ let
     };
   segment_name = segment: segment.name;
   record_name = record: record.name;
-  place_names = entry_path: map segment_name entry_path;
-  place_key = names: concatStringsSep "." names;
+  location_names = entry_path: map segment_name entry_path;
+  location_key = names: concatStringsSep "." names;
   ciphertext_names =
     volumes:
     let
@@ -265,7 +265,7 @@ let
     map encryption_error (ciphertext_names volumes)
     ++ map growth_error (growth_names volumes);
   unique_items = foldl' (
-    kept: item: if elem item kept then kept else kept ++ [ item ]
+    retained: item: if elem item retained then retained else retained ++ [ item ]
   ) [ ];
   named_table =
     names: name_value:
@@ -389,19 +389,19 @@ let
       names = filter isString (split "[.]" key);
     in
     elemAt names (length names - 1);
-  volume_places =
+  volume_locations =
     {
-      places,
-      place,
+      locations,
+      location,
       name,
     }:
     let
-      prefix = "${place}.";
+      prefix = "${location}.";
       prefix_length = stringLength prefix;
-      place_presence =
+      location_presence =
         key: substring 0 prefix_length key == prefix && last_name key == name;
     in
-    filter place_presence places;
+    filter location_presence locations;
   root_errors =
     {
       root,
@@ -413,21 +413,21 @@ let
       inherit (root) pool partition volume;
       pool_interface = pools.${pool} or null;
       partition_names = map record_name pool_interface.partitions;
-      partition_place = place_key [
+      partition_location = location_key [
         pool
         partition
       ];
-      subpool = subpools.${partition_place} or null;
-      subpool_volume_places =
-        subpool_place:
+      subpool = subpools.${partition_location} or null;
+      subpool_volume_locations =
+        subpool_location:
         let
-          volume_place = name: "${subpool_place}.${name}";
+          volume_location = name: "${subpool_location}.${name}";
         in
-        map volume_place (attrNames subpools.${subpool_place}.devices);
-      places = concatMap subpool_volume_places (attrNames subpools);
-      matches = volume_places {
-        inherit places;
-        place = partition_place;
+        map volume_location (attrNames subpools.${subpool_location}.devices);
+      locations = concatMap subpool_volume_locations (attrNames subpools);
+      matches = volume_locations {
+        inherit locations;
+        location = partition_location;
         name = volume;
       };
       absence_error =
@@ -457,7 +457,7 @@ let
         path = volume_path;
         partition_name = partition;
         volume_name = volume;
-        places = matches;
+        locations = matches;
       };
     in
     if pool_interface == null then
@@ -547,13 +547,13 @@ in
     inherit
       partition_ownership
       partition_record
-      partition_place
-      disk_place
+      partition_location
+      disk_location
       preservation
       partition_reference
       block_device
       encryption
-      encrypted_place
+      encrypted_location
       persisted_directory
       persisted_file
       subvolume_mount
@@ -582,12 +582,12 @@ in
         pool_compatibilities
         files
         ;
-      place_errors =
-        place:
+      location_errors =
+        location:
         let
-          pool_name = place.pool;
+          pool_name = location.pool;
           pool = pools.${pool_name} or null;
-          partition_name = place.partition;
+          partition_name = location.partition;
           stated_records =
             if pool == null || partition_name == null then
               [ ]
@@ -610,9 +610,9 @@ in
         if installation.efi_system == null then
           [ ]
         else
-          place_errors installation.efi_system;
+          location_errors installation.efi_system;
       disk_errors =
-        if installation.disk == null then [ ] else place_errors installation.disk;
+        if installation.disk == null then [ ] else location_errors installation.disk;
       mount_presence = mount: mount.mount_point == files.mount_point;
       boot_mount_presence =
         file_system:
@@ -708,20 +708,20 @@ in
       [ renewal_error ]
     else
       [ ];
-  place_mount_point =
-    { place, file_systems }:
+  location_mount_point =
+    { location, file_systems }:
     let
-      place_presence =
+      location_presence =
         file_system:
-        (file_system.entries.pool or null) == place.pool
-        && (file_system.entries.partition or null) == place.partition
+        (file_system.entries.pool or null) == location.pool
+        && (file_system.entries.partition or null) == location.partition
         && !(file_system.entries ? volume);
-      place_file_systems = filter place_presence file_systems;
+      location_file_systems = filter location_presence file_systems;
     in
-    if place_file_systems == [ ] then
+    if location_file_systems == [ ] then
       null
     else
-      (head place_file_systems).mount_point;
+      (head location_file_systems).mount_point;
   inherit
     ancestor_directories
     ciphertext_names
@@ -733,11 +733,11 @@ in
     growth_status
     installation_status
     installation_tool
-    place_key
-    place_names
+    location_key
+    location_names
     realized_outcome
     root_errors
     size_errors
-    volume_places
+    volume_locations
     ;
 }

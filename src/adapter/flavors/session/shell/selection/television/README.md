@@ -5,10 +5,10 @@ its `package`, that of the platform by default, as a program of its user. It bin
 shell.
 
 Where its user has a theme, `flavors.(flavor).appearance.theme`, the adapter lays the `appearance`
-of the port over it through `core.concern` and places `.config/television/config.toml`, which is
+of the port over it through `core.concern` and writes `.config/television/config.toml`, which is
 `foreign_code/config.toml` in the colors of the palette: the section `ui.theme_overrides` fills
 every color television knows, so no color of its own theme shows. Without a theme, or where the
-exception states the theme as `null`, it places no configuration and keeps its own colors,
+exception states the theme as `null`, it writes no configuration and retains its own colors,
 and an exception without a theme of its user is an error of its concern.
 
 Its interface offers its `pickers`: `files`, the program `television-files`, which runs the

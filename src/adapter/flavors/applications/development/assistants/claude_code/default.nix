@@ -324,7 +324,7 @@ adapter {
       inherit (settings) package token;
       token_presence = token != null;
       token_secret = cymenixos.secrets.reading {
-        placements = dependencies.secrets;
+        publications = dependencies.secrets;
         path = [
           "adapters"
           "claude_code"

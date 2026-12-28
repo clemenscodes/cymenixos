@@ -10,7 +10,7 @@ SSH admits no root, such as one of CymenixOS, is deployed through its account. T
 and the endpoint of the unlocking admit root alone, and every session there is root.
 
 No session reads a file of the configuration of SSH: every session runs with `-F none`, and of
-`ssh -G -p <port> <host>`, which the adapter asks once per host, it keeps only where the host is and
+`ssh -G -p <port> <host>`, which the adapter asks once per host, it retains only where the host is and
 how it is trusted, its `hostname`, `hostkeyalias`, `addressfamily`, `identityfile`,
 `identitiesonly`, `identityagent`, `certificatefile`, `proxyjump`, `proxycommand`,
 `userknownhostsfile`, `globalknownhostsfile` and `stricthostkeychecking`, each after the options of
@@ -46,7 +46,7 @@ its error.
   the agent of GnuPG of the account below `/tmp/cymenixos-deployment-<port>` of the running system
   and names them in `PCSCLITE_CSOCK_NAME` and `CARD_AGENT_SOCKET`, so the card of the owner signs
   the kernel of the system in memory under Secure Boot, in a session with a terminal. The program
-  places the system in memory where the firmware starts it once through `BootNext` and restarts the
+  writes the system in memory where the firmware starts it once through `BootNext` and restarts the
   machine through its init, or, without EFI variables, loads it with `kexec` and restarts through
   the init as well, whose stop starts the loaded kernel, as the README of the part `memory_start`
   of the platform states. It removes the file of the known hosts of the system in memory before.
@@ -63,9 +63,9 @@ its error.
   tries them, until one answers with a key; the address that answered goes first in every later
   scan. So an alias of the configuration of the account, such as `oro` with `HostName
   192.168.178.250`, or a name such as `oro.local` whose address of IPv6 no sshd answers, reaches the
-  same machine as every session of `ssh`, which keeps the alias, and an error names every address
+  same machine as every session of `ssh`, which retains the alias, and an error names every address
   and port it scanned. Before
-  the start it keeps the host key of the running system, after up to three attempts, in a file
+  the start it retains the host key of the running system, after up to three attempts, in a file
   below `cymenixos/deployment`. It waits until the host shows another key or none, at most two
   minutes, or else reports that the running system never stopped. It then logs in every two
   seconds, at most ten minutes, into the system in memory under the name it announces through
@@ -88,7 +88,7 @@ its error.
   `HostKeyAlias` of the name, so its key is still checked under the name.
 - The preparation is the generation, the closures of its `storage.json` and its `cymenixos`, and the
   closure directory with its `store-paths` and `registration`, sent as one archive of `tar` to `/`
-  of the system in memory. Since the system in memory keeps nothing in its store and its start
+  of the system in memory. Since the system in memory retains nothing in its store and its start
   mounts the store read only, `tar` unpacks it in a namespace of mounts of its own, where the store
   is mounted writable again, as Nix itself writes its store.
 - The installation serves the closure from a unix socket beside the known hosts of the host, which
@@ -135,13 +135,13 @@ that socket once it restarts or powers off the system in memory, so the decrypti
   system in memory through `ssh -O forward -R`, and the route runs every request with
   `CARD_AGENT_SOCKET` set to that socket, so the pinentry there asks it for the FIDO2 PIN.
 - The restart runs `reboot` a second later in the background, so the session returns first, its
-  output on the console, since a file it kept open would keep the root of the system in memory busy
+  output on the console, since a file it retained open would retain the root of the system in memory busy
   while it stops.
 
 Every session of a step that runs a program afar, the unpacking of the image, the seed, the import
 of the start program, the start, the closure, the installation, an admission and every other
 command, relays the standard output and the standard error of that program to those of the
-deployment while it runs, through the part `output_relay`, and keeps their last forty lines, so a
+deployment while it runs, through the part `output_relay`, and retains their last forty lines, so a
 program that fails afar, such as `cymenixos install`, names in the error of the deployment its
 status and those lines, even where its output never reached a terminal.
 

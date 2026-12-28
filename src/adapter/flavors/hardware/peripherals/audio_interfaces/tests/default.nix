@@ -88,7 +88,7 @@ in
     expectation = { };
   }
   {
-    name = "a control the configuration leaves out keeps the stored value";
+    name = "a control the configuration leaves out retains the stored value";
     outcome = bare_input.inputs.microphone.controls;
     expectation = {
       gain_decibels = null;

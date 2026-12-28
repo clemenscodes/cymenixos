@@ -13,7 +13,7 @@ pub struct StorageServiceParts<C: StorageComposition> {
     pub closure_store: C::ClosureStore,
     pub closure_supply: C::ClosureSupply,
     pub mount_table: C::MountTable,
-    pub tree_placement: C::TreePlacement,
+    pub tree_copy: C::TreeCopy,
     pub report_sink: C::ReportSink,
     pub transition: Transition<C>,
 }

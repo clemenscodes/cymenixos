@@ -25,7 +25,7 @@ Every building block is a module of the crate, and a caller names it by its path
 | Layers | `layer::Layer`, `layer::DomainLayer`, `layer::ApplicationLayer`, `layer::InfrastructureLayer`, `layer::PresentationLayer` |
 | Presentation | `presentation::Presentation`, `model::Model`, `view::View` |
 | Strategic | `bounded_context::BoundedContext`, `shared_kernel::SharedKernel`, `anti_corruption_layer::AntiCorruptionLayer`, `saga::Saga` |
-## Its place in CymenixOS
+## Its location in CymenixOS
 
 The library comes from the template `rust-harness-template` unchanged in its code, as the family
 `crates/domain_driven_design`, so the storage of the command line `cymenixos` is built from the

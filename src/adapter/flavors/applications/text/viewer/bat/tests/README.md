@@ -8,5 +8,5 @@ package its settings refuse.
 
 The evaluation builds nothing. The theme of bat is a file the adapter writes from text, so its
 case fills the template of the theme with the same palette and compares the store path of that
-text with the source the adapter places, and the case of the colors reads the colors of comments,
+text with the source the adapter writes, and the case of the colors reads the colors of comments,
 strings and keywords from that text.

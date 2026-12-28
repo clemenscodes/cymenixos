@@ -1,5 +1,5 @@
 use clap::Args;
-use transition_application::storage::secret_placement::SecretPlacement;
+use transition_application::storage::secret_copy::SecretCopy;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Args)]
 pub struct InstallationArguments {
@@ -21,7 +21,7 @@ pub struct InstallationArguments {
     #[arg(long, value_name = "DIRECTORY")]
     pub declaration: Option<String>,
     #[arg(long = "secret", value_name = "SOURCE:TARGET")]
-    pub secrets: Vec<SecretPlacement>,
+    pub secrets: Vec<SecretCopy>,
     #[arg(long = "copy", value_name = "SOURCE:TARGET")]
-    pub copies: Vec<SecretPlacement>,
+    pub copies: Vec<SecretCopy>,
 }

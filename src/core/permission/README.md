@@ -9,7 +9,7 @@ resource, whose actions are a closed set and whose escalations equal the authori
 and `resource.kind.device_names` names the kinds that are devices of the machine. `resource.kinds`
 are the kinds of the general domain with their actions: `audio`, `camera`, `game_controller`,
 `smart_card`, `serial_port`, `hardware_virtualization`, `trusted_platform_module`,
-`keyboard_configuration`, the profiles and settings a keyboard keeps in itself,
+`keyboard_configuration`, the profiles and settings a keyboard retains in itself,
 `pointer_configuration`, those of a pointer, `bus_bridge`, a bridge of the universal serial bus to
 SPI, I2C and JTAG, and `lighting_controller`, a
 controller of lights, and `realtime_scheduling`, the realtime scheduling of the threads of a

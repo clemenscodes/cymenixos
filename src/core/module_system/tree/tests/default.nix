@@ -71,7 +71,7 @@ in
     };
   }
   {
-    name = "an adapter beneath a foreign port is an adapter placement";
+    name = "an adapter beneath a foreign port is an adapter location";
     outcome = tree_errors (scope {
       startup = scope {
         bootloader = directory fixture.bootloader_port {
@@ -81,7 +81,7 @@ in
     });
     expectation = [
       {
-        variant = "adapter_placement";
+        variant = "adapter_location";
         directory = [
           "startup"
           "bootloader"
@@ -92,13 +92,13 @@ in
     ];
   }
   {
-    name = "an adapter beneath a scope is an adapter placement";
+    name = "an adapter beneath a scope is an adapter location";
     outcome = tree_errors (scope {
       startup = scope { grub = directory fixture.grub { }; };
     });
     expectation = [
       {
-        variant = "adapter_placement";
+        variant = "adapter_location";
         directory = [
           "startup"
           "grub"
@@ -230,7 +230,7 @@ in
     ];
   }
   {
-    name = "an adapter keeps the dependencies of its port and adds its own";
+    name = "an adapter retains the dependencies of its port and adds its own";
     outcome =
       attrNames
         (adapter {

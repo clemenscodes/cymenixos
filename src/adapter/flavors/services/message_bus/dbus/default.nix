@@ -165,7 +165,7 @@ let
     else
       [ (identifier_error identifier) ];
   identifier_file = identifier: writeText "machine-id" "${identifier}\n";
-  identifier_placement =
+  identifier_location =
     identifier:
     process.invocation "${coreutils}/bin/install" [
       "--mode=0444"
@@ -240,7 +240,7 @@ let
     if identifier == null then
       identifier_generation
     else
-      identifier_placement identifier;
+      identifier_location identifier;
 in
 adapter {
   port = ports.flavors.services.message_bus;

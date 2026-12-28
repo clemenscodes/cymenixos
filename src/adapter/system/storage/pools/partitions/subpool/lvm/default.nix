@@ -340,13 +340,13 @@ adapter {
     "unlocking"
     "probes"
   ];
-  implementation = cymenixos.linux.place_devices.implementation.subpool {
+  implementation = cymenixos.linux.location_devices.implementation.subpool {
     implementation =
       {
         node,
         settings,
         dependencies,
-        place,
+        location,
         device,
         ...
       }:
@@ -367,7 +367,7 @@ adapter {
           node.name
         ];
         activation_work = {
-          inherit place;
+          inherit location;
           stage = "assembly";
           invocations = [
             (activation_invocation // { retry = cymenixos.storage.device_retry; })
@@ -390,7 +390,7 @@ adapter {
             ];
           in
           {
-            place = place ++ [ name ];
+            location = location ++ [ name ];
             stage = "presence";
             invocations = [
               (check_invocation // { retry = cymenixos.storage.device_retry; })

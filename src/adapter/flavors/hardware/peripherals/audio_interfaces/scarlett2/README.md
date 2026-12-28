@@ -20,8 +20,8 @@ The interface switches from its own mode to the mode of the driver some seconds 
 and appears a second time. A phantom power set on the second appearance disconnects the interface
 for good, so the program sets the controls once per start of the machine: it creates the stamp
 `/run/scarlett2/<serial>` before the first control and does nothing where the stamp exists. The
-interface keeps the controls in its own memory, so its second appearance already has them. A
-second rule keeps every interface of the port powered, `power/control` at `on` and no
+interface retains the controls in its own memory, so its second appearance already has them. A
+second rule retains every interface of the port powered, `power/control` at `on` and no
 autosuspend, since a suspended interface drops its audio.
 
 Every audio interface is a device of the resource `audio` of `src/core/permission`, which an

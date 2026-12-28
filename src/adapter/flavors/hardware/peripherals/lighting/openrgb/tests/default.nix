@@ -395,7 +395,7 @@ in
     ];
   }
   {
-    name = "a look without colors keeps them empty without a theme";
+    name = "a look without colors retains them empty without a theme";
     outcome = configuration_source (outcome board_value { });
     expectation = document_source (board_document [ ] [ ]);
   }
@@ -410,7 +410,7 @@ in
     expectation = document_source (board_document [ "FF0000" ] [ "181926" ]);
   }
   {
-    name = "an exception that declines the theme keeps the looks without colors";
+    name = "an exception that declines the theme retains the looks without colors";
     outcome = configuration_source (
       themed_outcome board_value { appearance.theme = null; }
     );

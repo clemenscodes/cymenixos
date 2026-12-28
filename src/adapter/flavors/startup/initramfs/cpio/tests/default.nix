@@ -50,7 +50,7 @@ let
   empty = image node [ ];
   keyboard_invocation = process.invocation "/bin/loadkeys" [ "de" ];
   opening_work = {
-    place = [ "system" ];
+    location = [ "system" ];
     stage = "opening";
     invocations = [ (process.invocation "/bin/cryptsetup" [ "open" ]) ];
   };

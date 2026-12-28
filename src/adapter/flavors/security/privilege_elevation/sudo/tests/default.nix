@@ -227,7 +227,7 @@ in
     ];
   }
   {
-    name = "sudo places the file sudoers with the mode 0440";
+    name = "sudo writes the file sudoers with the mode 0440";
     outcome = map (file: {
       inherit (file) path mode;
       name = store_name file.source;

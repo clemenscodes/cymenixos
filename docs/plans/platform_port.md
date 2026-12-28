@@ -13,7 +13,7 @@ behind it ran on 2026-12-13 across every port and adapter below `src/adapter`.
 - What an adapter needs at run time has one form: the ports it depends on and their interfaces.
 - The owner approved neither plans nor steps.
 - The platform is a port. Its adapter `linux` wires the selected adapters into a running Linux; an
-  adapter for Windows or macOS would do the same for its system, and everything above keeps working.
+  adapter for Windows or macOS would do the same for its system, and everything above goes on working.
   Where it lives and how it composes follow igris: the port of the kernel states the interface of
   the system, and the machine is composed by pull.
 - The port `flavors.(flavor).base.hierarchy` goes.
@@ -40,7 +40,7 @@ realization of the contributor's own tool:
 | `flavors.security.authentication.stack` | 13 | PAM services, factors, participants |
 | `flavors.startup.kernel` | 12 | modules, parameters, tunables, module sets |
 | `flavors.network.protection.firewall` | 11 | openings, bridges |
-| others | about 25 | bootloader early files and file systems, unlocking places, persistence, task scheduler, portals, shells, hypervisor hooks |
+| others | about 25 | bootloader early files and file systems, unlocking locations, persistence, task scheduler, portals, shells, hypervisor hooks |
 
 Three kinds remain once the Linux realization is set aside:
 
@@ -112,7 +112,7 @@ plugins still name paths and Linux in their api, which the decisions of 2026-12-
 
 ## The way there
 
-The owner answered the open questions on 2026-12-13 with "so wie igris das regelt" for the place of
+The owner answered the open questions on 2026-12-13 with "so wie igris das regelt" for the location of
 the platform and the composition, and "weg" for the plans.
 
 1. No port `platform`. The port `flavors.(flavor).startup.kernel` states the interface of the system
@@ -166,7 +166,7 @@ The fields every port may state in its interface, with the same name and the sam
 
 | Field | What it offers |
 |---|---|
-| `root_content` | the files the adapter places in the root of its flavor, an opaque tree |
+| `root_content` | the files the adapter writes in the root of its flavor, an opaque tree |
 | `services` | the programs the init supervises, in the structure of `core.services` |
 | `service_identities` | the identities its services run as, with their memberships |
 | `drivers` | the drivers of the kernel its programs need, opaque names |
@@ -196,7 +196,7 @@ Every dependency of this kind is optional, so a port without an adapter reaches 
 There are no plans, no steps and no executor `cymenixos plan`. The initramfs adapter writes its own
 program that mounts the root and hands over to the init, the init adapter writes its own stages, and
 every adapter that needs work at a start states it as a service that runs once. The transition of
-`crates/transition` places a generation and asks the init, through the program its interface
+`crates/transition` writes a generation and asks the init, through the program its interface
 offers, to bring the running system to the services of the new generation.
 
 ### The waves
@@ -217,7 +217,7 @@ offers, to bring the running system to the services of the new generation.
 - An adapter states `realizations`, the channels of the interface of its system it offers, and its
   implementation yields their values in `interface.realization.<channel>`: one value or a list, or
   `{ entries.<entry> = value; }` where an adapter outside an entry offers each entry another value.
-  The assembly keeps `realization` out of the interface every reader of the port receives.
+  The assembly retains `realization` out of the interface every reader of the port receives.
 - A reading adapter states the dependency `type.realizations "<channel>" <structure>`. It receives
   the list of `{ path; entry_names; value; }` of every selected adapter in its scope that offers the
   channel, ordered before it, every value checked and filled against the structure. A value that
@@ -243,7 +243,7 @@ offers, to bring the running system to the services of the new generation.
 | `persistence` | the work structure of the persistence | persistence `bind_mount` |
 | `home` | the structure of the preferences | the homes of the platform |
 | `boot` | `core.startup.structures.work.boot` | the bootloaders |
-| `unlocking` | the places of the unlocking | unlocking `cryptsetup` |
+| `unlocking` | the locations of the unlocking | unlocking `cryptsetup` |
 | `tasks` | the tasks of the task scheduler | task scheduler `snooze` |
 | `portals` | the backends of the portals | portals `xdg_desktop_portal` |
 | `shells` | the reception of the shells | shells `zsh` |
@@ -267,9 +267,9 @@ dictation, the clients of the mail, the captures and the panels and the `agent` 
 authentication; the panel reads the `mailbox_directory` and the `announcement` of the
 synchronizers of the mail; the multiplexer reads the `labels` of the assistants; and the
 directories read the `collections` of the package managers. The channels `panel`, `multiplexer`
-and `directories` are gone. The channel `shell` keeps the initialization, code of a shell, the
-channel `desktop` keeps the control protocols, sockets of the compositor, and the terminals with
-the class of their windows, and the channels `portals` and `tokens` keep the backends of the
+and `directories` are gone. The channel `shell` retains the initialization, code of a shell, the
+channel `desktop` retains the control protocols, sockets of the compositor, and the terminals with
+the class of their windows, and the channels `portals` and `tokens` retain the backends of the
 portals of freedesktop.org and the arrival of tokens, all artifacts of Linux.
 
 ### The required channels

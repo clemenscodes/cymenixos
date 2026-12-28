@@ -30,6 +30,6 @@ behind and starts the flavor on its tree, and writes the path of the tree to
 tree. A write reaches the upper layer, which the next
 boot of an impermanent machine empties, and the tree and the packages stay as they are. Without
 the parameter, where the packages are on the root itself, where the tree is absent, or where the packages fill
-a file system of their own, which leaves no place for the work of their overlay, the root
+a file system of their own, which leaves no location for the work of their overlay, the root
 stays as it is, the program removes `/var/lib/cymenixos/tree` and reports why, since overlayfs refuses layers within each other on
 one file system.

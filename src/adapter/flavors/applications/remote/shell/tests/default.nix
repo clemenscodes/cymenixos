@@ -84,7 +84,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a host refuses the user of the program in place of its account";
+    name = "a host refuses the user of the program instead of its account";
     outcome = host_errors (server // { user = "alice"; });
     expectation = [ "field_excess" ];
   }

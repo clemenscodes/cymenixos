@@ -17,7 +17,7 @@ flavor states one, and `cupsd.conf` reads it: `DefaultLanguage` is its language 
 codeset, such as `de_DE`, and `DefaultPaperSize` is its paper, such as `a4`. Its setting `locale`
 is the exception of the print server, the structure `locale_exception` of the core `region`: its
 `language_tag` and its `paper` replace those of the locale. Without a locale, or with
-`locale = null` in its settings, both lines stay out, so `cupsd` keeps its own
+`locale = null` in its settings, both lines stay out, so `cupsd` retains its own
 defaults.
 The desktop entry of CUPS opens its web interface with `xdg-open`, which the role of the
 associations, `flavors.(flavor).applications.associations`, gives every account that states it, so
@@ -31,7 +31,7 @@ of `cups-pk-helper`, a service of the init and a provider of the bus and of the 
 which starts once the system bus runs and the socket `/run/cups/cups.sock` of the server exists,
 since the mechanism connects to both at its start, and ends with an error where the socket is still
 absent after ten seconds, so the init starts it again later, administers the printers through polkit for whom the authorization admits. The server writes its
-access, error and page logs to its standard error, which the log of its service keeps. The device
+access, error and page logs to its standard error, which the log of its service retains. The device
 manager receives the rules of the drivers, and the kernel never loads `usblp` by itself, since the
 server reaches a printer on USB through libusb.
 

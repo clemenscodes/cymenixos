@@ -122,7 +122,7 @@ in
     expectation = "--force-dark-mode";
   }
   {
-    name = "a light mode in the exception of the theme keeps discord light";
+    name = "a light mode in the exception of the theme retains discord light";
     outcome = concern_command_line {
       theme = dark_theme;
       value.appearance.theme.mode = "light_mode";
@@ -130,7 +130,7 @@ in
     expectation = "";
   }
   {
-    name = "an absence of the theme in its exception keeps the look of discord";
+    name = "an absence of the theme in its exception retains the look of discord";
     outcome = concern_command_line {
       theme = dark_theme;
       value.appearance.theme = null;
@@ -143,7 +143,7 @@ in
     expectation = "--lang=de-DE";
   }
   {
-    name = "an absence of the region in its exception keeps the language of discord";
+    name = "an absence of the region in its exception retains the language of discord";
     outcome = concern_command_line {
       region = german_region;
       value.region = null;
@@ -156,7 +156,7 @@ in
     expectation = [ "discord" ];
   }
   {
-    name = "discord keeps its configuration";
+    name = "discord retains its configuration";
     outcome = persistent_paths;
     expectation = [ ".config/discord" ];
   }
@@ -183,7 +183,7 @@ in
     ];
   }
   {
-    name = "the discord of its user keeps its features and no path of NixOS";
+    name = "the discord of its user retains its features and no path of NixOS";
     outcome = {
       nixos_path = text_presence ".*/run/.*";
       features = text_presence ".*WebRTCPipeWireCapturer.*";

@@ -84,7 +84,7 @@ in
     };
   }
   {
-    name = "a recorder binds no chord, keeps every choice of its program and starts nothing";
+    name = "a recorder binds no chord, retains every choice of its program and starts nothing";
     outcome = removeAttrs appearance_settings [ "appearance" ];
     expectation = {
       chords = {

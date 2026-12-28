@@ -9,14 +9,14 @@ platform that extends the one of the core.
 - `configuration_file` is a file the operator of the machine edits: its `path` and the `source` of
   its content.
 - `managed_link` is a link the generation manages: its `path` and its `target`.
-- `managed_directory` is a directory of state the generation keeps, by its `path`.
+- `managed_directory` is a directory of state the generation retains, by its `path`.
 - `session_variable` is a variable of every session: its `name`, its `value` and its `separator`,
   such as `:`, where the variable is a list that several providers join, none by default.
 - `privileged_program` is a program with rights beyond those of its caller: its `path` and the
   `source` of the program.
 - `activation_phases` are the phases of an activation, each a list of invocations that its
   program runs in the order of the list: `preparation`, which run on every activation before it
-  places the entries and realizes the accounts while the machine starts, and after it on a switch,
+  writes the entries and realizes the accounts while the machine starts, and after it on a switch,
   such as the decryption of the secret that contains the hash of a password; `start`, which run
   once while the machine starts; `transition`, which run on every activation, the start and every
   switch; `home_activation`, which follow the transition, so every account is realized and its

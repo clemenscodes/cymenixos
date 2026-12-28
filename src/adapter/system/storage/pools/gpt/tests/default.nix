@@ -81,7 +81,7 @@ let
       partition_reference ? "identifier",
       roles ? [ "system" ],
       partitions,
-      boot_places ? [ ],
+      boot_locations ? [ ],
     }:
     gpt.implementation {
       settings = { inherit partition_reference; };
@@ -93,10 +93,10 @@ let
           data.serial = second_serial;
         };
         partitions.entries = partitions;
-        realizations.boot_partitions = map (value: { inherit value; }) boot_places;
+        realizations.boot_partitions = map (value: { inherit value; }) boot_locations;
       };
     };
-  system_place = partition: {
+  system_location = partition: {
     efi_system = {
       pool = "system";
       inherit partition;
@@ -114,7 +114,7 @@ let
     };
   };
   system_pool = outcome {
-    boot_places = [ (system_place "efi") ];
+    boot_locations = [ (system_location "efi") ];
     partitions = {
       efi = system_partition;
       root = plaintext // {
@@ -126,7 +126,7 @@ let
     preservation.identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
   };
   shared_pool = outcome {
-    boot_places = [ (system_place "windows") ];
+    boot_locations = [ (system_location "windows") ];
     partitions = {
       windows = foreign_system;
       root = plaintext // {
@@ -139,11 +139,11 @@ in
 [
   {
     name =
-      "a gpt keeps no code of a bootloader in a gap, so a place of the BIOS boot without a"
+      "a gpt retains no code of a bootloader in a gap, so a location of the BIOS boot without a"
       + " partition is an error";
     outcome = error_variants (outcome {
       partitions.root = plaintext;
-      boot_places = [
+      boot_locations = [
         {
           efi_system = null;
           bios_boot = {
@@ -156,13 +156,13 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a place of another pool leaves the types of this pool alone";
+    name = "a location of another pool leaves the types of this pool alone";
     outcome =
       map (partition: partition.type)
         (fromJSON
           (outcome {
             partitions.root = plaintext;
-            boot_places = [
+            boot_locations = [
               {
                 efi_system = {
                   pool = "data";
@@ -344,9 +344,9 @@ in
     outcome = encrypted_pair.interface.realization.unlocking;
     expectation = [
       {
-        places = [
+        locations = [
           {
-            place = [
+            location = [
               "system"
               "vault"
             ];
@@ -447,7 +447,7 @@ in
     expectation = [ ];
   }
   {
-    name = "a foreign EFI system partition keeps its identifier";
+    name = "a foreign EFI system partition retains its identifier";
     outcome = map (record: {
       inherit (record)
         name

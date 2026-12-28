@@ -1,7 +1,7 @@
 # Wooting
 
 The adapter `wooting` of the port `flavors.(flavor).hardware.peripherals.input.keyboards`: the
-keyboards of Wooting, which keep their profiles, their actuation and their lighting in themselves.
+keyboards of Wooting, which retain their profiles, their actuation and their lighting in themselves.
 It offers their raw devices of HID, of the vendors `03eb` and `31e3`, in the channel `devices` as
 the devices of the resource kind `keyboard_configuration`, and gives the flavor two tools that
 reach them as the account a grant of `keyboard_configuration` names: Wootility, the application of
@@ -15,7 +15,7 @@ without the libraries the AppImage bundles below `usr` and without a sandbox of 
 program `wootility` that starts it for Wayland and its desktop entry and icon. Nothing of it is
 patched: the machine follows the Filesystem Hierarchy Standard, so the loader of `/lib64` starts
 it, it finds the libraries it ships through `$ORIGIN`, and every other library it needs below
-`/usr/lib`, where the adapter places them as programs of the root and the cache of the loader
+`/usr/lib`, where the adapter writes them as programs of the root and the cache of the loader
 names them: GLib, GTK 3, Pango, Cairo, ATK and AT-SPI, NSS and NSPR, D-Bus, CUPS, ALSA, libudev of
 eudev, Expat, libgbm, libxkbcommon, the libraries of X11 it links and `libgcc_s`.
 

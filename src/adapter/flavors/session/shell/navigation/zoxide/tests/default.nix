@@ -73,7 +73,7 @@ in
     expectation = [ "z_shell" ];
   }
   {
-    name = "zoxide keeps its own command z by default";
+    name = "zoxide retains its own command z by default";
     outcome = work.initialization.body.z_shell;
     expectation = "eval \"$(${zoxide_directory}/bin/zoxide init zsh)\"\n";
   }

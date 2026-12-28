@@ -146,7 +146,7 @@ in
       + ",UseChromeOSDirectVideoDecoder";
   }
   {
-    name = "declared features of brave replace its own, and the display keeps its features";
+    name = "declared features of brave replace its own, and the display retains its features";
     outcome = browser_command_line (
       direct_program {
         command_line.features.deactivations = [ ];
@@ -176,14 +176,14 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "brave keeps its files below the directory of Brave";
+    name = "brave retains its files below the directory of Brave";
     outcome = home_paths brave "files";
     expectation = [
       ".config/BraveSoftware/Brave-Browser/External Extensions/extension.json"
     ];
   }
   {
-    name = "brave keeps its configuration and its cache";
+    name = "brave retains its configuration and its cache";
     outcome = persistent_paths brave;
     expectation = [
       ".cache/BraveSoftware"

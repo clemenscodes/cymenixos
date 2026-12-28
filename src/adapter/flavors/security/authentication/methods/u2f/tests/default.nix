@@ -133,7 +133,7 @@ in
     ];
   }
   {
-    name = "u2f places the file of the keys and requests no group";
+    name = "u2f writes the file of the keys and requests no group";
     outcome = {
       groups = root_work.groups or [ ];
       inherit (key_file) path;

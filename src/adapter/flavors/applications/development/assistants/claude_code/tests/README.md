@@ -13,7 +13,7 @@ the implementation of Claude Code directly, with a `writeText` that hands back i
 a file, and read the settings from that text, the permissions, the model, the effort, the
 environment and the hooks of the guards, with and without a declaration. The cases of the arguments call it the same way, with a
 `writeShellApplication` that hands back its name and its text, and read the line that starts Claude
-Code from the program of the base account. One case shows that the machine places exactly that
+Code from the program of the base account. One case shows that the machine writes exactly that
 text: the path of its `settings.json` is the path of a `writeText` of the text of the
 implementation.
 

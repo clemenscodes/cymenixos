@@ -9,7 +9,7 @@ default, or `network_time_security`, NTS, which authenticates the server.
 
 Its setting `clock_correction` states the `threshold`, a second by default, beyond which the clock jumps
 instead of slewing, and the `limit` of updates in which it may, three by default, or none, so the
-clock only slews. Its setting `hardware_clock.synchronization` is true by default and keeps the
+clock only slews. Its setting `hardware_clock.synchronization` is true by default and retains the
 clock of the hardware in line with the clock of the system. Its setting `clients.networks` names
 the networks, such as `192.168.178.0/24`, whose machines may set their clocks by this flavor, none
 by default, so the flavor serves no clock.

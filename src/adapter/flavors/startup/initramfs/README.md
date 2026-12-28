@@ -8,7 +8,7 @@ the console, of the devices, of the block devices, of the resumption, of the roo
 of the persistence and of the completion, archives it prepends and packages of firmware.
 Its interface is the `image`. On Linux, its adapter offers `modules`, the directory of the modules
 the image contains with their aliases, as `modprobe --dirname` reads it, in the channel `initramfs`
-of the interface `linux`, which the platform keeps in the generation. A provider also names `files`, each
+of the interface `linux`, which the platform retains in the generation. A provider also names `files`, each
 with its `path` in the image and its `source`, such as `/bin/sh` from busybox.
 
 Its setting `rescue` states what follows an error of its start: none, the default, ends its

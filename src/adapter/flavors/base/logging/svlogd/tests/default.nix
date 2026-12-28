@@ -47,7 +47,7 @@ let
 in
 [
   {
-    name = "svlogd stamps no line by default, as svlogd itself, and keeps its logs below /var/log";
+    name = "svlogd stamps no line by default, as svlogd itself, and logs below /var/log";
     outcome = svlogd_settings { };
     expectation = {
       timestamps = null;
@@ -71,7 +71,7 @@ in
     };
   }
   {
-    name = "a log without a declared rotation rotates as svlogd itself and keeps no config";
+    name = "a log without a declared rotation rotates as svlogd itself and retains no config";
     outcome = presence ".*\nrm --force \"\\$log_directory/config\"\n.*" plain_text;
     expectation = true;
   }
@@ -99,12 +99,12 @@ in
     expectation = true;
   }
   {
-    name = "svlogd keeps the log of every service below the logs of the system by default";
+    name = "svlogd retains the log of every service below the logs of the system by default";
     outcome = plain_outcome.interface.realization.logging;
     expectation = [ { directory = "/var/log"; } ];
   }
   {
-    name = "svlogd keeps the logs in the directory its settings declare";
+    name = "svlogd retains the logs in the directory its settings declare";
     outcome =
       (outcome { } { directory = "/srv/log"; }).interface.realization.logging;
     expectation = [ { directory = "/srv/log"; } ];

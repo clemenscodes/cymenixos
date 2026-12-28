@@ -125,7 +125,7 @@ let
         echo "probe: the secret $secret_file has a wrong value"
         exit 1
       fi
-    done < ${text_list "secrets" (map secret_line secrets.placed)}
+    done < ${text_list "secrets" (map secret_line secrets.published)}
     while read -r provision_file mode; do
       record=$(stat --format "%U %a %s" "$provision_file")
       if [ "''${record% *}" != "root ''${mode#0}" ] || [ "''${record##* }" -eq 0 ]; then
@@ -313,7 +313,7 @@ let
     }
     {
       invocation = program_invocation secret_program;
-      expectation = "test secrets placed";
+      expectation = "test secrets written";
       repetition = true;
     }
     {

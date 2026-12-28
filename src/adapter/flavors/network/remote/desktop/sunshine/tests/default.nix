@@ -28,7 +28,7 @@ let
   quiet = {
     graphics = { };
     region = { };
-    secrets = fixture.secret_placements;
+    secrets = fixture.secret_publications;
   };
   graphics_variables = {
     name = "GBM_BACKENDS_PATH";
@@ -67,7 +67,7 @@ let
         inherit region;
         realizations.audio = audio_offers audio;
         graphics = { };
-        secrets = fixture.secret_placements;
+        secrets = fixture.secret_publications;
       };
     };
   root_service =
@@ -88,7 +88,7 @@ let
             };
             inherit graphics;
             region = { };
-            secrets = fixture.secret_placements;
+            secrets = fixture.secret_publications;
           };
         }).interface.realization.services
       ).services;
@@ -128,7 +128,7 @@ let
             realizations.audio = audio_offers audio;
             graphics = stated_graphics;
             region = { };
-            secrets = fixture.secret_placements;
+            secrets = fixture.secret_publications;
           };
         }).interface.realization.services
       ).services;
@@ -208,7 +208,7 @@ let
       texts = invocation_texts invocation;
     in
     elemAt texts (length texts - 1);
-  secret_placement =
+  secret_publication =
     invocation:
     let
       texts = invocation_texts invocation;
@@ -426,7 +426,7 @@ in
   }
   {
     name =
-      "a sunshine owns its writable state and its configuration and keeps no state of its own"
+      "a sunshine owns its writable state and its configuration and retains no state of its own"
       + " unless its settings name one";
     outcome = map invocation_target (transition_invocations implementation);
     expectation = [
@@ -439,9 +439,9 @@ in
     ];
   }
   {
-    name = "a stated pairing of sunshine places its state, its certificate and its key for it";
+    name = "a stated pairing of sunshine writes its state, its certificate and its key for it";
     outcome = map invocation_texts (
-      filter secret_placement (transition_invocations stated_implementation)
+      filter secret_publication (transition_invocations stated_implementation)
     );
     expectation = [
       [
@@ -586,14 +586,14 @@ in
     expectation = "locale = fr\n";
   }
   {
-    name = "a declined region keeps the language sunshine has by default";
+    name = "a declined region retains the language sunshine has by default";
     outcome = configuration_text (
       region_implementation { alice = stated_region "de"; } null
     );
     expectation = "";
   }
   {
-    name = "users of different languages keep the language sunshine has by default";
+    name = "users of different languages retain the language sunshine has by default";
     outcome = configuration_text (
       region_implementation {
         alice = stated_region "de";
@@ -603,7 +603,7 @@ in
     expectation = "";
   }
   {
-    name = "a sunshine creates its state before it places its configuration";
+    name = "a sunshine creates its state before it writes its configuration";
     outcome = map invocation_target (
       transition_invocations (
         region_implementation { alice = stated_region "de"; } { }
@@ -869,7 +869,7 @@ in
     ];
   }
   {
-    name = "a sunshine keeps its account in the groups of input and graphics";
+    name = "a sunshine retains its account in the groups of input and graphics";
     outcome = root_work.service_accounts;
     expectation = [
       {

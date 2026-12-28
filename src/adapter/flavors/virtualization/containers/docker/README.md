@@ -15,7 +15,7 @@ file `/etc/docker/daemon.json`, the text of `foreign_code/daemon.json` with the 
 is `/run/docker.sock`, owned by the group `docker`, which the adapter adds to the machine, and its
 containers log to files below `/var/lib/docker`, the directory of its state with the mode 0710.
 Where its `restoration` is `true` instead of `false`, its default, the containers
-keep running while the daemon restarts, so a switch leaves them alone. Where the engine states
+go on running while the daemon restarts, so a switch leaves them alone. Where the engine states
 a subnet in its `network`, the bridge `docker0` takes its gateway and its prefix as its address, and
 a second subnet or a subnet of IPv6 is an error, since `docker0` takes a single address of IPv4. The daemon finds `modprobe` of kmod for the modules of its networks, and the
 adapter offers the bridge `docker0` in the channel `firewall`, so the firewall forwards the traffic of the containers and
@@ -38,7 +38,7 @@ the authorization makes every account with such a grant a member of the group. A
 has no realization, since the socket offers nothing less than its administration, and a grant
 with a condition cannot be enforced through a static group; the authorization refuses both.
 `administer` is an escalation, so every grant of it states the acknowledgement
-`machine_authority`; the adapter keeps no acknowledgement of its own beside the grants.
+`machine_authority`; the adapter retains no acknowledgement of its own beside the grants.
 
 ```nix
 flavors.desktop = {

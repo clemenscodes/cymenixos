@@ -8,13 +8,13 @@ the concern that a role reads, such as `flavors.(flavor).appearance.fonts.monosp
 concern, its `value` and its `errors`.
 
 The `value` is the interface with every field the exception states laid over it: where both state
-a set of keys, it descends into it, so a stated `size` replaces the size and keeps the family, and
-a field the exception leaves out, `null`, keeps the value of the concern. A concern the role does
+a set of keys, it descends into it, so a stated `size` replaces the size and retains the family, and
+a field the exception leaves out, `null`, retains the value of the concern. A concern the role does
 not receive, `null`, stays `null`. It walks with `builtins.genericClosure` and reads the result of
 every set from a table, so no function recurses.
 
 An exception that is `null` declines the concern: the `value` is `null`
-whatever the interface, as if the role received no concern, so a role keeps the native look of its
+whatever the interface, as if the role received no concern, so a role retains the native look of its
 program while the flavor states a theme. Every other exception, also an empty one, binds the
 concern.
 

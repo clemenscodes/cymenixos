@@ -137,7 +137,7 @@ in
     ];
   }
   {
-    name = "a service that states no log keeps none";
+    name = "a service that states no log retains none";
     outcome =
       (filling {
         type = structures.service;

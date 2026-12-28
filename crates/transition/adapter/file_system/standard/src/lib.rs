@@ -280,7 +280,7 @@ fn try_copy_current_file(
     fs::rename(&temporary_path, target).map_err(|error| path_error(&target_text, &error))
 }
 
-fn try_place_tree_directory(target: &Path) -> Result<(), Error> {
+fn try_write_tree_directory(target: &Path) -> Result<(), Error> {
     let target_text = target.display().to_string();
     let is_directory = fs::symlink_metadata(target).is_ok_and(|metadata| metadata.is_dir());
     if !is_directory {
@@ -291,7 +291,7 @@ fn try_place_tree_directory(target: &Path) -> Result<(), Error> {
 }
 
 fn try_synchronize_tree(source: &Path, target: &Path) -> Result<(), Error> {
-    try_place_tree_directory(target)?;
+    try_write_tree_directory(target)?;
     let mut source_paths = std::collections::BTreeSet::new();
     let mut pending_paths = try_read_relative_children(source, Path::new(""))?;
     while let Some(relative_path) = pending_paths.pop() {
@@ -325,7 +325,7 @@ fn try_synchronize_tree(source: &Path, target: &Path) -> Result<(), Error> {
             continue;
         };
         if metadata.is_dir() {
-            try_place_tree_directory(&target_path)?;
+            try_write_tree_directory(&target_path)?;
             let children = try_read_relative_children(source, &relative_path)?;
             pending_paths.extend(children);
         } else {
@@ -456,9 +456,9 @@ fn copy_currency(path: &str, source_metadata: &fs::Metadata) -> bool {
 }
 
 impl FileSystem {
-    fn try_place_link(path: &str, target: &str) -> Result<(), Error> {
+    fn try_create_link(path: &str, target: &str) -> Result<(), Error> {
         if target.starts_with(STORE_DIRECTORY) {
-            return Self::try_place_copy(path, target);
+            return Self::try_write_copy(path, target);
         }
         let temporary_path = format!("{path}.cymenixos-entry");
         try_remove_path(&temporary_path)?;
@@ -467,12 +467,12 @@ impl FileSystem {
         fs::rename(&temporary_path, path).map_err(|source| path_error(path, &source))
     }
 
-    fn try_place_copy(path: &str, source: &str) -> Result<(), Error> {
+    fn try_write_copy(path: &str, source: &str) -> Result<(), Error> {
         let metadata = fs::metadata(source).map_err(|error| path_error(source, &error))?;
         let temporary_path = format!("{path}.cymenixos-entry");
         try_remove_path(&temporary_path)?;
         if metadata.is_dir() {
-            return Self::try_place_tree(path, source, &temporary_path);
+            return Self::try_write_tree(path, source, &temporary_path);
         }
         if entry_copy_currency(path, source, &metadata) {
             return Ok(());
@@ -492,7 +492,7 @@ impl FileSystem {
         fs::rename(&temporary_path, path).map_err(|error| path_error(path, &error))
     }
 
-    fn try_place_file(
+    fn try_write_file(
         path: &str,
         source: &str,
         mode: u32,
@@ -508,7 +508,7 @@ impl FileSystem {
                     description: format!("capabilities {capabilities} on directory {source}"),
                 }));
             }
-            return Self::try_place_tree(path, source, &temporary_path);
+            return Self::try_write_tree(path, source, &temporary_path);
         }
         let is_current = maybe_capabilities.is_none()
             && fs::symlink_metadata(path).is_ok_and(|present| {
@@ -551,12 +551,12 @@ impl FileSystem {
         fs::rename(temporary_path, path).map_err(|error| path_error(path, &error))
     }
 
-    fn try_place_tree(path: &str, source: &str, temporary_path: &str) -> Result<(), Error> {
+    fn try_write_tree(path: &str, source: &str, temporary_path: &str) -> Result<(), Error> {
         try_remove_path(temporary_path)?;
         try_synchronize_tree(Path::new(source), Path::new(path))
     }
 
-    fn try_place_directory(path: &str, mode: u32) -> Result<(), Error> {
+    fn try_prepare_directory(path: &str, mode: u32) -> Result<(), Error> {
         let directory_presence = match fs::symlink_metadata(path) {
             Ok(metadata) => metadata.is_dir(),
             Err(source) if source.kind() == ErrorKind::NotFound => false,
@@ -670,17 +670,17 @@ impl file_system::FileSystem for FileSystem {
         }
     }
 
-    fn try_place_entry(&self, entry: &Entry) -> Result<(), Self::Error> {
+    fn try_write_entry(&self, entry: &Entry) -> Result<(), Self::Error> {
         let path = entry.path();
         try_create_parent(path)?;
         match entry.content() {
-            Content::Link { target } => Self::try_place_link(path, target),
+            Content::Link { target } => Self::try_create_link(path, target),
             Content::File {
                 source,
                 mode,
                 capabilities,
-            } => Self::try_place_file(path, source, mode.value(), capabilities.as_ref()),
-            Content::Directory { mode } => Self::try_place_directory(path, mode.value()),
+            } => Self::try_write_file(path, source, mode.value(), capabilities.as_ref()),
+            Content::Directory { mode } => Self::try_prepare_directory(path, mode.value()),
             Content::Mirror { .. } => Err(Error::from(ErrorParts {
                 path: path.to_owned(),
                 description: "mirror not expanded".to_owned(),
@@ -692,7 +692,7 @@ impl file_system::FileSystem for FileSystem {
         try_remove_path(path)
     }
 
-    fn try_place_hard_link(&self, target: &str, path: &str) -> Result<bool, Self::Error> {
+    fn try_create_hard_link(&self, target: &str, path: &str) -> Result<bool, Self::Error> {
         let Ok(canonical_target) = fs::canonicalize(target) else {
             return Ok(false);
         };
@@ -720,11 +720,11 @@ impl file_system::FileSystem for FileSystem {
         try_transfer_directory(Path::new(home), user, group)?;
         for operation in operations {
             let path = match operation {
-                Operation::Placement { entry } => entry.path(),
+                Operation::Creation { entry } => entry.path(),
                 Operation::Removal { path } => path.as_str(),
             };
             try_transfer_ancestors(home, path, user, group)?;
-            if let Operation::Placement { entry } = operation
+            if let Operation::Creation { entry } = operation
                 && let Content::Directory { .. } = entry.content()
                 && fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
             {
@@ -736,7 +736,7 @@ impl file_system::FileSystem for FileSystem {
                 try_assume_owner(home, user, group)?;
                 for operation in operations {
                     match operation {
-                        Operation::Placement { entry } => self.try_place_entry(entry)?,
+                        Operation::Creation { entry } => self.try_write_entry(entry)?,
                         Operation::Removal { path } => try_remove_path(path)?,
                     }
                 }
@@ -867,7 +867,7 @@ mod tests {
             Ok(root_text)
         }
 
-        pub fn try_place_text(path: &str, text: &str) -> Result<(), Error> {
+        pub fn try_create_text(path: &str, text: &str) -> Result<(), Error> {
             try_create_parent(path)?;
             fs::write(path, text).map_err(|source| path_error(path, &source))
         }
@@ -909,13 +909,13 @@ mod tests {
     }
 
     #[test]
-    fn a_link_is_placed_with_its_parents_and_a_relative_target()
+    fn a_link_is_written_with_its_parents_and_a_relative_target()
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("link_absent")?;
         let path = format!("{root}/etc/deep/bin");
         let entry = fixture::link_factory(&path, "usr/bin");
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let presence = FileSystem.try_read_presence(&path);
         assert_eq!(outcome, Ok(()));
@@ -929,20 +929,20 @@ mod tests {
     }
 
     #[test]
-    fn a_copy_is_a_writable_file_that_the_next_placement_brings_back_to_its_source()
+    fn a_copy_is_a_writable_file_that_the_next_creation_brings_back_to_its_source()
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("store_link_copy")?;
         let source = format!("{root}/source/program");
         let path = format!("{root}/usr/bin/program");
-        fixture::try_place_text(&source, "declared")?;
+        fixture::try_create_text(&source, "declared")?;
         fs::set_permissions(&source, fs::Permissions::from_mode(0o555))?;
 
         try_create_parent(&path)?;
-        FileSystem::try_place_copy(&path, &source)?;
+        FileSystem::try_write_copy(&path, &source)?;
         let first_mode = fixture::try_read_mode(&path)?;
         fs::write(&path, "edited by the owner")?;
         let edited = fs::read_to_string(&path)?;
-        FileSystem::try_place_copy(&path, &source)?;
+        FileSystem::try_write_copy(&path, &source)?;
         let restored = fs::read_to_string(&path)?;
         let link_presence = fs::symlink_metadata(&path)?.file_type().is_symlink();
 
@@ -959,12 +959,12 @@ mod tests {
         let root = fixture::try_create_root("store_link_untouched")?;
         let source = format!("{root}/source/settings");
         let path = format!("{root}/etc/settings");
-        fixture::try_place_text(&source, "declared")?;
+        fixture::try_create_text(&source, "declared")?;
 
         try_create_parent(&path)?;
-        FileSystem::try_place_copy(&path, &source)?;
+        FileSystem::try_write_copy(&path, &source)?;
         let first_inode = fs::metadata(&path)?.ino();
-        FileSystem::try_place_copy(&path, &source)?;
+        FileSystem::try_write_copy(&path, &source)?;
         let second_inode = fs::metadata(&path)?.ino();
 
         assert_eq!(first_inode, second_inode);
@@ -977,10 +977,10 @@ mod tests {
         let root = fixture::try_create_root("store_link_tree")?;
         let source = format!("{root}/source/xdg");
         let path = format!("{root}/etc/xdg");
-        fixture::try_place_text(&format!("{source}/autostart/entry.desktop"), "entry")?;
+        fixture::try_create_text(&format!("{source}/autostart/entry.desktop"), "entry")?;
 
         try_create_parent(&path)?;
-        FileSystem::try_place_copy(&path, &source)?;
+        FileSystem::try_write_copy(&path, &source)?;
         let text = fs::read_to_string(format!("{path}/autostart/entry.desktop"))?;
         let link_presence = fs::symlink_metadata(&path)?.file_type().is_symlink();
 
@@ -996,7 +996,7 @@ mod tests {
         symlink("old", &path)?;
         let entry = fixture::link_factory(&path, "new");
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let presence = FileSystem.try_read_presence(&path);
         assert_eq!(outcome, Ok(()));
@@ -1013,10 +1013,10 @@ mod tests {
     fn a_link_replaces_a_file() -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("link_replacing_file")?;
         let path = format!("{root}/hostname");
-        fixture::try_place_text(&path, "edited")?;
+        fixture::try_create_text(&path, "edited")?;
         let entry = fixture::link_factory(&path, "target");
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let presence = FileSystem.try_read_presence(&path);
         assert_eq!(outcome, Ok(()));
@@ -1034,10 +1034,10 @@ mod tests {
         let root = fixture::try_create_root("link_replacing_directory")?;
         let path = format!("{root}/bin");
         let inner_path = format!("{path}/inner/file");
-        fixture::try_place_text(&inner_path, "content")?;
+        fixture::try_create_text(&inner_path, "content")?;
         let entry = fixture::link_factory(&path, "usr/bin");
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let presence = FileSystem.try_read_presence(&path);
         assert_eq!(outcome, Ok(()));
@@ -1054,11 +1054,11 @@ mod tests {
     fn a_file_is_a_real_copy_with_its_mode() -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("file_copy")?;
         let source = format!("{root}/store/helper");
-        fixture::try_place_text(&source, "binary")?;
+        fixture::try_create_text(&source, "binary")?;
         let path = format!("{root}/usr/bin/helper");
         let entry = fixture::file_factory(&path, &source, 0o750);
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let presence = FileSystem.try_read_presence(&path);
         assert_eq!(outcome, Ok(()));
@@ -1073,13 +1073,13 @@ mod tests {
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("file_replacing_link")?;
         let source = format!("{root}/store/hostname");
-        fixture::try_place_text(&source, "new")?;
+        fixture::try_create_text(&source, "new")?;
         let path = format!("{root}/etc/hostname");
         try_create_parent(&path)?;
         symlink(&source, &path)?;
         let entry = fixture::file_factory(&path, &source, 0o644);
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let presence = FileSystem.try_read_presence(&path);
         assert_eq!(outcome, Ok(()));
@@ -1093,12 +1093,12 @@ mod tests {
     fn a_file_replaces_a_file_that_an_account_edited() -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("file_replacing_file")?;
         let source = format!("{root}/store/hostname");
-        fixture::try_place_text(&source, "generated")?;
+        fixture::try_create_text(&source, "generated")?;
         let path = format!("{root}/etc/hostname");
-        fixture::try_place_text(&path, "edited")?;
+        fixture::try_create_text(&path, "edited")?;
         let entry = fixture::file_factory(&path, &source, 0o644);
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         assert_eq!(outcome, Ok(()));
         assert_eq!(fs::read_to_string(&path)?, "generated");
@@ -1110,10 +1110,10 @@ mod tests {
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("file_with_changed_bytes")?;
         let source = format!("{root}/usr/lib/configuration/system.conf");
-        fixture::try_place_text(&source, "/usr/lib///aaaa-polkit")?;
+        fixture::try_create_text(&source, "/usr/lib///aaaa-polkit")?;
         let path = format!("{root}/etc/system.conf");
         let entry = fixture::file_factory(&path, &source, 0o644);
-        FileSystem.try_place_entry(&entry)?;
+        FileSystem.try_write_entry(&entry)?;
         let modification = fs::metadata(&source)?.modified()?;
         fs::write(&source, "/usr/lib///bbbb-polkit")?;
         fs::File::options()
@@ -1121,7 +1121,7 @@ mod tests {
             .open(&source)?
             .set_modified(modification)?;
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         assert_eq!(outcome, Ok(()));
         assert_eq!(fs::read_to_string(&path)?, "/usr/lib///bbbb-polkit");
@@ -1131,15 +1131,15 @@ mod tests {
     #[test]
     fn a_file_is_written_beside_its_path_and_renamed_over_it()
     -> Result<(), Box<dyn core::error::Error>> {
-        let root = fixture::try_create_root("file_renamed_in_place")?;
+        let root = fixture::try_create_root("renamed_file")?;
         let source = format!("{root}/store/kitty.conf");
-        fixture::try_place_text(&source, "generated")?;
+        fixture::try_create_text(&source, "generated")?;
         let path = format!("{root}/home/alice/.config/kitty/kitty.conf");
-        fixture::try_place_text(&path, "edited")?;
+        fixture::try_create_text(&path, "edited")?;
         let previous_file = fs::File::open(&path)?;
         let entry = fixture::file_factory(&path, &source, 0o644);
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let previous_text = std::io::read_to_string(previous_file)?;
         let temporary_path = format!("{path}.cymenixos-entry");
@@ -1159,17 +1159,17 @@ mod tests {
         let text_source = format!("{source}/text");
         let script_source = format!("{source}/nested/run");
         let alias_source = format!("{source}/alias");
-        fixture::try_place_text(&text_source, "plain")?;
-        fixture::try_place_text(&script_source, "script")?;
+        fixture::try_create_text(&text_source, "plain")?;
+        fixture::try_create_text(&script_source, "script")?;
         let script_permissions = fs::Permissions::from_mode(0o500);
         fs::set_permissions(&script_source, script_permissions)?;
         symlink(&text_source, &alias_source)?;
         let path = format!("{root}/etc/stage");
         let stale_path = format!("{path}/stale");
-        fixture::try_place_text(&stale_path, "stale")?;
+        fixture::try_create_text(&stale_path, "stale")?;
         let entry = fixture::file_factory(&path, &source, 0o600);
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let alias_path = format!("{path}/alias");
         let alias_presence = FileSystem.try_read_presence(&alias_path);
@@ -1197,19 +1197,19 @@ mod tests {
     }
 
     #[test]
-    fn a_tree_keeps_a_link_whose_target_is_absent_or_its_own_ancestor_as_a_link()
+    fn a_tree_retains_a_link_whose_target_is_absent_or_its_own_ancestor_as_a_link()
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("tree_links")?;
         let source = format!("{root}/store/stage");
         let dangling_source = format!("{source}/dangling");
         let cycle_source = format!("{source}/nested/cycle");
-        fixture::try_place_text(&format!("{source}/nested/text"), "plain")?;
+        fixture::try_create_text(&format!("{source}/nested/text"), "plain")?;
         symlink("/absent/target", &dangling_source)?;
         symlink("..", &cycle_source)?;
         let path = format!("{root}/etc/stage");
         let entry = fixture::file_factory(&path, &source, 0o644);
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let dangling_presence = FileSystem.try_read_presence(&format!("{path}/dangling"));
         let cycle_presence = FileSystem.try_read_presence(&format!("{path}/nested/cycle"));
@@ -1230,8 +1230,8 @@ mod tests {
     }
 
     #[test]
-    fn a_tree_keeps_a_name_that_is_no_text_byte_for_byte() -> Result<(), Box<dyn core::error::Error>>
-    {
+    fn a_tree_retains_a_name_that_is_no_text_byte_for_byte()
+    -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("tree_bytes")?;
         let source = format!("{root}/store/stage");
         fs::create_dir_all(&source)?;
@@ -1241,7 +1241,7 @@ mod tests {
         let path = format!("{root}/etc/stage");
         let entry = fixture::file_factory(&path, &source, 0o644);
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let target_path = Path::new(&path).join(name);
         assert_eq!(outcome, Ok(()));
@@ -1254,7 +1254,7 @@ mod tests {
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("capabilities_refusal")?;
         let source = format!("{root}/store/ping");
-        fixture::try_place_text(&source, "program")?;
+        fixture::try_create_text(&source, "program")?;
         let path = format!("{root}/usr/bin/ping");
         let capabilities = Capabilities::try_from("cap_net_raw+ep")?;
         let entry = Entry::from(EntryParts {
@@ -1266,7 +1266,7 @@ mod tests {
             },
         });
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let temporary_path = format!("{path}.cymenixos-entry");
         assert!(outcome.is_err(), "{outcome:?}");
@@ -1305,7 +1305,7 @@ mod tests {
         let root = fixture::try_create_root("capabilities_tree")?;
         let source = format!("{root}/store/stage");
         let text_source = format!("{source}/text");
-        fixture::try_place_text(&text_source, "plain")?;
+        fixture::try_create_text(&text_source, "plain")?;
         let path = format!("{root}/usr/bin/stage");
         let capabilities = Capabilities::try_from("cap_sys_nice+ep")?;
         let entry = Entry::from(EntryParts {
@@ -1317,7 +1317,7 @@ mod tests {
             },
         });
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let presence = FileSystem.try_read_presence(&path);
         let expectation = Err(Error::from(ErrorParts {
@@ -1336,7 +1336,7 @@ mod tests {
         let path = format!("{root}/var/lib/state");
         let entry = fixture::directory_factory(&path, 0o700);
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         assert_eq!(outcome, Ok(()));
         assert_eq!(fixture::try_read_mode(&path)?, 0o700);
@@ -1344,15 +1344,15 @@ mod tests {
     }
 
     #[test]
-    fn a_directory_that_exists_keeps_its_content_and_receives_its_mode()
+    fn a_directory_that_exists_retains_its_content_and_receives_its_mode()
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("directory_present")?;
         let path = format!("{root}/root");
         let notes_path = format!("{path}/notes");
-        fixture::try_place_text(&notes_path, "state")?;
+        fixture::try_create_text(&notes_path, "state")?;
         let entry = fixture::directory_factory(&path, 0o700);
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         assert_eq!(outcome, Ok(()));
         assert_eq!(fixture::try_read_mode(&path)?, 0o700);
@@ -1368,7 +1368,7 @@ mod tests {
         symlink("elsewhere", &path)?;
         let entry = fixture::directory_factory(&path, 0o755);
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let presence = FileSystem.try_read_presence(&path);
         assert_eq!(outcome, Ok(()));
@@ -1378,7 +1378,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mirror_is_never_placed() -> Result<(), Box<dyn core::error::Error>> {
+    fn a_mirror_is_never_written() -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("mirror")?;
         let path = format!("{root}/usr/bin");
         let entry = Entry::from(EntryParts {
@@ -1388,7 +1388,7 @@ mod tests {
             },
         });
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         let expectation = Err(Error::from(ErrorParts {
             path,
@@ -1407,8 +1407,8 @@ mod tests {
         let tree_path = format!("{root}/tree");
         let inner_path = format!("{tree_path}/inner/file");
         symlink("target", &link_path)?;
-        fixture::try_place_text(&file_path, "content")?;
-        fixture::try_place_text(&inner_path, "content")?;
+        fixture::try_create_text(&file_path, "content")?;
+        fixture::try_create_text(&inner_path, "content")?;
 
         let link = FileSystem.try_remove_entry(&link_path);
         let file = FileSystem.try_remove_entry(&file_path);
@@ -1441,8 +1441,8 @@ mod tests {
         let shell_path = format!("{root}/sh");
         let environment_path = format!("{root}/env");
         let alias_path = format!("{root}/alias");
-        fixture::try_place_text(&shell_path, "")?;
-        fixture::try_place_text(&environment_path, "")?;
+        fixture::try_create_text(&shell_path, "")?;
+        fixture::try_create_text(&environment_path, "")?;
         symlink("env", &alias_path)?;
 
         let names = FileSystem.try_read_entry_names(&root);
@@ -1464,18 +1464,18 @@ mod tests {
     }
 
     #[test]
-    fn a_mirror_makes_the_target_the_source_and_keeps_every_excluded_path()
+    fn a_mirror_makes_the_target_the_source_and_retains_every_excluded_path()
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("mirror")?;
         let source = format!("{root}/boot");
         let target = format!("{root}/snapshot");
-        fixture::try_place_text(&format!("{source}/grub/grub.cfg"), "menu of a")?;
-        fixture::try_place_text(&format!("{source}/grub/grub.cfg.sig"), "signature of a")?;
-        fixture::try_place_text(&format!("{source}/files/kernel"), "kernel of the source")?;
+        fixture::try_create_text(&format!("{source}/grub/grub.cfg"), "menu of a")?;
+        fixture::try_create_text(&format!("{source}/grub/grub.cfg.sig"), "signature of a")?;
+        fixture::try_create_text(&format!("{source}/files/kernel"), "kernel of the source")?;
         symlink(".", format!("{source}/boot"))?;
-        fixture::try_place_text(&format!("{target}/grub/grub.cfg"), "menu of b")?;
-        fixture::try_place_text(&format!("{target}/stray"), "stray")?;
-        fixture::try_place_text(&format!("{target}/files/kernel"), "kernel of the target")?;
+        fixture::try_create_text(&format!("{target}/grub/grub.cfg"), "menu of b")?;
+        fixture::try_create_text(&format!("{target}/stray"), "stray")?;
+        fixture::try_create_text(&format!("{target}/files/kernel"), "kernel of the target")?;
         let excluded_paths = vec!["files".to_owned()];
 
         let outcome = FileSystem.try_mirror_directory(&source, &target, &excluded_paths);
@@ -1504,8 +1504,8 @@ mod tests {
         let root = fixture::try_create_root("mirror_absent")?;
         let source = format!("{root}/absent");
         let target = format!("{root}/boot");
-        fixture::try_place_text(&format!("{target}/grub/grub.cfg"), "menu")?;
-        fixture::try_place_text(&format!("{target}/cymenixos/files/kernel"), "kernel")?;
+        fixture::try_create_text(&format!("{target}/grub/grub.cfg"), "menu")?;
+        fixture::try_create_text(&format!("{target}/cymenixos/files/kernel"), "kernel")?;
         let excluded_paths = vec!["cymenixos/files".to_owned()];
 
         let outcome = FileSystem.try_mirror_directory(&source, &target, &excluded_paths);
@@ -1524,12 +1524,12 @@ mod tests {
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("package_nodes")?;
         let package = format!("{root}/package");
-        fixture::try_place_text(&format!("{package}/bin/tool"), "tool")?;
+        fixture::try_create_text(&format!("{package}/bin/tool"), "tool")?;
         fs::set_permissions(
             format!("{package}/bin/tool"),
             fs::Permissions::from_mode(0o555),
         )?;
-        fixture::try_place_text(&format!("{package}/share/text"), "text")?;
+        fixture::try_create_text(&format!("{package}/share/text"), "text")?;
         symlink("../bin/tool", format!("{package}/share/tool"))?;
 
         let nodes = FileSystem.try_read_source_nodes(&package)?;
@@ -1558,18 +1558,18 @@ mod tests {
     }
 
     #[test]
-    fn a_tree_keeps_a_link_into_the_hierarchy_as_a_link_and_copies_nothing_behind_it()
+    fn a_tree_retains_a_link_into_the_hierarchy_as_a_link_and_copies_nothing_behind_it()
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("tree_hierarchy_link")?;
         let program = format!("{root}/usr/lib/package/bin/program");
-        fixture::try_place_text(&program, "program")?;
+        fixture::try_create_text(&program, "program")?;
         let source = format!("{root}/programs");
         try_create_parent(&format!("{source}/bin/program"))?;
         symlink(&program, format!("{source}/bin/program"))?;
         let path = format!("{root}/home/profile");
         let entry = fixture::file_factory(&path, &source, 0o755);
 
-        FileSystem.try_place_entry(&entry)?;
+        FileSystem.try_write_entry(&entry)?;
 
         let target = fs::read_link(format!("{path}/bin/program"))?;
         assert_eq!(target.display().to_string(), program);
@@ -1581,7 +1581,7 @@ mod tests {
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("package_single_file")?;
         let package = format!("{root}/logind.conf");
-        fixture::try_place_text(&package, "[Login]")?;
+        fixture::try_create_text(&package, "[Login]")?;
 
         let nodes = FileSystem.try_read_source_nodes(&package)?;
 
@@ -1599,7 +1599,7 @@ mod tests {
         let root = fixture::try_create_root("read_only_source")?;
         let source = format!("{root}/source/gpg-agent.conf");
         let path = format!("{root}/home/gpg-agent.conf");
-        fixture::try_place_text(&source, "pinentry-program pinentry")?;
+        fixture::try_create_text(&source, "pinentry-program pinentry")?;
         fs::set_permissions(&source, fs::Permissions::from_mode(0o444))?;
         let entry = Entry::from(EntryParts {
             path: path.clone(),
@@ -1610,7 +1610,7 @@ mod tests {
             },
         });
 
-        let outcome = FileSystem.try_place_entry(&entry);
+        let outcome = FileSystem.try_write_entry(&entry);
 
         assert_eq!(outcome, Ok(()));
         assert_eq!(fs::read_to_string(&path)?, "pinentry-program pinentry");
@@ -1624,7 +1624,7 @@ mod tests {
         let root = fixture::try_create_root("package_file_directory")?;
         let source = format!("{root}/source/flavors.json");
         let path = format!("{root}/usr/lib/aaaa-flavors.json");
-        fixture::try_place_text(&source, "{}")?;
+        fixture::try_create_text(&source, "{}")?;
         let package_file = PackageFile::from(PackageFileParts {
             path: path.clone(),
             source,
@@ -1644,7 +1644,7 @@ mod tests {
         let root = fixture::try_create_root("package_file")?;
         let source = format!("{root}/source/tool");
         let path = format!("{root}/usr/lib/package/tool");
-        fixture::try_place_text(&source, "#!/nix/store/a/bin/sh")?;
+        fixture::try_create_text(&source, "#!/nix/store/a/bin/sh")?;
         fs::set_permissions(&source, fs::Permissions::from_mode(0o555))?;
         try_create_parent(&path)?;
         let package_file = PackageFile::from(PackageFileParts {
@@ -1669,13 +1669,13 @@ mod tests {
     }
 
     #[test]
-    fn a_package_file_streams_a_reference_beyond_the_first_chunk_into_its_place()
+    fn a_package_file_streams_a_reference_beyond_the_first_chunk_into_its_location()
     -> Result<(), Box<dyn core::error::Error>> {
         let root = fixture::try_create_root("package_file_stream")?;
         let source = format!("{root}/source/ballast");
         let path = format!("{root}/usr/lib/package/ballast");
         let padding = "x".repeat(3 << 20);
-        fixture::try_place_text(&source, &format!("{padding}#!/nix/store/a/bin/sh"))?;
+        fixture::try_create_text(&source, &format!("{padding}#!/nix/store/a/bin/sh"))?;
         let package_file = PackageFile::from(PackageFileParts {
             path: path.clone(),
             source,

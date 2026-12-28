@@ -193,7 +193,7 @@ in
     expectation = configuration_file declared_configuration;
   }
   {
-    name = "voxtype places its configuration below the configuration of the account";
+    name = "voxtype writes its configuration below the configuration of the account";
     outcome = map (file: file.path) preferences.files;
     expectation = [ ".config/voxtype/config.toml" ];
   }
@@ -237,7 +237,7 @@ in
     );
   }
   {
-    name = "voxtype keeps its own language where the node declines the region";
+    name = "voxtype retains its own language where the node declines the region";
     outcome = configuration_source (dependent_implementation {
       region = german_region;
       port_value.region = null;

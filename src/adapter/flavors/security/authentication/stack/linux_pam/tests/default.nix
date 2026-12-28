@@ -298,7 +298,7 @@ in
     expectation = [ "root" ];
   }
   {
-    name = "linux_pam without offers places the files of the base services";
+    name = "linux_pam without offers writes the files of the base services";
     outcome = service_paths [ ];
     expectation = [
       "/etc/security/pam_env.conf"

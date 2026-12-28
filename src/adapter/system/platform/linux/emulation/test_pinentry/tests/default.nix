@@ -18,7 +18,7 @@ in
     expectation = true;
   }
   {
-    name = "the test pinentry keeps the passphrase it receives";
+    name = "the test pinentry retains the passphrase it receives";
     outcome = match ".*test_passphrase='correct horse'.*" program_text != null;
     expectation = true;
   }

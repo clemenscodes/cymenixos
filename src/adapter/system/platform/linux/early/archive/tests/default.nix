@@ -15,9 +15,11 @@ let
     unique =
       elements:
       let
-        keep = kept: element: if elem element kept then kept else kept ++ [ element ];
+        retain =
+          retained: element:
+          if elem element retained then retained else retained ++ [ element ];
       in
-      foldl' keep [ ] elements;
+      foldl' retain [ ] elements;
   };
   early_archive = import ../. {
     inherit process storage;

@@ -8,7 +8,7 @@ let
     demand = list_field type.text;
   };
   block_device_work = structure "block device work" {
-    place = list_field type.text;
+    location = list_field type.text;
     stage = field (type.enumeration [
       "presence"
       "opening"

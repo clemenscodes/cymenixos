@@ -5,11 +5,11 @@ is encrypted, so no bootloader on the disk could start it: a kernel and an initr
 firmware starts from its own flash, as Libreboot with its payload `kernel_payload` does, whose platform
 states the start `kernel_payload`. Its offer in the channel `bootloader` states that `payload`, the `kernel` of the part
 `kernel`, the `initramfs` of the part `initramfs` and the `command_line`, a console for every entry
-of its setting `console`, `tty0` by default, which the coreboot of the flash adds in place of GRUB.
+of its setting `console`, `tty0` by default, which the coreboot of the flash adds instead of GRUB.
 
 The unlocker knows no tool of the storage and no kind of a factor: it reads everything it runs from
 the interfaces of other ports. The unlocking, its dependency, states its `early_opening`: the text
-that defines `open_places`, which asks the passphrase on the console, asks every card of the policy,
+that defines `open_locations`, which asks the passphrase on the console, asks every card of the policy,
 mixes in the firmware where the policy names it, as the unlocking and its factors derive the key in
 the initramfs of the machine as well, and opens every encrypted device it finds, three passphrases
 at most before the unlocker waits ten seconds and asks again. The file system at the mount point of
@@ -47,7 +47,7 @@ files and the menu with the program `file` of its `signing`, and the unlocker st
 kernel and an initramfs that the `verification` of that port verifies with the public keys, which
 the image contains below `/etc/unlocker/keys`. Its work states `card_signature`, true where that
 program `file` signs with cards. A disk encrypted whole lets no one write the boot
-files without the key, so a machine may leave the signature out, and the flash keeps the room of
+files without the key, so a machine may leave the signature out, and the flash retains the room of
 the verification.
 
 It reads the values the selected adapters offer in the channel `boot` of the interface `linux`.

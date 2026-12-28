@@ -3,7 +3,7 @@ use crate::card_key::TAG_BYTES;
 use crate::error::Error;
 
 pub trait KeyAgreement {
-    fn place(&self) -> String;
+    fn location(&self) -> String;
 
     fn try_find_card_key(&self, tag: [u8; TAG_BYTES]) -> Result<Option<CardKey>, Error>;
 

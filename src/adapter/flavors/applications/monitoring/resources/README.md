@@ -4,7 +4,7 @@ The port `flavors.(flavor).applications.monitoring.resources`, an `Option`: the 
 terminal that show an account the use of the processors, the memory, the disks and the network of the
 machine, with every process and what it uses, and let the account end a process, a list of adapters
 side by side: its node selects them by their names in `adapter`, such as `adapter = [ "btop" ];`,
-and keeps the settings of each under `adapters.<name>`.
+and retains the settings of each under `adapters.<name>`.
 
 Every monitor reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`,
 where the flavor has one. Its setting `appearance` is the exception of the appearance for that
@@ -21,4 +21,4 @@ Every monitor reads the style of the key bindings of the keyboard of its user,
 with the keys of vim and `standard_style` with those of the program. Its setting `input` is the
 exception of the input of `core.input`: a style it states in `keyboard.bindings.style` wins over
 the keyboard, its `keyboard = null` declines the keyboard, and a monitor left
-without a style keeps the keys of the program.
+without a style retains the keys of the program.

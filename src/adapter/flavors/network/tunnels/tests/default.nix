@@ -57,7 +57,7 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a tunnel keeps the MTU of its adapter and no name server by default";
+    name = "a tunnel retains the MTU of its adapter and no name server by default";
     outcome = {
       inherit (filled) transmission_unit name_servers;
     };

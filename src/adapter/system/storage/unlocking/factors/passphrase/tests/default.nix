@@ -2,7 +2,7 @@
 let
   passphrase =
     cymenixos.tree.nodes."system/storage/unlocking/factors".adapters.passphrase;
-  placement = {
+  publication = {
     directory = "/run/secrets";
     account_directory = "/run/secrets/home";
     claim = source: "${source}" == "${./passphrase.age}";
@@ -10,15 +10,15 @@ let
   };
   outcome = passphrase.implementation {
     settings.passphrase = null;
-    dependencies.secrets."desktop.age" = placement;
+    dependencies.secrets."desktop.age" = publication;
   };
   stated_outcome =
     source:
     passphrase.implementation {
       settings.passphrase = source;
       dependencies.secrets = {
-        "desktop.age" = placement;
-        "gaming.age" = placement;
+        "desktop.age" = publication;
+        "gaming.age" = publication;
       };
     };
 in

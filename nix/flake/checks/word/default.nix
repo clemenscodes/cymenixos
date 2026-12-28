@@ -74,7 +74,21 @@ stdenvNoCC.mkDerivation {
         test_context = 0
       }
       {
-        text = gensub(/([a-z0-9])([A-Z])/, "\\1 \\2", "g", $0)
+        text = ""
+        name_count = split($0, name_list, /[^A-Za-z0-9_.=-]+/)
+        for (position = 1; position <= name_count; position += 1) {
+          name = gensub(/^[-.=]+|[-.=]+$/, "", "g", name_list[position])
+          if (name in foreign) {
+            continue
+          }
+          operand_count = split(name, operand_list, "=")
+          for (operand = 1; operand <= operand_count; operand += 1) {
+            if (!(operand_list[operand] in foreign)) {
+              text = text " " operand_list[operand]
+            }
+          }
+        }
+        text = gensub(/([a-z0-9])([A-Z])/, "\\1 \\2", "g", text)
         text = gensub(/([A-Z]+)([A-Z][a-z])/, "\\1 \\2", "g", text)
         word_count = split(tolower(text), word_list, /[^a-z]+/)
         for (position = 1; position <= word_count; position += 1) {

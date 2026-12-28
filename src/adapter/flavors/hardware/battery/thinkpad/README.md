@@ -13,7 +13,7 @@ registers a battery after its module loads, so the invocation retries every 500 
 battery or no threshold is there yet.
 
 `thinkpad_acpi` recognizes a ThinkPad by the version of the product in SMBIOS. A firmware that
-states it, such as the BIOS of Lenovo, keeps the setting `recognition` at `firmware`. A coreboot
+states it, such as the BIOS of Lenovo, retains the setting `recognition` at `firmware`. A coreboot
 whose `CONFIG_MAINBOARD_VERSION` is not `ThinkPad <model>` states another version, such as `1.0`,
 and there the module refuses to load, so such a machine states `recognition = "assertion"`, which
 hands the kernel the option `force_load=1` of the module.

@@ -53,7 +53,7 @@ in
     expectation = [ { path = [ "openrazer" ]; } ];
   }
   {
-    name = "the rules of openrazer give the group of the resource kind in place of plugdev";
+    name = "the rules of openrazer give the group of the resource kind instead of plugdev";
     outcome = {
       group = hasInfix "--replace-fail plugdev pointer_configuration" build_text;
       mount_path = hasInfix "--replace-fail razer_mount \"$mount_program\"" build_text;

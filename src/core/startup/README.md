@@ -24,13 +24,13 @@ The early work of the initramfs is:
   console, such as the layout of its keyboard, before any invocation requests a passphrase;
   `phases.devices`, which start the device manager and settle the devices;
   `phases.block_device`, which make block devices present, such as the unlock of an encrypted
-  volume or the activation of a volume group, each a `block_device_work`: the `place` of the
-  storage it works on, such as `[ "system" "root" ]`, its `stage` at that place, `presence`,
+  volume or the activation of a volume group, each a `block_device_work`: the `location` of the
+  storage it works on, such as `[ "system" "root" ]`, its `stage` at that location, `presence`,
   `opening` or `assembly`, and its `invocations`, so the initramfs runs the work of an
-  enclosing place before the work of the places inside it, and at one place the presence of its
+  enclosing location before the work of the locations inside it, and at one location the presence of its
   device before its opening and its opening before the assembly of what it contains. The empty
-  place `[]` is the storage as a whole, before any place opens, so its work at the stage
-  `opening` runs after the devices and before the work of every place of the storage;
+  location `[]` is the storage as a whole, before any location opens, so its work at the stage
+  `opening` runs after the devices and before the work of every location of the storage;
   `phases.resumption`, which resume a hibernation once every block device is present;
   `phases.root`, which mount the root; `phases.mounts`, which mount the file systems below the
   root; `phases.persistence`, which bind the durable state onto the root once every file system is
@@ -53,13 +53,13 @@ start, each a `measured_program`: its `sealing`, which the bootloader runs once 
 menu, and its `verification`, none or a program the bootloader runs at every start, with the
 argument `start`, and after every sealing, with the argument `check`. Both receive as their first
 argument the program of the starts of the bootloader, which prints one line for every start of
-its menu in the order a sealing with few slots keeps, separated by tabulators: the kind of the
+its menu in the order a sealing with few slots retains, separated by tabulators: the kind of the
 start, the name of the bootloader or `firmware`, the kernel as the menu names it, the programs of
 the firmware the start loads after the firmware itself, separated by spaces, `zero` or `none`,
 whether the command line the stub of the kernel measures ends with a zero, the initramfs and
 that command line. With the argument `start` it prints the line of the start that runs now, or its
 kind alone where no line of the menu is that start, with `default` the kind of the default start,
-and with `directory` the directory beside the menu where a measured program keeps what it records.
+and with `directory` the directory beside the menu where a measured program retains what it records.
 So the bootloader knows its menu and no register of the trusted platform module, and the measured
 program knows that module and no menu. Its `firmware_entries` name the flavors whose kernel the
 firmware starts itself, through an entry of its own, beside the menu of the bootloader.
@@ -87,7 +87,7 @@ knows no tool of the storage.
 
 An `early_layer` states its `opening`, a text of the shell that receives the directory of a mount
 as its first argument, its `closing`, none or the text that undoes the opening before the image
-hands over, the `programs` its texts call, linked statically, which the image places in its
+hands over, the `programs` its texts call, linked statically, which the image writes in its
 directory of programs by their names, and the `kernel` of the image, an `early_kernel`: the
 `options` it builds in, the `integrations`, texts of the shell that run in the prepared source
 tree of the kernel, whose path is in `kernel_tree`, and add code to it, such as a file system, and

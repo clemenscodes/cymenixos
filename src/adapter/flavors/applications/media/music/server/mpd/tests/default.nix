@@ -96,7 +96,7 @@ let
   tunes_server = flavor_server {
     media = { inherit music; };
     files.directories = directories // {
-      places.music = "Tunes";
+      locations.music = "Tunes";
     };
   };
   chosen_server = instance {
@@ -112,10 +112,10 @@ let
   directory_absence_error =
     user:
     let
-      place = "preferences.${user}.flavors.console.applications.media.music.server.adapters.mpd";
+      location = "preferences.${user}.flavors.console.applications.media.music.server.adapters.mpd";
       port = "flavors.(flavor).applications.files.directories";
     in
-    "${place}: dependency directories needs a node of port ${port} with an adapter";
+    "${location}: dependency directories needs a node of port ${port} with an adapter";
   service_name = service: service.name;
   session_values = name: cymenixos.linux.field_values [ "session" name ] homes;
   login_services = cymenixos.linux.field_values [
@@ -154,7 +154,7 @@ in
     expectation = [ "mpd" ];
   }
   {
-    name = "mpd keeps its database, its state and its playlists in the home";
+    name = "mpd retains its database, its state and its playlists in the home";
     outcome = entry_paths "directories" homes;
     expectation = [
       ".config/mpd"
@@ -181,7 +181,7 @@ in
     ];
   }
   {
-    name = "mpd keeps its own defaults for the visualizer, the update and the announcement";
+    name = "mpd retains its own defaults for the visualizer, the update and the announcement";
     outcome = {
       inherit (text_settings)
         visualizer
@@ -241,7 +241,7 @@ in
     ];
   }
   {
-    name = "mpd plays the place music of the default directories of the account";
+    name = "mpd plays the location music of the default directories of the account";
     outcome = interface;
     expectation = {
       default_selection = true;
@@ -250,7 +250,7 @@ in
     };
   }
   {
-    name = "mpd plays the place music of the directories of the account";
+    name = "mpd plays the location music of the directories of the account";
     outcome = tunes_server.interface.library.directory;
     expectation = "Tunes";
   }

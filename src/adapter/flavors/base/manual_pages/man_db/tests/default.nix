@@ -36,7 +36,7 @@ in
     expectation = [ "man" ];
   }
   {
-    name = "man db places its configuration at the etc of the flavor";
+    name = "man db writes its configuration at the etc of the flavor";
     outcome = map (file: file.path) root_work.configuration_files;
     expectation = [ "/etc/man_db.conf" ];
   }

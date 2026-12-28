@@ -34,6 +34,6 @@ activation.
 Every adapter of an engine renders the task of pruning of its own tool from that setting.
 
 The setting `network` of an engine states the `subnets` of its default network, none by default,
-so the engine keeps its own: each an `address` of the subnet with its prefix and the `gateway` of
+so the engine retains its own: each an `address` of the subnet with its prefix and the `gateway` of
 the engine on it. Only an engine of the machine owns a network of the machine, so subnets of an
 engine of the accounts are an error.

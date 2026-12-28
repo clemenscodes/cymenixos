@@ -3,7 +3,7 @@
 The port `flavors.(flavor).applications.documents.office`, a role of an account and an `Option`: the
 programs that write and edit documents, spreadsheets and presentations, a list of adapters side by
 side: its node selects them by their names in `adapter`, such as `adapter = [ "libreoffice" ];`, and
-keeps the settings of each under `adapters.<name>`, and every adapter it selects is an instance of
+retains the settings of each under `adapters.<name>`, and every adapter it selects is an instance of
 its own at `adapters.<name>`.
 
 Its setting `default_office_suite` names one of the adapters it selects, or none: the program that

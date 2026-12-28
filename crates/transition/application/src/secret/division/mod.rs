@@ -24,7 +24,7 @@ pub struct SecretDivision<C: Composition> {
     file_system: C::FileSystem,
 }
 
-struct Placement {
+struct Assignment {
     encrypted_file: String,
     text: String,
 }
@@ -99,25 +99,25 @@ impl<C: Composition> SecretDivision<C> {
             .ok_or_else(|| division_error(&format!("no plaintext of {}", request.document)))?;
         let text = String::from_utf8(content)
             .map_err(|_| division_error(&format!("{} is no text", request.document)))?;
-        let placements = self.try_compose_placements(request, &text)?;
-        self.try_refuse_present_files(&placements)?;
+        let assignments = self.try_compose_assignments(request, &text)?;
+        self.try_refuse_present_files(&assignments)?;
         let mut encrypted_files = Vec::new();
-        for placement in placements {
-            let text = placement.text.as_bytes();
+        for assignment in assignments {
+            let text = assignment.text.as_bytes();
             self.secret_encryption
-                .try_encrypt_secret(text, &request.recipients, &placement.encrypted_file)
+                .try_encrypt_secret(text, &request.recipients, &assignment.encrypted_file)
                 .map_err(|error| division_error(&error))?;
-            encrypted_files.push(placement.encrypted_file);
+            encrypted_files.push(assignment.encrypted_file);
         }
         Ok(encrypted_files)
     }
 
-    fn try_compose_placements(
+    fn try_compose_assignments(
         &self,
         request: &DivisionRequest,
         text: &str,
-    ) -> Result<Vec<Placement>, Error> {
-        let mut placements = Vec::new();
+    ) -> Result<Vec<Assignment>, Error> {
+        let mut assignments = Vec::new();
         let mut targets = BTreeSet::new();
         for (index, line) in text.lines().enumerate() {
             if line.trim().is_empty() {
@@ -150,30 +150,30 @@ impl<C: Composition> SecretDivision<C> {
             if !targets.insert(encrypted_file.clone()) {
                 return Err(division_error(&format!("two lines name {encrypted_file}")));
             }
-            placements.push(Placement {
+            assignments.push(Assignment {
                 encrypted_file,
                 text: value.to_owned(),
             });
         }
-        if placements.is_empty() {
+        if assignments.is_empty() {
             return Err(division_error(&format!(
                 "{} contains no line",
                 request.document
             )));
         }
-        Ok(placements)
+        Ok(assignments)
     }
 
-    fn try_refuse_present_files(&self, placements: &[Placement]) -> Result<(), Error> {
-        for placement in placements {
+    fn try_refuse_present_files(&self, assignments: &[Assignment]) -> Result<(), Error> {
+        for assignment in assignments {
             let presence = self
                 .file_system
-                .try_read_presence(&placement.encrypted_file)
+                .try_read_presence(&assignment.encrypted_file)
                 .map_err(|error| division_error(&error))?;
             if presence != Presence::Absence {
                 return Err(division_error(&format!(
                     "{} exists, and a division never replaces a file",
-                    placement.encrypted_file
+                    assignment.encrypted_file
                 )));
             }
         }

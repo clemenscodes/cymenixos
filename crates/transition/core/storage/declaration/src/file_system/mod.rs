@@ -59,7 +59,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_file_system_keeps_its_mount_points_and_its_replication() {
+    fn a_file_system_retains_its_mount_points_and_its_replication() {
         let parts = FileSystemParts {
             tools: crate::tools::Tools::from(crate::tools::parts::ToolsParts {
                 probe: None,

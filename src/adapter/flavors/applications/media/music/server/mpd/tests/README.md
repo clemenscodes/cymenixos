@@ -4,7 +4,7 @@ Every case assembles the machine of the cases of the roles with mpd as the serve
 flavor or in the entry of alice alone, and reads the instance of alice: the home it fills, its
 program and its directories, its service of the login, with the bridge to MPRIS beside it where the
 settings declare the media control, and the variables of the session, its library, `Music` without
-directories and the place `music` of the directories of the account with them, its socket, an
+directories and the location `music` of the directories of the account with them, its socket, an
 interface without a visualizer, whether declared or not, the defaults of mpd for the visualizer,
 the update and the announcement and their declared values in the configuration, the output that
 the first protocol of the audio server it knows chooses, none for `pipewire` and none without an

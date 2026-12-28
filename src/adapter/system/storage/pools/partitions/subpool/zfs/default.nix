@@ -414,13 +414,13 @@ adapter {
       cost = cymenixos.cost.installation;
     };
   };
-  implementation = cymenixos.linux.place_devices.implementation.subpool {
+  implementation = cymenixos.linux.location_devices.implementation.subpool {
     implementation =
       {
         node,
         settings,
         dependencies,
-        place,
+        location,
         device,
         ...
       }:
@@ -432,7 +432,7 @@ adapter {
           node.name
         ];
         import_work = {
-          inherit place;
+          inherit location;
           stage = "assembly";
           invocations = [
             (import_invocation // { retry = cymenixos.storage.device_retry; })

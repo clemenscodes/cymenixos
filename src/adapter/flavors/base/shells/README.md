@@ -7,7 +7,7 @@ of that shell, in their order.
 
 It depends on the prompt of the flavor, `flavors.(flavor).session.shell.prompt`, which a shell
 renders as the prompt of every account that states none of its own. Its setting `prompt` is a
-boolean, `true` by default, which follows that concern, so `prompt = false` keeps the prompt of the
+boolean, `true` by default, which follows that concern, so `prompt = false` retains the prompt of the
 shell itself.
 
 It receives `terminal_variables`, the names of the variables that a tool reads to find the terminal

@@ -36,8 +36,8 @@ pub fn boot_line(ordinal: Option<u64>) -> String {
 }
 
 #[must_use]
-pub fn package_line(packages: usize, placements: usize, removals: usize) -> String {
-    format!("{packages} packages in /usr/lib, {placements} placed, {removals} removed")
+pub fn package_line(packages: usize, creations: usize, removals: usize) -> String {
+    format!("{packages} packages in /usr/lib, {creations} copied, {removals} removed")
 }
 
 #[must_use]
@@ -138,6 +138,6 @@ mod tests {
     fn a_package_line_counts_the_packages_in_the_hierarchy_and_every_change() {
         let line = package_line(2099, 14, 3);
 
-        assert_eq!(line, "2099 packages in /usr/lib, 14 placed, 3 removed");
+        assert_eq!(line, "2099 packages in /usr/lib, 14 copied, 3 removed");
     }
 }

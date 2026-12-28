@@ -35,7 +35,7 @@ in
     expectation.access = false;
   }
   {
-    name = "a virtual private network that keeps the local network reachable conforms";
+    name = "a virtual private network that retains the local network reachable conforms";
     outcome = errors { local_network.access = true; };
     expectation = [ ];
   }

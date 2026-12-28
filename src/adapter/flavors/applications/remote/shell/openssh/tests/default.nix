@@ -156,12 +156,12 @@ in
     expectation = [ "hello" ];
   }
   {
-    name = "openssh places the configuration of its client in the home";
+    name = "openssh writes the configuration of its client in the home";
     outcome = entry_paths "files" homes;
     expectation = [ ".ssh/config" ];
   }
   {
-    name = "openssh keeps the directories of its keys private to its user";
+    name = "openssh retains the directories of its keys private to its user";
     outcome = private_paths;
     expectation = [
       ".ssh"
@@ -169,7 +169,7 @@ in
     ];
   }
   {
-    name = "the machine keeps the directory of the keys of openssh across starts";
+    name = "the machine retains the directory of the keys of openssh across starts";
     outcome = cymenixos.linux.field_values [ "persistence" "directories" ] homes;
     expectation = [ ".ssh" ];
   }
@@ -229,10 +229,10 @@ in
       configuration = configuration_file ''
         Host server
           HostName 192.0.2.1
-          IdentityFile ${fixture.placed_secret "alice" "openssh/hosts/server/identity"}
+          IdentityFile ${fixture.published_secret "alice" "openssh/hosts/server/identity"}
 
         Host *
-          IdentityFile ${fixture.placed_secret "alice" "openssh/identity"}
+          IdentityFile ${fixture.published_secret "alice" "openssh/identity"}
       '';
     };
   }
@@ -277,7 +277,7 @@ in
     '';
   }
   {
-    name = "the port, the jump, the keep alive and the agent forwarding of a host reach its block";
+    name = "the port, the jump, the keepalive and the agent forwarding of a host reach its block";
     outcome = configuration {
       server = server // {
         port = 2222;

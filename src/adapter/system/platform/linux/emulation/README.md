@@ -15,7 +15,7 @@ the root has the boot files and the menu of the bootloader but no store, and att
 the interface names by its file and its serial, a fixed disk on virtio and an optical disc as a
 CD-ROM on the controller of IDE. It boots the machine through GRUB as the payload of Libreboot,
 with the modules `part_gpt`, `lvm`, `ext2` and `btrfs`, which searches `/boot/grub/grub.cfg` as
-the GRUB in the flash does and keeps its own menu and modules under `/payload` of its CD-ROM, so
+the GRUB in the flash does and retains its own menu and modules under `/payload` of its CD-ROM, so
 the search never finds the payload itself before a menu on a volume of LVM, the last devices GRUB
 searches, as its `boot_source` `payload` states by default, from the disk through the BIOS of QEMU with `disk`, from the optical disc through the
 BIOS of QEMU with `optical_disc`, from the disk through UEFI with OVMF with `uefi`, or directly
@@ -36,7 +36,7 @@ lines around the first one.
 
 A gate that tests the start of a real machine states how its machine differs from that default.
 `boot_payload` is the image of the GRUB the BIOS of QEMU starts with `payload`, such as the payload
-of the Libreboot of that machine. `firmware_image` is the image of a firmware QEMU runs in place of
+of the Libreboot of that machine. `firmware_image` is the image of a firmware QEMU runs instead of
 its BIOS with the `boot_source` `firmware`, such as coreboot with the payloads of a machine.
 `board` is the board QEMU emulates, `pc` by default or `q35`, the chipset ICH9 that coreboot
 supports. `disk_bus` attaches every fixed disk on `virtio` by default or on a controller of AHCI,
@@ -51,7 +51,7 @@ snapshot, so every boot starts from the same keys and a gate states the keys of 
 file of variables. With the `boot_source` `persistent_uefi`, QEMU starts OVMF with its code read
 only and the store of its variables in `uefi_variables.fd` of the build directory, a copy of the
 empty store of OVMF that every boot of the gate with that source shares, and a reset of the machine
-restarts it in place instead of ending QEMU, so an entry of the firmware that one boot writes, such
+restarts it in situ instead of ending QEMU, so an entry of the firmware that one boot writes, such
 as the `Boot####` of a generation, and a `BootNext` that GRUB sets before its reset take effect in
 the boots after it, as on a real machine. With `trusted_platform_module`, every boot of the gate has a TPM 2.0 of
 `swtpm` behind `tpm-tis`, whose state lives in the build directory across all boots of the gate,
@@ -62,11 +62,11 @@ their own, so nothing of a run remains in the store but the output of the gate, 
 gates never fills the disk of the host with images that no later run reads.
 `disk_size` is the size of the image. Without it, the image is sized from the closure, twice as
 large plus 8 GiB, so it has room for the store and for the copy of every package below `/usr/lib`
-that the activation places, whether the store is on the disk or in its image, and never more
+that the activation writes, whether the store is on the disk or in its image, and never more
 than it needs. The gate
 states the size before the writer starts, such as `boot: writing disk (1G)`, and the writer
 reports each of its phases, such as `disk-writer: partition encrypted (251s)`, so a long write is
-never silent. `store_placement` is `image` by default, the closure of the generation and of
+never silent. `store_supply` is `image` by default, the closure of the generation and of
 `closure_roots` as that image, `store.erofs` in the build directory of the gate, compressed with lz4, so the machine reads its store from a block device of its own and from the
 cache of its kernel, as a machine reads its disk. The image contains the empty directory `.links`
 that every store of Nix has, so Nix reads the closure of the generation from it without writing; a gate whose machine writes to its store, such
@@ -74,7 +74,7 @@ as `environment`, states the setting `writes` `memory` of its share. No gate sha
 the build over 9P: every request over 9P waits for the main thread of QEMU, and a start makes
 hundreds of thousands of them, so a host busy with other builds slowed a start over 9P fourfold
 where it slows a start from the image by a fifth. `closure`,
-with which the writer places the whole closure of the generation into the store of the root, so
+with which the writer writes the whole closure of the generation into the store of the root, so
 the machine starts from its disk alone, and `closure_roots` names further paths of the store
 whose closure the store of the root contains beside the generation, none by default.
 `disk_passphrase` is a passphrase the writer adds to the
@@ -92,11 +92,11 @@ their order. An input with `concealment` set, such as a passphrase, must never a
 console: a boot whose serial log contains its text fails, even where every report arrived, since a
 console that echoes it shows a prompt that turned the echo off or no prompt at all, as when the
 output of the start blocks the prompt of the unlock. `subsequent_boots` lists the boots that follow the first on the same disk, none by
-default, each with its own `console_inputs`, `prerequisite_reports`, `success_report`, `error_reports`, which add to the `error_reports` of the gate for that boot alone, and `error_exemptions`, the patterns of lines that match an error report and still fail nothing, each of which the gate that states it must explain, beside the one exemption of every boot, the report `cymenixos: package N of M placed: <name>`, whose name of a package, such as `perl5.42.3-Test-Fatal`, is no error, as a
+default, each with its own `console_inputs`, `prerequisite_reports`, `success_report`, `error_reports`, which add to the `error_reports` of the gate for that boot alone, and `error_exemptions`, the patterns of lines that match an error report and still fail nothing, each of which the gate that states it must explain, beside the one exemption of every boot, the report `cymenixos: package N of M written: <name>`, whose name of a package, such as `perl5.42.3-Test-Fatal`, is no error, as a
 machine restarts after an invocation of its own; every boot starts QEMU anew, has its own bound of 20
 seconds from that start for its boot, which ends with its `boot_report` where it names one, such
 as the line that shows the desktop runs, and with its `success_report` otherwise; the probes after
-a `boot_report` have the seconds of its `probe_bound_seconds` more, 60 by default, keeps its own
+a `boot_report` have the seconds of its `probe_bound_seconds` more, 60 by default, retains its own
 serial console in `serial.log` and moves the console of the boot before it aside, starts through
 its own `boot_source`, the one of the gate by default, so one disk starts through the BIOS and
 then through UEFI, and attaches the disks its `attachment` names: `every_disk` by default, the
@@ -108,12 +108,12 @@ serial, as an installer finds a new disk of a real machine. A blank disk may nam
 `controller`, `nvme` for a controller of NVMe, `virtio` or `ahci` as `disk_bus` by default, which
 the gate adds where `disk_bus` names another, and its
 `sector_size`, 512 bytes by default and 4096 for a disk of native 4K sectors, its `slot`, the
-address of its device on the bus of PCI, such as `0x10`, so the disk keeps the place a firmware
+address of its device on the bus of PCI, such as `0x10`, so the disk retains the location a firmware
 names in its entries across boots that attach other disks beside it, as a disk of a real machine
-does, its `boot_index`, the place of the disk in the order in which the firmware tries the
+does, its `boot_index`, the location of the disk in the order in which the firmware tries the
 devices, so the firmware starts it before the network, and its `image`, a
-raw image the disk starts with in place of emptiness, such as a disk of data that an install must
-keep. A boot may state its `ending`: `cut` by default, where the gate ends QEMU once the boot
+raw image the disk starts with instead of emptiness, such as a disk of data that an install must
+retain. A boot may state its `ending`: `cut` by default, where the gate ends QEMU once the boot
 reported its success, as a plug pulled, or `power_off`, where the program of its probes ends with
 `power_off_invocation`, `poweroff` of the machine, and the gate waits, with a
 `progress_bound` of 20 seconds after the success, for the machine to power off on its own, through
@@ -158,7 +158,7 @@ the archive first, as GRUB hands both to the kernel.
 disks the gate writes, and updates it the way a real machine is updated. It takes the name of its
 program, the machine, its `firmware_image` and its `remote_shell`, the `account` that receives the
 new generation over SSH, the `port` of the host that QEMU forwards to port 22 of the machine, and
-the `authorized_keys_file`, the path in the root of the disk where the window places its key, such
+the `authorized_keys_file`, the path in the root of the disk where the window writes its key, such
 as a file below a persisted home that the server of SSH of the machine reads. Optionally it takes
 its `memory`, `board`, `disk_bus`, `disk_passphrase`, the `passphrase_prompt` of the bootloader,
 `Enter passphrase for` by default, its `boot_signing`, and its `display_arguments`, a virtio GPU
@@ -168,7 +168,7 @@ for a machine whose flash loads only signed files: the window runs it with the r
 writes, and after every `cymenixos switch` or `cymenixos boot` on the machine itself, as root with
 `/`, once it has copied the program into the store of the machine.
 
-The program takes a directory and keeps there the disk, a key of SSH that it generates once,
+The program takes a directory and retains there the disk, a key of SSH that it generates once,
 `access_key`, the generation the disk contains and the fingerprint
 of its storage. The fingerprint is `storage_fingerprint` of the manifest of the machine: a hash of
 the settings of `system.storage` itself, its `pools`, `disks` and `unlocking`, and of
@@ -177,13 +177,13 @@ of the root and the disks change it, while the swap, the persistence, the shares
 do not. Where no disk is there yet or the fingerprint differs, the program writes the disk of the
 closure with the phases of the writer on the terminal. The writer then registers the closure in
 the database of Nix of the root, as `nix-store --load-db` does with its registration, so the store
-of the machine knows which paths it contains, and places the public key at the
+of the machine knows which paths it contains, and writes the public key at the
 `authorized_keys_file`. The disk has room for twice the closure and 1 GiB beside it, since the
 writer of btrfs, `mkfs.btrfs --rootdir`, needs about 1.9 times the size of the closure for its
 data and its metadata and grows an image that is smaller: for the closure of nani of 26.6 GB it
 grew an image of 35.2 GB, the closure and 8 GiB, to 49.7 GB. Twice the closure is therefore the
 least the disk can be, and the 8 GiB a gate adds beside it are 1 GiB here: for nani the disk is
-54.4 GB in place of 61.9 GB, and once written, its store occupies about 27 GB and leaves about 25
+54.4 GB instead of 61.9 GB, and once written, its store occupies about 27 GB and leaves about 25
 GB to the generations that follow, so only a change that replaces most of the closure, such as a
 new revision of nixpkgs, writes the disk anew.
 
@@ -237,7 +237,7 @@ QEMU states the same of the commands of the TPM, since version 10.2.0:
 <https://gitlab.com/qemu-project/qemu/-/work_items/4581>.
 
 `card_emulator` is that QEMU with the emulated FIDO2 card of canokey, `-device canokey`,
-whose `file` keeps the store of the card. Its library is built with
+whose `file` retains the store of the card. Its library is built with
 `foreign_code/canokey-store-mount.patch`: a card whose file does not exist yet formats its store
 before it mounts it, instead of mounting the empty file first and reporting a corrupted directory,
 and a card whose file exists mounts its store or fails, instead of formatting a store that does not
@@ -255,7 +255,7 @@ structures of its `channels` and its `paths`, so both read a machine as the plat
 
 `probe_step { ledger; invocation; expectation; retry_bound; }` runs one probe without stopping the
 service around it: it repeats the invocation every 250 milliseconds within `retry_bound`
-milliseconds, `probe_retry_bound` by default, 300 seconds, and once where it is 0, keeps the
+milliseconds, `probe_retry_bound` by default, 300 seconds, and once where it is 0, retains the
 output of every try to itself, and reports `probe: <expectation>` with the uptime once the probe passes, or prints the
 output of the last try and `error: probe: <expectation> failed` and appends the expectation to the
 file `ledger`. `probe_summary ledger` then reports the count of the failures as an error, or

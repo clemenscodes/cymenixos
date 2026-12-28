@@ -1,7 +1,7 @@
 use crate::window_heading::WindowHeading;
 
 use crate::port::card_reader::CardRoute;
-use crate::storage::secret_placement::SecretPlacement;
+use crate::storage::secret_copy::SecretCopy;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RemoteAddress {
@@ -30,8 +30,8 @@ pub struct RemoteInstallation {
     pub overwrites: Vec<String>,
     pub key_file: Option<String>,
     pub passphrase: Option<InstallationPassphrase>,
-    pub secrets: Vec<SecretPlacement>,
-    pub copies: Vec<SecretPlacement>,
+    pub secrets: Vec<SecretCopy>,
+    pub copies: Vec<SecretCopy>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -54,7 +54,7 @@ pub trait RemoteHost {
     fn try_send_image_secrets(
         &self,
         address: &RemoteAddress,
-        secrets: &[SecretPlacement],
+        secrets: &[SecretCopy],
     ) -> Result<(), Self::Error>;
 
     fn try_start_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error>;

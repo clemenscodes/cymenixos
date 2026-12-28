@@ -10,12 +10,12 @@ let
       type = android.settings;
       inherit value;
     };
-  error_place = settings_error: {
+  error_location = settings_error: {
     inherit (settings_error) variant path;
   };
-  error_places =
+  error_locations =
     value:
-    map error_place (
+    map error_location (
       type.errors {
         type = android.settings;
         inherit value;
@@ -85,7 +85,7 @@ in
     };
   }
   {
-    name = "a display that states its width keeps the height of android";
+    name = "a display that states its width retains the height of android";
     outcome = (filled { display.size.width = 3840; }).display.size;
     expectation = {
       width = 3840;
@@ -94,7 +94,7 @@ in
   }
   {
     name = "a density that is a text is refused";
-    outcome = error_places { display.density = "320"; };
+    outcome = error_locations { display.density = "320"; };
     expectation = [
       {
         variant = "type_mismatch";
@@ -107,7 +107,7 @@ in
   }
   {
     name = "a size beside its width and its height is refused";
-    outcome = error_places { display.size.depth = 24; };
+    outcome = error_locations { display.size.depth = 24; };
     expectation = [
       {
         variant = "field_excess";

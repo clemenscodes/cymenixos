@@ -5,7 +5,7 @@ the platform Linux whose pool `system` is `entire_disk`, so it is an LVM group o
 without a table of partitions, which its first probe proves, as on oro: the volume `boot`, a vfat
 at `/boot` that every GRUB reads, and the volume `vault` with the ZFS pool `vault`, whose volume
 `root` at `/` is rolled back to empty at every start, `nix` at `/nix`, and `persist`, onto which
-`bind_mount` keeps `/usr/lib` and `/var/lib/cymenixos/packages.json`, so
+`bind_mount` retains `/usr/lib` and `/var/lib/cymenixos/packages.json`, so
 every start runs on the tree of its flavor as an overlay of an empty root, and whose flavor
 `desktop` is the base
 of a desktop:
@@ -46,15 +46,15 @@ this configuration states rather than an adapter: once the session bus of bob ru
 has none of the services of alice, none of her programs runs as him, and polkit refuses him the
 realtime scheduling of RealtimeKit, since he has no grant of it; `fc-list` of root lists
 `/usr/share/fonts/truetype/DejaVuSans.ttf`, which the userland of the flavor brings; a restart of the service
-`account_services_alice` of the init keeps her session bus, so the services of an account run on
+`account_services_alice` of the init retains her session bus, so the services of an account run on
 through a restart of their supervision, and after a restart of her session bus alone pipewire and
 gpg-agent run again, her panel serves the notifications on the new bus and the settings service
 of dconf, which the new bus starts for her, has `WAYLAND_DISPLAY` among its variables; `xdpyinfo`
 of alice on the display of X11 of her session makes Hyprland start Xwayland, whose keymap compiler
 reports no warning in the log of her session; and Sunshine has found an encoder of H.264, which
 shows that it captures the display of QEMU through kernel mode setting. Last come the probes of
-the check itself: every file of every home belongs to its account, every placed secret has its
-owner, its mode and the test value `emulation.secret_replacement` encrypted in place of a card,
+the check itself: every file of every home belongs to its account, every written secret has its
+owner, its mode and the test value `emulation.secret_replacement` encrypted instead of a card,
 and no process of systemd runs. It reports each on
 the serial console. The gate fails unless the start reports its activation within 20 seconds from the start of QEMU
 and every probe its report within the bound of the probes, or as soon as greetd or any line of `console_error_reports` reports an error, and then

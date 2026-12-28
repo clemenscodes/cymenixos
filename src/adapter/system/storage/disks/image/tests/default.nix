@@ -17,11 +17,11 @@ let
       options = [ "umask=0077" ];
     };
   };
-  bios_place = {
+  bios_location = {
     pool = "system";
     partition = "bios_boot";
   };
-  system_place = {
+  system_location = {
     pool = "system";
     partition = "efi";
   };
@@ -132,7 +132,7 @@ let
   bios_arguments = {
     firmware = "bios";
     bootloader = "grub_bios";
-    bootloader_settings.bios_boot = bios_place;
+    bootloader_settings.bios_boot = bios_location;
     partitions = {
       bios_boot = bios_partition;
       root = ext4_root;
@@ -142,7 +142,7 @@ let
   uefi_text = writer_text {
     firmware = "uefi";
     bootloader = "grub_efi";
-    bootloader_settings.efi_system = system_place;
+    bootloader_settings.efi_system = system_location;
     partitions = {
       efi = system_partition;
       root = ext4_root;
@@ -152,8 +152,8 @@ let
     firmware = "bios";
     bootloader = "limine";
     bootloader_settings = {
-      efi_system = system_place;
-      bios_boot = bios_place;
+      efi_system = system_location;
+      bios_boot = bios_location;
     };
     boot_files.files = {
       directory = "/boot/cymenixos";
@@ -290,15 +290,15 @@ in
     ];
   }
   {
-    name = "the writer places the generation it receives into the menu";
+    name = "the writer writes the generation it receives into the menu";
     outcome = {
       activation = ext4_presence "init=@generation@/flavors/console/activation";
-      placement = ext4_presence "s[|]@generation@[|][$]generation_place[|]g";
+      creation = ext4_presence "s[|]@generation@[|][$]generation_location[|]g";
       boot = ext4_presence "/boot/cymenixos/[$]generation_name/console";
     };
     expectation = {
       activation = true;
-      placement = true;
+      creation = true;
       boot = true;
     };
   }
@@ -410,7 +410,7 @@ in
     ];
   }
   {
-    name = "an encrypted root is formatted with a key the writer places at its source";
+    name = "an encrypted root is formatted with a key the writer writes at its source";
     outcome = {
       errors = descriptions encrypted_arguments;
       key = text_presence encrypted_text (

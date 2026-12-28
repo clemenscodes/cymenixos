@@ -170,7 +170,7 @@ let
   secret = ./secret.age;
   unclaimed_secret = ./unknown_secret.txt;
   secret_adapter = cymenixos.tree.nodes."flavors/security/secrets".adapters.age;
-  secret_placement =
+  secret_publication =
     removeAttrs
       (secret_adapter.implementation {
         node = cymenixos.filling {
@@ -184,11 +184,11 @@ let
         dependencies = { };
       }).interface
       [ "realization" ];
-  secret_placements.age = secret_placement // {
+  secret_publications.age = secret_publication // {
     claims = [ "${secret}" ];
   };
-  placed_secret =
-    account: name: "${secret_placement.account_directory}/${account}/${name}";
+  published_secret =
+    account: name: "${secret_publication.account_directory}/${account}/${name}";
 in
 {
   inherit
@@ -205,7 +205,7 @@ in
     second_capture
     secret
     unclaimed_secret
-    secret_placements
-    placed_secret
+    secret_publications
+    published_secret
     ;
 }

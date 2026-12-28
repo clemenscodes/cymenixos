@@ -12,13 +12,13 @@ itself: `pool`, each passed to `zpool create` as `-o`, such as `ashift = "12"`, 
 each passed as `-O` and inherited by every dataset, such as `compression = "zstd"` or `atime =
 "off"`. Both are empty by default, so ZFS chooses every property itself. The adapter states the
 mount point `none` and `canmount` off itself, since neither the pool nor a dataset mounts itself,
-and a pool keeps the properties of its creation, so a change of the setting costs an installation.
+and a pool retains the properties of its creation, so a change of the setting costs an installation.
 
 The adapter offers its realization in the channels `drivers`, `early`, `root` and `unlocking` of
 the interface linux, the last for every encrypted volume through `src/core/storage`: the module set of ZFS of nixpkgs, `zfs.kernelModuleAttribute`, for the kernel of every
 flavor, which builds it for its own kernel, the module `zfs` for the start of the initramfs and the
-work of the phase `block_device` at the stage `assembly` of its place, which imports the pool
-without mounting a dataset once the devices of the place are present and open, retried while a
+work of the phase `block_device` at the stage `assembly` of its location, which imports the pool
+without mounting a dataset once the devices of the location are present and open, retried while a
 disk has not appeared yet, and `zfs` among the programs of the root.
 
 Its `installation` states `zfs-probe`, which ends with absence where no partition has a member of
@@ -56,11 +56,11 @@ the firmware, so a pool of several disks, striped or with raidz, is read as well
 Its setting `compatibility`, none by default or `grub`, states the features the pool may use. With
 `grub`, its creation installs the file `foreign_code/grub` at `/etc/zfs/compatibility.d/grub`, where
 `zpool` looks for it, and creates the pool with `-o compatibility=grub`, and every machine of the
-pool keeps that file at the same place, so `zpool` reads the property there: the features of
+pool retains that file at the same location, so `zpool` reads the property there: the features of
 `grub2-2.12` of OpenZFS and `zstd_compress`, which GRUB 2.14 and EfiFs both read, so the pool may
 use the compression zstd. Its interface states the compatibility, and boot files on a dataset of a
 pool without it are an error of the check of the boot files, since neither GRUB nor the firmware reads a
-pool with features beyond it. A pool keeps the compatibility of its creation, so a change of the
+pool with features beyond it. A pool retains the compatibility of its creation, so a change of the
 setting costs an installation. Its interface states as well its `label`, the name of the pool, which
 GRUB reads as the label of every member of the pool, so GRUB finds boot files on a dataset of the
 pool by the name the machine declares.
@@ -72,7 +72,7 @@ calls `zpool` and `zfs` of its part `early_programs`. Its kernel builds ZFS in t
 `copy-builtin` of OpenZFS, with `CRYPTO_DEFLATE`, `EFI_PARTITION` and `PARTITION_ADVANCED`, and the
 programs of autoconf, automake and libtool in the build.
 
-An encrypted place that no selected adapter of the channel `unlocking` reads is an error, since the
+An encrypted location that no selected adapter of the channel `unlocking` reads is an error, since the
 adapter states that channel in `required_realizations`.
 
 It offers in the channel `probes` of the interface `linux` the probe `pool`, the program

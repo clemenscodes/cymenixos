@@ -77,8 +77,8 @@ in
   }
   {
     name =
-      "every request clears what an agent keeps of the race before it asks, so a PIN an agent"
-      + " kept never answers for a passphrase";
+      "every request clears what an agent retains of the race before it asks, so a PIN an agent"
+      + " retained never answers for a passphrase";
     outcome = {
       clearance = hasInfix "\"CLEAR_PASSPHRASE $race_cache\" \\\n" pinentry_text;
       option = hasInfix "GET_PASSPHRASE --clear" pinentry_text;
@@ -91,17 +91,17 @@ in
   {
     name =
       "a request asks every agent at once, the account's own, every forwarded one and the agent"
-      + " of the place of the card, so a prompt opens at every machine";
+      + " of the location of the card, so a prompt opens at every machine";
     outcome = {
       own = hasInfix own_agent_line pinentry_text;
       forwarded = hasInfix "agent_sockets+=(\"\${remote_sockets[@]}\")" pinentry_text;
-      place = hasInfix "agent_sockets+=(\"$CARD_AGENT_SOCKET\")" pinentry_text;
+      location = hasInfix "agent_sockets+=(\"$CARD_AGENT_SOCKET\")" pinentry_text;
       exclusive = hasInfix "agent_sockets=(\"$CARD_AGENT_SOCKET\")" pinentry_text;
     };
     expectation = {
       own = true;
       forwarded = true;
-      place = true;
+      location = true;
       exclusive = false;
     };
   }

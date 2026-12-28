@@ -70,7 +70,7 @@ let
       inherit authorized_keys;
     };
     settings = filled_settings adapter_settings;
-    dependencies.secrets = fixture.secret_placements;
+    dependencies.secrets = fixture.secret_publications;
     collection = { };
     entries = { };
     manifest = { };
@@ -126,7 +126,7 @@ let
 in
 [
   {
-    name = "a private host key is a secret that the start places at the file of the host key";
+    name = "a private host key is a secret that the start writes at the file of the host key";
     outcome =
       (head (host_key_outcome fixture.secret).interface.realization.secrets).secrets;
     expectation = [
@@ -174,7 +174,7 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "an openssh keeps no known host and a modulus of 3071 bits";
+    name = "an openssh retains no known host and a modulus of 3071 bits";
     outcome = {
       inherit (filled_settings { }) known_hosts minimum_modulus_bits;
     };
@@ -287,7 +287,7 @@ in
     ];
   }
   {
-    name = "an openssh keeps its account and prepares its keys";
+    name = "an openssh retains its account and prepares its keys";
     outcome = {
       accounts = root_work.service_accounts;
       program = baseNameOf preparation_invocation.program;

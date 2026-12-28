@@ -37,20 +37,20 @@ let
     {
       inherit value child_names items;
     };
-  places =
+  locations =
     declaration:
     let
       inherit (walk declaration) value items;
       leaf_presence = item: !(level_presence (value item.path));
-      place = item: {
+      location = item: {
         inherit (item) path;
         name = concatStringsSep "." item.path;
         type = value item.path;
       };
     in
-    map place (filter leaf_presence items);
+    map location (filter leaf_presence items);
   nesting =
-    declaration: place_value:
+    declaration: location_value:
     let
       inherit (walk declaration) value child_names items;
       composed_value =
@@ -62,11 +62,11 @@ let
         if level_presence (value path) then
           table identity child_value (child_names path)
         else
-          place_value (concatStringsSep "." path);
+          location_value (concatStringsSep "." path);
       compositions = table item_key composed_value items;
     in
     compositions.${toJSON [ ]};
 in
 {
-  inherit places nesting;
+  inherit locations nesting;
 }

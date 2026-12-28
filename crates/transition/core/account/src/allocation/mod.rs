@@ -132,7 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn an_identifier_is_kept_once_it_is_allocated() -> Result<(), Error> {
+    fn an_identifier_is_retained_once_it_is_allocated() -> Result<(), Error> {
         let mut previous_identifiers = BTreeMap::new();
         previous_identifiers.insert("clemens".to_owned(), 1000);
         let previous_allocation = Allocation::from(previous_identifiers);
@@ -154,7 +154,7 @@ mod tests {
     }
 
     #[test]
-    fn an_account_that_leaves_keeps_its_identifier_from_reuse() -> Result<(), Error> {
+    fn an_account_that_leaves_retains_its_identifier_from_reuse() -> Result<(), Error> {
         let mut previous_identifiers = BTreeMap::new();
         previous_identifiers.insert("bob".to_owned(), 1000);
         let previous_allocation = Allocation::from(previous_identifiers);
@@ -286,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn a_fixed_identifier_its_own_account_had_before_is_kept() -> Result<(), Error> {
+    fn a_fixed_identifier_its_own_account_had_before_is_retained() -> Result<(), Error> {
         let mut previous_identifiers = BTreeMap::new();
         previous_identifiers.insert("alice".to_owned(), 1000);
         let previous_allocation = Allocation::from(previous_identifiers);

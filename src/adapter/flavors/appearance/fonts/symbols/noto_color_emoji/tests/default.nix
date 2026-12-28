@@ -86,7 +86,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the size alice prefers wins, and bob keeps that of the flavor";
+    name = "the size alice prefers wins, and bob retains that of the flavor";
     outcome = {
       alice = preferred_size "alice";
       bob = preferred_size "bob";

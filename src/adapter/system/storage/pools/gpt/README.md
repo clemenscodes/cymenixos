@@ -9,8 +9,8 @@ for every other partition, so no machine states a GUID of a type and no partitio
 copy of a partition is its unique GUID, which the kernel states as `PARTUUID`, a digest of the
 serial of its disk, the name of its pool and the name of the partition, so it never changes and no
 two disks share one, not even an installer and the disk it installs that both name their pool
-`system`. The name of a partition is its label. A table `gpt` keeps the code of a bootloader for
-the BIOS in a BIOS boot partition, never in a gap, so a place of the BIOS boot that names no
+`system`. The name of a partition is its label. A table `gpt` retains the code of a bootloader for
+the BIOS in a BIOS boot partition, never in a gap, so a location of the BIOS boot that names no
 partition of the pool is an error.
 
 The setting `partition_reference` states how the machine finds a partition: by its `identifier` by
@@ -22,18 +22,18 @@ reference by label on a pool of several disks is ambiguous and an error at the s
 
 A role of the pool that no disk of `system.hardware.disks.(disk)` states is an error at its
 position in `disks`, through the check of `src/core/storage`. Every partition whose `encryption` is
-true is offered in the channel `unlocking` of the interface linux as its place, the names of its pool and of the partition, with the
+true is offered in the channel `unlocking` of the interface linux as its location, the names of its pool and of the partition, with the
 device of its copy on every disk by the reference of the pool,
 `/dev/disk/by-partuuid/<identifier>` or `/dev/disk/by-partlabel/<partition>`, so the unlocking
 opens it. An EFI system partition has the file system the machine declares for it, such as vfat at
 `/efi`, as every partition does. Every partition is a device the firmware sees with no driver.
 
-Its interface states the table of every disk, which the command line `cymenixos` places, compares
+Its interface states the table of every disk, which the command line `cymenixos` arranges, compares
 and writes, as the family `layout` beside it states.
 
-An encrypted place that no selected adapter of the channel `unlocking` reads is an error, since the
+An encrypted location that no selected adapter of the channel `unlocking` reads is an error, since the
 adapter states that channel in `required_realizations`.
 
 It offers in the channel `probes` of the interface `linux` the probe `partition_labels`, the program
 `gpt-label-probe`, which finds every partition of the system linked at
-`/dev/disk/by-partlabel/<name>`; a foreign partition keeps its own label and is left out.
+`/dev/disk/by-partlabel/<name>`; a foreign partition retains its own label and is left out.

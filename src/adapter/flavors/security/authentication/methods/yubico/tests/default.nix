@@ -155,12 +155,12 @@ in
     expectation = [ ];
   }
   {
-    name = "a client places the identifiers of the keys of every account in its file";
+    name = "a client writes the identifiers of the keys of every account in its file";
     outcome = map (file: file.path) client_root_work.configuration_files;
     expectation = [ "/etc/yubikey_mappings" ];
   }
   {
-    name = "a challenge response places no file of keys";
+    name = "a challenge response writes no file of keys";
     outcome =
       (value_for { mode = "challenge_response"; } root_channel).configuration_files;
     expectation = [ ];

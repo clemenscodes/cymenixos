@@ -61,7 +61,7 @@ no noun fits, the name in the code is wrong, the code is renamed, and the word i
   no shortened form. An acronym is spelled out, as `virtual_private_network`. A proper name that
   is only ever spelled as letters, such as the name of a tool, stays as it is.
 - Every identifier is written in snake case: every attribute, binding, argument and key of a
-  configuration, as Carte and Rust write them, so the move to Carte keeps every name.
+  configuration, as Carte and Rust write them, so the move to Carte retains every name.
 - A value is named for what it is, never for what an act left behind. The sentence "this value is
   a ..." completes with the name alone.
 - A binding whose value is a function is named for the value it yields, such as `description`,
@@ -84,10 +84,10 @@ check returns its errors as a list and never throws, and only a presentation tur
 failure. A script never destroys an error: no `2>/dev/null`, no `|| true` and no status left
 unchecked.
 
-## Nothing is kept for later
+## Nothing remains for later
 
 The code states what is, now. No shim for an older caller, no alias of a name that moved and no
-code kept in case it is needed again. Code that nothing reaches is removed, and git keeps what it
+code retained in case it is needed again. Code that nothing reaches is removed, and git retains what it
 was.
 
 ## The core and the application
@@ -1588,7 +1588,7 @@ Create `crates/plan/adapter/process_replacement/execve/README.md`:
 # plan_adapter_process_replacement_execve
 
 The adapter of the port `process_replacement` that replaces the running process by a program
-through `execve`, so the program keeps its process identifier, as the first process of the
+through `execve`, so the program retains its process identifier, as the first process of the
 machine needs. It returns only with the error of the replacement.
 ```
 
@@ -2877,19 +2877,19 @@ impl Plan {
                 }
             }
         }
-        let mut placements: BTreeMap<&Name, &Step> = BTreeMap::new();
+        let mut publications: BTreeMap<&Name, &Step> = BTreeMap::new();
         let mut ordered_steps: Vec<&Step> = Vec::new();
         loop {
-            let placed_count = ordered_steps.len();
+            let creation_count = ordered_steps.len();
             for step in &self.steps {
                 let step_name = step.name();
-                let placement = placements.contains_key(step_name);
+                let publication = publications.contains_key(step_name);
                 let readiness = step
                     .predecessors()
                     .iter()
-                    .all(|predecessor| placements.contains_key(predecessor));
-                if !placement && readiness {
-                    placements.insert(step_name, step);
+                    .all(|predecessor| publications.contains_key(predecessor));
+                if !publication && readiness {
+                    publications.insert(step_name, step);
                     ordered_steps.push(step);
                 }
             }
@@ -2898,11 +2898,11 @@ impl Plan {
             if ordered_count == step_count {
                 return Ok(ordered_steps);
             }
-            if ordered_count == placed_count {
+            if ordered_count == creation_count {
                 let step_names = self
                     .steps
                     .iter()
-                    .filter(|step| !placements.contains_key(step.name()))
+                    .filter(|step| !publications.contains_key(step.name()))
                     .map(|step| step.name().to_string())
                     .collect();
                 return Err(Error::Cycle { step_names });
@@ -3669,7 +3669,7 @@ Create `core/services/README.md`:
 The services of a machine. The port `services.service_manager` receives the work of the system,
 its `services` and the `start_steps` that run once while the system starts, and offers the
 program that becomes the first process. `services.terminal_login` offers a login on every
-terminal it names, and `services.device_manager` keeps the devices of the machine. The extension
+terminal it names, and `services.device_manager` retains the devices of the machine. The extension
 adds `services`, an option.
 ```
 
@@ -4000,7 +4000,7 @@ in [
     expectation = ["conso" "init="];
   }
   {
-    name = "the menu of the GRUB of Libreboot keeps the graphics mode of the payload";
+    name = "the menu of the GRUB of Libreboot retains the graphics mode of the payload";
     outcome = builtins.match ".*set gfxpayload=keep.*" machine.bootloader.entry_template != null;
     expectation = true;
   }
@@ -4016,7 +4016,7 @@ in [
     ];
   }
   {
-    name = "a place of the kernel refuses a bootloader";
+    name = "a location of the kernel refuses a bootloader";
     outcome = map (entry: entry.variant) (platform.machine (configuration // {startup = configuration.startup // {kernel = adapters.bootloader.grub_libreboot {};};})).errors;
     expectation = ["port_mismatch"];
   }
@@ -4556,7 +4556,7 @@ Create `adapter/bootloader/grub_libreboot/README.md`:
 
 The adapter `grub_libreboot` of the port `startup.bootloader`. GRUB already lives in the flash of
 the machine as the payload of Libreboot and reads `/boot/grub/grub.cfg`, so the adapter installs
-no code and writes the menu alone. Every entry keeps the graphics mode of the payload.
+no code and writes the menu alone. Every entry retains the graphics mode of the payload.
 ```
 
 Create `adapter/bootloader/grub_libreboot/default.nix`:
@@ -5066,7 +5066,7 @@ in
           services =
             map (terminal: {
               name = "getty-${terminal}";
-              invocation = process.invocation "${packages.util-linux}/bin/agetty" ["--noclear" "--keep-baud" terminal "115200,38400,9600" (terminal_type terminal)];
+              invocation = process.invocation "${packages.util-linux}/bin/agetty" ["--noclear" "--retain-baud" terminal "115200,38400,9600" (terminal_type terminal)];
             })
             settings.terminals;
         })
@@ -5384,7 +5384,7 @@ with this text:
   the first machines to move, boots from the GRUB payload of Libreboot, and the gate `boot`
   imitates that payload in QEMU. The accounts of M3 join M4 with the account database, since a
   login prompt needs no account. The names of the crates of the family `plan` and of the packages
-  of concepts are proposed in `docs/plans/BOOT.md`. Recommendation: keep both changes and the
+  of concepts are proposed in `docs/plans/BOOT.md`. Recommendation: retain both changes and the
   names, and let `grub_bios` follow with the first machine that boots from a BIOS.
 ```
 

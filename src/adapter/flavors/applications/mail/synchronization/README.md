@@ -2,7 +2,7 @@
 
 The port `flavors.(flavor).applications.mail.synchronization`, an `Option`: the synchronizers of the
 accounts of the mail of an account with their servers, a list of adapters side by side: its node
-selects them by their names in `adapter`, such as `adapter = [ "isync" ];`, and keeps the settings
+selects them by their names in `adapter`, such as `adapter = [ "isync" ];`, and retains the settings
 of each under `adapters.<name>`, and every adapter it selects is an instance of its own at
 `adapters.<name>`.
 
@@ -13,10 +13,10 @@ adapter states in the field
 names none, that adapter is the default. A port that needs it reads the port as a map from the name
 of every adapter to its interface and takes the default through `module_system.selection`.
 
-Every synchronizer keeps a copy of every mailbox below the `mailbox_directory` of the node,
-relative to the home, or, where it states none, below the directory its adapter keeps mail in, and synchronizes it at every `interval`,
-ten minutes unless it states another. The `retention` names the count of `messages` it keeps of
-every mailbox, the newest ones, and without a count it keeps every message. The `push` names the
+Every synchronizer retains a copy of every mailbox below the `mailbox_directory` of the node,
+relative to the home, or, where it states none, below the directory its adapter retains mail in, and synchronizes it at every `interval`,
+ten minutes unless it states another. The `retention` names the count of `messages` it retains of
+every mailbox, the newest ones, and without a count it retains every message. The `push` names the
 `folders` a synchronizer watches on the server, so a message that arrives there is synchronized at
 once instead of at the next interval, none by default, and the `notification` of the desktop at
 such an arrival, its `summary` and its `body`; without a summary the desktop receives no

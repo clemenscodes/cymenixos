@@ -61,7 +61,7 @@ let
   videos = recording { };
   clips.applications.files.directories = {
     adapter = "xdg_user_dirs";
-    places.videos = "Clips";
+    locations.videos = "Clips";
   };
   plain_recorder = recorder (videos { });
   values =
@@ -360,7 +360,7 @@ let
 in
 [
   {
-    name = "obs places its profile, its encoders and its desktop entry in the home";
+    name = "obs writes its profile, its encoders and its desktop entry in the home";
     outcome = map entry_path (plain_values [ "files" ]);
     expectation = [
       ".config/obs-studio/basic/profiles/Untitled/basic.ini"
@@ -370,7 +370,7 @@ in
     ];
   }
   {
-    name = "obs places its profile below the declared name of the profile";
+    name = "obs writes its profile below the declared name of the profile";
     outcome = head (map entry_path (values declared_desktop [ "files" ]));
     expectation = ".config/obs-studio/basic/profiles/Default/basic.ini";
   }
@@ -427,7 +427,7 @@ in
     ];
   }
   {
-    name = "obs keeps the defaults of obs, its software encoder and its websocket";
+    name = "obs retains the defaults of obs, its software encoder and its websocket";
     outcome = {
       inherit (filled_settings)
         profile
@@ -493,7 +493,7 @@ in
     expectation = expected_source "basic.ini" default_profile;
   }
   {
-    name = "the place videos of the directories of the account receives the recordings";
+    name = "the location videos of the directories of the account receives the recordings";
     outcome = profile_source (recorder_instance (videos { }) clips);
     expectation = expected_source "basic.ini" clip_profile;
   }
@@ -503,7 +503,7 @@ in
     expectation = expected_source "basic.ini" declared_profile;
   }
   {
-    name = "the encoders of obs keep the defaults of their encoder by default";
+    name = "the encoders of obs retain the defaults of their encoder by default";
     outcome = {
       file = file_source "recordEncoder.json" plain_recorder;
       stream = file_source "streamEncoder.json" plain_recorder;
@@ -620,7 +620,7 @@ in
         "--parents"
         "/home/alice/Videos"
       ]
-      [ "${fixture.placed_secret "alice" "obs/websocket_password"}" ]
+      [ "${fixture.published_secret "alice" "obs/websocket_password"}" ]
       [
         "com.cymenixos.Theme"
         "absence"
@@ -628,7 +628,7 @@ in
     ];
   }
   {
-    name = "obs keeps its configuration and the permissions of the portal across boots";
+    name = "obs retains its configuration and the permissions of the portal across boots";
     outcome = plain_values [
       "persistence"
       "directories"
@@ -639,13 +639,13 @@ in
     ];
   }
   {
-    name = "obs keeps its own theme without a theme and without a font";
+    name = "obs retains its own theme without a theme and without a font";
     outcome = elem theme_path (map entry_path (plain_values [ "files" ]));
     expectation = false;
   }
   {
     name =
-      "obs places its theme and selects it in an invocation of the activation once the flavor"
+      "obs writes its theme and selects it in an invocation of the activation once the flavor"
       + " has a theme";
     outcome = {
       files = elem theme_path (map entry_path (themed_values theme [ "files" ]));
@@ -658,7 +658,7 @@ in
           "--parents"
           "/home/alice/Videos"
         ]
-        [ "${fixture.placed_secret "alice" "obs/websocket_password"}" ]
+        [ "${fixture.published_secret "alice" "obs/websocket_password"}" ]
         [
           "com.cymenixos.Theme"
           "presence"
@@ -693,7 +693,7 @@ in
     expectation = true;
   }
   {
-    name = "an absence of the theme and the font keeps the theme of obs and deselects its own";
+    name = "an absence of the theme and the font retains the theme of obs and deselects its own";
     outcome =
       let
         declined = recorder_instance (recording appearance_absence

@@ -19,10 +19,10 @@ offers in the channel `tasks` the task `package_store_collection`, which runs `n
 `collection.age`.
 
 Its settings name its `experimental_features`, `nix-command` and `flakes` by default, its
-`retention`, whose `outputs`, `false` by default or `true` with every derivation the store keeps,
+`retention`, whose `outputs`, `false` by default or `true` with every derivation the store retains,
 and whose `derivations`, `false` by default, so a collection of the garbage removes every
 derivation no root names itself, such as the derivation of a package a machine no longer builds,
-or `true` with every output the store keeps, its `optimisation.automation`, `false` by default or
+or `true` with every output the store retains, its `optimisation.automation`, `false` by default or
 `true`, which joins identical files of the store, and its `build`: the `account_count` of its build accounts, `nixbld1` to `nixbld32` by
 default, which belong to the group `nixbld`, its `continuation`, `false` by default or `true`,
 which goes on with the other builds once a build fails, its `substitution`, `machine` by

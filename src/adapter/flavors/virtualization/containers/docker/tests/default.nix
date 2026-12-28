@@ -138,7 +138,7 @@ in
     };
   }
   {
-    name = "docker of the machine keeps no acknowledgement beside the grants";
+    name = "docker of the machine retains no acknowledgement beside the grants";
     outcome = (outcome machine_arguments).errors or [ ];
     expectation = [ ];
   }

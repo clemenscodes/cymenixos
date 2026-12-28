@@ -1,4 +1,4 @@
-use transition_application::storage::secret_placement::SecretPlacement;
+use transition_application::storage::secret_copy::SecretCopy;
 
 const SEED_DIRECTORY: &str = "layers/seed";
 const DIRECTORY_MODE: u32 = 0o040_755;
@@ -51,7 +51,7 @@ fn directory_names(target: &str) -> Vec<String> {
     names
 }
 
-pub fn archive(secrets: &[(SecretPlacement, Vec<u8>)]) -> Vec<u8> {
+pub fn archive(secrets: &[(SecretCopy, Vec<u8>)]) -> Vec<u8> {
     let mut directories: Vec<String> = secrets
         .iter()
         .flat_map(|(secret, _)| directory_names(&secret.target))
@@ -77,12 +77,12 @@ pub fn archive(secrets: &[(SecretPlacement, Vec<u8>)]) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    fn secret_factory() -> (SecretPlacement, Vec<u8>) {
-        let placement = SecretPlacement {
+    fn secret_factory() -> (SecretCopy, Vec<u8>) {
+        let copy = SecretCopy {
             source: "host_key".to_owned(),
             target: "/etc/ssh/ssh_host_ed25519_key".to_owned(),
         };
-        (placement, b"key".to_vec())
+        (copy, b"key".to_vec())
     }
 
     #[test]

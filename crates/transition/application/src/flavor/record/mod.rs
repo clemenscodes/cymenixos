@@ -91,7 +91,7 @@ mod tests {
     }
 
     #[test]
-    fn a_switch_keeps_the_current_flavor_where_the_record_has_it() -> Result<(), Error> {
+    fn a_switch_retains_the_current_flavor_where_the_record_has_it() -> Result<(), Error> {
         let parts = fixture::flavor_record_parts_factory("desktop", &["desktop", "gaming"]);
         let record = FlavorRecord::try_from(parts)?;
 

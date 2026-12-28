@@ -106,15 +106,15 @@ let
       finding = "a foreign partition";
     });
   boot_error =
-    place:
+    location:
     error.mismatch.type {
       path = [ "partitions" ];
-      expectation = "no place of the bootloader, since a disk without a table types no partition";
+      expectation = "no location of the bootloader, since a table is absent";
       finding =
-        if place.partition == null then
-          "the place of the BIOS boot in the gap of the table"
+        if location.partition == null then
+          "the location of the BIOS boot in the gap of the table"
         else
-          "the partition ${place.partition} the bootloader names";
+          "the partition ${location.partition} the bootloader names";
     };
   count_error =
     names:
@@ -193,33 +193,35 @@ let
       };
       ciphertext_presence = name: partitions.${name}.encryption;
       stated_partition_errors = name: partition_errors name partitions.${name};
-      boot_places = cymenixos.linux.offer_values dependencies.realizations.boot_partitions;
-      named_places = concatMap (boot_place: [
-        boot_place.efi_system
-        boot_place.bios_boot
-      ]) boot_places;
-      pool_places = filter (place: place != null && place.pool == pool) named_places;
+      boot_locations = cymenixos.linux.offer_values dependencies.realizations.boot_partitions;
+      named_locations = concatMap (boot_location: [
+        boot_location.efi_system
+        boot_location.bios_boot
+      ]) boot_locations;
+      pool_locations = filter (
+        location: location != null && location.pool == pool
+      ) named_locations;
       encrypted_copy = role: {
         inherit role;
         device = {
           inherit (role_device role) path;
         };
       };
-      encrypted_place = name: {
-        place = [
+      encrypted_location = name: {
+        location = [
           pool
           name
         ];
         copies = map encrypted_copy roles;
       };
-      encrypted_places = map encrypted_place (filter ciphertext_presence names);
-      unlocking_work = optional (encrypted_places != [ ]) {
-        places = encrypted_places;
+      encrypted_locations = map encrypted_location (filter ciphertext_presence names);
+      unlocking_work = optional (encrypted_locations != [ ]) {
+        locations = encrypted_locations;
       };
       early_work = optional (names != [ ] && roles != [ ]) {
         phases.block_device = [
           {
-            place = [ pool ];
+            location = [ pool ];
             stage = "presence";
             invocations = map link_invocation roles;
           }
@@ -240,7 +242,7 @@ let
       errors =
         optional (length names > 1) (count_error names)
         ++ concatMap stated_partition_errors names
-        ++ map boot_error pool_places;
+        ++ map boot_error pool_locations;
     in
     {
       inherit errors;
@@ -282,7 +284,7 @@ adapter {
     "early"
     "probes"
   ];
-  implementation = cymenixos.linux.place_devices.implementation.pool {
+  implementation = cymenixos.linux.location_devices.implementation.pool {
     inherit (ports.system.hardware.disks) key;
     implementation = pool_outcome;
   };

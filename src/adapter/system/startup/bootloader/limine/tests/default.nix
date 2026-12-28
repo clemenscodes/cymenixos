@@ -165,7 +165,7 @@ in
     ];
   }
   {
-    name = "limine reads FAT alone and keeps its menu below the mount point of the boot files";
+    name = "limine reads FAT alone and retains its menu below the mount point of the boot files";
     outcome = {
       inherit (efi_outcome.interface) formats;
       inherit (menu) path header;
@@ -194,7 +194,7 @@ in
     expectation = [ "112233" ];
   }
   {
-    name = "the absence of the theme in the appearance of limine keeps its own colours";
+    name = "the absence of the theme in the appearance of limine retains its own colours";
     outcome = themed_header { theme = null; };
     expectation = "timeout: 0\n";
   }

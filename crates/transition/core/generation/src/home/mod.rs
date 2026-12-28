@@ -42,7 +42,7 @@ mod tests {
     use transition_core_entry::entry::parts::EntryParts;
 
     #[test]
-    fn a_home_keeps_its_account_and_every_managed_path() {
+    fn a_home_retains_its_account_and_every_managed_path() {
         let entry_parts = EntryParts {
             path: "/home/alice/.local/state/cymenixos/profile".to_owned(),
             content: Content::Link {

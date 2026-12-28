@@ -20,7 +20,7 @@ pub enum CardRequest {
         #[arg(required = true)]
         encrypted_files: Vec<String>,
         #[arg(long, conflicts_with_all = ["identity", "output"])]
-        place: Option<String>,
+        location: Option<String>,
         #[arg(long)]
         identity: Option<String>,
         #[arg(long)]
@@ -38,7 +38,7 @@ pub enum CardRequest {
     },
     Recipients {
         #[arg(long)]
-        place: Option<String>,
+        location: Option<String>,
     },
     Sealing {
         relying_party: String,

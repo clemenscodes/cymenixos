@@ -349,7 +349,7 @@ in
     ];
   }
   {
-    name = "offered accounts, groups and variables keep the entries";
+    name = "offered accounts, groups and variables retain the entries";
     outcome = entry_names (root_outcome null offered_values);
     expectation = entry_names (root_outcome null [ ]);
   }

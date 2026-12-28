@@ -17,4 +17,4 @@ notifications of its session, `flavors.(flavor).session.desktop.notifications`, 
 flavor has it, and on every panel of the session, `flavors.(flavor).session.desktop.panel`, whose
 interface states whether it offers a tray for the icon of the program. The setting `region` is the
 exception of the region for the program, none by default, and `region = null`
-declines the region, so the program keeps its own language.
+declines the region, so the program retains its own language.

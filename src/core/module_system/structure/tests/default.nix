@@ -9,7 +9,7 @@ in
     expectation = "activation";
   }
   {
-    name = "a field keeps its stated cost and default";
+    name = "a field retains its stated cost and default";
     outcome =
       let
         field = structure.field type.integer {

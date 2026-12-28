@@ -17,5 +17,5 @@ names, reaches the text of its program. The mount and the unmount unmount throug
 encrypted storage without the secrets of its encryption is an error.
 
 The cases that read a script call the adapter itself, loaded with a `writeShellApplication` that
-also keeps the programs a script runs, and read the text of the script and of the configuration
+also retains the programs a script runs, and read the text of the script and of the configuration
 `configure-<name>` writes, so no case builds a program.

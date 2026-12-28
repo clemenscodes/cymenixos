@@ -228,7 +228,7 @@ let
 in
 [
   {
-    name = "hyprlock places no file in the home, since its program locks with its configuration";
+    name = "hyprlock writes no file in the home, since its program locks with its configuration";
     outcome = values [ "files" ];
     expectation = [ ];
   }
@@ -359,7 +359,7 @@ in
     };
   }
   {
-    name = "hyprlock keeps the defaults of hyprlock where nothing is stated";
+    name = "hyprlock retains the defaults of hyprlock where nothing is stated";
     outcome = map default_line [
       "hide_cursor"
       "size"

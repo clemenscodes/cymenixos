@@ -18,7 +18,7 @@ in
     );
     expectation =
       "src/preferences/bootloader: port preferences.(user).bootloader "
-      + "belongs to the machine, place admits only an account";
+      + "belongs to the machine, the location admits only an account";
   }
   {
     name = "an account mismatch names the account whose entry alone it states";

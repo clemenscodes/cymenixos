@@ -8,7 +8,7 @@ members = [
   "crates/transition/core/storage/disk",
   "crates/transition/core/storage/table",
   "crates/transition/core/storage/inventory",
-  "crates/transition/core/storage/placement",
+  "crates/transition/core/storage/arrangement",
   "crates/transition/core/storage/layer",
   "crates/transition/core/storage/declaration",
   "crates/transition/core/storage/loss",
@@ -45,7 +45,7 @@ members = [
   "crates/transition/adapter/state_store/file_system",
   "crates/transition/application",
   "crates/transition/adapter/storage/report_sink/standard_output",
-  "crates/transition/adapter/storage/tree_placement/standard",
+  "crates/transition/adapter/storage/tree_copy/standard",
   "crates/transition/adapter/storage/mount_table/util_linux",
   "crates/transition/adapter/storage/closure_store/nix_store",
   "crates/transition/adapter/storage/closure_supply/network",
@@ -89,7 +89,7 @@ transition_core_storage_partition = { path = "crates/transition/core/storage/par
 transition_core_storage_declaration = { path = "crates/transition/core/storage/declaration" }
 transition_core_storage_layer = { path = "crates/transition/core/storage/layer" }
 transition_core_storage_loss = { path = "crates/transition/core/storage/loss" }
-transition_core_storage_placement = { path = "crates/transition/core/storage/placement" }
+transition_core_storage_arrangement = { path = "crates/transition/core/storage/arrangement" }
 transition_core_storage_report = { path = "crates/transition/core/storage/report" }
 transition_core_storage_size = { path = "crates/transition/core/storage/size" }
 transition_core_storage_table = { path = "crates/transition/core/storage/table" }
@@ -138,7 +138,7 @@ transition_adapter_storage_closure_supply_network = { path = "crates/transition/
 transition_adapter_storage_closure_supply_socket = { path = "crates/transition/adapter/storage/closure_supply/socket" }
 transition_adapter_storage_closure_supply_store = { path = "crates/transition/adapter/storage/closure_supply/store" }
 transition_adapter_storage_mount_table_util_linux = { path = "crates/transition/adapter/storage/mount_table/util_linux" }
-transition_adapter_storage_tree_placement_standard = { path = "crates/transition/adapter/storage/tree_placement/standard" }
+transition_adapter_storage_tree_copy_standard = { path = "crates/transition/adapter/storage/tree_copy/standard" }
 transition_adapter_storage_report_sink_standard_output = { path = "crates/transition/adapter/storage/report_sink/standard_output" }
 transition_application = { path = "crates/transition/application" }
 transition_core_account = { path = "crates/transition/core/account" }

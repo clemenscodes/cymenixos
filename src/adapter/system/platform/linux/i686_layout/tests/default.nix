@@ -28,7 +28,7 @@ in
     expectation = true;
   }
   {
-    name = "a vendor file whose name already names i686 keeps its name";
+    name = "a vendor file whose name already names i686 retains its name";
     outcome =
       match ''.*if \[\[ "\$vendor_name" != \*i686\* ]].*'' install_text != null;
     expectation = true;

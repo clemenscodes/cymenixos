@@ -23,7 +23,7 @@ let
       "";
   hint_option =
     if menu_search_hint == null then "" else "--hint=${menu_search_hint} ";
-  hint_place =
+  hint_location =
     if menu_search_hint == null then "every device" else menu_search_hint;
   search_options = {
     uuid = "--fs-uuid";
@@ -34,7 +34,7 @@ let
       "--file ${menu_search_path}"
     else
       "${search_options.${menu_search_identity.kind}} ${menu_search_identity.value}";
-  identity_place =
+  identity_location =
     if menu_search_identity == null then
       ""
     else
@@ -44,7 +44,7 @@ let
   start_configuration = writeText start_name ''
     ${verification_text}regexp --set=1:loader_device '^\(([^)]*)\)' "$cmdpath"
     export loader_device
-    echo "grub: menu at ${menu_search_path}${identity_place} on ${hint_place}"
+    echo "grub: menu at ${menu_search_path}${identity_location} on ${hint_location}"
     if search --no-floppy --set=root ${hint_option}${search_key}; then
       configfile ${menu_search_path}
     fi

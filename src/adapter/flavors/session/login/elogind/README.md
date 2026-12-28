@@ -15,7 +15,7 @@ realized by its own action of `org.freedesktop.login1` and the one of the same n
 `-multiple-sessions`, so the authorization knows no action of the login, `loginctl`
 as a program of the root, and reads the control groups that the root mounts. The
 package of the platform, its default, calls `halt`, `poweroff` and `reboot` at `/usr/bin` and
-keeps the state of its seats, sessions, users and inhibitors below `/run/elogind`.
+retains the state of its seats, sessions, users and inhibitors below `/run/elogind`.
 
 It manages the seats of the flavor itself, so its interface states `seats = "management"`, and a
 flavor with elogind has no port `flavors.(flavor).session.seat`.

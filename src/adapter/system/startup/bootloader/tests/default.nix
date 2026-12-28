@@ -9,11 +9,11 @@ let
     ;
   bootloader = import ../. { inherit cymenixos; };
   work = cymenixos.linux.structures.channels.bootloader;
-  place_name = place: place.name;
-  place_port = place: place.type.element.port or place.type.port;
-  place_key = place: {
-    inherit (place.type) variant;
-    inherit (place_port place) key;
+  location_name = location: location.name;
+  location_port = location: location.type.element.port or location.type.port;
+  location_key = location: {
+    inherit (location.type) variant;
+    inherit (location_port location) key;
   };
   errors =
     type_value: value:
@@ -49,8 +49,8 @@ in
     name =
       "a bootloader port reads the flavors alone, and each bootloader the theme and the font it"
       + " draws its menu with";
-    outcome = table place_name place_key (
-      dependency.places bootloader.dependencies
+    outcome = table location_name location_key (
+      dependency.locations bootloader.dependencies
     );
     expectation = {
       flavors = {
@@ -65,7 +65,7 @@ in
     expectation = "migration";
   }
   {
-    name = "a bootloader waits five seconds and keeps three generations by default";
+    name = "a bootloader waits five seconds and retains three generations by default";
     outcome = filling {
       type = bootloader.settings;
       value = { };
@@ -196,7 +196,7 @@ in
     expectation = [ ];
   }
   {
-    name = "a program of the installation without the place it fills is a type mismatch";
+    name = "a program of the installation without the location it fills is a type mismatch";
     outcome = errors work {
       inherit menu files;
       installation.disk = "/grub/bin/grub-bios-installation";

@@ -36,7 +36,7 @@ in
     expectation = { };
   }
   {
-    name = "a privilege elevation keeps the retention and the attempts of its program by default";
+    name = "a privilege elevation retains the retention and the attempts of its program by default";
     outcome =
       (cymenixos.filling {
         type = elevation.settings;

@@ -2,7 +2,7 @@
 
 Every case fills or checks a value against the settings of the adapter `linux_pam`, and calls its
 implementation with services, factors, participants and records of logins, filled as the offers of
-the channel `authentication` state them, and compares the files of the services it places, the
+the channel `authentication` state them, and compares the files of the services it writes, the
 directory of the record and the effect a factor, another service or an empty password has on the
 stack of a service with its expectation. A second instance with packages whose text is their own path and files whose text is
 their content shows the exact lines every factor and every participant becomes, and the

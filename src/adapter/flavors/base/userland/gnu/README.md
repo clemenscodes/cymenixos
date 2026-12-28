@@ -17,5 +17,5 @@ packages, and its configuration files are the `configuration_files` of its setti
 It supports the interface `linux` of the kernel and offers its shell, its packages, its privileged
 programs, the `configuration_files` of its settings and its commands in the channel `userland` of
 the interface `linux`, which the init, the display manager and the account database read. Its
-setting `configuration_files`, none by default, states the files a machine places below `/etc` of
+setting `configuration_files`, none by default, states the files a machine writes below `/etc` of
 the flavor itself.

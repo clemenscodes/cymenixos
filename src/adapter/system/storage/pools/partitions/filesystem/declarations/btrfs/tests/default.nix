@@ -222,7 +222,7 @@ in
     };
   }
   {
-    name = "a subvolume keeps its options empty and lives for the installation";
+    name = "a subvolume retains its options empty and lives for the installation";
     outcome =
       (filling {
         type = declaration.settings;

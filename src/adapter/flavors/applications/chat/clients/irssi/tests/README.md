@@ -11,5 +11,5 @@ in its exception removes.
 
 No case builds a file. The cases about the text of the configuration call the implementation of
 irssi directly with a `writeText` that hands back its text instead of a file, and one case shows
-that the machine places exactly that text: the path of its configuration is the path of a
+that the machine writes exactly that text: the path of its configuration is the path of a
 `writeText` of the text of the implementation.

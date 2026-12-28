@@ -78,7 +78,7 @@ let
     flavor_player {
       media.music = music;
       files.directories = directories // {
-        places.music = directory;
+        locations.music = directory;
       };
     };
   configuration_path = ".config/ncmpcpp/config";
@@ -211,7 +211,7 @@ in
     ];
   }
   {
-    name = "ncmpcpp without bindings places its configuration alone in the home";
+    name = "ncmpcpp without bindings writes its configuration alone in the home";
     outcome = entry_paths "files" homes;
     expectation = [ ".config/ncmpcpp/config" ];
   }

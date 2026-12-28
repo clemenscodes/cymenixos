@@ -54,9 +54,9 @@ let
   };
   identifier = "5f39a1fb-7219-4124-8f2e-f5ee1ed3e2ca";
   referenced_outcome = header_outcome null;
-  place_work = reference: { places = [ (partition_place reference) ]; };
+  location_work = reference: { locations = [ (partition_location reference) ]; };
   header_outcome =
-    header: reference: received_outcome [ (place_work reference) ] header;
+    header: reference: received_outcome [ (location_work reference) ] header;
   unlocking_offer = value: {
     path = [ "provider" ];
     entry_names = { };
@@ -97,8 +97,8 @@ let
     identifier = "/dev/disk/by-partuuid/${identifier}";
     label = "/dev/disk/by-partlabel/vault";
   };
-  partition_place = reference: {
-    place = [
+  partition_location = reference: {
+    location = [
       "system"
       "vault"
     ];
@@ -135,9 +135,9 @@ let
     };
     dependencies.realizations.unlocking = map unlocking_offer [
       {
-        places = [
+        locations = [
           {
-            place = [
+            location = [
               "system"
               "disk"
               "vault"
@@ -171,7 +171,7 @@ let
     retry = invocation.retry or null;
   };
   work_texts = work: {
-    inherit (work) place stage;
+    inherit (work) location stage;
     invocations = map invocation_texts work.invocations;
   };
   phase_texts = phases: {
@@ -218,7 +218,7 @@ let
     ];
     retry = null;
   };
-  error_place = entry: { inherit (entry) variant path; };
+  error_location = entry: { inherit (entry) variant path; };
   phrase_policy = authentication.factor "phrase";
   key_writer = (outcome key_policy null).interface.writer;
   header_writer =
@@ -241,7 +241,7 @@ in
     ];
   }
   {
-    name = "the writer encrypts in place with its key file and adds a slot for every key";
+    name = "the writer encrypts in location with its key file and adds a slot for every key";
     outcome = {
       inherit (key_writer) overhead key_source;
       phrase_source = phrase_writer.key_source;
@@ -279,7 +279,7 @@ in
     ];
   }
   {
-    name = "an encrypted partition opens as /dev/mapper/<pool>-<partition>, keyed by its place";
+    name = "an encrypted partition opens as /dev/mapper/<pool>-<partition>, keyed by its location";
     outcome = (outcome key_policy null).interface.devices;
     expectation."system.vault" = [
       {
@@ -289,7 +289,7 @@ in
     ];
   }
   {
-    name = "an encrypted volume opens by its place, which the assembly of its subpool precedes";
+    name = "an encrypted volume opens by its location, which the assembly of its subpool precedes";
     outcome = {
       inherit (volume_outcome.interface) devices;
       phases = phase_texts (early_phases volume_outcome);
@@ -305,7 +305,7 @@ in
         devices = [ lock_texts ];
         block_device = [
           {
-            place = [
+            location = [
               "system"
               "disk"
               "vault"
@@ -330,7 +330,7 @@ in
       devices = [ lock_texts ];
       block_device = [
         {
-          place = [
+          location = [
             "system"
             "vault"
           ];
@@ -345,7 +345,7 @@ in
     };
   }
   {
-    name = "an unlocking without encrypted places opens nothing and forgets no key";
+    name = "an unlocking without encrypted locations opens nothing and forgets no key";
     outcome =
       phase_texts
         (head (received_outcome [ ] null key_policy null).interface.realization.early)
@@ -433,7 +433,7 @@ in
   }
   {
     name = "a conjunction is a policy cryptsetup cannot realize";
-    outcome = map error_place (outcome conjunction null).errors;
+    outcome = map error_location (outcome conjunction null).errors;
     expectation = [
       {
         variant = "type_mismatch";
@@ -553,7 +553,7 @@ in
               };
             };
             dependencies.realizations.unlocking = map unlocking_offer [
-              { places = [ (partition_place "identifier") ]; }
+              { locations = [ (partition_location "identifier") ]; }
             ];
           };
         card_policy = authentication.factor "card";
@@ -561,7 +561,7 @@ in
           key_policy
           card_policy
         ];
-        policy_errors = policy: map error_place (card_outcome policy).errors;
+        policy_errors = policy: map error_location (card_outcome policy).errors;
       in
       map policy_errors [
         card_policy
@@ -611,9 +611,9 @@ in
         };
         dependencies.realizations.unlocking = map unlocking_offer [
           {
-            places = [
+            locations = [
               {
-                place = [
+                location = [
                   "system"
                   "vault"
                 ];
@@ -669,7 +669,7 @@ in
   {
     name =
       "a passphrase with a card and the firmware asks the card through its assertion, mixes in"
-      + " the digest of the firmware, opens the places in an image of its own as well, and"
+      + " the digest of the firmware, opens the locations in an image of its own as well, and"
       + " hands the key of the sealing of the card that opened them to the keyring";
     outcome =
       let
@@ -740,7 +740,7 @@ in
             };
           };
           dependencies.realizations.unlocking = map unlocking_offer [
-            { places = [ (partition_place "identifier") ]; }
+            { locations = [ (partition_location "identifier") ]; }
           ];
         };
         early = result.interface.early_opening;
@@ -764,10 +764,10 @@ in
         handing =
           match ".*hand_sealing_key \"[$]candidate\" \"[$]1/run/cymenixos/sealing\".*" early.text
           != null;
-        keeping =
+        retention =
           match (
-            ".*keep_sealing_key.*keyctl padd user .*cymenixos:sealed:.*"
-            + "/run/cymenixos/sealing/.*keep_sealing_key .*"
+            ".*sealing_key_retention.*keyctl padd user .*cymenixos:sealed:.*"
+            + "/run/cymenixos/sealing/.*sealing_key_retention .*"
           ) unlock_text != null;
         inherit sealed_keys;
         removal =
@@ -777,7 +777,7 @@ in
           card: card.sealing
         ) result.interface.installation.enrollment.cards;
         opening =
-          match ".*open_places[(][)].*card_keys \"[$]phrase\".*" early.text != null;
+          match ".*open_locations[(][)].*card_keys \"[$]phrase\".*" early.text != null;
         programs = map baseNameOf early.programs;
         kernel = builtins.filter (
           option: option == "HIDRAW" || option == "MTD"
@@ -802,7 +802,7 @@ in
       challenge = true;
       derivation = true;
       handing = true;
-      keeping = true;
+      retention = true;
       sealed_keys = [
         {
           keyring_prefix = "cymenixos:sealed:";

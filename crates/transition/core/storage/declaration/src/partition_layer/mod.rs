@@ -59,7 +59,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_partition_layer_keeps_its_name_and_its_number_in_the_table() {
+    fn a_partition_layer_retains_its_name_and_its_number_in_the_table() {
         let parts = PartitionLayerParts {
             name: LayerName::from("vault"),
             index: PartitionIndex::from(2),

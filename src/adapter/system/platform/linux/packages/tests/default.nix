@@ -203,7 +203,7 @@ in
     ];
   }
   {
-    name = "elogind keeps the state of the sessions below /run/elogind";
+    name = "elogind retains the state of the sessions below /run/elogind";
     outcome = state_directory_presence patched.elogind.postPatch;
     expectation = true;
   }

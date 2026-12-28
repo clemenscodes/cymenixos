@@ -3,7 +3,7 @@
 Every case assembles the machine of `src/adapter/flavors/tests/fixture` with the adapter `openssh`
 as the remote shell and reads the instance of a user at `remote.shell`: its programs, from the
 declared package where the node states one, its configuration and the private directories of its
-keys, the directory the machine keeps, no agent and no socket of an agent, the effect of a host, of
+keys, the directory the machine retains, no agent and no socket of an agent, the effect of a host, of
 an exclusive identity, of the key of an identity of a host and of the defaults, each a secret named
 by where it is stated, of a fallback, of the port, the jump, the interval of the keepalive and the agent forwarding
 of a host, and of the defaults on the configuration, a host alice adds that reaches her

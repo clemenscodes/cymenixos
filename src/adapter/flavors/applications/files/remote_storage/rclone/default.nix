@@ -148,7 +148,7 @@ adapter {
       stated_secret =
         path: secret_name: file:
         cymenixos.secrets.reading {
-          placements = dependencies.secrets;
+          publications = dependencies.secrets;
           path = [
             "adapters"
             "rclone"

@@ -9,7 +9,7 @@ none, the `arguments` of the program, and the features it turns on, `activations
 On a desktop whose `display_protocol` is `wayland`, the program runs on the platform `wayland` of
 Ozone with the input methods of Wayland and turns on `WaylandWindowDecorations`, so it draws its own
 frame and never runs through XWayland. On `x11` it runs on the platform `x11`, and without a desktop
-it receives no argument of a display. Since Chromium keeps only the last of several switches of one
+it receives no argument of a display. Since Chromium retains only the last of several switches of one
 kind, every feature of the program and of its display is named in exactly one `--enable-features`,
 and every feature it turns off in exactly one `--disable-features`. A feature of the display that
 the program names among the features it turns off, such as `WaylandWindowDecorations`, leaves the

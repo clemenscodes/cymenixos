@@ -7,7 +7,7 @@ the monospaced font of the appearance, each an option, with the exception of the
 through `core.concern`. The files `settings.ini` below `.config/gtk-2.0`, `.config/gtk-3.0` and
 `.config/gtk-4.0` name the cursor and its size, the theme of icons and the font of text with its
 size, and, where the user has a theme, prefer a dark theme unless the theme is light; without a
-theme they prefer nothing, so GTK keeps its own choice. Where the user has a theme,
+theme they prefer nothing, so GTK retains its own choice. Where the user has a theme,
 `foreign_code/gtk.css`, filled with the palette of the theme, is `gtk.css` below `.config/gtk-3.0`
 and `.config/gtk-4.0`, so every program of GTK 3 and 4 shows the colors of the theme on the theme
 GTK brings itself. Without a theme, every program of GTK shows the theme GTK brings itself.
@@ -22,7 +22,7 @@ its widgets in that theme; without a name for that mode, GTK draws its own.
 desktop, `GDK_BACKEND` prefers the protocol of its display: Wayland with X11 as its fallback, or
 X11 alone.
 
-After the placement of the home, one invocation of its activation writes every stated value, the font, the
+After the publication of the home, one invocation of its activation writes every stated value, the font, the
 monospaced font as `monospace-font-name`, the cursor, the theme of icons, the size of the cursor,
 the scheme of colors, dark or light as the mode of the theme, and, where the user has a theme, the accent
 of GNOME nearest to the `accent` of the palette of the theme as `accent-color`, through

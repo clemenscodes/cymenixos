@@ -40,7 +40,7 @@ in
     ];
   }
   {
-    name = "a path keeps its place below a mount point at the root";
+    name = "a path retains its location below a mount point at the root";
     outcome = boot_menu.location "/" "/boot/grub/grub.cfg";
     expectation = "/boot/grub/grub.cfg";
   }

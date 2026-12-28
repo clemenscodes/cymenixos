@@ -382,7 +382,7 @@ in
     expectation = [ ];
   }
   {
-    name = "zed places its settings, its keys, its tasks and its debugger in the home";
+    name = "zed writes its settings, its keys, its tasks and its debugger in the home";
     outcome = entry_paths "files" homes;
     expectation = [
       ".config/zed/settings.json"
@@ -520,7 +520,7 @@ in
     expectation = expected_source [ ] { vim_mode = false; };
   }
   {
-    name = "zed keeps its own keys where its settings decline the keyboard";
+    name = "zed retains its own keys where its settings decline the keyboard";
     outcome = settings_source declined_vim_outcome;
     expectation = expected_source [ ] { };
   }
@@ -595,7 +595,7 @@ in
     expectation = expected_source [ ] (theme_settings "light" exception_palette);
   }
   {
-    name = "an exception that declines the theme keeps zed without a theme of its own";
+    name = "an exception that declines the theme retains zed without a theme of its own";
     outcome = settings_source (
       node_outcome (port_node { appearance.theme = null; }) {
         theme = night_theme;
@@ -688,7 +688,7 @@ in
     ];
   }
   {
-    name = "without a region zed keeps its own clock";
+    name = "without a region zed retains its own clock";
     outcome = hour_format { } { };
     expectation = null;
   }

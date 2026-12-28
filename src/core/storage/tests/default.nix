@@ -1,7 +1,7 @@
 { core }:
 let
   inherit (core) module_system storage;
-  place_device.path = "system-vault";
+  location_device.path = "system-vault";
   volume_device = name: { path = "group-${name}"; };
   pool_implementation = storage.implementation.pool {
     implementation = { node, ... }: { interface = { inherit (node) disks; }; };
@@ -34,13 +34,13 @@ let
     { name = "disk"; }
   ];
   root_subpools = {
-    "system.vault".devices.root = place_device;
-    "system.disk".devices.vault = place_device;
+    "system.vault".devices.root = location_device;
+    "system.disk".devices.vault = location_device;
     "system.disk.vault".devices = {
-      root = place_device;
-      nix = place_device;
+      root = location_device;
+      nix = location_device;
     };
-    "system.disk.vault.nix".devices.root = place_device;
+    "system.disk.vault.nix".devices.root = location_device;
   };
   root_descriptions =
     root:
@@ -302,7 +302,7 @@ in
     expectation = [ ];
   }
   {
-    name = "a root whose volume name several places share is a collision";
+    name = "a root whose volume name several locations share is a collision";
     outcome = root_descriptions {
       partition = "disk";
       volume = "root";
@@ -315,15 +315,15 @@ in
     ];
   }
   {
-    name = "the places of a volume name are those below its partition";
-    outcome = storage.volume_places {
-      places = [
+    name = "the locations of a volume name are those below its partition";
+    outcome = storage.volume_locations {
+      locations = [
         "system.disk.vault.root"
         "system.disk.root"
         "system.diskette.root"
         "system.disk.vault.nix"
       ];
-      place = "system.disk";
+      location = "system.disk";
       name = "root";
     };
     expectation = [
@@ -355,7 +355,7 @@ in
     expectation.mount_point = "/";
   }
   {
-    name = "a file system beside the root keeps its own mount point";
+    name = "a file system beside the root retains its own mount point";
     outcome =
       (file_system_outcome {
         mount_point = "/home";
@@ -447,7 +447,7 @@ in
         type = storage.structures.file_system.interface;
         value = {
           format = "layered";
-          device = place_device.path;
+          device = location_device.path;
           subvolumes.root = { };
         };
       }
@@ -455,7 +455,7 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a pool keeps the errors of its implementation beside its own";
+    name = "a pool retains the errors of its implementation beside its own";
     outcome =
       map core.error.description
         (erring_pool_implementation {
@@ -472,14 +472,14 @@ in
     ];
   }
   {
-    name = "an encrypted place names its path, and a copy names no role unless it states one";
+    name = "an encrypted location names its path, and a copy names no role unless it states one";
     outcome = {
       filled =
         let
           filled = module_system.filling {
-            type = storage.structures.encrypted_place;
+            type = storage.structures.encrypted_location;
             value = {
-              place = [
+              location = [
                 "system"
                 "disk"
                 "vault"
@@ -489,14 +489,14 @@ in
           };
         in
         {
-          inherit (filled) place;
+          inherit (filled) location;
           inherit (builtins.head filled.copies) role;
         };
       copy_absence = map (stated_error: stated_error.variant) (
         module_system.type.errors {
-          type = storage.structures.encrypted_place;
+          type = storage.structures.encrypted_location;
           value = {
-            place = "system.disk.vault";
+            location = "system.disk.vault";
             copies = [ ];
           };
         }
@@ -504,7 +504,7 @@ in
     };
     expectation = {
       filled = {
-        place = [
+        location = [
           "system"
           "disk"
           "vault"

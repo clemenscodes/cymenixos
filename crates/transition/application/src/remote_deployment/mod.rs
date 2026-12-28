@@ -41,7 +41,7 @@ use crate::remote_unlock::derived_key;
 use crate::remote_unlock::try_answer_challenge;
 use crate::storage::composition::StorageComposition;
 use crate::storage::declaration_presence::DeclarationPresence;
-use crate::storage::secret_placement::SecretPlacement;
+use crate::storage::secret_copy::SecretCopy;
 use crate::synchronizer::record_path;
 use crate::window_heading::DeploymentPart;
 use crate::window_heading::DeploymentWindows;
@@ -77,10 +77,10 @@ pub enum RestartKind {
 pub struct DeploymentRequest {
     pub address: RemoteAddress,
     pub machine: DeploymentMachine,
-    pub image_secrets: Vec<SecretPlacement>,
+    pub image_secrets: Vec<SecretCopy>,
     pub key_file: Option<String>,
     pub passphrase_file: Option<String>,
-    pub secrets: Vec<SecretPlacement>,
+    pub secrets: Vec<SecretCopy>,
     pub copies: Vec<String>,
     pub card_coverage: CardCoverage,
     pub restart_kind: RestartKind,
@@ -637,7 +637,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             let source = host
                 .try_send_copy(address, directory)
                 .map_err(|error| remote_error("copy transfer", &error))?;
-            installation.copies.push(SecretPlacement {
+            installation.copies.push(SecretCopy {
                 source,
                 target: directory.clone(),
             });
@@ -1346,7 +1346,7 @@ mod tests {
     #[test]
     fn a_deployment_with_image_secrets_sends_them_before_the_start() {
         let deployment = deployment_factory(None, declaration_factory());
-        let secret = SecretPlacement {
+        let secret = SecretCopy {
             source: "/home/owner/host_key".to_owned(),
             target: "/etc/ssh/ssh_host_ed25519_key".to_owned(),
         };

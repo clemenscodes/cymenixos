@@ -27,7 +27,7 @@ Each of these reached the owner's real machine or the owner's cards. None of the
 1. **The unlock after a deploy's restart opened the disks without the passphrase.** It took the
    passphrase from `passphrase.age`, so anyone with a card and its cached PIN opened the disks of a
    powered-off machine without knowing anything. Reverted; the case
-   `the_unlocking_after_the_restart_asks_the_owner_for_the_passphrase` keeps it so. Every unlock takes
+   `the_unlocking_after_the_restart_asks_the_owner_for_the_passphrase` retains it so. Every unlock takes
    the typed passphrase; `passphrase.age` only feeds enrollment and installation.
 2. **The deploy linked amaru's own gpg-agent as a remote agent** (`gnupg-remote/<host>`), so
    `card-pinentry` asked its own agent, which answered at once from the cache of the race. The
@@ -41,12 +41,12 @@ Each of these reached the owner's real machine or the owner's cards. None of the
    address; I declared oro "black" while its system in memory ran fine. Both now take the declared
    wired fixed address through the interface of the port of the network connection.
 5. **Card PIN tries were burned.** A mistyped PIN was never asked again; card 31861924 dropped to
-   2 of 3 PIV tries. The race also logs in every card of a place with one PIN, so cards with
+   2 of 3 PIV tries. The race also logs in every card of a location with one PIN, so cards with
    different PINs lose tries.
 6. **Agents broke the tree while the owner waited.** A half CTAP implementation, a foreground gate
    of 30 minutes chained behind edits, and edits during frozen builds blocked deploys again and
    again. All agents were stopped; nobody else edits the tree during a live deploy.
-7. **I killed the control master of the system in memory** to unblock a waiting place, which broke
+7. **I killed the control master of the system in memory** to unblock a waiting location, which broke
    the running deploy, and I restarted oro without warning while the owner worked on it.
 8. **The touch policy of the PIV age keys was `ALWAYS`**, so every secret wanted its own touch. Both
    cards got a new P-256 key with `CACHED` in slot 82 (the old keys are deleted); every secret of
@@ -58,18 +58,18 @@ Each of these reached the owner's real machine or the owner's cards. None of the
 - Sessions to the system in memory and the installation run without a terminal (`-t` made dropbear
   lose its pty and every command end silently with status 1).
 - The installation has its own ssh connection with every forwarding, so no older control master
-  keeps stale forwardings; the closure socket arrives.
+  retains stale forwardings; the closure socket arrives.
 - The preparation sends only the paths the system in memory lacks, over stdin.
 - An older system in memory leaves a store an aborted installation joined before it imports; the
   installation leaves the joined store lazily; the closing of a ZFS pool waits a bounded time for a
-  pool a program that just ended still keeps open.
-- The public key file of a host with dots in its address keeps its full name.
-- A collection of cards ends once every declared card answered (it waited forever for a place
+  pool a program that just ended still retains open.
+- The public key file of a host with dots in its address retains its full name.
+- A collection of cards ends once every declared card answered (it waited forever for a location
   without a card). The claim of that session that a card whose FIDO2 touch ran out is asked again
   was false: `fido2-assert` reports a touch that ran out as a refusal, which the repetition never
   took; the night after fixed it.
 - The boot files are signed only when their signature no longer matches their content, and every
-  card plugged in at a place races with its own signing key under one PIN.
+  card plugged in at a location races with its own signing key under one PIN.
 - The unlock endpoint's host key is unsealed through a link named `tpm2` (the multi-call program
   printed its tool list), so dropbear comes up at the start.
 - Both wifi passphrases of oro were left out of the reseal because they share the name
@@ -106,14 +106,14 @@ on the tree.
    wraps the few calls of libfido2 a race needs, the hmac-secret and `fido_dev_cancel`, with a safe
    API; its `unsafe` stays there, and cymenixos contains none. The reader asks every card through it
    and cancels every card still waiting once the race is decided, at the coordinator and at every
-   place whose race another machine ended. Tried on the owner's cards: first through the example
+   location whose race another machine ended. Tried on the owner's cards: first through the example
    `race` of `fido_device`, then through `cymenixos card secret` with both cards plugged into amaru;
    the card not touched stopped blinking at once both times.
    **Not solvable in software for OpenPGP and PIV**, tried on the owner's cards on 2026-12-15: a
-   card that waits for the touch of an OpenPGP signature or a PIV decryption keeps blinking until
+   card that waits for the touch of an OpenPGP signature or a PIV decryption goes on blinking until
    its own timeout. A reset of its USB device (`USBDEVFS_RESET`, the kernel confirmed it), the
    `ABORT` of CCID (refused, since pcscd claims the interface) and switching its port of the hub off
-   and on (the card enumerated anew) all left it blinking; the hub keeps its power, and neither
+   and on (the card enumerated anew) all left it blinking; the hub retains its power, and neither
    PKCS#11, PIV, OpenPGP nor GnuPG knows a cancel. The repository `smart_card_reader` of these tries
    stays local and unpublished.
 4. **Done: the OpenPGP signature takes either card with the same key.** GnuPG signs through the
@@ -123,7 +123,7 @@ on the tree.
    zero alone only with that patch. Tried on the owner's cards: both blinked, the touched one
    signed.
 5. **Done: no session of a deployment reads the configuration of SSH.** Every session runs with
-   `-F none` and keeps of `ssh -G` only where the host is and how it is trusted; the requests of
+   `-F none` and retains of `ssh -G` only where the host is and how it is trusted; the requests of
    the FIDO2 race to other machines run with `ClearAllForwardings=yes`. `cymenixos deploy oro`
    needs no IP address any more.
 6. **Done, takes effect with the next switch of amaru:** amaru's `configuration.nix` names oro at
@@ -147,7 +147,7 @@ on the tree.
     writes the flash, and only a programmer reaches it, which needs the whole machine taken apart.
     The declaration of nani since `bef2fbf` describes the target, the `linux_unlocker` in the
     flash and the whole disk encrypted, which the GRUB in the flash cannot start, so a deployment
-    of it would lock the owner out. The next flash uses an image without `lock`, which keeps the
+    of it would lock the owner out. The next flash uses an image without `lock`, which retains the
     flash writable from the running system, and only then is the unlocker tried. A deployment
     no longer waits for an endpoint where none is declared (`remote_unlock` in `storage.json`), so nani is
     waits for an endpoint where none is declared (`remote_unlock` in `storage.json`), so nani is
@@ -170,8 +170,8 @@ on the tree.
        `early_mount`, only the platform and the public keys of the signature.
     Proven in `libreboot_installation` with two layouts for one flash, then flashed on nani with
     the programmer.
-11. **Done: a place exists only while it answers.** A forwarded socket of `gnupg-remote` or
-    `p11-kit-remote` that accepts no connection makes no place, for FIDO2 and for PIV.
+11. **Done: a location exists only while it answers.** A forwarded socket of `gnupg-remote` or
+    `p11-kit-remote` that accepts no connection makes no location, for FIDO2 and for PIV.
 12. **Done: `deploy_rehearsal` is green**, the first time on this tree: the deployment starts the
     system in memory, enrolls both cards, installs, restarts, unlocks with one passphrase, one touch
     and exactly one window and no PIN, opens the shell of the account, and every probe of the target
@@ -180,7 +180,7 @@ on the tree.
 Also fixed that night:
 
 - A FIDO2 touch that ran out is asked again, a pause of a second apart, until the race is decided:
-  a place in the race of another machine keeps asking until that machine ends the race, so no place
+  a location in the race of another machine goes on asking until that machine ends the race, so no location
   drops out before someone won.
 - The outcomes of cards that received a new credential were stored under the wrong positions.
 - The system in memory took every wired network of the machine, which udhcpc refuses, so the
@@ -243,7 +243,7 @@ generations with this tree. Nothing of it is committed, and nothing of it has me
 - "pinentrys kommen an jeder maschine. lokal und remote", "das gilt für commits, signs, decrypt,
   encrypt, alles. immer."
 - "die karten sind da wo auch immer ich will und das hat in jedem szenario zu funktionieren."
-- "es fällt erst raus sobald jemand das rennen gewonnen hat": a place without a card waits until
+- "es fällt erst raus sobald jemand das rennen gewonnen hat": a location without a card waits until
   the race is decided.
 - "wieso zum fick musste ich keine passphrase eintippen": every unlock takes the typed passphrase.
 - "warum is 43 immernoch da statt nur 250?": one declared address per machine in every stage.

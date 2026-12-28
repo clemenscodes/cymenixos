@@ -48,7 +48,7 @@ in
     ];
   }
   {
-    name = "the program of the network keeps its startup and notifications by default";
+    name = "the program of the network retains its startup and notifications by default";
     outcome = filling {
       type = virtual_private_network.settings;
       value = { };

@@ -29,14 +29,14 @@ machine with a request of its own, and a request fanned out beside it would queu
 at each machine, for a card that may not even be plugged into it.
 
 Where `CARD_AGENT_SOCKET` names a socket, it asks that agent beside the others, once, so a request
-for the PIN of the card of the place of a deployment, such as the system in memory of a machine that
+for the PIN of the card of the location of a deployment, such as the system in memory of a machine that
 reaches the agent of the account through that socket, appears on the screen where the account
 works.
 
 `GETINFO pid` it answers with its own process, since the agent hands that number to its client as
 `PINENTRY_LAUNCHED`, and a proxy of the agent, such as the detector of the touch of a YubiKey,
 waits for the end of that process: without the answer the agent reports a number that names no
-pinentry, and the proxy waits for it forever, keeps a descriptor for every prompt until it reaches
+pinentry, and the proxy waits for it forever, retains a descriptor for every prompt until it reaches
 its limit, and then drops every connection, the one of a prompt that is still open included.
 
 A confirmation counts as given where its reply contains no error but `Unknown option`, which a

@@ -56,7 +56,7 @@ pub enum Error {
     PackageClosure {
         description: String,
     },
-    PackagePlace {
+    PackageLocation {
         description: String,
     },
     StoreProtection {
@@ -227,7 +227,7 @@ impl fmt::Display for Error {
                 write!(formatter, "generation {ordinal} has no flavor {flavor}")
             }
             Self::EnvironmentAbsence => {
-                formatter.write_str("the bootloader keeps no environment for the next start")
+                formatter.write_str("the bootloader retains no environment for the next start")
             }
             Self::EnvironmentSize { path, size, length } => write!(
                 formatter,
@@ -237,7 +237,7 @@ impl fmt::Display for Error {
                 store_path: _,
                 description,
             } => write!(formatter, "build failed: {description}"),
-            Self::PackageClosure { description } | Self::PackagePlace { description } => {
+            Self::PackageClosure { description } | Self::PackageLocation { description } => {
                 formatter.write_str(description)
             }
             Self::StoreProtection { description } => write!(formatter, "store: {description}"),
@@ -287,7 +287,7 @@ impl Error {
             }
             Self::StorageKeyPersistence => write!(
                 formatter,
-                "no factor keeps the key of a new encryption, use --passphrase-file"
+                "no factor retains the key of a new encryption, use --passphrase-file"
             ),
             Self::StorageShrinkageAbsence { device } => {
                 write!(
@@ -319,7 +319,7 @@ impl Error {
             | Self::EnvironmentSize { .. }
             | Self::PackageStore { .. }
             | Self::PackageClosure { .. }
-            | Self::PackagePlace { .. }
+            | Self::PackageLocation { .. }
             | Self::StoreProtection { .. }
             | Self::CurrentGenerationAbsence
             | Self::DefaultFlavorAbsence { .. }

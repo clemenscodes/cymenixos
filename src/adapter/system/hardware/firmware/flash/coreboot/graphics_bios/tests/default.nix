@@ -23,7 +23,7 @@ in
   {
     name =
       "the graphics BIOS copies the member at its offset from the boot image of the update "
-      + "and keeps the section with its digest alone";
+      + "and retains the section with its digest alone";
     outcome = map text_presence [
       "mcopy -i boot[.]img@@16384 '::/FLASH/GNET94WW/[$]01E2000[.]FL1' firmware[.]bin"
       "= 48e9ddb9c119a720d58d5e64d1c38486d587679e4dc138269177e127f8fc266e"

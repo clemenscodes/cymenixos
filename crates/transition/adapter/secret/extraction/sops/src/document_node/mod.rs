@@ -54,7 +54,7 @@ mod tests {
     }
 
     #[test]
-    fn a_map_keeps_the_order_of_its_keys() {
+    fn a_map_retains_the_order_of_its_keys() {
         let content = r#"{"zebra":"z","alpha":"a","mule":"m"}"#;
 
         let node: Result<DocumentNode, String> =

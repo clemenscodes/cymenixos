@@ -3,7 +3,7 @@
 The adapter `coreboot` of the port `system.hardware.firmware.flash`: the image of the flash of a
 machine of coreboot with a GRUB that trusts the cards of the owner alone and a system of rescue
 beside it, or, where the bootloader of the machine states a `payload`, with that kernel and its
-initramfs as the payload of Linux under the `payload_name`, its command line beside them, in place of
+initramfs as the payload of Linux under the `payload_name`, its command line beside them, instead of
 GRUB and the rescue, whose files the writer removes from a saved image, so the flash starts the
 unlocker alone and needs no `menu`, which is an error only beside GRUB. Its `writer` takes a saved image, the path of the new one and the file of the host key of
 the rescue, and changes a copy of the saved image, so the image never enters the store.
@@ -20,7 +20,7 @@ the rescue, and changes a copy of the saved image, so the image never enters the
   lacks. It names the `superuser` of the settings with the `password_hash`, so editing an entry and
   the command line need the password, while both entries start without it. Its first entry, which
   exists only where the machine has a bootloader, finds the menu the bootloader states in the `path`
-  of its `menu`, at its place within the file system at the `mount_point` of its `files`, on the
+  of its `menu`, at its location within the file system at the `mount_point` of its `files`, on the
   disks with the check of signatures off, since the search only opens
   the file to find it and loads nothing, turns the check on again and loads it where its signature
   exists, and otherwise states `flash: the menu of the disk has no signature` and ends without an
@@ -65,7 +65,7 @@ Its settings state what only coreboot knows:
   quotes of a string, such as `"\"ThinkPad W541\""`, or a number, such as `"0xbdf000"`. A name of
   anything but capitals, digits and underscores, or a value of several lines, is an error.
   Its `graphics_bios`, `null` by default, is the option ROM of the graphics that coreboot runs in
-  place of its own initialization of the graphics, as the part `graphics_bios` takes it out of an
+  location of its own initialization of the graphics, as the part `graphics_bios` takes it out of an
   update image of the vendor: the `image` with its `url` and its `hash`, the `member` at its
   `path` in the FAT file system `offset` bytes into the El Torito boot image of the image, the
   SHA-256 `digest` of the option ROM inside that member, and the PCI `identifier` of the device it
@@ -74,7 +74,7 @@ Its settings state what only coreboot knows:
 
 It reads the bootloader of the machine, where there is one, from the channel `bootloader` of the
 interface `linux`, and knows no adapter of it: a bootloader that offers a `payload` puts its kernel and its initramfs into the flash in
-place of GRUB, and every other bootloader names the menu that GRUB loads. Without a bootloader the
+location of GRUB, and every other bootloader names the menu that GRUB loads. Without a bootloader the
 GRUB of the flash offers its rescue alone.
 
 In a machine that QEMU emulates it offers in the channel `emulation` a flash without its `protection`, since QEMU has no flash of an Intel chipset to lock, and a menu with the hash of a test password.

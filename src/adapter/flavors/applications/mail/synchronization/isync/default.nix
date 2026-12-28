@@ -204,7 +204,7 @@ adapter {
       password_secret =
         name: account:
         cymenixos.secrets.reading {
-          placements = dependencies.secrets;
+          publications = dependencies.secrets;
           path = [
             "accounts"
             name

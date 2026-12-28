@@ -1178,7 +1178,7 @@ in
     expectation = false;
   }
   {
-    name = "a port without a collection keeps the digest of its settings alone";
+    name = "a port without a collection retains the digest of its settings alone";
     outcome =
       let
         bootloader_entry = entry: entry.adapter_name == "grub";
@@ -1497,7 +1497,7 @@ in
     outcome =
       let
         inherit (optional_tree) ports;
-        factor_place = type.option (type.collection ports.factors);
+        factor_location = type.option (type.collection ports.factors);
         optional_texts = type.option (type.list type.text);
         optional_tree = module_system.tree (scope {
           policy =
@@ -1505,7 +1505,7 @@ in
               (port {
                 adapters = cardinality.optional;
                 adapter_cost = cost.activation;
-                dependencies.factors = factor_place;
+                dependencies.factors = factor_location;
                 interface = structure "policy interface" {
                   factor_names = structure.field optional_texts { };
                 };
@@ -1682,7 +1682,7 @@ in
     };
   }
   {
-    name = "a setting of the port and one of the adapter of the same name keep both costs";
+    name = "a setting of the port and one of the adapter of the same name retain both costs";
     outcome = map (entry: entry.setting_costs) shared_setting_machine.manifest;
     expectation = [
       {
@@ -1833,7 +1833,7 @@ in
   }
   {
     name =
-      "an enclosing place resolves to the nearest enclosing node at depth "
+      "an enclosing location resolves to the nearest enclosing node at depth "
       + "1, 2 and 3, and to nothing outside a recursion";
     outcome = {
       outer = recursive_machine.interfaces."${disk_text}.subpool".enclosure;
@@ -1850,7 +1850,7 @@ in
   }
   {
     name =
-      "an enclosing place never resolves to the dependent itself, a sibling "
+      "an enclosing location never resolves to the dependent itself, a sibling "
       + "or a deeper node";
     outcome = {
       sibling = recursive_machine.interfaces.${outer_root_text}.enclosure;

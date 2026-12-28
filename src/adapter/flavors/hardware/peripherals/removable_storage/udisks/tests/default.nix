@@ -114,7 +114,7 @@ in
     ];
   }
   {
-    name = "the root installs udisks and keeps its two directories";
+    name = "the root installs udisks and retains its two directories";
     outcome = {
       programs = map package_name (received_value "root").programs;
       inherit (received_value "root") directories;

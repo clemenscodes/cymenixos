@@ -9,7 +9,7 @@ nameserver.
 
 openresolv lists the records without a metric first, a tunnel such as `wg0` before the others, and
 the records with a metric last, so the nameservers of the machine follow those of the network.
-`/etc/resolvconf.conf` keeps the default order of the loopback interfaces and adds the option
+`/etc/resolvconf.conf` retains the default order of the loopback interfaces and adds the option
 `edns0` to `/etc/resolv.conf`. Its `record.addition` turns every address it receives into a line
 `nameserver <address>` and hands them to `resolvconf -a <source>`, and its `record.removal` runs
 `resolvconf -f -d <source>`, so no record that is missing is an error. It offers `resolvconf` itself

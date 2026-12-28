@@ -5,7 +5,7 @@ which the initramfs of every flavor mounts from the file system the root names b
 into it. Its interface states the root of its node, and the checks of the root that
 `root_errors` of `src/core/storage` states are its errors.
 
-It reads every subpool of every depth by its place, so it checks what no subpool sees of the
+It reads every subpool of every depth by its location, so it checks what no subpool sees of the
 subpool above it: a subpool below a volume of a subpool whose volumes are datasets is an error. And
 it is the top of the chain of growth of a volume whose layer above is a subpool, such as the volume
 `vault` of LVM with its pool of ZFS: it reads the settings of the volume from the subpool that

@@ -80,7 +80,7 @@ in
     ];
   }
   {
-    name = "a connection keeps no directory of persistence of its own";
+    name = "a connection retains no directory of persistence of its own";
     outcome = filled ? persistent_state_directory;
     expectation = false;
   }

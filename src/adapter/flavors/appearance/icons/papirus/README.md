@@ -7,7 +7,7 @@ theme picks `Papirus-Dark` or `Papirus-Light`, and the folders take the color of
 the `accent` of the palette of the theme, the color whose red, green and blue come closest to those
 of the accent, through `core.appearance.nearest_color`. Without a theme, or where the exception
 is `null`, it is `Papirus-Dark` with the folders its package ships. Its setting `name`, none by default, names a
-theme of the package in place of the one the mode picks. Its setting `package` is the package of
+theme of the package instead of the one the mode picks. Its setting `package` is the package of
 the themes, `papirus-icon-theme` by default, and its setting `folders.color` names a color of the
 folders of Papirus, such as `blue`, `violet` or `nordic`, none by default, so the theme decides it,
 with which the adapter builds the package.

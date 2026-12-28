@@ -8,9 +8,9 @@ light of a keyboard. Its interface states four programs:
 - `backlight-level` reads `brightnessctl --class=backlight --machine-readable info` and responds
   with the name of the device and its percent, or exits with an error where no backlight exists;
 - `backlight-setting` sets the percent of its argument and responds as `backlight-level` does;
-- `backlight-dimming` keeps the brightness through `--save` and lowers it by the percent of its
+- `backlight-dimming` retains the brightness through `--save` and lowers it by the percent of its
   argument;
-- `backlight-restoration` returns to the kept brightness through `--restore`.
+- `backlight-restoration` returns to the retained brightness through `--restore`.
 
 It offers its realization in the channels `devices` and `root` of the interface linux: the rules
 of the package, which let the group `video` write the brightness, and brightnessctl. Its setting `package` names brightnessctl,

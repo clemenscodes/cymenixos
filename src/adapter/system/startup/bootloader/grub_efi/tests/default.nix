@@ -16,7 +16,7 @@ let
   ];
   bootloaders = cymenixos.tree.nodes."system/startup/bootloader".adapters;
   inherit (bootloaders) grub_efi grub_bios;
-  system_place = {
+  system_location = {
     pool = "system";
     partition = "efi";
   };
@@ -26,13 +26,13 @@ let
       type = grub_efi.settings;
       inherit value;
     };
-  settings = settings_for { efi_system = system_place; };
+  settings = settings_for { efi_system = system_location; };
   system_file_system = {
     mount_point = "/efi";
     root = "";
     mount_stage = "start";
     firmware_drivers = [ ];
-    entries = system_place;
+    entries = system_location;
   };
   catppuccin =
     cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
@@ -71,7 +71,7 @@ let
     let
       result =
         (themed_outcome_for (settings_for {
-          efi_system = system_place;
+          efi_system = system_location;
           inherit appearance;
         }))
           "efi_application";
@@ -164,7 +164,7 @@ in
     };
   }
   {
-    name = "the absence of the theme and the font in the appearance keeps the menu of GRUB";
+    name = "the absence of the theme and the font in the appearance retains the menu of GRUB";
     outcome = look_for {
       theme = null;
       fonts.monospace = null;
@@ -244,7 +244,7 @@ in
     outcome =
       let
         hybrid_settings = settings_for {
-          efi_system = system_place;
+          efi_system = system_location;
           bios_boot = {
             pool = "system";
             partition = "bios_boot";

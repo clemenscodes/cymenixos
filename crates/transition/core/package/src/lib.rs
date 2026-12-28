@@ -1,8 +1,8 @@
 pub mod closure;
 pub mod digest;
+pub mod location;
+pub mod locations;
 pub mod package;
-pub mod place;
-pub mod places;
 pub mod record;
 pub mod rewriting;
 pub mod source;

@@ -1,6 +1,6 @@
 mod entry_document;
 mod error;
-mod place_document;
+mod location_document;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -15,13 +15,13 @@ use transition_application::current::generation::CurrentGeneration;
 use transition_application::port::state_store;
 use transition_core_account::allocation::Allocation;
 use transition_core_entry::entry::Entry;
-use transition_core_package::place::PackagePlace;
-use transition_core_package::places::PackagePlaces;
-use transition_core_package::places::PackagePlacesParts;
+use transition_core_package::location::PackageLocation;
+use transition_core_package::locations::PackageLocations;
+use transition_core_package::locations::PackageLocationsParts;
 
 use entry_document::EntryDocument;
-use place_document::PlaceDocument;
-use place_document::PlacesDocument;
+use location_document::LocationDocument;
+use location_document::LocationsDocument;
 
 const PACKAGE_DOCUMENT_NAME: &str = "packages.json";
 const ORIGINAL_REVISION: u32 = 1;
@@ -163,12 +163,15 @@ impl state_store::StateStore for StateStore {
         }
     }
 
-    fn try_read_package_places(&self) -> Result<PackagePlaces, Self::Error> {
-        let document: PlacesDocument = self.try_read_document(PACKAGE_DOCUMENT_NAME)?;
-        package_places(document)
+    fn try_read_package_locations(&self) -> Result<PackageLocations, Self::Error> {
+        let document: LocationsDocument = self.try_read_document(PACKAGE_DOCUMENT_NAME)?;
+        package_locations(document)
     }
 
-    fn try_read_package_places_below(&self, root: &str) -> Result<PackagePlaces, Self::Error> {
+    fn try_read_package_locations_below(
+        &self,
+        root: &str,
+    ) -> Result<PackageLocations, Self::Error> {
         let relative_directory = self
             .state_directory
             .strip_prefix("/")
@@ -176,34 +179,40 @@ impl state_store::StateStore for StateStore {
         let path = Path::new(root)
             .join(relative_directory)
             .join(PACKAGE_DOCUMENT_NAME);
-        let document: PlacesDocument = try_read_document_file(&path)?;
-        package_places(document)
+        let document: LocationsDocument = try_read_document_file(&path)?;
+        package_locations(document)
     }
 
-    fn try_write_package_places(&self, places: &PackagePlaces) -> Result<(), Self::Error> {
-        let documents: BTreeMap<String, PlaceDocument> = places
-            .places()
+    fn try_write_package_locations(&self, locations: &PackageLocations) -> Result<(), Self::Error> {
+        let documents: BTreeMap<String, LocationDocument> = locations
+            .locations()
             .iter()
-            .map(|(source, place)| (source.clone(), PlaceDocument::from(place)))
+            .map(|(source, location)| (source.clone(), LocationDocument::from(location)))
             .collect();
-        let document = PlacesDocument::Revised {
-            revision: places.revision(),
-            places: documents,
+        let document = LocationsDocument::Revised {
+            revision: locations.revision(),
+            locations: documents,
         };
         self.try_write_document(PACKAGE_DOCUMENT_NAME, &document)
     }
 }
 
-fn package_places(document: PlacesDocument) -> Result<PackagePlaces, Error> {
+fn package_locations(document: LocationsDocument) -> Result<PackageLocations, Error> {
     let (revision, documents) = match document {
-        PlacesDocument::Revised { revision, places } => (revision, places),
-        PlacesDocument::Original(places) => (ORIGINAL_REVISION, places),
+        LocationsDocument::Revised {
+            revision,
+            locations,
+        } => (revision, locations),
+        LocationsDocument::Original(locations) => (ORIGINAL_REVISION, locations),
     };
-    let mut places = BTreeMap::new();
-    for (source, place_document) in documents {
-        places.insert(source, PackagePlace::try_from(place_document)?);
+    let mut locations = BTreeMap::new();
+    for (source, location_document) in documents {
+        locations.insert(source, PackageLocation::try_from(location_document)?);
     }
-    Ok(PackagePlaces::from(PackagePlacesParts { revision, places }))
+    Ok(PackageLocations::from(PackageLocationsParts {
+        revision,
+        locations,
+    }))
 }
 
 #[cfg(test)]
@@ -331,26 +340,26 @@ mod tests {
             state_directory: root.join("var/lib/cymenixos"),
             runtime_directory: root.join("run"),
         };
-        let places = PackagePlaces::from(PackagePlacesParts {
+        let locations = PackageLocations::from(PackageLocationsParts {
             revision: 4,
-            places: BTreeMap::from([(
+            locations: BTreeMap::from([(
                 "/nix/store/a-tree".to_owned(),
-                PackagePlace::from(transition_core_package::place::PackagePlaceParts {
+                PackageLocation::from(transition_core_package::location::PackageLocationParts {
                     digest: transition_core_package::digest::PackageDigest::from(&[0_u8; 32]),
                     name: "desktop".to_owned(),
                 }),
             )]),
         });
-        state_store::StateStore::try_write_package_places(&writing_store, &places)?;
+        state_store::StateStore::try_write_package_locations(&writing_store, &locations)?;
         let reading_store = StateStore {
             state_directory: PathBuf::from("/var/lib/cymenixos"),
             runtime_directory: PathBuf::from("/run/cymenixos"),
         };
 
-        let read_places =
-            state_store::StateStore::try_read_package_places_below(&reading_store, &root_text)?;
+        let read_locations =
+            state_store::StateStore::try_read_package_locations_below(&reading_store, &root_text)?;
 
-        assert_eq!(read_places, places);
+        assert_eq!(read_locations, locations);
         Ok(())
     }
 
@@ -362,9 +371,9 @@ mod tests {
             .map_err(|source| path_error(&store.state_directory, &source))?;
         fs::write(&path, "").map_err(|source| path_error(&path, &source))?;
 
-        let places = state_store::StateStore::try_read_package_places(&store)?;
+        let locations = state_store::StateStore::try_read_package_locations(&store)?;
 
-        assert_eq!(places, PackagePlaces::default());
+        assert_eq!(locations, PackageLocations::default());
         Ok(())
     }
 

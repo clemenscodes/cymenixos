@@ -5,7 +5,7 @@ account: who uses the daemon and who administers it, which equals the authority 
 are the grants `package_store.use` and `package_store.administer` of the authorization.
 
 Its `caches` supply packages ready made, and the daemon accepts the signatures of its
-`public_keys`. Both are empty by default, so the adapter keeps the caches its tool has by default,
+`public_keys`. Both are empty by default, so the adapter retains the caches its tool has by default,
 and a declared list replaces them, so a machine that adds a cache of its own names the public cache
 of its tool beside it.
 Its `signatures` are `true` by default, so the store refuses a path nobody signed, or `false`.

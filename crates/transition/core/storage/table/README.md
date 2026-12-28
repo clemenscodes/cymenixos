@@ -14,5 +14,5 @@ position.
 
 The carrier of a scheme names where its partitions live: a `Table` written onto the disk, or the
 `Disk` itself, whose single partition is the entire disk. A disk that is its own partition has no
-table to place, compare or write, so the next layer, such as a header of LUKS, rests on the disk
+table to write, compare or write, so the next layer, such as a header of LUKS, rests on the disk
 itself, and that layer alone finds whether the disk agrees with the declaration.

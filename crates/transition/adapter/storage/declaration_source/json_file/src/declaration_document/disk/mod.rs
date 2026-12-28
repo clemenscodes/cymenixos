@@ -34,7 +34,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_disk_with_a_namespace_keeps_it() -> Result<(), serde_json::Error> {
+    fn a_disk_with_a_namespace_retains_it() -> Result<(), serde_json::Error> {
         let text = r#"{"role": "target", "serial": "S4EV", "namespace": 1}"#;
         let document: DiskDocument = serde_json::from_str(text)?;
 

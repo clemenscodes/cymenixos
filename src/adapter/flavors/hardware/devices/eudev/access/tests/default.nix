@@ -60,7 +60,7 @@ in
     expectation = true;
   }
   {
-    name = "the raw device of the module keeps the mode the kernel gives it";
+    name = "the raw device of the module retains the mode the kernel gives it";
     outcome = hasInfix ''KERNEL=="tpm[0-9]*"'' bare_outcome.text;
     expectation = false;
   }

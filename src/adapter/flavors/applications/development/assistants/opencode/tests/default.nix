@@ -117,7 +117,7 @@ in
     expectation = [ "opencode" ];
   }
   {
-    name = "opencode places no file without a theme and without instructions";
+    name = "opencode writes no file without a theme and without instructions";
     outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [ ];
   }

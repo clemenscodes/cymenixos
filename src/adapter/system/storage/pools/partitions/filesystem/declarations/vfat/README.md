@@ -7,8 +7,8 @@ point is a mount of the activation in the channel `root`, which the init mounts 
 every mount point above it, such as `/boot` before `/boot/efi`, with the modules `vfat`, `nls_cp437` and `nls_iso8859_1` that
 the initramfs loads, and a file system without a mount point is mounted nowhere.
 
-Its label is the `file_system_label` of `platform.place_devices`, the name of its partition or the path
-of its volume, in upper case, cut to the 11 characters FAT keeps.
+Its label is the `file_system_label` of `platform.location_devices`, the name of its partition or the path
+of its volume, in upper case, cut to the 11 characters FAT retains.
 
 Its interface states its `writer`, the program `vfat-writer`, which formats the file it receives
 as FAT32 at the size of that file and copies the tree of the directory it receives into it through
@@ -22,7 +22,7 @@ receives, and `vfat-growth`, which grows the file system to its grown device whi
 it unmounts every mount point of the device, grows the file system with `fatresize` to the device
 less one MiB, since `fatresize` refuses the whole device and its size `max` on a device without a
 partition table, such as a volume of LVM, and mounts the device again at every mount point with the
-options it had, so `/boot` stays mounted where it was. `mkfs.vfat` prints its version on every start, so both keep its output and print it only
+options it had, so `/boot` stays mounted where it was. `mkfs.vfat` prints its version on every start, so both retain its output and print it only
 with an error.
 
 It supports the interface `linux` of the kernel and offers its realization in the channels

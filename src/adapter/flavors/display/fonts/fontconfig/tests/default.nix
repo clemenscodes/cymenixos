@@ -231,7 +231,7 @@ in
     expectation = { };
   }
   {
-    name = "fontconfig keeps the rendering rules of fontconfig by default";
+    name = "fontconfig retains the rendering rules of fontconfig by default";
     outcome = removal_presence open_node;
     expectation = false;
   }
@@ -301,7 +301,7 @@ in
     expectation = true;
   }
   {
-    name = "an exception that declines the fonts keeps the families of fontconfig";
+    name = "an exception that declines the fonts retains the families of fontconfig";
     outcome =
       match ".*<prefer>.*" (
         bound_text stated_dependencies {

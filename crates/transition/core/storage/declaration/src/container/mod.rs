@@ -72,7 +72,7 @@ mod tests {
     use crate::opening::parts::OpeningParts;
 
     #[test]
-    fn a_container_keeps_its_openings_and_its_shrinkage() {
+    fn a_container_retains_its_openings_and_its_shrinkage() {
         let opening_parts = OpeningParts {
             mapper_name: MapperName::from("system-vault"),
             device: DevicePath::from("/dev/mapper/system-vault"),

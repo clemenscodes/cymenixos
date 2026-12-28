@@ -1955,11 +1955,11 @@ dependencies = [
  "serde",
  "serde_json",
  "transition_application",
+ "transition_core_storage_arrangement",
  "transition_core_storage_declaration",
  "transition_core_storage_disk",
  "transition_core_storage_inventory",
  "transition_core_storage_partition",
- "transition_core_storage_placement",
  "transition_core_storage_size",
  "transition_core_storage_table",
 ]
@@ -1986,7 +1986,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "transition_adapter_storage_tree_placement_standard"
+name = "transition_adapter_storage_tree_copy_standard"
 version = "0.1.0"
 dependencies = [
  "domain_driven_design_core",
@@ -2019,13 +2019,13 @@ dependencies = [
  "transition_core_package",
  "transition_core_permission",
  "transition_core_reference",
+ "transition_core_storage_arrangement",
  "transition_core_storage_declaration",
  "transition_core_storage_disk",
  "transition_core_storage_inventory",
  "transition_core_storage_layer",
  "transition_core_storage_loss",
  "transition_core_storage_partition",
- "transition_core_storage_placement",
  "transition_core_storage_report",
  "transition_core_storage_size",
  "transition_core_storage_table",
@@ -2062,6 +2062,18 @@ version = "0.1.0"
 [[package]]
 name = "transition_core_reference"
 version = "0.1.0"
+
+[[package]]
+name = "transition_core_storage_arrangement"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_core_storage_disk",
+ "transition_core_storage_inventory",
+ "transition_core_storage_partition",
+ "transition_core_storage_size",
+ "transition_core_storage_table",
+]
 
 [[package]]
 name = "transition_core_storage_declaration"
@@ -2110,18 +2122,6 @@ version = "0.1.0"
 dependencies = [
  "domain_driven_design_core",
  "transition_core_storage_size",
-]
-
-[[package]]
-name = "transition_core_storage_placement"
-version = "0.1.0"
-dependencies = [
- "domain_driven_design_core",
- "transition_core_storage_disk",
- "transition_core_storage_inventory",
- "transition_core_storage_partition",
- "transition_core_storage_size",
- "transition_core_storage_table",
 ]
 
 [[package]]
@@ -2191,7 +2191,7 @@ dependencies = [
  "transition_adapter_storage_partition_table_sfdisk",
  "transition_adapter_storage_report_sink_standard_output",
  "transition_adapter_storage_signature_eraser_wipefs",
- "transition_adapter_storage_tree_placement_standard",
+ "transition_adapter_storage_tree_copy_standard",
  "transition_adapter_volume_growth_child_process",
  "transition_adapter_wake_sender_udp_socket",
  "transition_application",

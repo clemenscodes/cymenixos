@@ -14,14 +14,14 @@ the registration with the login join it; every other one opens none.
 
 Several instances may offer one service by its name in the channel `authentication`, such as the
 lock screen of the desktop of every user: where they state it alike, it is one service with one
-file, in the place of its first offer, and where they state it differently, the adapter yields the
+file, in the location of its first offer, and where they state it differently, the adapter yields the
 error `offer_collision` at `services.<name>`, whose `providers` name the paths of both, and offers
 nothing.
 
 A service whose admission is `refusal` refuses every stage with `pam_deny`, after `pam_warn` leaves
 a warning in the log. A service whose admission is `passage` passes the accounts it names through
 `pam_succeed_if`, or every account from the identifier `ordinary_account.identifier.minimum` of
-the port on, behind `pam_nologin`, with `pam_permit` in place of a password, checks the account
+the port on, behind `pam_nologin`, with `pam_permit` instead of a password, checks the account
 with `pam_unix`, refuses every change of a password and opens the session of every other service.
 Every service whose admission is `password` receives the stack of the password: `pam_rootok` first
 where root passes without its password, the check of the password with `pam_unix`, which accepts
@@ -34,7 +34,7 @@ variables of `/etc/environment` and of `/etc/security/pam_env.conf`, and of `pam
 applies the `limits` of the settings in `/etc/security/limits.conf`, each a `domain`, the `kind` of
 the limit, `soft_limit`, `hard_limit` or `soft_and_hard_limit`, its `item` and its `value`. A
 service that opens a login session also sets the login identity of the account through
-`pam_loginuid`. A service that keeps the record of the last login writes it with `pam_lastlog2` of
+`pam_loginuid`. A service that retains the record of the last login writes it with `pam_lastlog2` of
 util-linux into `/var/lib/lastlog`, a directory the activation creates, and `pam_lastlog2` shows
 the last login unless the setting `login_record.display` of the adapter is false.
 

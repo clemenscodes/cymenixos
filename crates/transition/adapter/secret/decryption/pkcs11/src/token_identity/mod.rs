@@ -38,10 +38,10 @@ impl<A: KeyAgreement> TokenIdentity<'_, A> {
         };
         let ephemeral_point = piv_stanza.try_expand_ephemeral_point()?;
         let shared_secret = self.agreement.try_agree(&card_key, &ephemeral_point)?;
-        let place = self.agreement.place();
+        let location = self.agreement.location();
         let recipient = card_key.recipient();
         piv_stanza
-            .try_unwrap_file_key(&shared_secret, recipient, &place)
+            .try_unwrap_file_key(&shared_secret, recipient, &location)
             .map(Some)
     }
 }
@@ -97,7 +97,7 @@ lOUSkjDjktmc9Uu6YIJSMQ6f
     }
 
     impl KeyAgreement for SoftwareAgreement {
-        fn place(&self) -> String {
+        fn location(&self) -> String {
             "the software key".to_owned()
         }
 

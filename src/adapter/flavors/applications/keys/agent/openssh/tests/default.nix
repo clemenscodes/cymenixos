@@ -42,7 +42,7 @@ in
     expectation = [ "ssh_agent" ];
   }
   {
-    name = "an agent without a key lifetime keeps its keys";
+    name = "an agent without a key lifetime retains its keys";
     outcome = map service_arguments (service_values homes);
     expectation = [ [ ] ];
   }

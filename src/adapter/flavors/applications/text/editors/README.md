@@ -3,7 +3,7 @@
 The port `flavors.(flavor).applications.text.editors`, a role of an account and an `Option`: the
 editors of text an account runs, such as `zed`, `vscode` and `neovim` side by side, each for its own
 use, a list of adapters: its node selects them by their names in `adapter`, such as `adapter = [
-"neovim" "zed" ];`, and keeps the settings of each under `adapters.<name>`. Its setting
+"neovim" "zed" ];`, and retains the settings of each under `adapters.<name>`. Its setting
 `default_editor` names one of the adapters it selects, or none: the one editor every program starts
 to edit a text, and the program that opens the types of files it names; where the node selects one
 editor alone, that one is the default. The default editor states its command in `EDITOR` in every

@@ -32,7 +32,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_change_keeps_the_aggregate_it_is_made_from() {
+    fn a_change_retains_the_aggregate_it_is_made_from() {
         let expectation: u32 = 3;
         let outcome = "the counter rose";
         let change = Change::from((expectation, outcome));
@@ -43,7 +43,7 @@ mod tests {
     }
 
     #[test]
-    fn a_change_keeps_the_outcome_it_is_made_from() {
+    fn a_change_retains_the_outcome_it_is_made_from() {
         let aggregate: u32 = 3;
         let outcome = "the counter rose";
         let change = Change::from((aggregate, outcome));

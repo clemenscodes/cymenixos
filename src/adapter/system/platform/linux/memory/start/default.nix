@@ -148,7 +148,7 @@ writeShellApplication {
     cp "$deployment/kernel" "$memory_directory/kernel.efi"
     cp "$initrd" "$memory_directory/initrd.img"
     sync
-    log_event "system in memory placed in $memory_directory"
+    log_event "system in memory written in $memory_directory"
     secure_boot=$(variable_bytes SecureBoot)
     if [ "''${secure_boot: -2}" = 01 ]; then
       ${

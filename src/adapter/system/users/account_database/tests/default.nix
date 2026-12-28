@@ -58,8 +58,8 @@ let
     };
     shells = { };
     secrets = {
-      "desktop.age" = fixture.secret_placements.age;
-      "gaming.age" = fixture.secret_placements.age;
+      "desktop.age" = fixture.secret_publications.age;
+      "gaming.age" = fixture.secret_publications.age;
     };
     realizations.userland = userland_offers {
       desktop = "/bin/bash";
@@ -233,7 +233,7 @@ in
     ];
   }
   {
-    name = "an account keeps the identifier its machine declares, and root keeps 0";
+    name = "an account retains the identifier its machine declares, and root retains 0";
     outcome =
       map (record: record.identifier)
         (value {

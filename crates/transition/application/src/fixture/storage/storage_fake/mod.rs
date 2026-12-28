@@ -6,6 +6,7 @@ use domain_driven_design_core::layer::InfrastructureLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::port::DrivenPort;
 use domain_driven_design_core::port::Port;
+use transition_core_storage_arrangement::layout::Layout;
 use transition_core_storage_declaration::declaration::Declaration;
 use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_declaration::disk_declaration::DiskDeclaration;
@@ -23,7 +24,6 @@ use transition_core_storage_loss::content::Content;
 use transition_core_storage_loss::format::Format;
 use transition_core_storage_loss::loss::Loss;
 use transition_core_storage_loss::signature::Signature;
-use transition_core_storage_placement::layout::Layout;
 use transition_core_storage_report::report_entry::ReportEntry;
 use transition_core_storage_report::storage_report::StorageReport;
 use transition_core_storage_size::quantity::Quantity;
@@ -44,8 +44,8 @@ use crate::port::storage::mount_table::MountTable;
 use crate::port::storage::partition_table::PartitionTable;
 use crate::port::storage::report_sink::ReportSink;
 use crate::port::storage::signature_eraser::SignatureEraser;
-use crate::port::storage::tree_placement::CopyOwnership;
-use crate::port::storage::tree_placement::TreePlacement;
+use crate::port::storage::tree_copy::CopyOwnership;
+use crate::port::storage::tree_copy::TreeCopy;
 use crate::storage::declaration_presence::DeclarationPresence;
 use crate::storage::device_presence::DevicePresence;
 use crate::storage::key_presence::KeyPresence;
@@ -177,7 +177,7 @@ impl PartitionTable for StorageFake {
     }
 
     fn try_write_layout(&self, disk: &DevicePath, layout: &Layout) -> Result<(), Self::Error> {
-        let record = format!("{disk} {}", layout.placements().len());
+        let record = format!("{disk} {}", layout.arrangements().len());
         self.journal.borrow_mut().layouts.push(record);
         Ok(())
     }
@@ -347,14 +347,14 @@ impl MountTable for StorageFake {
     }
 }
 
-impl TreePlacement for StorageFake {
+impl TreeCopy for StorageFake {
     type Error = FixtureError;
 
-    fn try_place_tree(&self, _: &str, _: &str) -> Result<(), Self::Error> {
+    fn try_write_tree(&self, _: &str, _: &str) -> Result<(), Self::Error> {
         Ok(())
     }
 
-    fn try_place_secret(&self, _: &str, _: &str) -> Result<(), Self::Error> {
+    fn try_write_secret(&self, _: &str, _: &str) -> Result<(), Self::Error> {
         Ok(())
     }
 

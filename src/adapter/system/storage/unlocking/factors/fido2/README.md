@@ -3,7 +3,7 @@
 The adapter `fido2` of the port `system.storage.unlocking.factors.(factor)`: a card of FIDO2, such
 as a YubiKey or a Nitrokey, that answers the hmac-secret of a resident credential of its
 `relying_party`, `cymenixos` by default, for the `salt`, 32 bytes in base64 that nobody needs to
-keep secret. Its interface states the key `card` with both and the `modules` of the bus of the
+retain secret. Its interface states the key `card` with both and the `modules` of the bus of the
 card, `usbhid`, `hid_generic`, `xhci_pci` and `ehci_pci`, which an initramfs that asks a card
 loads. The card alone yields no key: the unlocking `cryptsetup` realizes it in a conjunction with a
 passphrase, whose key is the SHA-256 of the passphrase, a newline and the hmac-secret in base64, in
@@ -24,14 +24,14 @@ opens. The salt of the sealing is a constant of the adapter, the SHA-256 of the 
 unlocking derives the key of the sealing of the secrets of the machine from the same touch as the
 key of the disk, as the owner decided on 2026-12-14: one touch and no PIN at a start. The text calls `fido2-assert`
 by its name: the initramfs of the machine contains the program of `contents`, and an image that
-starts without the store, such as an image of the bootloader that opens the disks before it starts the kernel, places the program of
+starts without the store, such as an image of the bootloader that opens the disks before it starts the kernel, writes the program of
 `programs`, linked statically by the part `early_programs`, at `/bin`. The `kernel` of such an image
 builds in `HIDRAW`, through which the card answers.
 
 Every machine states a `relying_party` of its own, such as `oro`: `cymenixos enroll` makes the
 resident credential of a relying party with one and the same user, so a second enrollment of the
 same relying party on a card replaces the credential of the first, and the machine that enrolled
-first loses the hmac-secret its key derives from. Only the first machine of a card may keep the
+first loses the hmac-secret its key derives from. Only the first machine of a card may retain the
 default `cymenixos`.
 
 Its setting `cards` names every card that opens the disks, each by its `fingerprint`, the first 16

@@ -11,6 +11,6 @@ init, the authorization and the account services of every flavor, and on the dis
 their interfaces. Its interface is the composed machine: the `generation`, the derivation a
 transition installs, the `default_flavor`, the boot entry of every flavor in `flavors`, their
 order with the default first in `flavor_order`, the homes of every account by flavor in `homes`,
-the manifest of every flavor in `manifests`, what the `bootloader` places, or `null` without one, and the
+the manifest of every flavor in `manifests`, what the `bootloader` writes, or `null` without one, and the
 `command` of the default flavor. A machine without a node of this port has no generation, an error
 at `system.platform`.

@@ -12,7 +12,7 @@ GRUB, which then reads the menu from the disk, and `optical_disc` is that core i
 of El Torito, which the BIOS loads from an optical disc. Its setting `bios_boot`, the `pool` and
 the `partition`, has no default: a machine always states where the code goes, a pool `gpt` names
 its partition of the role `bios_boot`, and a medium whose
-writer places no code, such as an optical disc or the system in memory, names its pool without a
+writer writes no code, such as an optical disc or the system in memory, names its pool without a
 partition. A partition the pool does not declare, or one of another role, is an error of the
 storage.
 

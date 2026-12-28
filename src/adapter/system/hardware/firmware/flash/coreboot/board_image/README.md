@@ -5,7 +5,7 @@ built with its toolchain from the `configuration` of a board, such as the file `
 CBFS of a saved image of Libreboot, without a payload and without the descriptor, the ME and the
 GbE, which stay those of the saved image, and with the protection of the flash: the controller
 locks the whole flash read only through its protected ranges, sets the lock of its configuration,
-and lets only SMM write the BIOS region. The build fails where the board does not keep one of these
+and lets only SMM write the BIOS region. The build fails where the board does not retain one of these
 options, so no image leaves it without its protection.
 
 Its `options`, the `switches` and the `values` of the setting `protection.options` of the adapter

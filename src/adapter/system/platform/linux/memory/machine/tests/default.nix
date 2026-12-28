@@ -78,7 +78,7 @@ in
 [
   {
     name =
-      "the system in memory keeps the interfaces of the machine with their wake, and none"
+      "the system in memory retains the interfaces of the machine with their wake, and none"
       + " where the machine states none";
     outcome = {
       waking = waking_configuration.system.hardware.network_interfaces;

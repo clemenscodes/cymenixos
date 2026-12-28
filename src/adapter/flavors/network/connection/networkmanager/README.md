@@ -10,12 +10,12 @@ it writes `/etc/resolv.conf` itself. NetworkManager reads the path of that progr
 built, through its option `resolvconf` of Meson, so where a resolution is present the adapter
 builds its NetworkManager with that option set to the `resolvconf_program`, and knows no adapter of
 the resolution. Its configuration is `/etc/NetworkManager/NetworkManager.conf`. It sets
-`keep-configuration=no`, so it activates the profile the machine states on an interface that the
+`retain-configuration=no`, so it activates the profile the machine states on an interface that the
 initramfs already raised, and the network that unlocked the machine never goes down.
 
 The adapter builds its own NetworkManager from the one the platform hands it, which already reads
 the firmware below `/usr/lib/firmware` and calls the agent helper of polkit at
-`/usr/lib/polkit-1/polkit-agent-helper-1`, where the adapter of the authorization places it. Its
+`/usr/lib/polkit-1/polkit-agent-helper-1`, where the adapter of the authorization writes it. Its
 NetworkManager links no library of systemd: it finds the sessions and the suspension of the
 machine through elogind, logs without the journal of systemd, finds its devices through the
 `libudev` of eudev, and uses no ConsoleKit. It is built without the cloud setup, so neither
@@ -37,7 +37,7 @@ the `intervals` of the module `simple`, for a `weak_signal` below it and a `stro
 it, in whole seconds, at which the supplicant looks for a better access point.
 
 Its setting `hardware_address` states which hardware address NetworkManager gives a device of
-`ethernet` and of `wifi`, `preservation` by default, which keeps the address the device has, or
+`ethernet` and of `wifi`, `preservation` by default, which retains the address the device has, or
 `permanence`, `randomization` or `stability`, an address derived from the connection that stays
 the same, and its `scan_randomization`, `true` by default, which hides the address of the card while it
 scans, or `false`.
@@ -49,7 +49,7 @@ they wait for its services, and where it has none, they start without it. The ad
 adapter of the authorization and depends on no port of it, since it offers its actions in the
 channel `authorization` that the authorization reads, and that dependency would be a cycle. Both
 log to their standard error, which their log records, since a machine has no socket of syslog:
-NetworkManager through `--debug`, which keeps the level of its configuration and only adds the
+NetworkManager through `--debug`, which retains the level of its configuration and only adds the
 standard error, and ModemManager through `--log-file=/dev/stderr`, since without a file it opens
 syslog with the option that writes every message it cannot send to `/dev/console` as well, so
 every message would reach the console of the machine.
@@ -71,17 +71,17 @@ Every network of `wifi.networks` is a profile that every activation writes below
 with the management of its key, `wpa-psk` for
 `pre_shared_key` and `sae` for `simultaneous_peer_authentication`, `hidden` where its
 `concealment` is true, and with the passphrase it reads at that moment from where the adapter of
-the secrets places the secret of the `passphrase` of the network, which the adapter offers as the
+the secrets writes the secret of the `passphrase` of the network, which the adapter offers as the
 secret `network/wifi/<profile>/passphrase` in the channel `secrets` of the interface `linux`, and
 with the SSID it reads the same way from the secret `network/wifi/<profile>/secret_name` where the
-network states a `secret_name` in place of its `name`, and a running
+network states a `secret_name` instead of its `name`, and a running
 NetworkManager reloads them, while one that has not started yet reads them when it starts, so the
 invocation asks NetworkManager without an error where none runs. No passphrase reaches the store.
 It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`, as a
 `required_map`, so a flavor without one is an error at the adapter, whether or not it states a
-secret, and it reads the path of a secret from the placement of the adapter of the secrets that
+secret, and it reads the path of a secret from the publication of the adapter of the secrets that
 claims it. The adapter offers
-`/var/lib/NetworkManager` in the channel `persistence` of the interface `linux`, so where the machine keeps a
+`/var/lib/NetworkManager` in the channel `persistence` of the interface `linux`, so where the machine retains a
 persistence, the state of NetworkManager survives every start.
 
 Every network of `ethernet.networks` is a profile of the type `ethernet` that the same invocation writes
@@ -91,7 +91,7 @@ start without a hand. Where the wire and a wifi network are both up, the route o
 since NetworkManager gives a device of ethernet a lower metric than one of wifi.
 
 The method of the addressing of a network becomes the method of NetworkManager: `automatic` is
-`auto`, `link_local` is `link-local`, `shared` keeps its name, and none is `disabled`. A
+`auto`, `link_local` is `link-local`, `shared` retains its name, and none is `disabled`. A
 `fixed_address_version_4` becomes the method `manual` of version 4 with `address1`, the address and
 its gateway, and `dns`, its name servers.
 

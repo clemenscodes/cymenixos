@@ -337,7 +337,7 @@ in
     ];
   }
   {
-    name = "git places its configuration alone in the home by default";
+    name = "git writes its configuration alone in the home by default";
     outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [ ".config/git/config" ];
   }
@@ -504,17 +504,17 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the keyring of the flavor keeps the credentials of git through libsecret";
+    name = "the keyring of the flavor retains the credentials of git through libsecret";
     outcome = keyring_source { };
     expectation = sections_source [ keyring_sections ];
   }
   {
-    name = "an absence of the store keeps git off the keyring of the flavor";
+    name = "an absence of the store retains git off the keyring of the flavor";
     outcome = keyring_source { credentials.store = false; };
     expectation = sections_source [ ];
   }
   {
-    name = "a presence of the store keeps the credentials of git in the keyring of the flavor";
+    name = "a presence of the store retains the credentials of git in the keyring of the flavor";
     outcome = keyring_source { credentials.store = true; };
     expectation = sections_source [ keyring_sections ];
   }
@@ -542,7 +542,7 @@ in
     ];
   }
   {
-    name = "without a keyring and without a store git keeps no credentials";
+    name = "without a keyring and without a store git retains no credentials";
     outcome = stated_source { };
     expectation = sections_source [ ];
   }

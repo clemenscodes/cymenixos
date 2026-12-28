@@ -68,7 +68,7 @@ in
   }
   {
     name =
-      "the kernel keeps every line of a program, then names what EAC requires, then follows"
+      "the kernel retains every line of a program, then names what EAC requires, then follows"
       + " its port and its offers";
     outcome = parameters { };
     expectation = [

@@ -90,7 +90,7 @@ mod tests {
     }
 
     #[test]
-    fn a_volume_keeps_its_name_its_device_and_no_file_system_unless_it_states_one() {
+    fn a_volume_retains_its_name_its_device_and_no_file_system_unless_it_states_one() {
         let parts = VolumeParts {
             name: LayerName::from("state"),
             device: DevicePath::from("/dev/mapper/vault-state"),
@@ -109,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn a_volume_keeps_the_tools_its_subpool_states_for_it() {
+    fn a_volume_retains_the_tools_its_subpool_states_for_it() {
         let parts = VolumeParts {
             name: LayerName::from("root"),
             device: DevicePath::from("vault/root"),
@@ -126,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn a_volume_keeps_its_opening_and_the_subpool_below_it() {
+    fn a_volume_retains_its_opening_and_the_subpool_below_it() {
         let opening_parts = OpeningParts {
             mapper_name: MapperName::from("system-disk-vault"),
             device: DevicePath::from("/dev/mapper/system-disk-vault"),

@@ -7,4 +7,4 @@ first argument, once every program is in that environment. Every theme of icons 
 receives a new `icon-theme.cache` from `gtk-update-icon-cache` over all of its icons, so a program
 finds an icon without reading every directory of the theme. A theme of one program is a link into
 that program, which the program replaces by a directory of links to the files of the theme before
-it writes the cache there; a theme of one program with its own cache keeps it.
+it writes the cache there; a theme of one program with its own cache retains it.

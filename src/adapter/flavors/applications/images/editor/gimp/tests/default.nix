@@ -121,12 +121,12 @@ in
     expectation = true;
   }
   {
-    name = "gimp keeps its package unwrapped without a theme";
+    name = "gimp retains its package unwrapped without a theme";
     outcome = program { } == gimp_package;
     expectation = true;
   }
   {
-    name = "gimp keeps its package unwrapped where the node declines the theme";
+    name = "gimp retains its package unwrapped where the node declines the theme";
     outcome =
       program {
         theme = dark_theme;

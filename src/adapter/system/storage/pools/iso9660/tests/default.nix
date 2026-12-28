@@ -104,14 +104,14 @@ in
   {
     name =
       "the initramfs mounts the disc by its identifier "
-      + "as the presence of the place of the pool";
+      + "as the presence of the location of the pool";
     outcome = {
-      inherit (medium_block_device) place stage;
+      inherit (medium_block_device) location stage;
       inherit (medium_invocation) arguments;
       modules = medium_work.modules.start;
     };
     expectation = {
-      place = [ "live" ];
+      location = [ "live" ];
       stage = "presence";
       arguments = map cymenixos.process.argument.text [
         "--mkdir"
@@ -142,7 +142,7 @@ in
     expectation = {
       errors = [
         (
-          "the configuration: expected a partition the optical disc keeps "
+          "the configuration: expected a partition the optical disc retains "
           + "in plaintext, found the ciphertext partition root"
         )
       ];

@@ -19,7 +19,7 @@ let
 in
 [
   {
-    name = "the package disables every detector and keeps the patch of nixpkgs before it";
+    name = "the package disables every detector and retains the patch of nixpkgs before it";
     outcome = package.postPatch;
     expectation = "patchShebangs .\n${substitution}\n";
   }

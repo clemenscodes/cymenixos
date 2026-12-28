@@ -51,7 +51,7 @@ mod tests {
     }
 
     #[test]
-    fn a_boot_number_keeps_the_ordinal_modulo_256() {
+    fn a_boot_number_retains_the_ordinal_modulo_256() {
         let parts = BootIndexParts {
             flavor_byte: 0xC3,
             ordinal: 261,

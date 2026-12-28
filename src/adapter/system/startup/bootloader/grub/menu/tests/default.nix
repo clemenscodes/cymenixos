@@ -259,7 +259,7 @@ in
   }
   {
     name =
-      "a set of drivers the owner never confirmed on this firmware is neither placed nor "
+      "a set of drivers the owner never confirmed on this firmware is neither written nor "
       + "registered, and the registration removes every driver of earlier generations";
     outcome = map unconfirmed_programs [
       [ ]
@@ -323,7 +323,7 @@ in
   }
   {
     name =
-      "the menu lives at the path of GRUB and the boot files keep their settings, their"
+      "the menu lives at the path of GRUB and the boot files retain their settings, their"
       + " retention and their growths";
     outcome = {
       inherit (menu) path;
@@ -379,7 +379,7 @@ in
   }
   {
     name =
-      "the menu falls back through nine later entries and keeps the firmware setup and"
+      "the menu falls back through nine later entries and retains the firmware setup and"
       + " Restart by default";
     outcome = (fill { }).menu;
     expectation = {
@@ -469,7 +469,7 @@ in
   }
   {
     name =
-      "the selection keeps the fallback of the header and, for the entry that cymenixos next"
+      "the selection retains the fallback of the header and, for the entry that cymenixos next"
       + " chose, falls back to the default entry first";
     outcome = menu.selection_template;
     expectation = ''
@@ -528,7 +528,7 @@ in
     };
   }
   {
-    name = "a GRUB of UEFI places the entry of a flavor in the firmware and offers its selection";
+    name = "a GRUB of UEFI writes the entry of a flavor in the firmware and offers its selection";
     outcome = {
       signature = program_names efi_entry_phases.signature;
       inherit (efi_entry_outcome) errors;
@@ -695,11 +695,11 @@ in
   }
   {
     name =
-      "a GRUB of UEFI places the drivers of its boot files before the signature, which signs "
+      "a GRUB of UEFI writes the drivers of its boot files before the signature, which signs "
       + "them with GRUB, and registers them in the firmware after it";
     outcome = program_names driver_invocations;
     expectation = [
-      "firmware-driver-placement"
+      "firmware-driver-copy"
       "boot-signature-files"
       "firmware-entry-removal"
       "firmware-driver-registration"
@@ -798,14 +798,14 @@ in
   }
   {
     name =
-      "a machine without drivers places nothing and its registration "
+      "a machine without drivers writes nothing and its registration "
       + "removes every driver of earlier generations";
     outcome = {
-      placement = program_names driverless_part.placement_invocations;
+      copy = program_names driverless_part.copy_invocations;
       registration = program_names driverless_part.registration_invocations;
     };
     expectation = {
-      placement = [ ];
+      copy = [ ];
       registration = [ "firmware-driver-registration" ];
     };
   }

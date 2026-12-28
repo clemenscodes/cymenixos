@@ -4,7 +4,7 @@ The adapter `libvirt` of the port `flavors.(flavor).virtualization.hypervisor`, 
 of its `package`, the one the platform patches to the FHS by default, and the emulator of
 `emulator.package`, QEMU of nixpkgs by default. Both are programs of the root, so the
 definition of a guest names its emulator at `/usr/bin/qemu-system-x86_64`, a path every generation
-keeps. The link `/var/lib/qemu/firmware` leads to the descriptions of the firmware of the emulator
+retains. The link `/var/lib/qemu/firmware` leads to the descriptions of the firmware of the emulator
 that `firmware_descriptors` rewrites, so a guest names its UEFI and the template of its variables
 below `/usr/share/qemu` as well, and `/var/lib/qemu/vhost-user` to the descriptions of the
 backends of the root, where libvirt finds virtiofsd.
@@ -23,7 +23,7 @@ With the authority of the machine, `libvirtd` and `virtlogd` run as services of 
 of configuration the package of nixpkgs names, so the real file `qemu.conf` lives there, the text
 of `foreign_code`: the emulator and swtpm run as the service account `qemu-libvirtd` in the group
 `kvm`, which reaches `/dev/kvm`. The adapter writes no `libvirtd.conf` and no `network.conf`, so
-libvirt keeps its own defaults and names neither the adapter of the authorization nor the adapter
+libvirt retains its own defaults and names neither the adapter of the authorization nor the adapter
 of the firewall: a daemon of the machine asks polkit for every connection to its socket, and its
 networks take the first backend of the firewall libvirt finds on its own path, nftables before
 iptables. The hypervisor offers its realizations in the channels `authorization` and `firewall` of
@@ -36,7 +36,7 @@ definition with an identity and a hardware address of the bridge that follow fro
 so every activation replaces it with the same definition, and a network whose `automation` is `true` is
 linked below `autostart` there. The adapter offers the bridge of every network in the channel
 `firewall`, and the firewall admits the addresses and names of the guests on that interface alone. Every activation
-places the definitions of the filters of the package that `/var/lib/libvirt/nwfilter` lacks,
+writes the definitions of the filters of the package that `/var/lib/libvirt/nwfilter` lacks,
 through the program of `definitions.sh`, and leaves every filter it has alone.
 
 ## The hooks
@@ -50,7 +50,7 @@ guest, its operation, its phase and the definition of the guest. At `prepare` an
 the guest takes its devices, it runs every `start`, and at `release` and `end`, once the guest has
 released them, every `stop`, each hook only where it names no device or a device among the
 devices on the bus of the guest that the definition names. A hook that fails stops the guest from
-starting, so no guest takes a device that a program of the machine still keeps open.
+starting, so no guest takes a device that a program of the machine still retains open.
 
 A hypervisor of the accounts runs no hook of the machine, so a hook it receives is an error at
 its `authority`.
@@ -66,7 +66,7 @@ of the authorization knows no action of libvirt itself. No group administers the
 hypervisor. `administer` is an escalation, since a guest receives every disk and every device
 its administrator names, so every grant of it states the acknowledgement `machine_authority`.
 
-The adapter keeps no acknowledgement of its own: the acknowledgement of every grant of
+The adapter retains no acknowledgement of its own: the acknowledgement of every grant of
 `administer` is the only one. The emulator runs as the service account `qemu-libvirtd`, which
 states its need `hardware_virtualization.use` to the authorization, realized through the group `kvm`.
 
@@ -92,5 +92,5 @@ error of the evaluation instead of a hypervisor whose machines run without accel
 
 It reads the hooks that the selected adapters offer in the channel `hypervisor` of the interface
 `linux`. It offers its services in the channel `services` and its programs, files,
-links, account and the invocation of the phase `transition` that places its definitions in
+links, account and the invocation of the phase `transition` that writes its definitions in
 the channel `root`.

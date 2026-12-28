@@ -385,8 +385,8 @@ in
     name =
       "the desktop reads the key bindings of the dictation, the clients of the mail, the"
       + " captures and the panels, and the agent of the authentication, through their ports";
-    outcome = map (place: place.name) (
-      cymenixos.dependency.places {
+    outcome = map (location: location.name) (
+      cymenixos.dependency.locations {
         inherit (desktop.dependencies)
           dictation
           mail
@@ -441,7 +441,7 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a window rule tiles its window without centering it and keeps its opacity by default";
+    name = "a window rule tiles its window without centering it and retains its opacity by default";
     outcome = head (fill { window_rules = [ { class = "kitty"; } ]; }).window_rules;
     expectation = {
       class = "kitty";

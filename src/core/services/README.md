@@ -1,9 +1,9 @@
 # Services
 
 The structures of the services that several ports share. A `service` is a name, an invocation,
-its `log`, the place where it logs, which states the `name` of its log in the logging of its
+its `log`, the location where it logs, which states the `name` of its log in the logging of its
 flavor, its `dependencies`, its `awaited_ports` and its `readiness`. A service that states no log
-keeps none. Every
+retains none. Every
 dependency is a port by its value, of the type `port`, such as the port
 `flavors.(flavor).services.message_bus`, never its key, and the service starts only once every
 service that the node of that port offers is ready, so a service names the concept it needs

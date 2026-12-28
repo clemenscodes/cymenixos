@@ -31,6 +31,6 @@ an error at `flavors.<flavor>.network.names.discovery.adapters.avahi.realization
 has the same library on its path, so its own lookup finds the module of mDNS and it publishes
 with the support of NSS. The directory `/etc/avahi/services`, which it reads for the services
 it publishes, exists and is empty. The daemon writes its log to its standard error, which the log
-of its service keeps.
+of its service retains.
 
 It offers the probe `avahi` in the channel `probes`, which expects avahi-daemon to run.

@@ -17,14 +17,14 @@ translates every neutral word of the port into its own: `current_branch` into `c
 `nothing`, `recording` into `input`, `recording_and_checkout` into `true`, and every error of
 whitespace into its name in `core.whitespace`, such as `trailing_whitespace` into `trailing-space`
 and `space_indentation` into `indent-with-non-tab`. A setting the account
-leaves out leaves its entry out, so git keeps its own default. Where the port names a `signature`
+leaves out leaves its entry out, so git retains its own default. Where the port names a `signature`
 and the default agent of keys of the flavor offers programs, its key signs through the program that
 agent offers, and every
 subject of the signature, `commit` and `tag`, is signed every time. Every forge adds the helper of
 its addresses, through the invocation the forge offers.
 
 Its setting `comparison` states how git compares and merges: `prompt`, whether the tool of
-comparison asks before it starts, and `backup`, whether a merge keeps the backup of a file with a
+comparison asks before it starts, and `backup`, whether a merge retains the backup of a file with a
 conflict, each left to git by default. Its `conversions.documents` names the kinds of documents git
 compares by their text, none by default: `pdf` adds `*.pdf diff=pdf` to `.config/git/attributes`
 and the driver `diff.pdf.textconv`, the program `pdf-text`, `pdf_text.sh`, which prints the text of

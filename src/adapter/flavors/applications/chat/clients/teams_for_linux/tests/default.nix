@@ -89,7 +89,7 @@ in
     expectation = [ "teams-for-linux" ];
   }
   {
-    name = "teams_for_linux keeps its configuration";
+    name = "teams_for_linux retains its configuration";
     outcome = persistent_paths;
     expectation = [ ".config/teams-for-linux" ];
   }
@@ -180,7 +180,7 @@ in
     };
   }
   {
-    name = "an absence of the theme in its exception keeps the look of teams_for_linux";
+    name = "an absence of the theme in its exception retains the look of teams_for_linux";
     outcome = {
       files = file_paths (client {
         flavor = catppuccin;
@@ -220,7 +220,7 @@ in
     expectation = expected_configuration { disableNotifications = true; };
   }
   {
-    name = "a presence of notifications without a service keeps teams_for_linux as it is";
+    name = "a presence of notifications without a service retains teams_for_linux as it is";
     outcome = file_paths (client {
       node.adapters.teams_for_linux.notifications = true;
     });

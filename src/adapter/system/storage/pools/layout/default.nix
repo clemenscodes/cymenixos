@@ -62,7 +62,7 @@ let
       records,
       boot_kinds,
       boot_code_gap,
-      gap_places,
+      gap_locations,
     }:
     let
       foreign_presence = name: partitions.${name}.preservation != null;
@@ -84,7 +84,7 @@ let
         path = [ "partitions" ];
         expectation =
           "a BIOS boot partition the bootloader names, "
-          + "since the table ${table} keeps no boot code in its gap";
+          + "since the table ${table} retains no boot code in its gap";
         finding = "no partition";
       };
       foreign_error =
@@ -105,7 +105,7 @@ let
       span_errors = optionals (length roles > 1) (map span_error foreign_names);
       type_absence = name: !(type_presence name);
       type_errors = map partition_type_error (filter type_absence boot_names);
-      gap_errors = optional (gap_places != [ ] && !boot_code_gap) gap_error;
+      gap_errors = optional (gap_locations != [ ] && !boot_code_gap) gap_error;
     in
     cymenixos.storage.size_errors records
     ++ type_errors
@@ -132,24 +132,28 @@ let
       roles = node.disks;
       partitions = dependencies.partitions.entries;
       names = attrNames partitions;
-      boot_places = cymenixos.linux.offer_values dependencies.realizations.boot_partitions;
-      pool_place_presence = place: place != null && place.pool == pool;
-      named_places =
+      boot_locations = cymenixos.linux.offer_values dependencies.realizations.boot_partitions;
+      pool_location_presence = location: location != null && location.pool == pool;
+      named_locations =
         kind:
-        filter pool_place_presence (map (boot_place: boot_place.${kind}) boot_places);
+        filter pool_location_presence (
+          map (boot_location: boot_location.${kind}) boot_locations
+        );
       stated_partition_presence =
-        place: place.partition != null && elem place.partition names;
-      kind_entry = kind: place: {
-        name = place.partition;
+        location: location.partition != null && elem location.partition names;
+      kind_entry = kind: location: {
+        name = location.partition;
         value = kind;
       };
       kind_entries =
         kind:
-        map (kind_entry kind) (filter stated_partition_presence (named_places kind));
+        map (kind_entry kind) (filter stated_partition_presence (named_locations kind));
       boot_kinds = listToAttrs (
         kind_entries "bios_boot" ++ kind_entries "efi_system"
       );
-      gap_places = filter (place: place.partition == null) (named_places "bios_boot");
+      gap_locations = filter (location: location.partition == null) (
+        named_locations "bios_boot"
+      );
       partition_kind = name: boot_kinds.${name} or "data";
       owner_record =
         name:
@@ -219,16 +223,16 @@ let
           inherit role;
           device.path = copy_paths.${partition_reference} copy;
         };
-      encrypted_place = name: {
-        place = [
+      encrypted_location = name: {
+        location = [
           pool
           name
         ];
         copies = map (encrypted_copy name) roles;
       };
-      encrypted_places = map encrypted_place (filter ciphertext_presence names);
-      unlocking_realization = optional (encrypted_places != [ ]) {
-        places = encrypted_places;
+      encrypted_locations = map encrypted_location (filter ciphertext_presence names);
+      unlocking_realization = optional (encrypted_locations != [ ]) {
+        locations = encrypted_locations;
       };
       description_record = role: record: {
         inherit (record) name size;
@@ -262,7 +266,7 @@ let
             records
             boot_kinds
             boot_code_gap
-            gap_places
+            gap_locations
             ;
         }
         ++ extra_errors node;

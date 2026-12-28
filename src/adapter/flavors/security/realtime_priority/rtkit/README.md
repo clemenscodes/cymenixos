@@ -10,7 +10,7 @@ Its interface is the ceiling and the time bound of its node.
 The daemon queries the authorization of the flavor about every request and refuses each one that no
 authorization allows, so the adapter offers its package in the channel `authorization` of the
 interface `linux` as a provider whose actions the authorization knows.
-Its policy keeps its defaults, which admit only a process of a local session. The adapter realizes
+Its policy retains its defaults, which admit only a process of a local session. The adapter realizes
 `realtime_scheduling.use` for the authorization through the actions `acquire-real-time` and
 `acquire-high-priority` of RealtimeKit, and the authorization allows them to every account with
 that grant,

@@ -16,21 +16,21 @@ let
     owner = field (type.option type.text) { default = null; };
     provision_path = field (type.option type.text) { default = null; };
   };
-  placement = structure "secret placement" {
+  publication = structure "secret publication" {
     directory = field type.text { };
     account_directory = field type.text { };
     claim = field type.opaque { };
     decryption = field type.text { };
   };
-  placed_path =
-    placement: stated:
+  published_path =
+    publication: stated:
     if stated.owner == null then
-      "${placement.directory}/${stated.name}"
+      "${publication.directory}/${stated.name}"
     else
-      "${placement.account_directory}/${stated.owner}/${stated.name}";
+      "${publication.account_directory}/${stated.owner}/${stated.name}";
   reading =
     {
-      placements,
+      publications,
       path,
       name,
       source,
@@ -40,8 +40,8 @@ let
       stated = {
         inherit name source owner;
       };
-      claimant_presence = adapter_name: placements.${adapter_name}.claim source;
-      claimants = filter claimant_presence (attrNames placements);
+      claimant_presence = adapter_name: publications.${adapter_name}.claim source;
+      claimants = filter claimant_presence (attrNames publications);
       claimant_count = length claimants;
       claimant_text = concatStringsSep ", " claimants;
       absence_error = error.mismatch.type {
@@ -61,16 +61,16 @@ let
           [ excess_error ]
         else
           [ ];
-      claimant = placements.${head claimants};
+      claimant = publications.${head claimants};
     in
     {
       offer = stated;
       errors = claim_errors;
-      path = if claimant_count == 1 then placed_path claimant stated else "";
+      path = if claimant_count == 1 then published_path claimant stated else "";
       decryption = if claimant_count == 1 then claimant.decryption else "";
     };
 in
 {
-  structures = { inherit secret offer placement; };
+  structures = { inherit secret offer publication; };
   inherit reading;
 }

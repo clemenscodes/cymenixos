@@ -9,10 +9,10 @@ let
     ;
   inherit (cymenixos.tree.ports.flavors.session.desktop) notifications;
   marker_name = marker: marker.name;
-  place_name = place: place.name;
-  option_key = place: {
-    inherit (place.type) variant;
-    inherit (place.type.element.port) key;
+  location_name = location: location.name;
+  option_key = location: {
+    inherit (location.type) variant;
+    inherit (location.type.element.port) key;
   };
   errors =
     value:
@@ -54,7 +54,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the notifications keep the defaults of their program by default";
+    name = "the notifications retain the defaults of their program by default";
     outcome = filled_settings;
     expectation = {
       position = {
@@ -87,8 +87,8 @@ in
   }
   {
     name = "the notifications read the theme and the font of text where the flavor has them";
-    outcome = table place_name option_key (
-      dependency.places notifications.dependencies
+    outcome = table location_name option_key (
+      dependency.locations notifications.dependencies
     );
     expectation = {
       theme = {

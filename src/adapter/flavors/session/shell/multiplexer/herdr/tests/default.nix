@@ -191,7 +191,7 @@ in
     expectation = [ ];
   }
   {
-    name = "herdr places its configuration in the home";
+    name = "herdr writes its configuration in the home";
     outcome = entry_paths "files" realization_values;
     expectation = [ ".config/herdr/config.toml" ];
   }
@@ -204,7 +204,7 @@ in
     ];
   }
   {
-    name = "herdr keeps its sessions and its machines across a boot";
+    name = "herdr retains its sessions and its machines across a boot";
     outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
@@ -361,7 +361,7 @@ in
     ];
   }
   {
-    name = "the absence of the theme in the exception keeps the colors of herdr";
+    name = "the absence of the theme in the exception retains the colors of herdr";
     outcome = {
       errors = map cymenixos.error.description declined_herdr.errors;
       source = configuration_source declined_herdr;

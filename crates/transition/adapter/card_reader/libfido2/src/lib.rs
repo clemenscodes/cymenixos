@@ -1,12 +1,12 @@
 pub mod assertion_outcome;
-pub mod card_place;
+pub mod card_location;
 pub mod card_reach;
 pub mod child_registry;
 pub mod device_announcement;
 pub mod device_notice;
 pub mod device_outcome;
+pub mod location_outcome;
 pub mod parts;
-pub mod place_outcome;
 pub mod race_decision;
 
 use core::fmt;
@@ -44,14 +44,14 @@ use transition_application::port::card_reader::secret_pair::SecretPair;
 use transition_application::port::source::passphrase::PassphraseSource;
 
 use assertion_outcome::AssertionOutcome;
-use card_place::CardPlace;
+use card_location::CardLocation;
 use card_reach::CardReach;
 use child_registry::ChildRegistry;
 use device_announcement::DeviceAnnouncement;
 use device_notice::DeviceNotice;
 use device_outcome::DeviceOutcome;
+use location_outcome::LocationOutcome;
 use parts::CardReaderParts;
-use place_outcome::PlaceOutcome;
 use race_decision::RaceDecision;
 
 const CLIENT_DATA_HASH: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
@@ -346,36 +346,36 @@ fn try_read_machines(runtime_directory: &Path) -> Result<Vec<String>, Error> {
 }
 
 #[must_use]
-pub fn card_places(machines: Vec<String>, routes: &[CardRoute]) -> Vec<CardPlace> {
-    let mut places = vec![CardPlace::Here];
+pub fn card_locations(machines: Vec<String>, routes: &[CardRoute]) -> Vec<CardLocation> {
+    let mut locations = vec![CardLocation::Here];
     let route_presence = |name: &String| routes.iter().any(|route| &route.name == name);
-    places.extend(
+    locations.extend(
         machines
             .into_iter()
             .filter(|name| !route_presence(name))
-            .map(|name| CardPlace::Machine { name }),
+            .map(|name| CardLocation::Machine { name }),
     );
-    places.extend(
+    locations.extend(
         routes
             .iter()
             .cloned()
-            .map(|route| CardPlace::Route { route }),
+            .map(|route| CardLocation::Route { route }),
     );
-    places
+    locations
 }
 
-fn try_read_places(routes: &[CardRoute]) -> Result<Vec<CardPlace>, Error> {
+fn try_read_locations(routes: &[CardRoute]) -> Result<Vec<CardLocation>, Error> {
     let runtime_directory = match env::var(RUNTIME_VARIABLE) {
         Ok(directory) => directory,
-        Err(env::VarError::NotPresent) => return Ok(card_places(Vec::new(), routes)),
+        Err(env::VarError::NotPresent) => return Ok(card_locations(Vec::new(), routes)),
         Err(error) => return Err(program_error(RUNTIME_VARIABLE, &error)),
     };
     let machines = try_read_machines(Path::new(&runtime_directory))?;
-    Ok(card_places(machines, routes))
+    Ok(card_locations(machines, routes))
 }
 
 #[must_use]
-pub fn maybe_winner(outcomes: &[PlaceOutcome]) -> Option<&PlaceOutcome> {
+pub fn maybe_winner(outcomes: &[LocationOutcome]) -> Option<&LocationOutcome> {
     outcomes.iter().find(|outcome| {
         outcome
             .secrets
@@ -385,7 +385,7 @@ pub fn maybe_winner(outcomes: &[PlaceOutcome]) -> Option<&PlaceOutcome> {
 }
 
 #[must_use]
-pub fn race_decision(gathering: CardGathering, outcomes: &[PlaceOutcome]) -> bool {
+pub fn race_decision(gathering: CardGathering, outcomes: &[LocationOutcome]) -> bool {
     match gathering {
         CardGathering::Race => maybe_winner(outcomes).is_some(),
         CardGathering::Collection { card_count } => {
@@ -395,8 +395,8 @@ pub fn race_decision(gathering: CardGathering, outcomes: &[PlaceOutcome]) -> boo
 }
 
 #[must_use]
-pub fn collected_secrets(outcomes: &[PlaceOutcome]) -> Vec<String> {
-    let mut ordered_outcomes: Vec<&PlaceOutcome> = outcomes.iter().collect();
+pub fn collected_secrets(outcomes: &[LocationOutcome]) -> Vec<String> {
+    let mut ordered_outcomes: Vec<&LocationOutcome> = outcomes.iter().collect();
     ordered_outcomes.sort_by_key(|outcome| outcome.position);
     let mut collection = Vec::new();
     for outcome in ordered_outcomes {
@@ -535,33 +535,33 @@ fn terminal_presence() -> bool {
 }
 
 #[must_use]
-pub fn remote_command(place: &CardPlace, words: &[String]) -> Command {
-    match place {
-        CardPlace::Route { route } => {
+pub fn remote_command(location: &CardLocation, words: &[String]) -> Command {
+    match location {
+        CardLocation::Route { route } => {
             let mut command = Command::new(&route.program);
             command.args(&route.arguments).args(words);
             command
         }
-        CardPlace::Here | CardPlace::Machine { .. } => {
+        CardLocation::Here | CardLocation::Machine { .. } => {
             let mut command = Command::new("ssh");
             command
                 .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=5"])
                 .args(["-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=6"])
                 .args(["-o", "ClearAllForwardings=yes"])
                 .arg("--")
-                .arg(place.to_string())
+                .arg(location.to_string())
                 .args(words);
             command
         }
     }
 }
 
-fn place_report(
-    place: &CardPlace,
+fn location_report(
+    location: &CardLocation,
     request: CardRequest<'_>,
     output: io::Result<Output>,
 ) -> Result<Vec<String>, Error> {
-    let program = format!("ssh {place}");
+    let program = format!("ssh {location}");
     let output = output.map_err(|error| program_error(&program, &error))?;
     if !output.status.success() {
         return Err(program_error(&program, &output.status));
@@ -767,7 +767,7 @@ impl<P: PassphraseSource + Sync, N: CardNotice + Sync> CardReader<P, N> {
         let gathering = CardGathering::Collection { card_count: 0 };
         let secrets = self.try_read_secrets_here(&challenge, absence, gathering, announcement)?;
         if secrets.is_empty() {
-            let description = format!("no card keeps a credential of {relying_party}");
+            let description = format!("no card retains a credential of {relying_party}");
             return Err(program_error("fido2", &description));
         }
         Ok(())
@@ -894,7 +894,7 @@ impl<P: PassphraseSource + Sync, N: CardNotice + Sync> CardReader<P, N> {
                     continue;
                 };
                 note(&format!(
-                    "{device}: keeps no credential of the relying party {relying_party}."
+                    "{device}: retains no credential of the relying party {relying_party}."
                 ));
                 match self.try_make_device_credential(device, relying_party) {
                     Ok(()) => credential_positions.push(position),
@@ -976,45 +976,45 @@ impl<P: PassphraseSource + Sync, N: CardNotice + Sync> CardReader<P, N> {
         }
         let text = notice_text(&request, 0);
         self.card_notice.show(&text);
-        let outcome = self.try_race_places(request, routes);
+        let outcome = self.try_race_locations(request, routes);
         self.card_notice.close();
         outcome
     }
 
-    fn try_race_places(
+    fn try_race_locations(
         &self,
         request: CardRequest<'_>,
         routes: &[CardRoute],
     ) -> Result<Vec<String>, Error> {
-        let places = try_read_places(routes)?;
-        if places.len() == 1 {
+        let locations = try_read_locations(routes)?;
+        if locations.len() == 1 {
             return self.try_answer_here(request, DeviceNotice::Shown);
         }
         let words = card_request_words(&request);
         for word in &words {
             try_check_shell_word(word)?;
         }
-        let names: Vec<String> = places.iter().map(ToString::to_string).collect();
+        let names: Vec<String> = locations.iter().map(ToString::to_string).collect();
         let name_text = names.join(", ");
         note(&format!("cymenixos: FIDO2 race: {name_text}"));
         let mut remotes = Vec::new();
-        for place in places.iter().skip(1) {
-            let remote = remote_command(place, &words)
+        for location in locations.iter().skip(1) {
+            let remote = remote_command(location, &words)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::inherit())
                 .spawn();
             remotes.push(remote);
         }
-        let outcomes = self.race_outcomes(request, &places, remotes)?;
+        let outcomes = self.race_outcomes(request, &locations, remotes)?;
         let absence_error = program_error("fido2", &format!("no card answered: {name_text}"));
         match request.gathering() {
             CardGathering::Race => {
                 let Some(winner) = maybe_winner(&outcomes) else {
                     return Err(absence_error);
                 };
-                if let Some(place) = places.get(winner.position) {
-                    note(&format!("cymenixos: FIDO2 answered: {place}"));
+                if let Some(location) = locations.get(winner.position) {
+                    note(&format!("cymenixos: FIDO2 answered: {location}"));
                 }
                 winner.secrets.clone()
             }
@@ -1036,7 +1036,7 @@ impl<P: PassphraseSource + Sync, N: CardNotice + Sync> CardReader<P, N> {
                 answering_positions.sort_unstable();
                 let answering_names: Vec<String> = answering_positions
                     .iter()
-                    .filter_map(|position| places.get(*position))
+                    .filter_map(|position| locations.get(*position))
                     .map(ToString::to_string)
                     .collect();
                 let answering_text = answering_names.join(", ");
@@ -1049,9 +1049,9 @@ impl<P: PassphraseSource + Sync, N: CardNotice + Sync> CardReader<P, N> {
     fn race_outcomes(
         &self,
         request: CardRequest<'_>,
-        places: &[CardPlace],
+        locations: &[CardLocation],
         remotes: Vec<io::Result<Child>>,
-    ) -> Result<Vec<PlaceOutcome>, Error> {
+    ) -> Result<Vec<LocationOutcome>, Error> {
         let (sender, receiver) = mpsc::channel();
         let mut outcomes = Vec::new();
         std::thread::scope(|scope| {
@@ -1060,7 +1060,7 @@ impl<P: PassphraseSource + Sync, N: CardNotice + Sync> CardReader<P, N> {
             let local_sender = sender.clone();
             handles.push(scope.spawn(move || {
                 let secrets = self.try_answer_here(request, DeviceNotice::Shown);
-                let outcome = PlaceOutcome {
+                let outcome = LocationOutcome {
                     position: 0,
                     secrets,
                 };
@@ -1068,8 +1068,10 @@ impl<P: PassphraseSource + Sync, N: CardNotice + Sync> CardReader<P, N> {
                     .send(outcome)
                     .map_err(|error| program_error("fido2", &error))
             }));
-            for (offset, (remote, place)) in
-                remotes.into_iter().zip(places.iter().skip(1)).enumerate()
+            for (offset, (remote, location)) in remotes
+                .into_iter()
+                .zip(locations.iter().skip(1))
+                .enumerate()
             {
                 let position = offset + 1;
                 let remote_sender = sender.clone();
@@ -1077,7 +1079,7 @@ impl<P: PassphraseSource + Sync, N: CardNotice + Sync> CardReader<P, N> {
                     Ok(child) => child,
                     Err(error) => {
                         inputs.push(None);
-                        let outcome = PlaceOutcome {
+                        let outcome = LocationOutcome {
                             position,
                             secrets: Err(program_error("ssh", &error)),
                         };
@@ -1090,8 +1092,8 @@ impl<P: PassphraseSource + Sync, N: CardNotice + Sync> CardReader<P, N> {
                 inputs.push(child.stdin.take());
                 handles.push(scope.spawn(move || {
                     let output = child.wait_with_output();
-                    let secrets = place_report(place, request, output);
-                    let outcome = PlaceOutcome { position, secrets };
+                    let secrets = location_report(location, request, output);
+                    let outcome = LocationOutcome { position, secrets };
                     remote_sender
                         .send(outcome)
                         .map_err(|error| program_error("fido2", &error))
@@ -1303,7 +1305,7 @@ mod tests {
     }
 
     #[test]
-    fn a_place_in_the_race_of_another_machine_asks_its_cards_again_until_the_race_is_decided() {
+    fn a_location_in_the_race_of_another_machine_asks_its_cards_again_until_the_race_is_decided() {
         let answered = DeviceOutcome {
             position: 0,
             assertion: Ok(AssertionOutcome::Secrets {
@@ -1317,11 +1319,11 @@ mod tests {
         let outcomes = [answered, ran_out];
         let every_card = CardGathering::Collection { card_count: 0 };
 
-        let place = repeated_positions(every_card, CardReach::Here, &outcomes);
+        let location = repeated_positions(every_card, CardReach::Here, &outcomes);
         let coordinator = repeated_positions(every_card, CardReach::Everywhere, &outcomes);
         let race = repeated_positions(CardGathering::Race, CardReach::Here, &outcomes);
 
-        assert_eq!(place, vec![1]);
+        assert_eq!(location, vec![1]);
         assert_eq!(coordinator, Vec::<usize>::new());
         assert_eq!(race, Vec::<usize>::new());
     }
@@ -1394,7 +1396,7 @@ mod tests {
         );
     }
     #[test]
-    fn a_forwarded_socket_that_nobody_serves_makes_no_place_of_the_race() {
+    fn a_forwarded_socket_that_nobody_serves_makes_no_location_of_the_race() {
         let runtime = env::temp_dir().join(format!("cymenixos-race-{}", std::process::id()));
         let live = runtime.join("gnupg-remote/nani");
         let stale = runtime.join("gnupg-remote/oro");
@@ -1414,7 +1416,7 @@ mod tests {
 
     #[test]
     fn a_collection_is_decided_once_every_declared_card_answered_and_not_before() {
-        let answer = |position: usize, secret: &str| PlaceOutcome {
+        let answer = |position: usize, secret: &str| LocationOutcome {
             position,
             secrets: Ok(vec![secret.to_owned()]),
         };
@@ -1531,9 +1533,9 @@ mod tests {
 
     #[test]
     fn a_route_of_a_deployment_joins_the_race_beside_the_cards_here_and_of_every_machine() {
-        let places = card_places(vec!["amaru".to_owned()], &[route_factory("oro")]);
+        let locations = card_locations(vec!["amaru".to_owned()], &[route_factory("oro")]);
 
-        let names: Vec<String> = places.iter().map(ToString::to_string).collect();
+        let names: Vec<String> = locations.iter().map(ToString::to_string).collect();
 
         assert_eq!(names, vec!["here", "amaru", "oro"]);
     }
@@ -1542,19 +1544,22 @@ mod tests {
     fn a_route_replaces_the_machine_of_the_same_name_whose_session_it_reaches() {
         let route = route_factory("oro");
 
-        let places = card_places(vec!["oro".to_owned()], core::slice::from_ref(&route));
+        let locations = card_locations(vec!["oro".to_owned()], core::slice::from_ref(&route));
 
-        assert_eq!(places, vec![CardPlace::Here, CardPlace::Route { route }]);
+        assert_eq!(
+            locations,
+            vec![CardLocation::Here, CardLocation::Route { route }]
+        );
     }
 
     #[test]
     fn a_route_runs_the_request_through_its_own_program_and_arguments() {
-        let place = CardPlace::Route {
+        let location = CardLocation::Route {
             route: route_factory("oro"),
         };
         let words = vec!["cymenixos".to_owned(), "card".to_owned()];
 
-        let command = remote_command(&place, &words);
+        let command = remote_command(&location, &words);
 
         let arguments: Vec<String> = command
             .get_args()
@@ -1574,8 +1579,8 @@ mod tests {
         );
     }
 
-    fn outcome_factory(position: usize, secrets: Result<&[&str], &str>) -> PlaceOutcome {
-        PlaceOutcome {
+    fn outcome_factory(position: usize, secrets: Result<&[&str], &str>) -> LocationOutcome {
+        LocationOutcome {
             position,
             secrets: secrets
                 .map(|found| found.iter().copied().map(str::to_owned).collect())
@@ -1698,7 +1703,8 @@ mod tests {
     }
 
     #[test]
-    fn a_collection_takes_the_secrets_of_every_place_that_answers_in_the_order_of_the_places() {
+    fn a_collection_takes_the_secrets_of_every_location_that_answers_in_the_order_of_the_locations()
+    {
         let outcomes = [
             outcome_factory(2, Ok(&["third", "first"])),
             outcome_factory(1, Err("connection refused")),
@@ -1785,7 +1791,7 @@ mod tests {
         let words = ["cymenixos".to_owned()];
 
         let command = remote_command(
-            &CardPlace::Machine {
+            &CardLocation::Machine {
                 name: "oro".to_owned(),
             },
             &words,
@@ -1807,7 +1813,7 @@ mod tests {
         let words = ["cymenixos".to_owned(), "card".to_owned()];
 
         let command = remote_command(
-            &CardPlace::Machine {
+            &CardLocation::Machine {
                 name: "nani".to_owned(),
             },
             &words,
@@ -1856,7 +1862,7 @@ mod tests {
     }
 
     #[test]
-    fn the_first_place_whose_cards_answer_wins_the_race() {
+    fn the_first_location_whose_cards_answer_wins_the_race() {
         let outcomes = [
             outcome_factory(1, Err("connection refused")),
             outcome_factory(2, Ok(&[])),

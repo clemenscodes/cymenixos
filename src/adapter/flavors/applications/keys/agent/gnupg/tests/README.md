@@ -3,7 +3,7 @@
 Every case assembles the machine of `applications/text/tests/fixture` with the adapter `gnupg` as
 the agent of the keys and reads the instance of a user at `keys.agent`, or calls the
 implementation of gnupg with the smart card it reads:
-the program, the files and the private directory of its home, the directory the machine keeps, the
+the program, the files and the private directory of its home, the directory the machine retains, the
 agent and the learning of the cards among the services of the login, the binding of the graphical
 session, the initialization of zsh, the
 options of the card daemon from a shared daemon of the flavor, without one, with the declined smart

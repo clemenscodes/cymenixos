@@ -19,7 +19,7 @@ let
     {
       machine,
       disk_size,
-      store_placement,
+      store_supply,
       disk_passphrase,
       root_preparation,
       closure_roots,
@@ -62,7 +62,7 @@ let
       inherit store_closure;
       write_commands = ''
         ${passphrase_commands}${disk_size_commands}${disk_report}
-        STORE_PLACEMENT=${store_placement} ${disk_writer} ${machine.generation} \
+        STORE_SUPPLY=${store_supply} ${disk_writer} ${machine.generation} \
           "$disk_size" ${store_path_file} ${passphrase_file}${preparation_argument}
       '';
     };
@@ -72,7 +72,7 @@ let
       image_writing = writing {
         inherit machine;
         disk_size = null;
-        store_placement = "closure";
+        store_supply = "closure";
         disk_passphrase = null;
         root_preparation = null;
         closure_roots = [ ];

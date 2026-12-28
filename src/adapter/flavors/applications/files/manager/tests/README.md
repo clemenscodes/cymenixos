@@ -6,5 +6,5 @@ its interface, an application whose command is required, which knows no desktop 
 empty until an adapter states them, and its setting `appearance`, the exception of the appearance,
 empty by default, which names a file of a theme for the manager alone, the directories and the theme
 it reads, its setting `shortcuts`, none by default, each named by a text and never by a number, and
-the listing, the deletion and the key of the shell, which keep the behaviour of a manager by
+the listing, the deletion and the key of the shell, which retain the behaviour of a manager by
 default, with a deletion the port knows.

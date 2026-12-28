@@ -2,7 +2,7 @@
 
 The adapter `gnupg` of the port `flavors.(flavor).applications.keys.agent`: GnuPG among the
 programs of the user, its agent as a service of the user, and its
-directory `.gnupg`, which the user alone reads and the machine keeps across starts.
+directory `.gnupg`, which the user alone reads and the machine retains across starts.
 `.gnupg/gpg-agent.conf`, from `foreign_code/gpg-agent.conf`, names `agent-pinentry`, which runs
 its `card_pinentry` with `CARD_LOCAL_PINENTRY` set to the program of the setting
 `passphrase.prompt`, or else `pinentry-curses`: every request of a PIN or a passphrase shows
@@ -12,7 +12,7 @@ machine. And
 `.gnupg/scdaemon.conf` states the options of the setting `smart_card.options`. Where the setting
 states none, it follows the smart card of the flavor: a smart card whose `access` is
 `shared_daemon` gives `disable-ccid`, so the daemon of the smart cards reaches a card through that
-daemon and keeps it for itself, since under `pcsc-shared` scdaemon never keeps the verified PIN of
+daemon and retains it for itself, since under `pcsc-shared` scdaemon never retains the verified PIN of
 a YubiKey and every signature asks for it again. A program that reaches the card past gpg first
 sends `SCD KILLSCD` to the agent of the account, so that agent lets the card go, and
 the next signature asks for the PIN once more; and a flavor without a smart card, or
@@ -31,18 +31,18 @@ it to the hardware tokens of its flavor, in the channel `tokens`, as their promp
 while the machine starts asks the account the same way. The platform knows no agent of keys.
 
 A program of the user such as `gpg` starts an agent of its own where none responds, as while the
-service restarts, and that agent would keep the socket, so the service would end at every start
+service restarts, and that agent would retain the socket, so the service would end at every start
 with `a gpg-agent is already running`. The service therefore first ends every agent that responds
 with `gpgconf --kill gpg-agent` and waits until none responds, so the agent of the service is the
 only one. `gpg-agent --daemon` always forks, and its first process ends at once, so a supervisor would start
-it again and again while the agent of the first start keeps the socket. The service therefore runs
+it again and again while the agent of the first start retains the socket. The service therefore runs
 `gpg-agent` with a program, `gpg-agent-anchor`, which waits: its first process becomes that program,
-which the supervisor keeps, and the agent runs as its child, so exactly one agent runs, the one of
+which the supervisor retains, and the agent runs as its child, so exactly one agent runs, the one of
 the service. The agent would notice the end of that program only within four seconds, so the
 program ends the agent itself with `gpgconf --kill gpg-agent` and its own `sleep` once the
 supervisor stops it, so a session that ends leaves no process of the agent behind. The agent ignores what happens to
-its socket, so it keeps running where another program, such as the detector of the touch of a
-YubiKey, moves the socket aside and listens in its place.
+its socket, so it goes on running where another program, such as the detector of the touch of a
+YubiKey, moves the socket aside and listens instead of it.
 
 The agent starts with the first login, before any graphical session, so a prompt that
 `pinentry-gnome3` draws in the session would find neither its display nor its bus, and a request

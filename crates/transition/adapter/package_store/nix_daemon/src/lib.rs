@@ -320,7 +320,7 @@ mod tests {
     }
 
     #[test]
-    fn a_location_with_an_attribute_keeps_it() {
+    fn a_location_with_an_attribute_retains_it() {
         let location = "/home/alice/machine#amaru";
 
         let reference = compose_reference(location, "nani");

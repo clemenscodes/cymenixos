@@ -14,7 +14,7 @@ writes both to `/var/lib/swap/resumption`, which the bootloader hands to the ini
 file `/swap/resumption` at every start. In the initramfs, an invocation of the phase `resumption`
 writes the offset to `/sys/power/resume_offset` and the device of the identifier to
 `/sys/power/resume`, once every block device is present and before any file system is mounted, so the kernel resumes a hibernation
-that the swap contains, and otherwise the start goes on and the kernel keeps the device for the
+that the swap contains, and otherwise the start goes on and the kernel retains the device for the
 next hibernation. `blkid` finds that device by the identifier itself, never through a link of
 `/dev/disk/by-uuid`, since the rules of the device manager link no device of the device mapper
 there that they did not create themselves, such as a root on LVM or LUKS that the initramfs
@@ -28,7 +28,7 @@ device from the initramfs, the kernel writes a hibernation into the first swap t
 
 Where the file states its `size`, every start creates the swap file before it turns it on, if it
 is absent: through the `creation` of the `swap_file` of its file system, or, where that file system
-states none, through `fallocate`, the mode 0600 and `mkswap`. A file that exists keeps its size.
+states none, through `fallocate`, the mode 0600 and `mkswap`. A file that exists retains its size.
 
 Where the file states its `size` or the resumption true, its interface states its
 `installation`: `swap-probe` finds the file below the root it receives and, with the resumption,
@@ -38,5 +38,5 @@ already names the swap and the first hibernation after the installation resumes.
 
 The file system of the swap file is the file system of the partitions and of the volumes whose
 mount point, or the mount point of one of its subvolumes, is the deepest above the path of the
-file, so the adapter knows no tool of a format: a format that keeps its swap file apart, such as
+file, so the adapter knows no tool of a format: a format that retains its swap file apart, such as
 btrfs, states it in its interface.

@@ -120,7 +120,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reference_becomes_its_padded_place_and_keeps_every_byte_around_it() {
+    fn a_reference_becomes_its_padded_location_and_retains_every_byte_around_it() {
         let rewriting = rewriting_factory();
         let data = b"#!/nix/store/aaaa-bash-5.3/bin/bash\0PATH=/nix/store/cccc-bash:/x";
 
@@ -133,7 +133,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reference_in_wide_characters_becomes_its_place_in_wide_characters() {
+    fn a_reference_in_wide_characters_becomes_its_location_in_wide_characters() {
         let rewriting = rewriting_factory();
         let wide_bytes =
             |text: &str| -> Vec<u8> { text.encode_utf16().flat_map(u16::to_le_bytes).collect() };

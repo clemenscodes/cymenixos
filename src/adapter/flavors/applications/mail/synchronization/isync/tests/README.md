@@ -16,5 +16,5 @@ for the defaults and for an account of STARTTLS, that isync writes no file of ms
 certificate of the watch, the notification of an arrival, none by default, the declared texts
 through the sender of a center of the notifications, and none without a center, where the mailbox
 isync gives the panel states the declared texts as its announcement instead, and the mailbox
-directory the panel receives. One case shows that the machine places exactly that text: the path of its `isyncrc` is
+directory the panel receives. One case shows that the machine writes exactly that text: the path of its `isyncrc` is
 the path of a `writeText` of the text of the implementation.

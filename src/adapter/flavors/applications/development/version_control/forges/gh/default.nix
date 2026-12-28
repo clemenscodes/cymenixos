@@ -52,7 +52,7 @@ adapter {
     let
       token_presence = settings.token != null;
       token_secret = cymenixos.secrets.reading {
-        placements = dependencies.secrets;
+        publications = dependencies.secrets;
         path = [
           "adapters"
           "gh"

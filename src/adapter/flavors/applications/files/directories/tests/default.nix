@@ -39,8 +39,8 @@ in
     expectation = null;
   }
   {
-    name = "the places name the nine directories of a desktop by default";
-    outcome = attrNames settings.places;
+    name = "the locations name the nine directories of a desktop by default";
+    outcome = attrNames settings.locations;
     expectation = [
       "desktop"
       "documents"
@@ -54,7 +54,7 @@ in
     ];
   }
   {
-    name = "the pictures keep the screenshots and wallpapers, the adapter the programs and sources";
+    name = "the pictures retain the screenshots and wallpapers, and the adapter the rest";
     outcome = {
       inherit (settings.collections)
         screenshots
@@ -71,13 +71,13 @@ in
     };
   }
   {
-    name = "the directories place no content by default";
+    name = "the directories write no content by default";
     outcome = settings.contents;
     expectation = [ ];
   }
   {
-    name = "a path of a place is a text, never a number";
-    outcome = errors directories.settings { places.downloads = 7; };
+    name = "a path of a location is a text, never a number";
+    outcome = errors directories.settings { locations.downloads = 7; };
     expectation = [ "type_mismatch" ];
   }
   {

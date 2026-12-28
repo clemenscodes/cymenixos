@@ -67,7 +67,7 @@ in
     expectation = [ ];
   }
   {
-    name = "direnv places its configuration alone in the home by default";
+    name = "direnv writes its configuration alone in the home by default";
     outcome = entry_paths "files" realization_values;
     expectation = [ ".config/direnv/direnv.toml" ];
   }
@@ -82,7 +82,7 @@ in
     expectation = "${writeText "direnv.toml" "[global]\n\n"}";
   }
   {
-    name = "a stated extension of nix places its library and its program in the home";
+    name = "a stated extension of nix writes its library and its program in the home";
     outcome = {
       files = entry_paths "files" (offered_values stated_direnv);
       programs = program_names (offered_values stated_direnv);
@@ -118,7 +118,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "direnv keeps the directory of its allowances across a boot";
+    name = "direnv retains the directory of its allowances across a boot";
     outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"

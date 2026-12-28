@@ -65,7 +65,7 @@ let
         + " finds it";
       finding = "the file system at ${mount_point} without an identity";
     };
-  placement_error =
+  location_error =
     path: cover:
     cymenixos.error.mismatch.type {
       path = [
@@ -264,15 +264,15 @@ let
         inherit file_systems;
         inherit (files) mount_point;
       };
-      placed_paths = unique [
+      published_paths = unique [
         files.directory
         (dirOf menu_path)
       ];
       misplaced_paths = filter (
         path: mount_cover file_systems path != mount_path files.mount_point
-      ) placed_paths;
-      placement_errors = optionals (file_systems != [ ]) (
-        map (path: placement_error path (mount_cover file_systems path)) misplaced_paths
+      ) published_paths;
+      location_errors = optionals (file_systems != [ ]) (
+        map (path: location_error path (mount_cover file_systems path)) misplaced_paths
       );
       file_root = boot_reading.root;
       driver_names = map baseNameOf boot_reading.images;
@@ -371,8 +371,8 @@ let
         root = file_root;
       };
       driver_directory = if drivers == null then null else drivers.directory;
-      driver_placement_invocations =
-        if drivers == null then [ ] else drivers.placement_invocations;
+      driver_copy_invocations =
+        if drivers == null then [ ] else drivers.copy_invocations;
       driver_registration_invocations =
         if drivers == null then [ ] else drivers.registration_invocations;
       firmware_entry_invocations =
@@ -526,7 +526,7 @@ let
           }).invocations;
       signature_invocations =
         measured_invocations
-        ++ driver_placement_invocations
+        ++ driver_copy_invocations
         ++ signature_part.invocations
         ++ enrollment_invocations
         ++ firmware_entry_invocations
@@ -595,7 +595,7 @@ let
       errors =
         theme_concern.errors
         ++ font_concern.errors
-        ++ placement_errors
+        ++ location_errors
         ++ firmware_entry_errors
         ++ firmware_collision_errors
         ++ early_archive_errors

@@ -11,13 +11,13 @@ let
       monospace = type.option (type.adapter port);
     };
   };
-  place_name = place: place.name;
-  place_path = place: place.path;
+  location_name = location: location.name;
+  location_path = location: location.path;
 in
 [
   {
-    name = "every place of the nested dependencies is named by its path";
-    outcome = map place_name (dependency.places declaration);
+    name = "every location of the nested dependencies is named by its path";
+    outcome = map location_name (dependency.locations declaration);
     expectation = [
       "theme"
       "fonts.monospace"
@@ -25,8 +25,8 @@ in
     ];
   }
   {
-    name = "a place keeps the path of its levels";
-    outcome = map place_path (dependency.places declaration);
+    name = "a location retains the path of its levels";
+    outcome = map location_path (dependency.locations declaration);
     expectation = [
       [ "theme" ]
       [
@@ -40,7 +40,7 @@ in
     ];
   }
   {
-    name = "the values of the places nest as the dependencies do";
+    name = "the values of the locations nest as the dependencies do";
     outcome = dependency.nesting declaration (name: name);
     expectation = {
       theme = "theme";
@@ -51,8 +51,8 @@ in
     };
   }
   {
-    name = "no dependencies are no places";
-    outcome = dependency.places { };
+    name = "no dependencies are no locations";
+    outcome = dependency.locations { };
     expectation = [ ];
   }
 ]

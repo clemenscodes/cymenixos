@@ -6,7 +6,7 @@ of that user, each with the path of its provider, its entry names and its value,
 `entries`, the program `activation` of the invocations its roles offer, null where they offer
 none, its `errors` and its `session_environment`, the text of the variables of the sessions of the
 user. There is no home of its own beside the system: the root composition takes these entries into
-the `configuration.json` of the generation, and the activation places them with the rights of the
+the `configuration.json` of the generation, and the activation writes them with the rights of the
 account.
 
 Every managed path of the home is an entry of the kinds `directory`, `link` and `file`, as

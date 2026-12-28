@@ -76,7 +76,7 @@ let
   outcome =
     {
       partitions,
-      boot_places ? [ ],
+      boot_locations ? [ ],
     }:
     mbr.implementation {
       node.disks = [ "system" ];
@@ -84,7 +84,7 @@ let
       dependencies = {
         disks.entries.system.serial = serial;
         partitions.entries = partitions;
-        realizations.boot_partitions = map boot_offer boot_places;
+        realizations.boot_partitions = map boot_offer boot_locations;
       };
     };
   six_partitions = listToAttrs (genList (index: partition (index + 1)) 6);
@@ -139,7 +139,7 @@ in
                 preservation = null;
               };
             };
-            boot_places = [
+            boot_locations = [
               {
                 efi_system = {
                   pool = "system";
@@ -163,13 +163,13 @@ in
   }
   {
     name =
-      "a mbr keeps the code of a bootloader for the BIOS in its gap and finds its partitions by"
+      "a mbr retains the code of a bootloader for the BIOS in its gap and finds its partitions by"
       + " identifier";
     outcome =
       let
         result = outcome {
           partitions = listToAttrs [ (partition 1) ];
-          boot_places = [
+          boot_locations = [
             {
               efi_system = null;
               bios_boot = {
@@ -195,7 +195,7 @@ in
       map (entry: entry.variant)
         (outcome {
           partitions = listToAttrs [ (partition 1) ];
-          boot_places = [
+          boot_locations = [
             {
               efi_system = null;
               bios_boot = {

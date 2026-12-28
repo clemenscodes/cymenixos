@@ -1,7 +1,7 @@
 # The tree of Igris beside the tree of CymenixOS
 
 This note is a plan under `docs/plans`, so it decides nothing. It extracts from the history of
-Igris the design of the tree of ports that the owner approved, keeps apart what he decided, what
+Igris the design of the tree of ports that the owner approved, retains apart what he decided, what
 stayed a proposal and what a later document replaced, and compares that design with the ports of
 `src/adapter/system` and `src/adapter/flavors` as they were on 2026-11-30.
 
@@ -167,9 +167,9 @@ without risk (`options.md:75-88`).
   `system.users`. `language.md:483-484` uses `system.users.root: Port<Root>` below
   `system.users: Port<Users>` as its example of a port below a port.
 - **Overridden for CymenixOS.** The owner decided on 2026-11-30 that root is knowledge of an
-  adapter and has no place in the domain (`docs/ROADMAP.md`), so `system.users.root` and every
+  adapter and has no location in the domain (`docs/ROADMAP.md`), so `system.users.root` and every
   other mention of root in a port, a setting or the core is a difference this decision overrides.
-  Section 4.5 lists each place.
+  Section 4.5 lists each location.
 
 #### `system.storage`
 
@@ -219,7 +219,7 @@ without risk (`options.md:75-88`).
   `virtualization_hardware`. `storage.md` decision 13 replaces `Preserve` with the field
   `ownership` of a pool and a partition, `this_system` or `foreign_system`, and decisions 14, 15
   and 17 replace `wipe` and `encrypt` with `lifetime`, `persistence` and `encryption`.
-  `storage.md` decision 3 keeps `gpt` and `mbr`.
+  `storage.md` decision 3 retains `gpt` and `mbr`.
 
 #### `system.storage.pools.(pool).firmware`
 
@@ -234,7 +234,7 @@ without risk (`options.md:75-88`).
 - **Replaced.** `storage.md` decisions 6, 10, 11 and 12 return to a firmware that contributes: the
   adapter `uefi` contributes an EFI system partition of 300 MiB mounted at `/efi`, `bios` a BIOS
   boot partition of 1 MiB on a disk of a pool `gpt`, and `hybrid_firmware` both, through the
-  operation `partitions` of the port, which the pool calls and places first. The plugin
+  operation `partitions` of the port, which the pool calls and writes first. The plugin
   `plugins/system/storage/pools/firmware/default.dsl` declares that operation with the file
   `/partitions`, and `checks.md:35-38` states that no field of a partition marks it as bootable.
 
@@ -295,7 +295,7 @@ without risk (`options.md:75-88`).
 #### `system.startup.bootloader`
 
 - **Decided.** A required port with `dependencies [storage.pools]`; GRUB and limine are the first
-  adapters, each for UEFI and the legacy BIOS, GRUB first; kernels and initramfs images are kept
+  adapters, each for UEFI and the legacy BIOS, GRUB first; kernels and initramfs images are retained
   at `/boot`, named by their hash; systemd-boot is no adapter (`ports.md:1027-1034`). The files of
   each boot method are the result of an operation asked for that method (decision 22), named
   `bios` with the files `sector` and `partition`, and `uefi` with the file `program` (decision 33).
@@ -388,7 +388,7 @@ without risk (`options.md:75-88`).
   needs no logging (decision 3; owner: "es braucht kein base.logging. das logging is ja eh was auf
   ein systemverzeichnis persistiert wird und nicht was auf einer seriellen konsole erscheint.").
   The caller of `supervise` connects its service to the logging, and a caller that passes no
-  `log` decides that the service keeps none (decision 8). `supervise` takes `arguments List<Text>`
+  `log` decides that the service retains none (decision 8). `supervise` takes `arguments List<Text>`
   (decision 26), and the name `log` (decision 13). An adapter of OpenRC yields the scripts OpenRC
   requires (decision 14).
 - **Proposed.** The file `sbin/init`; the operations `supervise` with `service Name`,
@@ -534,7 +534,7 @@ without risk (`options.md:75-88`).
   states only ports of the level of a user; a port of the system in it is a compile error. A change
   of an entry is no migration, and its nodes have the privilege `Owner`. An entry may live in a
   file of its own (`ports.md:235-297`). The binding of an entry follows the rule of an exception
-  (decision 9). The later design keeps the placeholder as `preferences.(user in $users::User)`
+  (decision 9). The later design retains the placeholder as `preferences.(user in $users::User)`
   (`foundation.md:325-332`, `options.md:43-46`).
 - **Decided, the split.** The system contains, for every user, the kernel, the drivers, the
   firmware, the drivers of the graphics, the bootloader, the initramfs, the init, the storage and
@@ -670,22 +670,22 @@ the section Privileges of `plugin.md`, and `foundation.md:318-332` states them a
 
 | Decision | Content | Citation | Later state |
 |---|---|---|---|
-| 1 | a port and an operation may declare `values`, literals every adapter states | `ports.md:1953` | kept, `plugin.md:140-225` |
-| 2 | a name in `files` may name every entry of a map of the settings | `ports.md:1958` | kept, `plugin.md:198-203` |
+| 1 | a port and an operation may declare `values`, literals every adapter states | `ports.md:1953` | retained, `plugin.md:140-225` |
+| 2 | a name in `files` may name every entry of a map of the settings | `ports.md:1958` | retained, `plugin.md:198-203` |
 | 3 | the init needs no logging | `ports.md:1960` | the later plugin makes the init depend on the logging to read its services |
-| 4 | a well-known role is a fixed key, a supervised service an entry of `services.(service)`, a new role a port of a plugin of the owner | `ports.md:1961` | kept, `foundation.md:183` |
+| 4 | a well-known role is a fixed key, a supervised service an entry of `services.(service)`, a new role a port of a plugin of the owner | `ports.md:1961` | retained, `foundation.md:183` |
 | 5 | the identity of the machine is a setting at `system`, and the identifiers of the partitions derive from it | `ports.md:1964` | absent from the later plugins |
 | 6 | the setting `modules` leaves the initramfs | `ports.md:1968` | `system.md:153-171` names a setting of modules again |
 | 7 | a new leaf type enters with its contract and a strict reader | `ports.md:1971` | |
 | 8 | the caller of `supervise` connects its service to the logging, and no `log` means no log | `ports.md:1973` | |
 | 9 | every concern has a type with every field optional; a field stated at a role or in `preferences.(user)` wins | `ports.md:1979` | |
-| 10 | a check is no operation of an API | `ports.md:1983` | kept, `checks.md` |
+| 10 | a check is no operation of an API | `ports.md:1983` | retained, `checks.md` |
 | 11 | an adapter whose steps are all calls is valid | `ports.md:1986` | |
 | 12 | a call to a needed port with several entries stays an error, and the initramfs reads `root.identifier` | `ports.md:1990` | replaced by decision 30 |
 | 13 | the names `identity`, `Identity`, `methods`, `Method`, `partitions` of the firmware, the file `modules`, `root.identifier`, `interface`, `Interface`, `log` and `Points` | `ports.md:1993` | `partitions` of the firmware went by decision 36 |
-| 14 | an adapter of OpenRC yields the scripts OpenRC requires | `ports.md:1998` | kept, `foundation.md` decision 11 |
+| 14 | an adapter of OpenRC yields the scripts OpenRC requires | `ports.md:1998` | retained, `foundation.md` decision 11 |
 | 15 | every group is declared as `system.groups.(group) { gid .. }` | `ports.md:2004` | |
-| 16 | the port of the users guarantees the account database as `files` | `ports.md:2006` | kept, `plugins/system/users/default.dsl` |
+| 16 | the port of the users guarantees the account database as `files` | `ports.md:2006` | retained, `plugins/system/users/default.dsl` |
 | 17 | `system.storage` and `storage.disks` are one port | `ports.md:2009` | replaced by `storage.md` decision 23 |
 | 18 | a program of the adapter of the storage decides the positions of the partitions | `ports.md:2011` | replaced by decision 34 |
 | 19 | a placeholder of `files` binds the entries of a list | `ports.md:2014` | |
@@ -694,16 +694,16 @@ the section Privileges of `plugin.md`, and `foundation.md:318-332` states them a
 | 22 | the files of each boot method are the result of an operation for that method, and the firmware yields its methods as `values` | `ports.md:2020` | the later plugin has `boot_files` and `boot_code` instead |
 | 23 | generations in the menu are deferred to phase 4 | `ports.md:2022` | |
 | 24 | the initramfs reads nothing of the init and the userland | `ports.md:2023` | the later plugin depends on both again |
-| 25 | the storage yields the type of the file system of the root, and the call of the handoff passes it | `ports.md:2025` | kept as `/root.filesystem`, `storage.md` decision 24 |
+| 25 | the storage yields the type of the file system of the root, and the call of the handoff passes it | `ports.md:2025` | retained as `/root.filesystem`, `storage.md` decision 24 |
 | 26 | `supervise` takes `arguments List<Text>` | `ports.md:2027` | |
 | 27 | the library of the devices is decided when the desktop arrives | `ports.md:2029` | |
 | 28 | the plugin `system` declares the object `system` with `identity` and names the plugins below it no longer | `ports.md:2031` | the later plugin `system` is a merge without the object |
 | 29 | the image takes every declaration of the machine as an input | `ports.md:2034` | |
-| 30 | a call to a port with entries is a call per entry, read as `steps.(call).file("(entry)/(file)")` | `ports.md:2042` | kept in substance, `plugin.md:387-440` |
+| 30 | a call to a port with entries is a call per entry, read as `steps.(call).file("(entry)/(file)")` | `ports.md:2042` | retained in substance, `plugin.md:387-440` |
 | 31 | the image composes the disks, and the calls of `format`, `bios` and `uefi` belong to the virtual hardware | `ports.md:2052` | replaced by `storage.md` decision 23 |
 | 32 | the configuration declares the node of the EFI system partition, and a pool of UEFI without it is a compile error | `ports.md:2060` | replaced by `storage.md` decision 6 |
 | 33 | the names `system.groups.(group) { gid Gid }`, `etc/passwd`, `etc/group`, `etc/shadow`, `root.filesystem`, `kind`, `Kind`, `bios`, `uefi` and their files, `format`, `content`, and `filesystem` of the handoff | `ports.md:2064` | `format`, `bios` and `uefi` absent from the later plugins |
-| 34 | the pool yields a layout per disk, and only its adapter computes positions | `ports.md:2071` | `storage.md` decision 3 and `storage.md:304-313` keep the positions in the adapter of the pool |
+| 34 | the pool yields a layout per disk, and only its adapter computes positions | `ports.md:2071` | `storage.md` decision 3 and `storage.md:304-313` retain the positions in the adapter of the pool |
 | 35 | the EFI system partition is recognised by `role Efi`, never by its key or by `Vfat` | `ports.md:2076` | replaced by `storage.md` decision 6 |
 | 36 | the BIOS boot partition is declared with `role Bios`, and the firmware contributes no partition | `ports.md:2081` | replaced by `storage.md` decision 11 |
 | 37 | a pool `Preserve` declares partitions only as a description, each with `preserve` | `ports.md:2090` | replaced by `ownership foreign_system`, `storage.md` decision 13 |
@@ -786,7 +786,7 @@ closed language of the later design replaced (`foundation.md:20-29`).
 | foundation 13 | an adapter reads only its port, its settings and the data and api of the ports its port depends on, without cycles | `foundation.md:90` |
 | foundation 14 | a plugin is a declaration of the closed language | `foundation.md:98` |
 | foundation 15 | the closed language checks every value against its type | `foundation.md:101` |
-| foundation 16 | the evaluation chooses no flavor and keeps every flavor | `foundation.md:103` |
+| foundation 16 | the evaluation chooses no flavor and retains every flavor | `foundation.md:103` |
 | foundation 17 | the language is no port; plugins are pinned by digest | `foundation.md:109` |
 | foundation 18 | a plan is a graph of steps, each with its own action and output | `foundation.md:118` |
 | foundation 19 | every program is encapsulated by the adapter of the port whose task it performs | `foundation.md:121` |
@@ -844,16 +844,16 @@ itself among them. A port without `presence` is an `Option`
 |---|---|---|
 | `system` with `identity` | none; `src/adapter/system` has no `default.nix` | no identity of the machine, so no identifier derives from one |
 | `system.hardware` with `disks` | missing in `src`; `docs/ARCHITECTURE.md` lists `system.hardware.disks` | the pool names the role `system` that nothing declares; no serial number; `docs/ARCHITECTURE.md` makes `disks` a port below `hardware` and names the field `serial`, where Igris makes `disks` a setting of `system.hardware` and names the field `serial_number` |
-| `system.users` with `root`, `(user)` and `system.groups.(group)` | `system.users` (`account_database`), required | one setting `accounts`, a map of `login` with `password_file`, `shell` as a package and `groups` (`src/core/login/default.nix`); no `root`, no uid, no primary group, no home, no description, no declared groups, a file of the password in place of a hash, and no account database as files of the port |
+| `system.users` with `root`, `(user)` and `system.groups.(group)` | `system.users` (`account_database`), required | one setting `accounts`, a map of `login` with `password_file`, `shell` as a package and `groups` (`src/core/login/default.nix`); no `root`, no uid, no primary group, no home, no description, no declared groups, a file of the password instead of a hash, and no account database as files of the port |
 | `system.storage` | missing; `src/adapter/system/storage` is a scope | the root is the file system whose `mount_point` is `/`, which each adapter of a file system recognises itself; no setting `root`, no `root.identifier` and no `root.filesystem` |
-| `system.storage.pools.(pool)` | `system.storage.pools` (`gpt`), entry `pool` | `disks` a list of text matches the roles; partitions as a port below matches the later design; no dependency on the firmware, the hardware or the virtual hardware; an `interface` of `disks`, `partitions` and `devices` in place of the files of the tables and the layout; no `mbr`; no `ownership` |
+| `system.storage.pools.(pool)` | `system.storage.pools` (`gpt`), entry `pool` | `disks` a list of text matches the roles; partitions as a port below matches the later design; no dependency on the firmware, the hardware or the virtual hardware; an `interface` of `disks`, `partitions` and `devices` instead of the files of the tables and the layout; no `mbr`; no `ownership` |
 | `system.storage.pools.(pool).firmware` | missing in `src`; `docs/ARCHITECTURE.md` lists it with `bios` and `uefi` | the firmware is the port `system.hardware.firmware.platform`, a fact of the machine, where Igris states the boot method of the disks of a pool |
 | `system.storage.pools.(pool).partitions.(partition)` | `system.storage.pools.partitions`, entry `partition` | `position`, `size` and `encryption` match `storage.md` decisions 3 and 17; `purpose`, `data` or `bios_boot`, has the role of `role` of `ports.md` decision 36 under another name and without `Efi`, and the later design has no such field; `ownership`, `lifetime` and `persistence` are missing |
 | `...partitions.(partition).filesystem` | `system.storage.pools.partitions.filesystem` (`btrfs`, `ext4`) | `mount_point` an optional text where Igris requires a `Path`; an extra setting `options` at the port where Igris makes a feature of one file system a setting of its adapter; no `vfat`; no value `kind`; an `interface` of `format`, `device`, `mount_point` and `subvolumes`; it depends on the pool, the partitions and the unlocking, the later plugin on the partition, the pool, the bootloader, the users and the init |
 | `...partitions.(partition).subpool` | `system.storage.pools.partitions.subpool` (`lvm`) | Igris states the volumes as the setting `volumes`, a map of records; CymenixOS makes `volumes.(volume)` a port with a port `filesystem` of its own, and adds the setting `name` |
 | `system.storage.disks` | missing in `src`; `docs/ARCHITECTURE.md` lists it with `image` and `optical_image` | the disk image is composed by `src/adapter/platform/linux/disk_image`, outside the tree of ports |
 | `system.storage.unlocking` | `system.storage.unlocking` (`cryptsetup`) with `factors.(factor)` | the key matches; Igris leaves its content out of scope |
-| `system.startup.bootloader` | `system.startup.bootloader` (`grub_bios`, `grub_libreboot`) | settings `menu.timeout` with the default 5 and `files.directory` and `files.mount_point`, where `ports.md` proposed `timeout` without a default and the later plugin has none; no dependency of the port, where Igris depends on the pools, the firmware, the kernels, the initramfs images and `flavors`; an `interface` of `menu`, `files` and `installation` in place of the operations per boot method; one adapter per program and firmware, where Igris has one adapter per program, `grub`, for every boot method |
+| `system.startup.bootloader` | `system.startup.bootloader` (`grub_bios`, `grub_libreboot`) | settings `menu.timeout` with the default 5 and `files.directory` and `files.mount_point`, where `ports.md` proposed `timeout` without a default and the later plugin has none; no dependency of the port, where Igris depends on the pools, the firmware, the kernels, the initramfs images and `flavors`; an `interface` of `menu`, `files` and `installation` instead of the operations per boot method; one adapter per program and firmware, where Igris has one adapter per program, `grub`, for every boot method |
 | `flavors` | `flavors`, entry `flavor`, collection `default_flavor` | matches the later plugin |
 | `startup.kernel` | `flavors.startup.kernel` (`linux`) | no setting `parameters` at the port, where `ports.md` decided it, so the parameters are `adapters.linux.parameters`; no value `interface`; modules reach it as contributions from other adapters, where Igris lets only the adapter of the kernel derive them from facts of other ports |
 | `startup.initramfs` | `flavors.startup.initramfs` (`cpio`) | the setting `modules` with `start` and `demand`, lists of names of modules of Linux, at the port, which decision 6 removed; the adapter `qemu` contributes `virtio_pci` and `virtio_blk`, a knowledge Igris gives the adapter of the kernel alone; it depends on the kernel alone; it receives early steps that an executor in the archive runs |
@@ -865,7 +865,7 @@ itself among them. A port without `presence` is an `Option`
 | `hardware.detection` | missing | no inventory and no detection |
 | `hardware.devices` | `flavors.hardware.devices` (`eudev`) | an `Option` where Igris requires it; `eudev` where `mdev` was decided; the firmware of the devices is a port of its own, `flavors.hardware.firmware.devices`, where Igris derives it from the inventory |
 | `virtualization.hardware` | `flavors.virtualization.hardware` (`qemu`) | no setting `disks` with sizes and no `memory_size`; the adapter contributes modules and a parameter of the kernel |
-| `network` | the scope `flavors.network` with 8 ports | Igris has one port with the name of the machine, the connections by the role of an interface, the resolution of names and the proxy; CymenixOS splits connection, resolution, discovery, firewall, remote shell, time, tunnels and the private network, and keeps the host name in `identity.host_name` |
+| `network` | the scope `flavors.network` with 8 ports | Igris has one port with the name of the machine, the connections by the role of an interface, the resolution of names and the proxy; CymenixOS splits connection, resolution, discovery, firewall, remote shell, time, tunnels and the private network, and retains the host name in `identity.host_name` |
 | `services.(service)` | `flavors.services.programs.(program)` (`plan`) | an extra level `programs` |
 | `preferences.(user)` | missing | no level for what a user prefers; the ROADMAP gives an account a configuration of its own instead |
 | the concerns | `display.fonts`, `identity.locale`, `identity.time_zone`, `identity.console` | fonts as names of families in one port, where every use of a font is a port whose adapter is the family; the layout of the keyboard as a setting of the console, where it is the concern `input`; locale and time zone as ports, where they are the concern `region` |
@@ -891,7 +891,7 @@ itself among them. A port without `presence` is an `Option`
 | `system.storage.unlocking.factors` (`passphrase`, `key_file`) | none; the strategies wait for encryption | none | |
 | `system.users` | `system.users` | decided | see 4.1 |
 | `flavors` | `flavors` | decided | see 4.1 |
-| `flavors.audio.server` (`pipewire`) | `session.audio` | proposed | below `audio` where Igris places it in the session, as a preference of a user |
+| `flavors.audio.server` (`pipewire`) | `session.audio` | proposed | below `audio` where Igris writes it in the session, as a preference of a user |
 | `flavors.audio.speech_synthesizer` | none | none | |
 | `flavors.base.hierarchy` (`linux`) | the properties of every system and the image of the machine | decided | a port of a flavor, where the hierarchy is a property of every system and no choice of a flavor (`foundation.md:364-392`); its adapter word names the platform, not a program |
 | `flavors.base.shells.(shell)` (`zsh`) | `session.shell` | proposed | a placeholder of shells below `base`, where Igris has one role of the session that a user prefers |
@@ -906,7 +906,7 @@ itself among them. A port without `presence` is an `Option`
 | `flavors.hardware.firmware.devices` (`linux_firmware`) | part of `hardware.devices`, derived from the inventory | decided | |
 | `flavors.hardware.graphics.(device)` (`mesa`) | `hardware.graphics` | proposed, open | a placeholder of devices |
 | `flavors.hardware.peripherals.input.remapping` (`xremap`) | none; `input` is a concern | none | |
-| `flavors.hardware.peripherals.printing` (`cups`) | `services.printing` | proposed | below the hardware where Igris places it among the services |
+| `flavors.hardware.peripherals.printing` (`cups`) | `services.printing` | proposed | below the hardware where Igris writes it among the services |
 | `flavors.hardware.peripherals.removable_storage` (`udisks`) | none | none | |
 | `flavors.hardware.peripherals.scanning` (`sane`) | none | none | |
 | `flavors.hardware.processor.frequency_scaling` (`auto_cpufreq`) | `base.power` | proposed | Igris reads tlp, thermald and auto-cpufreq as adapters of the role of the power (`ports.md:212-216`) |
@@ -920,7 +920,7 @@ itself among them. A port without `presence` is an `Option`
 | `flavors.network.names.discovery` (`avahi`) | none | none | |
 | `flavors.network.names.resolution` (`openresolv`) | part of `network` | proposed | |
 | `flavors.network.protection.firewall` (`nftables`) | the firewall of the system in the split; `flavors.(flavor).firewall` in an example | proposed | `options.md:232-256` shows a firewall with `nftables` as an example that is no plugin of Igris |
-| `flavors.network.remote.shell` (`openssh`) | `services.remote` | proposed | below the network where Igris places it among the services |
+| `flavors.network.remote.shell` (`openssh`) | `services.remote` | proposed | below the network where Igris writes it among the services |
 | `flavors.network.time.synchronization` (`chrony`) | `base.time` | proposed | the default servers `0.nixos.pool.ntp.org` to `3.nixos.pool.ntp.org`, where Igris states no default |
 | `flavors.network.tunnels.(tunnel)` (`wg_quick`) | none | none | |
 | `flavors.network.virtual_private_network` (`mullvad`) | none | none | |
@@ -961,10 +961,10 @@ itself among them. A port without `presence` is an `Option`
 
 | ROADMAP of CymenixOS | Design of Igris |
 |---|---|
-| (owner, 2026-11-30) `root` is knowledge of an adapter and never appears in the domain: "root ist adapter wissen und hat nichts in der domain verloren. auch das haben wir schon zig mal festgelegt." | the documents of Igris name root in the domain in the six places of section 4.5, among them the decided object `system.users.root` (`ports.md:521-529`); the decision overrides each of them for CymenixOS |
+| (owner, 2026-11-30) `root` is knowledge of an adapter and never appears in the domain: "root ist adapter wissen und hat nichts in der domain verloren. auch das haben wir schon zig mal festgelegt." | the documents of Igris name root in the domain in the six locations of section 4.5, among them the decided object `system.users.root` (`ports.md:521-529`); the decision overrides each of them for CymenixOS |
 | (owner, 2026-11-30) the port `system.hardware.firmware.platform` exists with the adapter `libreboot`, and `grub_libreboot` depends on it | the firmware a machine booted through is the view `platform` of the inventory, and the firmware that boots a disk is the port `system.storage.pools.(pool).firmware` (`hardware.md` decision 9, `storage.md` decision 10) |
 | (owner, 2026-11-30) `grub_bios` is the second adapter of `system.startup.bootloader`, with a firmware adapter `bios` | the adapter is named for its program, `grub`, and serves every boot method (`ports.md:1093-1094`, `storage.md:360-378`); `bios` is an adapter of the firmware of a pool, not of a platform of the machine (`storage.md` decision 10) |
-| (owner, 2026-11-29) where the domain allows it, a port takes several adapters at once, as the editors `zed`, `vscode` and `neovim` of one user, and the place `[dyn Port]` takes any number | a node selects exactly one adapter (`machine.md:217-218`), several adapters exist only as entries of a placeholder, and the editor of text is one role whose adapter a user prefers (`ports.md:148-160`) |
+| (owner, 2026-11-29) where the domain allows it, a port takes several adapters at once, as the editors `zed`, `vscode` and `neovim` of one user, and the location `[dyn Port]` takes any number | a node selects exactly one adapter (`machine.md:217-218`), several adapters exist only as entries of a placeholder, and the editor of text is one role whose adapter a user prefers (`ports.md:148-160`) |
 | (owner, 2026-11-29) a machine has two roots, `system` and `flavors.(flavor)` | `preferences.(user)` is a level of its own beside `system` and `flavors` (`ports.md:274-275`) |
 | (owner, 2026-11-29) the environment of a user is declared by the machine or belongs to the user; every configuration belongs to a user, and a configuration has exactly one authority | one configuration of the machine states the preferences of every user, with the privilege `Owner` on their nodes (`ports.md:235-297`, `foundation.md:318-332`) |
 | (owner, 2026-11-30) the port of direnv is `environment.shell.project_variables` | no root `environment` exists; the owner stated the same day that this root was never approved |
@@ -988,13 +988,13 @@ The owner decided on 2026-11-30: "root ist adapter wissen und hat nichts in der 
 auch das haben wir schon zig mal festgelegt." `docs/ROADMAP.md` records it as "`root` is
 knowledge of an adapter and never appears in the domain". So root appears in no port, no setting
 and not in the core: the domain knows only the authority of the machine, and an adapter such as
-`account_database` knows that Linux realizes it as root. Every place below names root in the
+`account_database` knows that Linux realizes it as root. Every location below names root in the
 domain, differs from that decision, and is overridden by it for CymenixOS.
 
-| Place in Igris | What it states | Status there |
+| Location in Igris | What it states | Status there |
 |---|---|---|
 | `ports.md:521-529`, and the plugin `crates/plugins/system/users/plugin/src/lib.rs` at `f4a8a3d5` | `system.users.root`, a required object of privilege `System`, "The superuser of the system, with the uid 0", with `group Name = root` and `home Login = "/root"` | decided on 2026-10-13 as the plugin of that day |
-| `ports.md:583` | "Root keeps its block of today without `shell` in the same way." | proposed |
+| `ports.md:583` | "Root retains its block of today without `shell` in the same way." | proposed |
 | `foundation.md:326` | "Root acts with `System`", in the enforcement of the privileges by the command line | approved design |
 | `plugins/system/users/default.dsl` | the description of the port `system.users`, "The users of the system, root and every user beside it." | approved form of the plugins |
 | `options.md:35-37`, `language.md:483-487` | `system.users.root` as the example of a port below `system.users` and of the rule of the fewest placeholders | examples, no approval recorded |
@@ -1009,7 +1009,7 @@ pages above still name it.
 **Where it was decided before.** No document of Igris records an earlier decision that root is
 knowledge of an adapter. A search of all 619 commits of Igris for the German words of the decision,
 "adapter wissen", "nichts in der domain" and "root ist", finds nothing, and a search for
-`system.users.root`, "superuser", "Root acts with" and "uid 0" finds only the places above and
+`system.users.root`, "superuser", "Root acts with" and "uid 0" finds only the locations above and
 their earlier versions. The earlier statements are in CymenixOS: `docs/ROADMAP.md`, owner,
 2026-11-29, "Refined the same day: that root administers the machine is knowledge of Linux, not of
 the core", and the entry after it, "how a system realizes it, such as root as the administrator on
@@ -1034,7 +1034,7 @@ while the machine runs.
 
 The two markers match the two values of `Privilege` at the level of a port, `machine_marker` with
 `System` and `account_marker` with `Owner`. Beyond that the designs differ in three ways. Igris
-keeps both privileges in one tree and one configuration, so a user owns nodes inside the
+retains both privileges in one tree and one configuration, so a user owns nodes inside the
 configuration of the machine, while CymenixOS gives each authority a configuration of its own and
 reserves the whole tree for the machine. Igris inherits a privilege down the tree and lets a
 setting be stricter than its port, while CymenixOS states the marker on every port and knows no
@@ -1054,7 +1054,7 @@ Igris has no counterpart: its privileges decide who changes a value of the confi
 what a process may do at runtime. The only rights at runtime Igris names are proposals: who may
 use a kind of device is a group of `system.groups` (`ports.md:1615-1616`), and the seat decides
 who may use the display and the input devices of a seat (`ports.md:1822-1826`). The two concepts
-meet in one place of CymenixOS, the grant `machine_authority.act`, where a grant of runtime
+meet in one location of CymenixOS, the grant `machine_authority.act`, where a grant of runtime
 decides who acts with the authority of the machine; in Igris the account the command line runs as
 decides that.
 
@@ -1094,7 +1094,7 @@ decides that.
    `Connection`, the types of an address, the name of the plugin of `system.hardware`, and the
    credentials of a user for a wireless network.
 10. **The services and applications.** The fixed keys of well-known services beyond `remote` and
-    `printing`, the full list of the roles of `applications`, and the place of the many ports of
+    `printing`, the full list of the roles of `applications`, and the location of the many ports of
     CymenixOS that Igris never treats: security, the package store, tunnels, shares, swap, portals
     and the settings of programs.
 11. **The bootloader.** Whether a timeout of zero means no menu, its default, and the generations

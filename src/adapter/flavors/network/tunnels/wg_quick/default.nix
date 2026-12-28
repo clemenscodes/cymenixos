@@ -170,7 +170,7 @@ adapter {
       secret_reading =
         path: name: source:
         cymenixos.secrets.reading {
-          placements = dependencies.secrets;
+          publications = dependencies.secrets;
           path = [
             "adapters"
             "wg_quick"

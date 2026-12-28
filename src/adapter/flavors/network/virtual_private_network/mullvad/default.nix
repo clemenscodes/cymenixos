@@ -59,8 +59,8 @@ let
     module_invocation
   ];
   daemon_program = "${mullvad}/bin/mullvad-daemon";
-  device_marker = "/run/mullvad-vpn-device-placed";
-  device_placement_text =
+  device_marker = "/run/mullvad-vpn-device-present";
+  device_publication_text =
     device_path:
     if device_path == null then
       ""
@@ -74,7 +74,7 @@ let
         if [ -r "${device_path}" ] && [ "$login_state" = absence ]; then
           install -D --mode 0600 "${device_path}" ${device_directory}/device.json
           touch ${device_marker}
-          echo "mullvad: the declared device was placed"
+          echo "mullvad: the declared device was written"
         fi
       '';
   daemon_start =
@@ -91,7 +91,7 @@ let
           sleep 0.5
         done
       ''
-      + device_placement_text device_path
+      + device_publication_text device_path
       + ''
         exec ${daemon_program} -v --disable-stdout-timestamps
       '';
@@ -254,7 +254,7 @@ adapter {
       secret_reading =
         setting: name: source:
         cymenixos.secrets.reading {
-          placements = dependencies.secrets;
+          publications = dependencies.secrets;
           path = [
             "adapters"
             "mullvad"

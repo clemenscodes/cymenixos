@@ -44,7 +44,7 @@ mod tests {
     use crate::repository;
 
     #[test]
-    fn an_addition_under_a_free_identity_keeps_the_aggregate_and_is_an_insertion() {
+    fn an_addition_under_a_free_identity_retains_the_aggregate_and_is_an_insertion() {
         let identifier: u32 = 1;
         let identity = repository::tests::fixture::Identity::from(identifier);
         let value_object: u32 = 2;
@@ -63,7 +63,7 @@ mod tests {
     }
 
     #[test]
-    fn an_addition_under_an_occupied_identity_keeps_the_stored_aggregate_and_is_a_collision() {
+    fn an_addition_under_an_occupied_identity_retains_the_stored_aggregate_and_is_a_collision() {
         let identifier: u32 = 1;
         let identity = repository::tests::fixture::Identity::from(identifier);
         let stored_aggregate = repository::tests::fixture::Aggregate::from(identity);

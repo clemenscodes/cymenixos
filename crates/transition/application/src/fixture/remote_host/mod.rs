@@ -8,7 +8,7 @@ use crate::port::remote_host::InstallationPassphrase;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
-use crate::storage::secret_placement::SecretPlacement;
+use crate::storage::secret_copy::SecretCopy;
 
 pub const FIRMWARE_DIGEST: &str =
     "0000000000000000000000000000000000000000000000000000000000000000";
@@ -78,7 +78,7 @@ impl RemoteHost for RemoteHostFixture {
     fn try_send_image_secrets(
         &self,
         address: &RemoteAddress,
-        secrets: &[SecretPlacement],
+        secrets: &[SecretCopy],
     ) -> Result<(), Self::Error> {
         let targets: Vec<&str> = secrets
             .iter()

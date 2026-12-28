@@ -26,7 +26,7 @@ in
 [
   {
     name = "every tree receives the entries of all its accounts at once";
-    outcome = hasInfix "place_tree alice /home/alice/public user:bob:rX,user:carol:rwX" text;
+    outcome = hasInfix "location_tree alice /home/alice/public user:bob:rX,user:carol:rwX" text;
     expectation = true;
   }
   {
@@ -57,7 +57,7 @@ in
       "the script acts on a tree with the rights of its owner, so root "
       + "resolves no link of an account and a tree of the machine stays root's";
     outcome = map (command: hasInfix command text) [
-      "place_tree root /srv/shared user:bob:rX"
+      "location_tree root /srv/shared user:bob:rX"
       ''setpriv --reuid "$owner" --regid "$owner" --init-groups -- "$@"''
       ''assume_owner "$owner" test -e "$tree"''
       ''printf '%s %s\n' "$owner" "$tree" >> "$next_file"''

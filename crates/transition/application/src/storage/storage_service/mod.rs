@@ -26,8 +26,8 @@ use crate::port::storage::key_store::KeyStore;
 use crate::port::storage::mount_table::MountTable;
 use crate::port::storage::partition_table::PartitionTable;
 use crate::port::storage::report_sink::ReportSink;
-use crate::port::storage::tree_placement::CopyOwnership;
-use crate::port::storage::tree_placement::TreePlacement;
+use crate::port::storage::tree_copy::CopyOwnership;
+use crate::port::storage::tree_copy::TreeCopy;
 use crate::storage::boot_code_request::BootCodeRequest;
 use crate::storage::closure_source::ClosureSource;
 use crate::storage::composition::StorageComposition;
@@ -40,7 +40,7 @@ use crate::storage::key_choice::KeyChoice;
 use crate::storage::key_presence::KeyPresence;
 use crate::storage::migration_request::MigrationRequest;
 use crate::storage::report_mode::ReportMode;
-use crate::storage::secret_placement::SecretPlacement;
+use crate::storage::secret_copy::SecretCopy;
 use crate::storage::table_request::TableRequest;
 use crate::storage::walk::Walk;
 use crate::storage::walk::encryption_creation::EncryptionCreation;
@@ -48,10 +48,10 @@ use crate::storage::walk::parts::WalkParts;
 use crate::transition::Transition;
 use domain_driven_design_core::factory::Factory;
 use parts::StorageServiceParts;
+use transition_core_storage_arrangement::layout::parts::LayoutParts;
+use transition_core_storage_arrangement::layout_factory::LayoutFactory;
 use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_inventory::inventory::Inventory;
-use transition_core_storage_placement::layout::parts::LayoutParts;
-use transition_core_storage_placement::layout_factory::LayoutFactory;
 use transition_core_storage_table::scheme::carrier::Carrier;
 
 pub const INSTALLATION_ROOT: &str = "/mnt";
@@ -69,7 +69,7 @@ pub struct StorageService<C: StorageComposition> {
     closure_store: C::ClosureStore,
     closure_supply: C::ClosureSupply,
     mount_table: C::MountTable,
-    tree_placement: C::TreePlacement,
+    tree_copy: C::TreeCopy,
     report_sink: C::ReportSink,
     transition: Transition<C>,
 }
@@ -94,7 +94,7 @@ impl<C: StorageComposition> From<StorageServiceParts<C>> for StorageService<C> {
             closure_store,
             closure_supply,
             mount_table,
-            tree_placement,
+            tree_copy,
             report_sink,
             transition,
         } = parts;
@@ -110,7 +110,7 @@ impl<C: StorageComposition> From<StorageServiceParts<C>> for StorageService<C> {
             closure_store,
             closure_supply,
             mount_table,
-            tree_placement,
+            tree_copy,
             report_sink,
             transition,
         }
@@ -155,8 +155,8 @@ impl<C: StorageComposition> StorageService<C> {
         &self.mount_table
     }
 
-    pub(crate) fn tree_placement(&self) -> &C::TreePlacement {
-        &self.tree_placement
+    pub(crate) fn tree_copy(&self) -> &C::TreeCopy {
+        &self.tree_copy
     }
 
     pub(crate) fn report_sink(&self) -> &C::ReportSink {
@@ -303,7 +303,7 @@ impl<C: StorageComposition> StorageService<C> {
         }
     }
 
-    fn try_place_key(
+    fn try_write_key(
         &self,
         declaration: &Declaration,
         key_choice: &KeyChoice,
@@ -331,27 +331,27 @@ impl<C: StorageComposition> StorageService<C> {
             }
         };
         let target = format!("{INSTALLATION_ROOT}{key_source}");
-        self.tree_placement
-            .try_place_secret(&key, &target)
-            .map_err(|error| storage_error("tree placement", &error))?;
-        let line = format!("key placed at {key_source}");
+        self.tree_copy
+            .try_write_secret(&key, &target)
+            .map_err(|error| storage_error("tree copy", &error))?;
+        let line = format!("key written at {key_source}");
         self.report_sink.record_line(&line);
         Ok(())
     }
 
-    fn try_place_secrets(&self, secrets: &[SecretPlacement]) -> Result<(), Error> {
+    fn try_write_secrets(&self, secrets: &[SecretCopy]) -> Result<(), Error> {
         for secret in secrets {
             let target = format!("{INSTALLATION_ROOT}{}", secret.target);
-            self.tree_placement
-                .try_place_secret(&secret.source, &target)
-                .map_err(|error| storage_error("tree placement", &error))?;
-            let line = format!("secret placed at {}", secret.target);
+            self.tree_copy
+                .try_write_secret(&secret.source, &target)
+                .map_err(|error| storage_error("tree copy", &error))?;
+            let line = format!("secret written at {}", secret.target);
             self.report_sink.record_line(&line);
         }
         Ok(())
     }
 
-    fn try_place_copies(&self, generation: &str, copies: &[SecretPlacement]) -> Result<(), Error> {
+    fn try_write_copies(&self, generation: &str, copies: &[SecretCopy]) -> Result<(), Error> {
         if copies.is_empty() {
             return Ok(());
         }
@@ -369,10 +369,10 @@ impl<C: StorageComposition> StorageService<C> {
                     identifier: owner.identifier,
                     home: format!("{INSTALLATION_ROOT}{}", owner.home),
                 });
-            self.tree_placement
+            self.tree_copy
                 .try_copy_tree(&copy.source, &target, &ownership)
-                .map_err(|error| storage_error("tree placement", &error))?;
-            let line = format!("copy placed at {}", copy.target);
+                .map_err(|error| storage_error("tree copy", &error))?;
+            let line = format!("copy written at {}", copy.target);
             self.report_sink.record_line(&line);
         }
         Ok(())
@@ -391,11 +391,11 @@ impl<C: StorageComposition> StorageService<C> {
             ..stated_request.clone()
         };
         let request = &source_request;
-        let declaration_place = request
+        let declaration_location = request
             .declaration_directory
             .as_deref()
             .unwrap_or(&request.generation);
-        let declaration = self.try_read_declaration(declaration_place)?;
+        let declaration = self.try_read_declaration(declaration_location)?;
         let mut consents = request.consents.clone();
         let encryption_creation =
             self.try_confirm_report(&declaration, &request.key_choice, &mut consents)?;
@@ -434,17 +434,17 @@ impl<C: StorageComposition> StorageService<C> {
         };
         self.report_sink.record_line(&supply_line);
         match request.closure_source {
-            ClosureSource::Store => self.try_place_installation(walk, declaration, request),
+            ClosureSource::Store => self.try_write_installation(walk, declaration, request),
             ClosureSource::Socket { .. } | ClosureSource::Network { .. } => {
                 self.mount_table
                     .try_join_store(INSTALLATION_ROOT)
                     .map_err(|error| storage_error("mount table", &error))?;
-                let placement_result = self.try_place_installation(walk, declaration, request);
+                let arrangement_result = self.try_write_installation(walk, declaration, request);
                 let leaving_result = self
                     .mount_table
                     .try_leave_store()
                     .map_err(|error| storage_error("mount table", &error));
-                placement_result?;
+                arrangement_result?;
                 leaving_result
             }
         }
@@ -467,19 +467,20 @@ impl<C: StorageComposition> StorageService<C> {
         Ok(format!("supplied {} paths", absent_paths.len()))
     }
 
-    fn try_place_installation(
+    fn try_write_installation(
         &self,
         walk: &mut Walk<'_, C>,
         declaration: &Declaration,
         request: &InstallationRequest,
     ) -> Result<(), Error> {
-        self.try_place_key(declaration, &request.key_choice)?;
-        self.try_place_secrets(&request.secrets)?;
-        self.try_place_copies(&request.generation, &request.copies)?;
+        self.try_write_key(declaration, &request.key_choice)?;
+        self.try_write_secrets(&request.secrets)?;
+        self.try_write_copies(&request.generation, &request.copies)?;
         self.mount_table
             .try_bind_system_trees(INSTALLATION_ROOT)
             .map_err(|error| storage_error("mount table", &error))?;
-        self.transition.try_hand_package_places(INSTALLATION_ROOT)?;
+        self.transition
+            .try_hand_package_locations(INSTALLATION_ROOT)?;
         self.transition
             .try_write_rooted_hierarchy(&request.generation)?;
         self.report_sink
@@ -691,7 +692,7 @@ mod tests {
     }
 
     #[test]
-    fn an_installation_from_a_socket_supplies_the_mounted_root_and_joins_its_store_until_it_is_placed()
+    fn an_installation_from_a_socket_supplies_the_mounted_root_and_joins_its_store_until_it_is_written()
      {
         let fixture = fixture_factory(StorageWorld::default());
         let request = InstallationRequest {
@@ -791,9 +792,9 @@ mod tests {
     }
 
     #[test]
-    fn an_installation_places_every_secret_below_the_root_of_the_installation() {
+    fn an_installation_writes_every_secret_below_the_root_of_the_installation() {
         let fixture = fixture_factory(occupied_world(Consent::Overwrite));
-        let secret = SecretPlacement {
+        let secret = SecretCopy {
             source: String::from("/run/keys.txt"),
             target: String::from("/persist/age/keys.txt"),
         };
@@ -809,7 +810,7 @@ mod tests {
         assert!(
             journal
                 .lines
-                .contains(&String::from("secret placed at /persist/age/keys.txt"))
+                .contains(&String::from("secret written at /persist/age/keys.txt"))
         );
     }
 

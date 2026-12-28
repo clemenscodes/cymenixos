@@ -156,7 +156,7 @@ in
     expectation = [ "lazygit" ];
   }
   {
-    name = "lazygit places its configuration in the home";
+    name = "lazygit writes its configuration in the home";
     outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [ ".config/lazygit/config.yml" ];
   }
@@ -248,7 +248,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a region without a clock keeps the clock of lazygit";
+    name = "a region without a clock retains the clock of lazygit";
     outcome = stated_source { flavor = region_flavor { }; };
     expectation = configuration_file;
   }
@@ -298,7 +298,7 @@ in
     expectation = configuration_source { glyphs = "3"; };
   }
   {
-    name = "a declined monospace font keeps lazygit without glyphs of Nerd Fonts";
+    name = "a declined monospace font retains lazygit without glyphs of Nerd Fonts";
     outcome = stated_source {
       flavor = nerd_flavor;
       clients.appearance.fonts.monospace = null;

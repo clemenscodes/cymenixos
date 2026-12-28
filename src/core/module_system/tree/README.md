@@ -16,7 +16,7 @@ with the `description` of its own directory, and `errors`: an adapter beneath an
 its port, an adapter whose name differs from its directory, a recursion to a port that is no
 ancestor of its directory, a directory named like a key of the
 node of its port, a declaration that is neither a port, an adapter, a recursion nor a family, settings of a
-collection without an entry, a dependency that is no place of adapters, no collection, no
+collection without an entry, a dependency that is no location of adapters, no collection, no
 realizations and no enclosing node, and the errors of the declaration of an adapter, such as a
 dependency it states twice.
 A directory that declares a `family` is neither a node nor an adapter: the walk never enters it, and

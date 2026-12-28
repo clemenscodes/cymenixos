@@ -36,7 +36,7 @@ in
     expectation = [ "host name workstation" ];
   }
   {
-    name = "the host name places its name below the etc";
+    name = "the host name writes its name below the etc";
     outcome = map (file: file.path) root_work.configuration_files;
     expectation = [ "/etc/hostname" ];
   }

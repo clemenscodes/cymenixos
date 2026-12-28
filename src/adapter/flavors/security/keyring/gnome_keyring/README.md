@@ -15,7 +15,7 @@ files appear at `/usr/share`: the session bus of every account finds the daemon 
 the prompter of gcr 3, through which the keyring and a pinentry of GNOME request a passphrase.
 
 The SSH agent of gcr 4 wraps the `ssh-agent` of OpenSSH, requests the passphrase of a key through
-gcr and keeps it in the keyring, and responds on the socket `$XDG_RUNTIME_DIR/gcr/ssh`, in a
+gcr and retains it in the keyring, and responds on the socket `$XDG_RUNTIME_DIR/gcr/ssh`, in a
 directory only the account reads. Its setting `ssh_agent` states whether it runs: `true`, by
 default, makes it a service of every account, and `false` starts it nowhere, so the key agent of
 an account serves SSH alone.
@@ -25,10 +25,10 @@ locked. Its setting `passwords` maps an account to the secret of its login passw
 setting, such as `passwords.alice = ./login_password;`, none by default. The adapter depends on
 the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`, and offers each
 as the secret `gnome_keyring/login_password` of that account, owned by it, in the channel
-`secrets`. It reads the path of that secret from the placement of the adapter of the secrets that
+`secrets`. It reads the path of that secret from the publication of the adapter of the secrets that
 claims it, and a secret no adapter claims, or more than one, is an error at its setting. Where an
 account is unlocked, every graphical session runs the service `gnome_keyring_unlocking`: in an
-account whose placed password is readable it replaces the daemon of the session with `gnome-keyring-daemon --foreground --replace
+account whose written password is readable it replaces the daemon of the session with `gnome-keyring-daemon --foreground --replace
 --unlock --components=secrets`, which reads the password from that file and so unlocks the
 keyring, and in every other account it waits without doing anything, so the daemon the stack
 started stays.
@@ -48,5 +48,5 @@ in the channel `secrets` and its programs in the channel `root`.
 
 It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`,
 as a `required_map`, so a flavor without one is an error at the adapter, whether or not it
-states a secret, and it reads the path of a secret from the placement of the adapter of the
+states a secret, and it reads the path of a secret from the publication of the adapter of the
 secrets that claims it.

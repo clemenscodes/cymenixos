@@ -68,7 +68,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_pool_keeps_its_name_and_the_roles_of_its_disks() {
+    fn a_pool_retains_its_name_and_the_roles_of_its_disks() {
         let parts = PoolParts {
             name: PoolName::from("system"),
             roles: vec![Role::from("target")],

@@ -12,6 +12,6 @@ tool behind them:
   space, such as `intel_backlight 80`, and exits with an error where the machine has no backlight;
 - `setting` takes a percent as its argument, makes the backlight that bright and responds as
   `level` does;
-- `dimming` takes a percent as its argument, keeps the brightness it finds and lowers it by that
+- `dimming` takes a percent as its argument, retains the brightness it finds and lowers it by that
   percent;
-- `restoration` returns the backlight to the brightness the last `dimming` kept.
+- `restoration` returns the backlight to the brightness the last `dimming` retained.

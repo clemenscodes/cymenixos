@@ -152,7 +152,7 @@ in
     expectation = [ "pool time.example.org iburst" ];
   }
   {
-    name = "a chrony steps the clock and keeps the clock of the hardware in line by default";
+    name = "a chrony steps the clock and retains the clock of the hardware in line by default";
     outcome = configuration_lines { };
     expectation = [
       "pool pool.ntp.org iburst"

@@ -12,7 +12,7 @@ use crate::storage::walk::container_owner::ContainerOwner;
 pub(crate) struct ContainerSettling<'declaration> {
     pub(crate) pool: &'declaration Pool,
     pub(crate) owner: ContainerOwner,
-    pub(crate) place: String,
+    pub(crate) location: String,
     pub(crate) serial: Serial,
     pub(crate) parent: LayerState,
     pub(crate) devices: Vec<DevicePath>,

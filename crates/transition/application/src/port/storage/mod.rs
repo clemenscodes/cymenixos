@@ -10,4 +10,4 @@ pub mod mount_table;
 pub mod partition_table;
 pub mod report_sink;
 pub mod signature_eraser;
-pub mod tree_placement;
+pub mod tree_copy;

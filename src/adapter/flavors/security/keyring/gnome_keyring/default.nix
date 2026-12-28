@@ -111,7 +111,7 @@ adapter {
       unlocking_reading =
         account: source:
         cymenixos.secrets.reading {
-          placements = dependencies.secrets;
+          publications = dependencies.secrets;
           path = [
             "adapters"
             "gnome_keyring"

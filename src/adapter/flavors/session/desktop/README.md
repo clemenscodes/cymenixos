@@ -35,7 +35,7 @@ none; and the `wallpapers`, whose `collection` is a collection of pictures, such
 them, that the desktop shows beside the directory `wallpapers` of the directories of the account, or
 none, and whose `rotation` states the `interval`, a `duration` of
 `cymenixos.process.structures`, after which the next wallpaper replaces the shown one, or none, so
-the desktop shows one wallpaper at its start and keeps it. Its `window_rules`, none by default,
+the desktop shows one wallpaper at its start and retains it. Its `window_rules`, none by default,
 each state the `class` of the windows they match, their `arrangement`, `tiled_window` by default or
 `floating_window`, their `centering`, false by default or true where the window opens centered, and their
 `opacity`, none by default.
@@ -44,7 +44,7 @@ The `chords` bind the actions of the compositor itself, which every compositor r
 chord with its `modifiers`, its `key` and its `repetition`, false by default or
 true where it fires again while the key is down, and none is bound by default. The `window` has its
 `fullscreen`, its `closure`, its `floating`, which toggles whether it floats, its `promotion` to
-the main place of the layout, and its `movement` and `resizing`, each to the `left`, the `right`,
+the main location of the layout, and its `movement` and `resizing`, each to the `left`, the `right`,
 `up` and `down`; the `focus` moves in the same four directions; the `workspace` has a list of chords
 for its `focus` and its `movement`, the first chord for the first workspace and so on, and its
 `neighbours`, whose `focus`, `movement` and `wheel`, the wheel of the pointer that focuses, each
@@ -80,7 +80,7 @@ as `null` to leave it to the compositor.
 The desktop is a role of an account, and so is every port below it: its node in a flavor is the
 value of the machine for every user, and `preferences.(user).session.desktop` states the choice of
 one user, such as `preferences.alice.session.desktop.adapter`. Every adapter of the desktop and of
-its roles places the files and the programs of its user in the home of that user, in the
+its roles writes the files and the programs of its user in the home of that user, in the
 channel `home`.
 
 Its interface states the `application` of `src/core/applications`, so a port of the machine that

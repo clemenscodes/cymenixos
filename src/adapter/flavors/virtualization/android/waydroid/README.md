@@ -22,5 +22,5 @@ the container, the parameter `psi=1` in the channel `drivers`, so Android reads 
 resources, its service in the channel `services`, and in the channel `root` the real file
 `/etc/gbinder.d/waydroid.conf`, the text of `foreign_code/waydroid.conf`, which names the protocols
 of the binder devices, with `/var/lib/waydroid`, the state of the container, and `/var/lib/misc`,
-where its network keeps its leases. Its bridge `waydroid0` in the channel `firewall` is the
+where its network retains its leases. Its bridge `waydroid0` in the channel `firewall` is the
 interface on which alone the firewall admits the addresses and names of Android.

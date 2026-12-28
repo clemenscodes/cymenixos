@@ -832,7 +832,7 @@ let
 in
 [
   {
-    name = "quickshell places its configuration in the home";
+    name = "quickshell writes its configuration in the home";
     outcome = map entry_path (default_values [ "files" ]);
     expectation = [ ".config/quickshell/cymenix" ];
   }
@@ -1195,7 +1195,7 @@ in
     expectation = "${panel_directory (flavor_palette // { border = "#123456"; })}";
   }
   {
-    name = "a panel that declines the theme keeps its default look";
+    name = "a panel that declines the theme retains its default look";
     outcome = theme_source { appearance.theme = null; };
     expectation = "${panel_directory default_look.palette}";
   }
@@ -1311,7 +1311,7 @@ in
     expectation = "${neutral_directory (region_clock "en_GB.UTF-8")}";
   }
   {
-    name = "a panel that declines the region keeps the locale of its process";
+    name = "a panel that declines the region retains the locale of its process";
     outcome = region_source { region = null; };
     expectation = "${panel_directory default_look.palette}";
   }

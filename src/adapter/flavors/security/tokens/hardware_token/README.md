@@ -21,10 +21,10 @@ port and knows no adapter.
 
 Its `signature` states the programs that sign with the keys of its tokens, each none where its
 tokens sign nothing. `image_program`, `<program> --key <uri> [--] <file>...`, signs every program
-of EFI among its arguments in place with Authenticode, with the key of the token at the URI of
-PKCS#11 and the certificate the token keeps beside that key, so each token signs with its own key
+of EFI among its arguments in location with Authenticode, with the key of the token at the URI of
+PKCS#11 and the certificate the token retains beside that key, so each token signs with its own key
 of the database of the firmware, and ends with an error where none of its tokens signed. A token
-reads that certificate itself, since every card of the owner keeps a certificate of its own.
+reads that certificate itself, since every card of the owner retains a certificate of its own.
 `file_program`, `<program> [--signer <fingerprint>] [--public-key <file>]... [--exclusion <name>]...
 [--] <directory>...`, writes a detached OpenPGP signature `<file>.sig` beside every file below the
 directories whose signature is missing or older than the file, removes every signature whose file

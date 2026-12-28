@@ -39,7 +39,7 @@ in
     expectation = [ "fuse" ];
   }
   {
-    name = "fuse places its privileged program below the usr";
+    name = "fuse writes its privileged program below the usr";
     outcome = map (program: program.path) privileged_programs;
     expectation = [ "/usr/bin/fusermount3" ];
   }

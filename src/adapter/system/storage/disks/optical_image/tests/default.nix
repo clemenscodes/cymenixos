@@ -188,7 +188,7 @@ in
     };
   }
   {
-    name = "the writer places the boot files and the menu on the disc";
+    name = "the writer writes the boot files and the menu on the disc";
     outcome = {
       activation = text_presence "init=@generation@/flavors/console/activation";
       boot = text_presence "[$]medium/boot/cymenixos/[$]generation_name/console";

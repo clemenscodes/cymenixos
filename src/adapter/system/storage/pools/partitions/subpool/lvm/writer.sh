@@ -43,7 +43,7 @@ compute_checksum() {
   printf '%d' "$(((~checksum_text) & 0xffffffff))"
 }
 
-place_file() {
+location_file() {
   local file="$1"
   local offset="$2"
   dd if="$file" of="$physical_volume" bs=1M oflag=seek_bytes seek="$offset" \
@@ -64,7 +64,7 @@ while [ "$#" -gt 0 ]; do
     echo "error: lvm-writer: volume $volume_name exceeds physical volume" >&2
     exit 1
   fi
-  place_file "$volume_file" "$((start_bytes + start_extent * extent_bytes))"
+  location_file "$volume_file" "$((start_bytes + start_extent * extent_bytes))"
   volume_identifier=$(dashed_identifier "$(create_identifier)")
   volume_text+="
 $volume_name {
@@ -173,7 +173,7 @@ label_file="$work_directory/label"
   cat "$label_body"
 } > "$label_file"
 
-place_file "$label_file" 512
-place_file "$header_file" "$metadata_start"
-place_file "$metadata_file" "$text_start"
+location_file "$label_file" 512
+location_file "$header_file" "$metadata_start"
+location_file "$metadata_file" "$text_start"
 rm --recursive "$work_directory"

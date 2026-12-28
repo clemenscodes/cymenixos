@@ -303,7 +303,7 @@ let
         {
           machine,
           setup_blank_disks,
-          store_placement,
+          store_supply,
           closure_roots,
         }:
         disk_setup {
@@ -311,7 +311,7 @@ let
             machine
             closure_room
             report_tag
-            store_placement
+            store_supply
             closure_roots
             ;
           board = "pc";
@@ -324,13 +324,13 @@ let
       installer_setup = setup {
         machine = installer;
         setup_blank_disks = blank_disks;
-        store_placement = "image";
+        store_supply = "image";
         closure_roots = [ ];
       };
       deployer_setup = setup {
         machine = deployer;
         setup_blank_disks = [ ];
-        store_placement = "closure";
+        store_supply = "closure";
         closure_roots = deployment_roots;
       };
       installer_start = kernel_start installer;

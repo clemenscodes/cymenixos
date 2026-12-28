@@ -461,7 +461,7 @@ in
     expectation = [ "runit-power-commands" ];
   }
   {
-    name = "runit places its stages at the etc of the flavor";
+    name = "runit writes its stages at the etc of the flavor";
     outcome = map (file: file.path) (flavor_root [ ]).configuration_files;
     expectation = [ "/etc/runit" ];
   }
@@ -507,19 +507,19 @@ in
     ];
   }
   {
-    name = "a service keeps its supervision when its programs change";
+    name = "a service retains its supervision when its programs change";
     outcome =
       supervision_descriptions [ service ]
       == supervision_descriptions [ second_service ];
     expectation = true;
   }
   {
-    name = "a service that states no log keeps no directory of a log";
+    name = "a service that states no log retains no directory of a log";
     outcome = (flavor_root [ service ]).directories;
     expectation = [ ];
   }
   {
-    name = "runit keeps the log of a service below the directory of the logs";
+    name = "runit retains the log of a service below the directory of the logs";
     outcome = (flavor_root [ logging_service ]).directories;
     expectation = [ { path = "/var/log/nix_daemon"; } ];
   }
@@ -599,7 +599,7 @@ in
     expectation = [ ];
   }
   {
-    name = "a delay of the restart keeps its milliseconds";
+    name = "a delay of the restart retains its milliseconds";
     outcome = match (finish_pattern "0.250") (
       finish_text (init_node {
         services.restart.delay.milliseconds = 250;

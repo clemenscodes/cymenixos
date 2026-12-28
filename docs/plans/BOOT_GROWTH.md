@@ -2,7 +2,7 @@
 
 A working note, which decides nothing. The decisions of the owner, of 2026-12-10, it rests on:
 
-- The place of the kernels of every generation grows until the disk is physically full: "der ort,
+- The location of the kernels of every generation grows until the disk is physically full: "der ort,
   auf dem die kernel für die generations liegen, muss unbegrenzt wachsen, bis physisch kein platz
   mehr auf der platte ist." No generation of a flavor the firmware starts is left out for room on
   the EFI system partition, which contains no kernel.
@@ -27,9 +27,9 @@ A working note, which decides nothing. The decisions of the owner, of 2026-12-10
    `subpool` below `volumes.(volume)` is the port `subpool` again, to any depth, and a
    placeholder such as `(volume)` repeats along a path: the entries of an instance are a path,
    and it knows every level above it.
-2. Storage: `encryption` and `subpool` of a volume; the unlocking receives encrypted places, a
-   partition or a volume, keyed by place; `storage.json` and the walk of the installation in Rust
-   settle a volume as they settle a partition; root and persistence name a place of any depth.
+2. Storage: `encryption` and `subpool` of a volume; the unlocking receives encrypted locations, a
+   partition or a volume, keyed by location; `storage.json` and the walk of the installation in Rust
+   settle a volume as they settle a partition; root and persistence name a location of any depth.
 3. Growth: `limit` optional; every layer states its `growth` (lvextend, `cryptsetup resize`,
    `zpool online -e`, `resize2fs`, `btrfs filesystem resize`, and for vfat unmount, `fatresize`,
    mount), and the growth of a volume runs the chain of the layers above it.

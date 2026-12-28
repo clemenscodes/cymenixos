@@ -2,7 +2,7 @@
 
 The adapter `mpv` of the port `flavors.(flavor).applications.media.player`: mpv, started as `mpv`
 from `mpv.desktop`, the player of MP4, Matroska, WebM, AVI, QuickTime, MPEG, Ogg, 3GPP, FLV and WMV
-videos. Every setting keeps the behaviour of mpv until the account states it:
+videos. Every setting retains the behaviour of mpv until the account states it:
 
 - `package`, `mpv` of nixpkgs by default, and `scripts`, a list of packages of scripts, such as
   `mpvScripts.mpris`, so the desktop can control it, none by default. Declared scripts reach the
@@ -39,7 +39,7 @@ it:
   tags, becomes `alang` and `slang`, the preferred languages of the audio and the subtitles, unless
   the `languages` of the port are `null`.
 
-Without a theme, any of these ports and options, mpv keeps its own configuration.
+Without a theme, any of these ports and options, mpv retains its own configuration.
 
 It supports the interface `linux` of the system and offers its realization in the channels
 `applications` and `home` of that interface, its desktop entry, `mpv.desktop`, in the channel `applications`, beside its

@@ -120,7 +120,7 @@ in
       "a file system of the boot files states its mount point, its root in the syntax of the "
       + "readers, the stage at which it mounts, the drivers through which the firmware reads it"
       + " and"
-      + " the entries of its place, its pool and its partition, the name a bootloader gives"
+      + " the entries of its location, its pool and its partition, the name a bootloader gives"
       + " its device, the identity by which a bootloader finds it, the early layers below it"
       + " and its early mount";
     outcome = attrNames work.boot.fields.file_systems.type.element.fields;

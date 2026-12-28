@@ -1,8 +1,8 @@
 # Version control
 
 The port `flavors.(flavor).applications.development.version_control`, an `Option`: the systems that
-keep the history of the repositories of an account, a list of adapters side by side: its node selects
-them by their names in `adapter`, such as `adapter = [ "git" ];`, and keeps the settings of each
+retain the history of the repositories of an account, a list of adapters side by side: its node selects
+them by their names in `adapter`, such as `adapter = [ "git" ];`, and retains the settings of each
 under `adapters.<name>`, and every system it selects follows the settings of the node. Its setting
 `author` states the name and the mail
 address that every change of the account records, and none by default, so the system requests them
@@ -29,9 +29,9 @@ where an account declares it:
   that ends a line without being an error, and `text.line_ending.conversion`, `recording` where
   line ends turn into those of Unix as a change is recorded, `recording_and_checkout` where they
   turn back into those of Windows in the working tree as well, or `null`, which converts nothing;
-- `credentials.store`, whether a store keeps the credentials of every remote: `true`, the
-  keyring of the flavor, `flavors.(flavor).security.keyring`, keeps them, and `false`, no store
-  keeps them. Left out, the adapter keeps them in that keyring where the flavor has one. The
+- `credentials.store`, whether a store retains the credentials of every remote: `true`, the
+  keyring of the flavor, `flavors.(flavor).security.keyring`, retains them, and `false`, no store
+  retains them. Left out, the adapter retains them in that keyring where the flavor has one. The
   adapter picks the program of the store itself, so the port names no tool.
 
 Below it, `clients.(client)` are the programs that show and change the repositories, and

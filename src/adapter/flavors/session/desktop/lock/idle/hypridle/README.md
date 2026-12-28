@@ -30,7 +30,7 @@ error of the adapter too. hyprlang reads a hash as the start of a comment, so th
 every hash of a message.
 
 Its setting `inhibitors`, a boolean, states whether hypridle respects the requests of programs that
-keep the session awake, through the session bus, the login and Wayland: `true`, the default of
+retain the session awake, through the session bus, the login and Wayland: `true`, the default of
 hypridle, or `false`.
 
 Its text in the format of its tool is in `foreign_code` beside this file: `hypridle.conf`.

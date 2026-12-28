@@ -417,7 +417,7 @@ in
     inherit board;
     inherit (stick_firmware) boot_source;
     disk_bus = "usb";
-    store_placement = "closure";
+    store_supply = "closure";
     blank_disks = map blank_disk disk_records;
     boot_report = "login: root";
     console_inputs = [

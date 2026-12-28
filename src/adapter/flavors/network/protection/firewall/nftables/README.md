@@ -20,7 +20,7 @@ through the interface the packet arrived on, with `looseness` any route counts, 
 of every bridge it receives, and drops or refuses the rest; with `acceptance` no such chain exists.
 
 The ruleset is `/etc/nftables.conf`, the text of `foreign_code/nftables.conf` with the rules of
-the settings in place of its words between `@`, and the transition loads it with `nft`. The rules
+the settings instead of its words between `@`, and the transition loads it with `nft`. The rules
 of the openings share one rule for every interface and every set of sources, with the ports in the
 order of their numbers.
 

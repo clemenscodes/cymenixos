@@ -4,7 +4,7 @@ let
 in
 [
   {
-    name = "a family keeps its parts and is marked as a family";
+    name = "a family retains its parts and is marked as a family";
     outcome = family { menu = "grub.cfg"; };
     expectation = {
       menu = "grub.cfg";

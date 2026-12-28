@@ -6,4 +6,4 @@ reads, and compares what the firmware sees of the dataset and what a compatibili
 properties of the pool change in its creation and in its value of the channel `root`, and the
 channels of the interface linux it offers.
 One case compares the layers of a dataset, those below its device and the import of its pool.
-One case compares the work that imports the pool in the initramfs, at its place and stage.
+One case compares the work that imports the pool in the initramfs, at its location and stage.

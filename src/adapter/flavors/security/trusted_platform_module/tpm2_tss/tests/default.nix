@@ -131,7 +131,7 @@ in
     expectation = "device:/dev/tpmrm0";
   }
   {
-    name = "the feature API keeps its state at the paths of the root";
+    name = "the feature API retains its state at the paths of the root";
     outcome = {
       inherit (feature_configuration)
         profile_dir

@@ -177,7 +177,7 @@ let
       log_error = error.mismatch.type {
         path = service_path ++ [ "log" ];
         expectation =
-          "a service of an account without a log, " + "which runit cannot keep";
+          "a service of an account without a log, " + "which runit cannot retain";
         finding = "the log ${log.name}";
       };
       readiness_error = error.mismatch.type {

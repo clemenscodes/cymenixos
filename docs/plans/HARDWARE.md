@@ -24,7 +24,7 @@ of the disk and of the keyboard in the initramfs of the target, `/run/installati
 --overwrite <serial>` installs, `/run/installation/plan` reports every layer as present, and the
 target boots alone to its login prompt. Without a module of the keyboard in the model, `modules`
 names it and nothing is written. `nvme_installation` proves native 4K sectors and LUKS, LVM and
-btrfs on NVMe, and that a second disk the machine declares keeps every byte. `storage_overwrite`
+btrfs on NVMe, and that a second disk the machine declares retains every byte. `storage_overwrite`
 proves that a disk with data is never overwritten without `--overwrite` and its serial.
 
 What no gate can prove is the board itself: its firmware, its devices and its keyboard. The stick
@@ -184,7 +184,7 @@ without which `login` aborts. The pool gains the boot partitions of its firmware
 }
 ```
 
-The first installation keeps this layout, an ext4 root and the boot partitions of the firmware,
+The first installation retains this layout, an ext4 root and the boot partitions of the firmware,
 exactly what the gates prove. The encrypted layout of `nvme_installation` comes after the first
 boot.
 
@@ -223,7 +223,7 @@ and the modules QEMU has a device for: `nvme`, `ahci`, `sd_mod`, `xhci_pci`, `us
 - [ ] A backup of everything that matters, restored once as a test. Only a backup that was
   restored counts.
 - [ ] Unplug every disk of the machine but the stick and the disk of `<target serial>`. The gates
-  show that a declared neighbour keeps every byte, but a disk that is not attached cannot be lost.
+  show that a declared neighbour retains every byte, but a disk that is not attached cannot be lost.
 - [ ] `/run/installation/install --overwrite <target serial>`.
 - [ ] `/run/installation/plan` ends with 0 and reports every layer as present.
 - [ ] `uefi` only: `/run/installation/boot_entry` writes the entry `cymenixos` into the variables

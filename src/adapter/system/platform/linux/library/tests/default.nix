@@ -172,7 +172,7 @@ let
   ];
   persistence_realization = service_realization persistence_path;
   argument_texts = invocation: map (argument: argument.text) invocation.arguments;
-  kept_home_paths =
+  retained_home_paths =
     let
       inherit (persistence_realization "early") phases;
       invocation_list_presence = phase: phase == [ ] || (head phase) ? program;
@@ -248,7 +248,7 @@ in
     expectation = true;
   }
   {
-    name = "the GRUB menu of Libreboot keeps the graphics mode of the payload";
+    name = "the GRUB menu of Libreboot retains the graphics mode of the payload";
     outcome =
       let
         inherit (machine.bootloader.menu) entry_template;
@@ -429,16 +429,16 @@ in
   }
   {
     name =
-      "a machine whose users keep paths and run services of their roles"
+      "a machine whose users retain paths and run services of their roles"
       + " assembles without errors";
     outcome = map core.error.description service_machine.errors;
     expectation = [ ];
   }
   {
     name =
-      "the persistence keeps every path the roles of every user name in"
+      "the persistence retains every path the roles of every user name in"
       + " every flavor";
-    outcome = kept_home_paths;
+    outcome = retained_home_paths;
     expectation = [
       "/home/alice/.gnupg"
       "/home/alice/.ssh"
@@ -446,7 +446,7 @@ in
     ];
   }
   {
-    name = "every user owns the paths it keeps, and no path of another user";
+    name = "every user owns the paths it retains, and no path of another user";
     outcome = map argument_texts ownership_invocations;
     expectation = [
       [
@@ -483,7 +483,7 @@ in
   {
     name =
       "the shell role of a user is the login shell of the account, "
-      + "and an account without one keeps the shell of the userland of its flavor";
+      + "and an account without one retains the shell of the userland of its flavor";
     outcome = {
       alice = match ".*/bin/zsh" (login_shell "alice") != null;
       bob = match ".*/bin/sh" (login_shell "bob") != null;

@@ -22,7 +22,7 @@ every message, so a machine that wants the console of a start to look the same w
 states `loglevel=7` in the setting `parameters` of this adapter.
 
 Its setting `modules` states the modules of Linux in the structure `modules` of
-`cymenixos.linux.structures.kernel`, as the adapter `linux` does, so a switch between the two keeps
+`cymenixos.linux.structures.kernel`, as the adapter `linux` does, so a switch between the two retains
 them.
 
 It offers its realization in the channels `root`, `boot` and `kernel` of the interface linux, the

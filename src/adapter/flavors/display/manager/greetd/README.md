@@ -9,10 +9,10 @@ where tuigreet shows the date and the time, in the format of the clock of the re
 through `core.concern` with the exception `region` of the port: the `date` pattern of the region
 and its `time` pattern, or the time of its `hour_cycle`, `%I:%M %p` for `twelve_hour_cycle` and
 `%H:%M` for `twenty_four_hour_cycle`, joined by a space as `--time-format`; without a region, or
-where the region states no pattern and no cycle, tuigreet keeps its own format. Where the `memory` of the port is true for
+where the region states no pattern and no cycle, tuigreet retains its own format. Where the `memory` of the port is true for
 the `account` or for the `session`, tuigreet selects the last account or its last session again at
-the next greeting; without it, tuigreet keeps no memory, as by itself. In every activation, at a
-start as at a switch, greetd creates `/var/cache/tuigreet` for the greeter, where tuigreet keeps
+the next greeting; without it, tuigreet retains no memory, as by itself. In every activation, at a
+start as at a switch, greetd creates `/var/cache/tuigreet` for the greeter, where tuigreet retains
 that memory.
 
 Where the port states an `automatic_login`, greetd starts the `command` of the `start` of the

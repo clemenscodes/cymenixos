@@ -87,7 +87,7 @@ mod tests {
     }
 
     #[test]
-    fn a_gpt_table_keeps_the_uuid_and_the_name_of_every_partition()
+    fn a_gpt_table_retains_the_uuid_and_the_name_of_every_partition()
     -> Result<(), Box<dyn core::error::Error>> {
         let text = r#"{"label": "gpt", "id": "8F3C0D2E-0000-4000-8000-000000000000", "device": "/dev/nvme0n1", "unit": "sectors", "firstlba": 2048, "lastlba": 8388574, "sectorsize": 512, "partitions": [{"node": "/dev/nvme0n1p12", "start": 2048, "size": 2048, "type": "21686148-6449-6E6F-744E-656564454649", "uuid": "AAAA-BBBB", "name": "bios_boot"}]}"#;
         let document: PartitionTableDocument = serde_json::from_str(text)?;

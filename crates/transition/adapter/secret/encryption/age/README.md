@@ -20,7 +20,7 @@ the file of its name atomically: the adapter writes `<file>.<process>.partial` b
 permissions of the file it replaces, and renames it over the file only once it is complete.
 
 A sealing key is the key the start of a machine derives from its passphrase and the second
-hmac-secret of the touch of its card, 64 hexadecimal digits, as the unlocking `cryptsetup` keeps it
+hmac-secret of the touch of its card, 64 hexadecimal digits, as the unlocking `cryptsetup` retains it
 in the keyring of the kernel. Its identity is the identity of age of X25519 whose 32 bytes of the
 scalar are the bytes of those digits, `AGE-SECRET-KEY-1...`, the Bech32 of those bytes in upper
 case, and its recipient is the recipient `age1...` that `age` derives from that identity. So the

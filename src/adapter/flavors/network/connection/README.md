@@ -14,8 +14,8 @@ false, so the flavor joins it only on request, its `priority`, its `key_manageme
 `internet_protocol_version_4` and
 `internet_protocol_version_6`, `automatic` for both unless it states `link_local`, `shared` or
 `disabled`, or a `fixed_address_version_4` with its `gateway` and its `name_servers`, such as the
-address a machine keeps at home so another machine reaches it by that address.
-The passphrase is read where the adapter of the secrets places it, so it never enters the store.
+address a machine retains at home so another machine reaches it by that address.
+The passphrase is read where the adapter of the secrets writes it, so it never enters the store.
 `ethernet.networks` states every wired network by the name of its profile, with its `automatic_connection`, its
 `priority` and its `addressing` alike, which joins every device of ethernet whose cable is plugged in; a wired
 network of a higher priority than every wifi network is the one the flavor prefers. A wifi network whose
@@ -23,7 +23,7 @@ network of a higher priority than every wifi network is the one the flavor prefe
 is connected, and leaves it as soon as a cable connects. A machine has one address in a network it
 reaches by cable and by wifi alike, so a wired network and a wifi network may state the same
 `fixed_address_version_4`, and the address then belongs to the cable while a cable is connected and
-to the wifi otherwise. Such a wifi network without `cable_precedence` would keep the address beside
+to the wifi otherwise. Such a wifi network without `cable_precedence` would retain the address beside
 the cable, and the port refuses it with an error at its `cable_precedence`.
 The state of the
 connection survives a start through the persistence of the machine alone.

@@ -59,7 +59,7 @@ in
 [
   {
     name =
-      "a file system hands the bootloader the entries of its place, so a bootloader finds the"
+      "a file system hands the bootloader the entries of its location, so a bootloader finds the"
       + " file system of the partition it names";
     outcome =
       let
@@ -199,7 +199,7 @@ in
   {
     name =
       "a dataset of ZFS names its root by its dataset and an @, and a device the firmware cannot "
-      + "see, such as an opened volume of LUKS, keeps the root for GRUB and states no drivers";
+      + "see, such as an opened volume of LUKS, retains the root for GRUB and states no drivers";
     outcome = {
       dataset =
         (file_systems {

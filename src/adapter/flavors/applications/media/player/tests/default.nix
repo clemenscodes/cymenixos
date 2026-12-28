@@ -128,7 +128,7 @@ in
     };
   }
   {
-    name = "mpv keeps screenshots in the collection and a player follows the region by default";
+    name = "mpv retains screenshots in the collection and a player follows the region by default";
     outcome = {
       inherit (mpv_settings.screenshots) directory;
       inherit (filled_settings) languages;

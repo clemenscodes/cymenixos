@@ -40,9 +40,9 @@ impl From<SynchronizationParts> for Synchronization {
                 path: path.to_owned(),
             })
             .collect();
-        let mut placements: Vec<&Entry> = desired_entries.iter().collect();
-        placements.sort_by(|left, right| left.path().cmp(right.path()));
-        for entry in placements {
+        let mut creations: Vec<&Entry> = desired_entries.iter().collect();
+        creations.sort_by(|left, right| left.path().cmp(right.path()));
+        for entry in creations {
             let presence = presences.get(entry.path()).unwrap_or(&Presence::Absence);
             if let Content::Link { target } = entry.content()
                 && let Presence::Link { target: present } = presence
@@ -50,7 +50,7 @@ impl From<SynchronizationParts> for Synchronization {
             {
                 continue;
             }
-            operations.push(Operation::Placement {
+            operations.push(Operation::Creation {
                 entry: entry.clone(),
             });
         }
@@ -120,8 +120,8 @@ mod tests {
             }
         }
 
-        pub fn placement_factory(entry: &Entry) -> Operation {
-            Operation::Placement {
+        pub fn creation_factory(entry: &Entry) -> Operation {
+            Operation::Creation {
                 entry: entry.clone(),
             }
         }
@@ -138,11 +138,11 @@ mod tests {
 
         let operations = fixture::operations_factory(parts);
 
-        assert_eq!(operations, vec![fixture::placement_factory(&link)]);
+        assert_eq!(operations, vec![fixture::creation_factory(&link)]);
     }
 
     #[test]
-    fn a_link_that_already_points_to_its_target_needs_no_placement() {
+    fn a_link_that_already_points_to_its_target_needs_no_creation() {
         let desired = fixture::link_factory("/etc/hostname", "/nix/store/b-hostname");
         let presence = fixture::link_presence_factory("/nix/store/b-hostname");
         let mut presences = BTreeMap::new();
@@ -172,7 +172,7 @@ mod tests {
 
         let operations = fixture::operations_factory(parts);
 
-        assert_eq!(operations, vec![fixture::placement_factory(&desired)]);
+        assert_eq!(operations, vec![fixture::creation_factory(&desired)]);
     }
 
     #[test]
@@ -188,11 +188,11 @@ mod tests {
 
         let operations = fixture::operations_factory(parts);
 
-        assert_eq!(operations, vec![fixture::placement_factory(&desired)]);
+        assert_eq!(operations, vec![fixture::creation_factory(&desired)]);
     }
 
     #[test]
-    fn a_file_is_placed_again_whatever_the_path_shows() {
+    fn a_file_is_written_again_whatever_the_path_shows() {
         let desired = fixture::file_factory("/etc/hostname", "/nix/store/b-hostname");
         let mut presences = BTreeMap::new();
         presences.insert("/etc/hostname".to_owned(), Presence::Entry);
@@ -204,7 +204,7 @@ mod tests {
 
         let operations = fixture::operations_factory(parts);
 
-        assert_eq!(operations, vec![fixture::placement_factory(&desired)]);
+        assert_eq!(operations, vec![fixture::creation_factory(&desired)]);
     }
 
     #[test]
@@ -238,7 +238,7 @@ mod tests {
     }
 
     #[test]
-    fn a_directory_the_generation_no_longer_states_is_kept() {
+    fn a_directory_the_generation_no_longer_states_is_retained() {
         let previous = fixture::directory_factory("/root");
         let parts = SynchronizationParts {
             desired_entries: Vec::new(),
@@ -263,7 +263,7 @@ mod tests {
 
         let operations = fixture::operations_factory(parts);
 
-        assert_eq!(operations, vec![fixture::placement_factory(&desired)]);
+        assert_eq!(operations, vec![fixture::creation_factory(&desired)]);
     }
 
     #[test]
@@ -282,13 +282,13 @@ mod tests {
         let expectation = vec![
             fixture::removal_factory("/usr/bin/env"),
             fixture::removal_factory("/usr/bin"),
-            fixture::placement_factory(&desired),
+            fixture::creation_factory(&desired),
         ];
         assert_eq!(operations, expectation);
     }
 
     #[test]
-    fn placements_put_every_parent_before_its_children() {
+    fn creations_put_every_parent_before_its_children() {
         let child = fixture::link_factory("/usr/bin/env", "/nix/store/a-bin/env");
         let sibling = fixture::link_factory("/usr/bin-old", "/nix/store/a-old");
         let parent = fixture::directory_factory("/usr/bin");
@@ -301,9 +301,9 @@ mod tests {
         let operations = fixture::operations_factory(parts);
 
         let expectation = vec![
-            fixture::placement_factory(&parent),
-            fixture::placement_factory(&sibling),
-            fixture::placement_factory(&child),
+            fixture::creation_factory(&parent),
+            fixture::creation_factory(&sibling),
+            fixture::creation_factory(&child),
         ];
         assert_eq!(operations, expectation);
     }

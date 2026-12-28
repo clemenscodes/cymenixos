@@ -59,7 +59,7 @@ mod tests {
     }
 
     #[test]
-    fn a_configuration_without_a_host_name_keeps_the_stated_address_and_any_family() {
+    fn a_configuration_without_a_host_name_retains_the_stated_address_and_any_family() {
         let stated = RemoteAddress {
             host: "oro.local".to_owned(),
             port: 22,

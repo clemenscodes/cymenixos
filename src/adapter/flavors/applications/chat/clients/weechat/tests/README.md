@@ -7,4 +7,4 @@ load every script of its settings from the package of that script in their order
 default, and with the name of a session the service that runs weechat in that screen session from
 her first login beside the program `screen`, the directories that persist, and its command, its
 desktop entry and the links of IRC it opens, and the time of its buffers that the clock of the
-region decides, kept by its absence in the exception.
+region decides, retained by its absence in the exception.

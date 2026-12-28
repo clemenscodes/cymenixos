@@ -70,7 +70,7 @@ in
     };
   }
   {
-    name = "a bluetooth controller keeps the defaults it leaves out";
+    name = "a bluetooth controller retains the defaults it leaves out";
     outcome = low_energy_settings.controller;
     expectation = {
       mode = "low_energy";

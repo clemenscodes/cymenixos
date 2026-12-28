@@ -1,6 +1,6 @@
 # The cases of cryptsetup
 
-Every case runs the implementation of the adapter `cryptsetup` with plain values in place of its
+Every case runs the implementation of the adapter `cryptsetup` with plain values instead of its
 packages and of its programs of invocations, and compares its devices, the channels of the
 interface linux it offers, the invocations of its early phases or its errors with the expectation.
 One case runs it with the packages of the platform for a passphrase with a card and the firmware,

@@ -2,7 +2,7 @@ use core::cell::RefCell;
 
 use transition_core_account::allocation::Allocation;
 use transition_core_entry::entry::Entry;
-use transition_core_package::places::PackagePlaces;
+use transition_core_package::locations::PackageLocations;
 
 use crate::current::generation::CurrentGeneration;
 use crate::fixture::error::FixtureError;
@@ -13,7 +13,7 @@ pub struct StateStoreFixture {
     managed_entries: RefCell<Vec<Entry>>,
     allocation: RefCell<Allocation>,
     current_generation: RefCell<Option<String>>,
-    package_places: RefCell<PackagePlaces>,
+    package_locations: RefCell<PackageLocations>,
     mounted_tree: RefCell<Option<String>>,
 }
 
@@ -83,18 +83,18 @@ impl StateStore for StateStoreFixture {
         Ok(self.mounted_tree.borrow().clone())
     }
 
-    fn try_read_package_places(&self) -> Result<PackagePlaces, Self::Error> {
-        let places = self.package_places.borrow().clone();
-        Ok(places)
+    fn try_read_package_locations(&self) -> Result<PackageLocations, Self::Error> {
+        let locations = self.package_locations.borrow().clone();
+        Ok(locations)
     }
 
-    fn try_read_package_places_below(&self, _: &str) -> Result<PackagePlaces, Self::Error> {
-        self.try_read_package_places()
+    fn try_read_package_locations_below(&self, _: &str) -> Result<PackageLocations, Self::Error> {
+        self.try_read_package_locations()
     }
 
-    fn try_write_package_places(&self, places: &PackagePlaces) -> Result<(), Self::Error> {
-        let stored_places = places.clone();
-        self.package_places.replace(stored_places);
+    fn try_write_package_locations(&self, locations: &PackageLocations) -> Result<(), Self::Error> {
+        let stored_locations = locations.clone();
+        self.package_locations.replace(stored_locations);
         Ok(())
     }
 }

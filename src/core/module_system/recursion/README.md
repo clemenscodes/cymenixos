@@ -9,7 +9,7 @@ which a configuration states the port again: the directory `subpool` below the p
 `pools.system.partitions.disk.subpool.volumes.vault.subpool.volumes.root.filesystem`.
 
 The port it names is an ancestor of its directory or the port directly above it, and the tree
-reports any other port as a recursion placement. The walk of the tree never enters a recursion, so
+reports any other port as a recursion location. The walk of the tree never enters a recursion, so
 the tree stays finite and only a configuration recurses, as deep as it states the key. A
 configuration ends the recursion where it leaves the key out, so the key of a recursion is never
 required, whatever the presence of the port it names.

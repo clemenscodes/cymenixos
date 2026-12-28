@@ -962,7 +962,7 @@ in
     expectation = "alternative";
   }
   {
-    name = "a disjunction beside a condition without authentication keeps the joint policy";
+    name = "a disjunction beside a condition without authentication retains the joint policy";
     outcome = permission.condition.factor_combination (
       permission.condition.disjunction [
         confirmation

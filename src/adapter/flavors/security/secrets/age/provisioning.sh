@@ -4,7 +4,7 @@ mode="$3"
 if [ -e "$destination" ]; then
   chown 0:0 "$destination"
   chmod "$mode" "$destination"
-  echo "provision_secret: $destination kept, owned by root with mode $mode" >&2
+  echo "provision_secret: $destination retained, owned by root with mode $mode" >&2
   exit 0
 fi
 temporary_destination="$destination.provisioning"
@@ -16,4 +16,4 @@ echo "provision_secret: $destination is decrypted from $encrypted_file" >&2
 chown 0:0 "$temporary_destination"
 chmod "$mode" "$temporary_destination"
 mv --force "$temporary_destination" "$destination"
-echo "provision_secret: $destination placed"
+echo "provision_secret: $destination written"

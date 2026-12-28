@@ -67,7 +67,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a shell reads the prompt of the flavor and keeps it by default";
+    name = "a shell reads the prompt of the flavor and retains it by default";
     outcome = {
       dependency = shells.dependencies.prompt.element.port.key;
       inherit

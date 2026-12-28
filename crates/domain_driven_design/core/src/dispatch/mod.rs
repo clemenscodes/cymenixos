@@ -35,7 +35,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_dispatch_keeps_the_identity_it_is_made_from() {
+    fn a_dispatch_retains_the_identity_it_is_made_from() {
         let identity: u32 = 4;
         let command = "raise the counter";
         let dispatch = Dispatch::from((identity, command));
@@ -46,7 +46,7 @@ mod tests {
     }
 
     #[test]
-    fn a_dispatch_keeps_the_command_it_is_made_from() {
+    fn a_dispatch_retains_the_command_it_is_made_from() {
         let identity: u32 = 4;
         let expectation = "raise the counter";
         let dispatch = Dispatch::from((identity, expectation));

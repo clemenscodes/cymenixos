@@ -120,7 +120,7 @@ let
     + "[Default Applications]\nimage/gif=viewer.desktop\n"
   );
   descriptions = assembly: map cymenixos.error.description assembly.errors;
-  alice_place = "preferences.alice.flavors.console.applications.associations";
+  alice_location = "preferences.alice.flavors.console.applications.associations";
   xdg_mime =
     cymenixos.tree.nodes."flavors/applications/associations".adapters.xdg_mime;
   absent_roles = {
@@ -290,7 +290,7 @@ in
     expectation = [ ];
   }
   {
-    name = "xdg_mime places the associations and installs no program that opens them";
+    name = "xdg_mime writes the associations and installs no program that opens them";
     outcome = {
       files = entry_paths "files" default_assembly.realization.home;
       programs = program_names default_assembly.realization.home;
@@ -325,7 +325,7 @@ in
     outcome = descriptions absent;
     expectation = [
       (
-        "${alice_place}.defaults.text/plain: dependency terminal "
+        "${alice_location}.defaults.text/plain: dependency terminal "
         + "needs a node of port flavors.(flavor).applications.terminal "
         + "with an adapter"
       )
@@ -336,7 +336,7 @@ in
     outcome = descriptions bare;
     expectation = [
       (
-        "${alice_place}.defaults.text/plain: "
+        "${alice_location}.defaults.text/plain: "
         + "expected a role with a desktop entry, "
         + "found text.viewer without one"
       )

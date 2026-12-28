@@ -446,7 +446,7 @@ in
     ];
   }
   {
-    name = "an exception that declines the monospaced font keeps it out of dconf";
+    name = "an exception that declines the monospaced font retains it out of dconf";
     outcome =
       (head
         (exception_outcome {

@@ -3,12 +3,12 @@
 The port `system.startup.bootloader`: the program the firmware starts, which offers every flavor of
 every generation and starts the default flavor of the newest one where nobody chooses. Its settings
 are `menu.timeout`, the time the menu waits, and `files.retention`, the count of the newest
-generations a transition always keeps, 3 by default. It depends on the collection of the flavors,
+generations a transition always retains, 3 by default. It depends on the collection of the flavors,
 for the default flavor, and every bootloader on the theme and the monospace font of every flavor,
 so it gives its menu the look of the default flavor.
 
 The port states no interface: its menu, its boot files and its installation are paths and
-programs of a system. Every adapter for Linux states where it keeps its boot files in its own
+programs of a system. Every adapter for Linux states where it retains its boot files in its own
 setting `files`, the structure `files` of `cymenixos.linux.structures.boot`, the `directory` of the
 boot files, `/boot/cymenixos` by default, and the `mount_point` of the volume that contains them,
 `/` by default, and offers what follows in the channel `bootloader` of the interface `linux`, which
@@ -41,10 +41,10 @@ its `partition` and the `mount_point` of its file system, on every disk of that 
 `installation.boot_tree` the tree that belongs below the mount point of the boot files, each none
 where the bootloader needs none. `installation.optical_disc` is the image of the code of the
 bootloader that the firmware loads from an optical disc through El Torito without emulation, or none
-where the bootloader starts from no optical disc. The optical image places it on the disc and names
+where the bootloader starts from no optical disc. The optical image writes it on the disc and names
 it as the image the firmware loads. Where it received early files, its interface states the
 `early_archive`: its `path` on the machine and its `writer`, the program that writes their archive
-below the directory it receives, so the writer of a disk places the archive the first start reads,
+below the directory it receives, so the writer of a disk writes the archive the first start reads,
 as the transition writes it at every later start. Every field this page names below `files`,
 `installation`, `early_archive` and `payload` belongs to that channel.
 
@@ -67,7 +67,7 @@ them. Before a transition writes boot files, it computes the bytes the files it 
 file named by its path in the store, so a kernel is on the volume once however many generations name
 it. Where they do not fit, it removes the files no generation of the menu names any more, where that
 suffices, else it runs the growths with the mount point of the boot files, else it leaves out the
-oldest generation its `retention` does not keep, and where nothing makes them fit it refuses before
+oldest generation its `retention` does not retain, and where nothing makes them fit it refuses before
 it removes, writes or adds anything.
 
 It offers a `payload` in the channel `bootloader`, none by default, where the bootloader lives in the flash of the

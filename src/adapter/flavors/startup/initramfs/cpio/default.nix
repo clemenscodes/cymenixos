@@ -81,7 +81,7 @@ let
     opening = 1;
     assembly = 2;
   };
-  work_rank = work: length work.place * 3 + stage_ranks.${work.stage};
+  work_rank = work: length work.location * 3 + stage_ranks.${work.stage};
   enclosing_order = first: second: work_rank first < work_rank second;
   work_invocations = work: work.invocations;
   content_source = content: { source = content; };

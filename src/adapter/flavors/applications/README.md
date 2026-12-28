@@ -14,14 +14,14 @@ are these:
 - `files`, the `managers` that browse them, the `directories` of the home, the
   `remote_storage` the account mounts and the `sharing` from peer to peer;
 - `images`, the `viewers` that show them and the `editors` that edit them;
-- `keys`, the `agent` that keeps the private keys of the account;
+- `keys`, the `agent` that retains the private keys of the account;
 - `mail`, the `accounts` of mail, their `synchronization`, their `submission` and the `clients`
   that read and write it;
 - `media`, the `players` of videos and the `music` of the account, with its `servers` and its
   `players`;
 - `monitoring`, the `resources` of the machine the account watches;
 - `package_managers`, the programs with which the account installs packages for itself;
-- `passwords`, the managers that keep the passwords of the account in a vault;
+- `passwords`, the managers that retain the passwords of the account in a vault;
 - `remote`, the `shells` on other machines;
 - `terminals`, the emulators of the terminal of the account;
 - `text`, the `editors` side by side, the `viewers` that show a text with its syntax and the

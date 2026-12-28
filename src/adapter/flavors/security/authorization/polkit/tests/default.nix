@@ -402,7 +402,7 @@ in
     expectation = [ (permission.principal.service_account "sunshine") ];
   }
   {
-    name = "a need its service realizes itself keeps the mechanisms it names";
+    name = "a need its service realizes itself retains the mechanisms it names";
     outcome =
       map record_mechanisms
         (outcome {
@@ -528,7 +528,7 @@ in
     expectation = [ "file_access_control_list" ];
   }
   {
-    name = "every activation places the acls of the trees";
+    name = "every activation writes the acls of the trees";
     outcome = map (
       invocation: baseNameOf invocation.program
     ) (received_value yielded "root").phases.transition;

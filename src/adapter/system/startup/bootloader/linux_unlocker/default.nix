@@ -55,7 +55,7 @@ let
     };
   opening_error = error.mismatch.type {
     path = [ "unlocking" ];
-    expectation = "an unlocking that opens its places in an image without the store";
+    expectation = "an unlocking that opens its locations in an image without the store";
     finding = "an unlocking that states no early opening";
   };
   signing_error = error.mismatch.type {

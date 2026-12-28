@@ -46,7 +46,7 @@ let
       node = stated_node;
       settings = filled_settings;
       dependencies.realizations = { inherit name_resolution; };
-      dependencies.secrets = fixture.secret_placements;
+      dependencies.secrets = fixture.secret_publications;
       collection = { };
       entries = { };
       manifest = { };
@@ -59,7 +59,7 @@ let
       lockdown = true;
     };
     dependencies.realizations.name_resolution = [ ];
-    dependencies.secrets = fixture.secret_placements;
+    dependencies.secrets = fixture.secret_publications;
     collection = { };
     entries = { };
     manifest = { };
@@ -75,7 +75,7 @@ let
       };
     };
     dependencies.realizations.name_resolution = [ ];
-    dependencies.secrets = fixture.secret_placements;
+    dependencies.secrets = fixture.secret_publications;
     collection = { };
     entries = { };
     manifest = { };
@@ -88,7 +88,7 @@ let
       value.account_identifier = fixture.unclaimed_secret;
     };
     dependencies.realizations.name_resolution = [ ];
-    dependencies.secrets = fixture.secret_placements;
+    dependencies.secrets = fixture.secret_publications;
     collection = { };
     entries = { };
     manifest = { };
@@ -112,8 +112,8 @@ let
       fi
       if [ -r "/run/secrets/mullvad/device" ] && [ "$login_state" = absence ]; then
         install -D --mode 0600 "/run/secrets/mullvad/device" /etc/mullvad-vpn/device.json
-        touch /run/mullvad-vpn-device-placed
-        echo "mullvad: the declared device was placed"
+        touch /run/mullvad-vpn-device-present
+        echo "mullvad: the declared device was written"
       fi
       exec ${mullvad_package}/bin/mullvad-daemon -v --disable-stdout-timestamps
     '';
@@ -138,7 +138,7 @@ let
           value = account // stated_settings;
         };
         dependencies.realizations.name_resolution = [ ];
-        dependencies.secrets = fixture.secret_placements;
+        dependencies.secrets = fixture.secret_publications;
         collection = { };
         entries = { };
         manifest = { };
@@ -171,7 +171,7 @@ let
           };
         };
         dependencies.realizations.name_resolution = [ ];
-        dependencies.secrets = fixture.secret_placements;
+        dependencies.secrets = fixture.secret_publications;
         collection = { };
         entries = { };
         manifest = { };
@@ -241,7 +241,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the setup of a mullvad reads the account number from its placed secret";
+    name = "the setup of a mullvad reads the account number from its written secret";
     outcome = elem ''account="$(cat "/run/secrets/mullvad/account_identifier")"'' (
       setup_lines node { }
     );
@@ -268,7 +268,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "mullvad keeps the local network reachable or blocks it as the port states";
+    name = "mullvad retains the local network reachable or blocks it as the port states";
     outcome =
       map
         (
@@ -305,7 +305,7 @@ in
     ];
   }
   {
-    name = "a mullvad keeps its device and its settings across a renewed root";
+    name = "a mullvad retains its device and its settings across a renewed root";
     outcome = realization_value isolated_outcome "persistence";
     expectation = {
       directories = [
@@ -510,7 +510,7 @@ in
     expectation = [ "/usr/bin/mullvad-exclude" ];
   }
   {
-    name = "a mullvad places its declared device before its daemon starts";
+    name = "a mullvad writes its declared device before its daemon starts";
     outcome = (daemon declared_device).invocation.program;
     expectation = "${device_start}/bin/mullvad-daemon-start";
   }

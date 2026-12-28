@@ -23,11 +23,11 @@ that structure, so an adapter reads an optional field of a dependency without a 
 It refuses a cycle, runs every implementation with the settings of its node, its own settings,
 the settings of its collection, the names of its entries and its dependencies, collects the errors
 an implementation yields, such as a policy that names a factor no entry states, each with its path
-below the node placed after the path of its instance, and checks every interface against its
+below the node written after the path of its instance, and checks every interface against its
 structure and every realization a reader reads against the structure of its channel and then
 against every specification of it, so a value meets its channel only where it meets both. An
 implementation yields a set with an `interface` and a list of `errors`; anything else is a type
-mismatch at its place. A value that misses the structure of its channel is an error at
+mismatch at its location. A value that misses the structure of its channel is an error at
 `realization.<channel>.<index>` of its provider, and the reader then reports nothing of its own.
 The interface of an instance is checked once it has no errors of its own. An implementation runs
 only once every instance it depends on yields such a result without errors and an interface that
@@ -55,13 +55,13 @@ an adapter, its path, the names of its entries, its adapter, the cost of a chang
 `setting_costs`, the cost of a change of every setting by its name, apart for the `port` and for
 the `adapter`, and the digest of its settings, those of its port, of its adapter and of its
 collection, so a change of a setting of the collection, such as `default_flavor`, changes the
-digest of every entry, while a collection that keeps every default adds nothing to it. Every value
+digest of every entry, while a collection that retains every default adds nothing to it. Every value
 but `errors` and `configuration_check` is read only where `errors` is empty.
 
 Below a recursion, where a placeholder repeats along the path of an instance, two instances agree
 where their names of every placeholder agree in order, the first with the first, as far as both
 reach, and where they passed every ancestor directory inside a recursion that their directories
-share at the same place, as their `positions` state, so a dependency, a collection and a reader of
+share at the same location, as their `positions` state, so a dependency, a collection and a reader of
 a channel resolve at the depth of the dependent while a port outside the recursion reaches every
 depth. The names of the entries a dependent lacks are the entries of the candidate beyond the
 occurrences of each placeholder the dependent has, such as `vault.root` for a port that has

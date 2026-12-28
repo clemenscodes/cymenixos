@@ -4,5 +4,5 @@ The port `flavors.(flavor).services.programs.(program)`: a program a machine run
 its own, beside the services of its adapters. Every entry is a service of the name of its entry:
 its `invocations`, which run in their order, its `handoff`, the invocation the program ends in, its
 `rescue`, the invocation that runs where an invocation ends with an error, and its `output`: `log`,
-by default, keeps what the program writes in the logging of its flavor, and `console` leaves it on
+by default, retains what the program writes in the logging of its flavor, and `console` leaves it on
 the console of the init, as the probe of a gate that reports there does.

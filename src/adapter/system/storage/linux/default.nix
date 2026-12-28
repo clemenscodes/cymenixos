@@ -19,7 +19,7 @@ let
     growth_errors
     installation_tool
     ;
-  inherit (cymenixos.linux.place_devices) container_device mapper_name;
+  inherit (cymenixos.linux.location_devices) container_device mapper_name;
   inherit (ports.system.storage) pools;
   keys = {
     pool = pools.key;
@@ -27,18 +27,18 @@ let
     volume = pools.partitions.subpool.volumes.key;
   };
   growth = cymenixos.linux.volume_growth { inherit cymenixos; };
-  place_names = place: filter isString (split "[.]" place);
+  location_names = location: filter isString (split "[.]" location);
   device_path = device: device.path;
-  nested_place =
-    dependencies: place:
+  nested_location =
+    dependencies: location:
     let
       inherit (dependencies) subpools;
-      names = place_names place;
+      names = location_names location;
       depth = length names;
       container_names = genList (elemAt names) (depth - 1);
       container_key = concatStringsSep "." container_names;
       volume_name = elemAt names (depth - 1);
-      subpool = subpools.${place};
+      subpool = subpools.${location};
       container = subpools.${container_key};
       volume = container.volume_settings.${volume_name};
       inherit (volume) encryption;
@@ -46,7 +46,7 @@ let
     {
       inherit
         names
-        place
+        location
         volume_name
         volume
         encryption
@@ -59,7 +59,7 @@ let
     error.mismatch.type {
       path = [ ];
       expectation = "a subpool below a volume that is a block device";
-      finding = "the subpool below the dataset ${record.place}";
+      finding = "the subpool below the dataset ${record.location}";
     };
   dataset_presence = record: record.container.volume_kind == "dataset";
   growth_presence =
@@ -88,7 +88,7 @@ let
       top_tool = installation_tool subpool.installation "growth";
       free_space = installation_tool subpool.installation "free_space";
       device = container_device {
-        place = names;
+        location = names;
         device = container.devices.${volume_name};
         inherit (volume) encryption;
       };
@@ -98,7 +98,7 @@ let
             (error.mismatch.type {
               path = [ ];
               expectation = "a subpool that states its free space";
-              finding = "the subpool below the volume ${record.place}";
+              finding = "the subpool below the volume ${record.location}";
             })
           ]
         else
@@ -165,9 +165,9 @@ adapter {
     { node, dependencies, ... }:
     let
       inherit (dependencies) subpools unlocking;
-      nested_presence = place: length (place_names place) > 2;
-      nested_places = filter nested_presence (attrNames subpools);
-      records = map (nested_place dependencies) nested_places;
+      nested_presence = location: length (location_names location) > 2;
+      nested_locations = filter nested_presence (attrNames subpools);
+      records = map (nested_location dependencies) nested_locations;
       dataset_records = filter dataset_presence records;
       growth_records = map (growth_record unlocking) (filter growth_presence records);
       root_errors = cymenixos.storage.root_errors {

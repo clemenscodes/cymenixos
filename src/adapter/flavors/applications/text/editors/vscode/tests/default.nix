@@ -454,7 +454,7 @@ in
     expectation = [ ];
   }
   {
-    name = "vscode places its settings and its key bindings in the home";
+    name = "vscode writes its settings and its key bindings in the home";
     outcome = entry_paths "files" homes;
     expectation = [
       ".config/Code/User/settings.json"
@@ -541,7 +541,7 @@ in
     expectation = true;
   }
   {
-    name = "vscode keeps its own icons unless its setting names a theme of icons";
+    name = "vscode retains its own icons unless its setting names a theme of icons";
     outcome = {
       plain = (outcome_settings plain_outcome)."workbench.iconTheme" or null;
       stated = (outcome_settings icon_outcome)."workbench.iconTheme" or null;
@@ -677,7 +677,7 @@ in
     expectation = "/bin/nvim";
   }
   {
-    name = "a keyring of the flavor makes vscode keep its secrets in it";
+    name = "a keyring of the flavor makes vscode retain its secrets in it";
     outcome = {
       keyring = password_store keyring_outcome;
       keyring_absence = password_store plain_outcome;
@@ -719,7 +719,7 @@ in
     };
   }
   {
-    name = "without a monospace font vscode keeps its own fonts";
+    name = "without a monospace font vscode retains its own fonts";
     outcome = font_summary (outcome_settings plain_outcome);
     expectation = {
       family = null;
@@ -837,7 +837,7 @@ in
     };
   }
   {
-    name = "vscode without a theme keeps its own theme";
+    name = "vscode without a theme retains its own theme";
     outcome = theme_summary (outcome_settings plain_outcome);
     expectation = {
       theme = null;
@@ -847,7 +847,7 @@ in
     };
   }
   {
-    name = "a node that declines the theme and the monospace font keeps vscode on its own";
+    name = "a node that declines the theme and the monospace font retains vscode on its own";
     outcome = {
       theme = theme_summary declined_settings;
       font = font_summary declined_settings;

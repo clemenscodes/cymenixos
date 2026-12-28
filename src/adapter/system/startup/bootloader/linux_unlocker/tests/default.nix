@@ -51,7 +51,7 @@ let
       start ? "kernel_payload",
       layers ? [ group_layer ],
       early_opening ? {
-        text = "open_places() {\n  true\n}\n";
+        text = "open_locations() {\n  true\n}\n";
         programs = [ ];
         kernel.options = [ "DM_CRYPT" ];
       },
@@ -117,7 +117,7 @@ in
   {
     name =
       "the unlocker needs a firmware that starts a kernel, boot files whose layers an image"
-      + " opens, an unlocking that opens its places there, and a port that signs and verifies"
+      + " opens, an unlocking that opens its locations there, and a port that signs and verifies"
       + " a signature it states";
     outcome = map variants [
       (outcome { start = "menu_file"; })

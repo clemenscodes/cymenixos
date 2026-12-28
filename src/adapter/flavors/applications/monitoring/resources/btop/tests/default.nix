@@ -117,12 +117,12 @@ in
     expectation = [ "btop" ];
   }
   {
-    name = "btop places its configuration in the home";
+    name = "btop writes its configuration in the home";
     outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [ ".config/btop/btop.conf" ];
   }
   {
-    name = "btop places the file of the theme beside its configuration";
+    name = "btop writes the file of the theme beside its configuration";
     outcome = entry_paths "files" themed_instance.realization.home;
     expectation = [
       ".config/btop/btop.conf"
@@ -180,7 +180,7 @@ in
     expectation = "${keyed_configuration_file "vim_keys = False\n" "Default"}";
   }
   {
-    name = "btop keeps its own keys where the node declines the keyboard";
+    name = "btop retains its own keys where the node declines the keyboard";
     outcome = configuration_source (keyboard_instance {
       input.keyboard = null;
     });

@@ -126,7 +126,7 @@ in
     expectation = [ "swayimg" ];
   }
   {
-    name = "swayimg places its configuration and its desktop entry in the home";
+    name = "swayimg writes its configuration and its desktop entry in the home";
     outcome = entry_paths "files" homes;
     expectation = [
       ".config/swayimg/init.lua"
@@ -161,7 +161,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "swayimg keeps its own keys and list by default";
+    name = "swayimg retains its own keys and list by default";
     outcome = initialization_source viewer;
     expectation = initialization_file "";
   }
@@ -188,7 +188,7 @@ in
     );
   }
   {
-    name = "swayimg keeps its own colours where the node declines the theme";
+    name = "swayimg retains its own colours where the node declines the theme";
     outcome = outcome_source {
       theme = { inherit palette; };
       node_value.appearance.theme = null;
@@ -201,7 +201,7 @@ in
     expectation = initialization_file font_lines;
   }
   {
-    name = "swayimg keeps its own font where the node declines the font of text";
+    name = "swayimg retains its own font where the node declines the font of text";
     outcome = outcome_source {
       text_font = font;
       node_value.appearance.fonts.text = null;
@@ -229,7 +229,7 @@ in
     expectation = initialization_file "";
   }
   {
-    name = "swayimg keeps its own keys where the node declines the keyboard";
+    name = "swayimg retains its own keys where the node declines the keyboard";
     outcome = outcome_source {
       keyboard = vim_keyboard;
       node_value.input.keyboard = null;

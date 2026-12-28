@@ -9,7 +9,7 @@ of direnv itself unless stated: its `environment_difference`, a boolean, `true` 
 direnv warns that loading takes long. Its setting `nix_extension`, none by default, is the package
 of an extension such as nix-direnv, which the home receives and
 `.config/direnv/lib/nix-direnv.sh` loads. The data of direnv, `.local/share/direnv`, where it
-keeps the directories an account allowed, persists across a boot.
+retains the directories an account allowed, persists across a boot.
 
 It offers its realization in the channels `shell` and `home` of the interface linux: the
 initialization of zsh and its program with its files and variables for the home of its user.

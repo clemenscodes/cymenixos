@@ -77,7 +77,7 @@ let
   file_system = {
     mount_point = "/persist";
     mount_stage = "initramfs";
-    subvolumes.keep.mount_point = "/keep";
+    subvolumes.retention.mount_point = "/retention";
   };
   outcome =
     {
@@ -138,7 +138,7 @@ let
     "chown /sysroot${path}"
     "chmod /sysroot${path}"
   ];
-  error_place = entry: { inherit (entry) variant path; };
+  error_location = entry: { inherit (entry) variant path; };
 in
 [
   {
@@ -299,11 +299,11 @@ in
     name = "a subvolume of the file system locates the persistence by its mount";
     outcome = first_line {
       location = partition_location // {
-        subvolume = "keep";
+        subvolume = "retention";
       };
       directories = [ persisted_directory ];
     };
-    expectation = "install /sysroot/keep/var/lib";
+    expectation = "install /sysroot/retention/var/lib";
   }
   {
     name = "a volume locates the persistence in the file system of the volume";
@@ -345,7 +345,7 @@ in
         };
       in
       {
-        errors = map error_place result.errors;
+        errors = map error_location result.errors;
         early = result.interface.realization.early or [ ];
       };
     expectation = {
@@ -379,7 +379,7 @@ in
         };
       in
       {
-        errors = map error_place result.errors;
+        errors = map error_location result.errors;
         early = result.interface.realization.early or [ ];
       };
     expectation = {
@@ -395,7 +395,7 @@ in
   {
     name = "a subvolume that the file system lacks is a type mismatch too";
     outcome =
-      map error_place
+      map error_location
         (outcome {
           location = partition_location // {
             subvolume = "absent";
@@ -419,7 +419,7 @@ in
         };
       in
       {
-        errors = map error_place result.errors;
+        errors = map error_location result.errors;
         early = result.interface.realization.early or [ ];
       };
     expectation = {
@@ -463,7 +463,7 @@ in
     };
   }
   {
-    name = "the paths of a home are kept beside the paths of the machine";
+    name = "the paths of a home are retained beside the paths of the machine";
     outcome = persistence_lines {
       directories = [ persisted_directory ];
       preferences = alice_preferences;

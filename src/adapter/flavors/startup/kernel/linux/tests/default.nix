@@ -175,7 +175,7 @@ in
     };
   }
   {
-    name = "the kernel keeps every line of a program, then follows its settings and offers";
+    name = "the kernel retains every line of a program, then follows its settings and offers";
     outcome = outcome.interface.parameters;
     expectation = [
       "printk.devkmsg=on"
@@ -191,7 +191,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the kernel places its two configuration files below the etc";
+    name = "the kernel writes its two configuration files below the etc";
     outcome = map (file: file.path) (root_work outcome).configuration_files;
     expectation = [
       "/etc/modprobe.d/machine.conf"

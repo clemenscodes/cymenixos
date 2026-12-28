@@ -1,7 +1,7 @@
 # Test values
 
 The part `test_values` of the secret replacement: one test value for every secret of a check, by
-its `key`, the path below `/run/secrets` it is placed at, from its `name`, in the form its consumer
+its `key`, the path below `/run/secrets` it is written at, from its `name`, in the form its consumer
 reads it, since a value that its consumer refuses would end the start with an error. The build
 generates a test identity of age, `identity.txt`, a key of SSH and a certificate with its key, and
 writes each value to `plain/<key>` and, encrypted for that identity, to `encrypted/<key>.age`:

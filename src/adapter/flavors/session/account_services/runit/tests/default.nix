@@ -212,7 +212,7 @@ in
     ];
   }
   {
-    name = "runit places the directory of the definitions of the machine in the root";
+    name = "runit writes the directory of the definitions of the machine in the root";
     outcome = map (file: file.path) (root_work [ ]).configuration_files;
     expectation = [ "/etc/account-services/machine" ];
   }
@@ -426,7 +426,7 @@ in
   }
   {
     name =
-      "runit places the definitions of every user whose roles name"
+      "runit writes the definitions of every user whose roles name"
       + " services below /etc/account-services/account, and none of a user whose"
       + " roles name none";
     outcome = map (file: file.path) account_files;
@@ -647,7 +647,7 @@ in
     expectation = [
       (
         "services.agent.log: expected a service of an account without a log, "
-        + "which runit cannot keep, found the log agent"
+        + "which runit cannot retain, found the log agent"
       )
     ];
   }
@@ -675,7 +675,7 @@ in
     expectation = [
       (
         "services.agent.log: expected a service of an account without a log, "
-        + "which runit cannot keep, found the log agent"
+        + "which runit cannot retain, found the log agent"
       )
     ];
   }
@@ -718,7 +718,7 @@ in
   {
     name =
       "every account synchronizes its running services in the phase completion,"
-      + " which runs after every home is placed";
+      + " which runs after every home is written";
     outcome = map (
       invocation: map argument_text invocation.arguments
     ) account_root.phases.completion;

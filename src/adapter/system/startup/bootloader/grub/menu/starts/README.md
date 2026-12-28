@@ -27,7 +27,7 @@ the parameter `init=` of its command line, which names the generation and the fl
 line of the list of firmware generations, also an older generation, or among the entries of the menu
 whose kernel is `BOOT_IMAGE`. With `default` it prints the kind of the entry `default` of the menu,
 a start of the firmware where that entry runs `bootnext`, and with `directory` the directory of the
-menu, where a measured program keeps its records.
+menu, where a measured program retains its records.
 
 Every path of the menu starts with the `root` of the file system of the boot files, such as `/boot@`
 for a dataset of ZFS, since GRUB reads the files there; the program strips that root to find a file

@@ -380,7 +380,7 @@ mod tests {
     }
 
     #[test]
-    fn a_place_without_a_card_names_no_recipient_and_no_error() {
+    fn a_location_without_a_card_names_no_recipient_and_no_error() {
         let access = access_factory(&[]);
 
         let card_recipients = access.try_read_card_recipients();
@@ -520,7 +520,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reseal_keeps_the_cards_of_a_file_and_adds_the_requested_recipients() {
+    fn a_reseal_retains_the_cards_of_a_file_and_adds_the_requested_recipients() {
         let access = resealing_factory(&["age1yubikey1matcha", "age1yubikey1sequwitie"]);
         let request = resealing_request(&["password.age"]);
 

@@ -29,7 +29,7 @@ let
     {
       extra_errors ? _: [ ],
       partitions ? stated_partitions,
-      boot_places ? [ ],
+      boot_locations ? [ ],
       boot_code_gap ? false,
     }:
     layout.outcome
@@ -59,35 +59,35 @@ let
             second.serial = "two";
           };
           partitions.entries = partitions;
-          realizations.boot_partitions = map boot_offer boot_places;
+          realizations.boot_partitions = map boot_offer boot_locations;
         };
       };
   plain = layout_outcome { };
-  system_place = {
+  system_location = {
     pool = "system";
     partition = "swap";
   };
   system_layout = layout_outcome {
-    boot_places = [
+    boot_locations = [
       {
-        efi_system = system_place;
+        efi_system = system_location;
         bios_boot = null;
       }
     ];
   };
-  gap_place = {
+  gap_location = {
     pool = "system";
     partition = null;
   };
   gap_offer = {
     efi_system = null;
-    bios_boot = gap_place;
+    bios_boot = gap_location;
   };
   gap_errors =
     boot_code_gap:
     map cymenixos.error.description
       (layout_outcome {
-        boot_places = [ gap_offer ];
+        boot_locations = [ gap_offer ];
         inherit boot_code_gap;
       }).errors;
 in
@@ -176,7 +176,7 @@ in
   }
   {
     name =
-      "a place of the BIOS boot without a partition is an error on a table without a gap for"
+      "a location of the BIOS boot without a partition is an error on a table without a gap for"
       + " the boot code, and none on a table with one";
     outcome = {
       gapless = gap_errors false;
@@ -186,7 +186,7 @@ in
       gapless = [
         (
           "partitions: expected a BIOS boot partition the bootloader names, since the table gpt"
-          + " keeps no boot code in its gap, found no partition"
+          + " retains no boot code in its gap, found no partition"
         )
       ];
       gap = [ ];
@@ -197,7 +197,7 @@ in
     outcome =
       map cymenixos.error.description
         (layout_outcome {
-          boot_places = [
+          boot_locations = [
             {
               efi_system = null;
               bios_boot = {

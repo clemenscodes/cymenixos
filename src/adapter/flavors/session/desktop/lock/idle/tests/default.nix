@@ -8,10 +8,10 @@ let
     ;
   inherit (cymenixos.tree.ports.flavors.session.desktop.lock) idle;
   marker_name = marker: marker.name;
-  place_name = place: place.name;
-  place_key = place: {
-    inherit (place.type) variant;
-    inherit ((place.type.element or place.type).port) key;
+  location_name = location: location.name;
+  location_key = location: {
+    inherit (location.type) variant;
+    inherit ((location.type.element or location.type).port) key;
   };
   errors =
     value:
@@ -52,7 +52,9 @@ in
       "the idle timer locks through the login and its lock screen, "
       + "switches the display through the desktop, warns through the notifications "
       + "and dims through the backlight";
-    outcome = table place_name place_key (dependency.places idle.dependencies);
+    outcome = table location_name location_key (
+      dependency.locations idle.dependencies
+    );
     expectation = {
       login = {
         variant = "option";

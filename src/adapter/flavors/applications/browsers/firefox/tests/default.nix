@@ -388,7 +388,7 @@ in
     expectation = [ ];
   }
   {
-    name = "firefox places its profile and its preferences, and no search and no style by default";
+    name = "firefox writes its profile and its preferences, and no search and no style by default";
     outcome = home_paths { } "files";
     expectation = [
       ".config/mozilla/firefox/profiles.ini"
@@ -406,7 +406,7 @@ in
     expectation = [ ".config/mozilla/firefox/default" ];
   }
   {
-    name = "firefox keeps the directory of its profiles";
+    name = "firefox retains the directory of its profiles";
     outcome = persistent_paths { };
     expectation = [ ".config/mozilla" ];
   }
@@ -568,7 +568,7 @@ in
     expectation = "${preference_file (theme_lines "1")}";
   }
   {
-    name = "firefox states no policy by default, so firefox keeps its own behaviour";
+    name = "firefox states no policy by default, so firefox retains its own behaviour";
     outcome = policy_presence { } { };
     expectation = true;
   }

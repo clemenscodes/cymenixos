@@ -6,7 +6,7 @@ never at run time, since flavors may start other kernels, that the tree of a fla
 and inspectable before any boot, that the deploy and the switch make it a part of the hierarchy
 with the right owners and modes, and that a boot only empties the root and mounts the overlay
 again, so drift is controlled at the switch and undone by every boot. Mutations are allowed and
-never persistent; a change worth keeping is declared.
+never persistent; a change worth retaining is declared.
 
 A minimal flavor contains a narrow `/usr`, one account below `/home` and little else; a flavor for
 games contains everything games need. Both start equally fast, since their trees were written before.
@@ -14,28 +14,28 @@ games contains everything games need. Both start equally fast, since their trees
 ## The tree at build time
 
 The generation contains, for every flavor, `flavors/<flavor>/tree`, a derivation named after the
-flavor: every path the flavor places, a directory as a directory, every file and every link as a
+flavor: every path the flavor writes, a directory as a directory, every file and every link as a
 link into the store, every mirror as a directory with a link to every entry of its source. A
 person inspects it with `nix build`. The modes, the owners of the homes and the capabilities stay
-in `configuration.json` beside it, since the store keeps neither.
+in `configuration.json` beside it, since the store retains neither.
 
 ## The pool
 
 Every package is once in `/usr/lib/<digest>-<name>`, addressed by its content. `cymenixos
-hierarchy` places every package of the closure of the machine generation, which contains every
+hierarchy` writes every package of the closure of the machine generation, which contains every
 tree, so the pool knows no flavor.
 
 ## The tree in the hierarchy
 
-The tree is a package of the closure, so it is placed like one, at `/usr/lib/<digest>-<flavor>`,
+The tree is a package of the closure, so it is written like one, at `/usr/lib/<digest>-<flavor>`,
 with one difference: a link of a tree whose chain ends at a file of the pool becomes a hard link to
 that file, a real file that costs no space, shared by every flavor and every generation. A tree
-that did not change keeps its digest and its place.
+that did not change retains its digest and its location.
 
 The deploy, `cymenixos install` through `cymenixos hierarchy` inside the new root, and the switch
 then set the rights of every tree as root: a file whose mode differs from 0644 and 0755 or that
 has capabilities becomes a real copy with its mode and its capabilities, a directory receives its
-mode, and every path below a home is placed with the rights of its account, whose identifier the
+mode, and every path below a home is written with the rights of its account, whose identifier the
 same step allocates. The writer of a disk image runs `cymenixos hierarchy --contents` in the
 sandbox of its build, which copies alone, since that sandbox sets neither owners nor setuid.
 
@@ -53,17 +53,17 @@ one lower layer, whatever the number of flavors.
 ## The switch
 
 A switch never changes the flavor that runs. It writes the tree of every flavor and its rights, and
-it places the changes of the running flavor into `/` as now, which reaches the upper layer; the
+it writes the changes of the running flavor into `/` as now, which reaches the upper layer; the
 next boot takes the new tree as its lower layer.
 
 ## The start
 
 The initial file system in RAM writes the path of the tree it mounted to `/var/lib/cymenixos/tree`
 of the overlay, and removes that file where it mounts none. A start whose file names the tree of
-its own flavor places no entry: it realizes the accounts and marks its generation, since the tree
-already contains every entry with its rights. Every other start places the entries as before. A
-start keeps the packages of its flavor and the tree of every flavor of its machine generation and
-removes every other place, the trees of generations no longer kept among them.
+its own flavor writes no entry: it realizes the accounts and marks its generation, since the tree
+already contains every entry with its rights. Every other start writes the entries as before. A
+start retains the packages of its flavor and the tree of every flavor of its machine generation and
+removes every other location, the trees of generations no longer retained among them.
 
 ## Still open
 

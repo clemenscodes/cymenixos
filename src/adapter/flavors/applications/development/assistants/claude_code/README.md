@@ -70,13 +70,13 @@ Its other settings are options, none by default:
 - `token` states the secret of a token, such as `token = ./token;` beside the setting,
   which the adapter offers as the secret `claude_code/token` of the account in `secrets` of its home
   and with which `claude-headless` runs Claude Code without a login in the browser, reading it
-  where the adapter of the secrets that claims it places it.
+  where the adapter of the secrets that claims it writes it.
 
 Where its user has a theme, an invocation of every activation sets the `theme` in `.claude.json` of every
 account through `foreign_code/claude-theme.sh`, `dark-ansi` for the mode `dark_mode` and
 `light-ansi` for `light_mode`, so Claude Code draws with the colors of the terminal, which the
-palette of the theme fills, and keeps every other state of that file. Every running session of
-Claude Code writes that file too, so the invocation never rewrites it in place: it writes only where the
+palette of the theme fills, and retains every other state of that file. Every running session of
+Claude Code writes that file too, so the invocation never overwrites it: it writes only where the
 `theme` differs, into a temporary file beside it with the mode and the owner of the file, and
 renames that file over it, so a session never reads half a file. The theme it reads is the
 theme of the flavor, `flavors.(flavor).appearance.theme`, which it reads itself, in which the
@@ -87,12 +87,12 @@ so `appearance.theme.mode` of its settings states another mode, and
 Every script is a `writeShellApplication`, so shellcheck reads it as it is built.
 
 The scripts and the entries of the desktop are files of their own formats in
-`foreign_code`, the hook `block-commit-attribution.py` among them, kept as they are.
+`foreign_code`, the hook `block-commit-attribution.py` among them, retained as they are.
 
 It supports the interface `linux` of the system and offers its realization in the channel `home` of
 that interface.
 
 It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`,
 as a `required_map`, so a flavor without one is an error at the adapter, whether or not it
-states a secret, and it reads the path of a secret from the placement of the adapter of the
+states a secret, and it reads the path of a secret from the publication of the adapter of the
 secrets that claims it.

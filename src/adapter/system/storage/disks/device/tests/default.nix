@@ -249,7 +249,7 @@ in
     expectation = true;
   }
   {
-    name = "an encrypted volume of LVM opens by its place, with its subpool of ZFS below it";
+    name = "an encrypted volume of LVM opens by its location, with its subpool of ZFS below it";
     outcome = {
       inherit (nested_vault) device openings;
       nested_volumes = map (volume: volume.name) nested_vault.subpool.volumes;
@@ -272,7 +272,7 @@ in
     };
   }
   {
-    name = "the unlocking of a machine opens an encrypted volume of any depth by its place";
+    name = "the unlocking of a machine opens an encrypted volume of any depth by its location";
     outcome = nested_outcome.interfaces."system.storage.unlocking".devices;
     expectation."system.disk.vault" = [
       {

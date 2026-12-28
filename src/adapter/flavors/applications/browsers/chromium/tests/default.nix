@@ -208,7 +208,7 @@ in
     expectation = "--force-dark-mode";
   }
   {
-    name = "a light theme of the exception of its node keeps chromium light";
+    name = "a light theme of the exception of its node retains chromium light";
     outcome = themed_command_line { theme.mode = "light_mode"; };
     expectation = "";
   }
@@ -241,7 +241,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "chromium places its extensions and dictionaries in its directory";
+    name = "chromium writes its extensions and dictionaries in its directory";
     outcome = home_paths {
       extensions = [ "extension" ];
       dictionaries = [ packages.hunspellDictsChromium.en_US ];
@@ -257,7 +257,7 @@ in
     expectation = [ "chromium" ];
   }
   {
-    name = "chromium keeps its configuration and its cache";
+    name = "chromium retains its configuration and its cache";
     outcome = persistent_paths { };
     expectation = [
       ".cache/chromium"

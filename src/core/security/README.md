@@ -16,18 +16,18 @@ authorization; and `account_change`, a change of the password or the details of 
 - `services`, every `authentication.service`, a program that authenticates an account, such as a
   login on a terminal or a greeter. A service states its `name`, the name its program requests the
   stack by; its `purpose`, none by default; its `session`, `login` where it opens a login session,
-  or nothing where it does not; its `login_record`, true where it keeps the record of the
+  or nothing where it does not; its `login_record`, true where it retains the record of the
   last login of every account and false, the default, where it does not; its `machine_authority`,
   `passage` where a caller with the authority of the machine passes it without a password; its
   `empty_password`, true where it accepts one and false by default; its `factor_combination`, `alternative` by default,
-  where a factor that applies to it suffices in place of the password, or `conjunction`, where it
+  where a factor that applies to it suffices instead of the password, or `conjunction`, where it
   requires every factor that applies to it and the password; and its `admission`, whose `rule` is
   `password` by default, the check of the password and the factors before it, `refusal`, which
   refuses every account, or `passage`, which passes the `accounts` it names without a password,
   or every account of the machine where it names none, such as a greeter or an automatic login;
   which identifiers belong to an account is knowledge of the platform.
 - `factors`, every `authentication.factor`, a factor that suffices to authenticate an account in
-  place of its password, such as a hardware key, and that comes before the password, with the
+  location of its password, such as a hardware key, and that comes before the password, with the
   `purposes` of the services it applies to, every service where it names none.
 - `participants`, every `authentication.participant`, which takes part in the services it applies
   to without deciding them, after the password: its `kind`, its `phase` where its kind takes part

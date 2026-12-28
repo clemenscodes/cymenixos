@@ -68,7 +68,7 @@ let
     else
       "${secrets.account_directory}/${stated.owner}/${stated.name}";
   provision_presence = stated: (stated.provision_path or null) != null;
-  placement_presence = stated: !(provision_presence stated);
+  publication_presence = stated: !(provision_presence stated);
   key_record = stated: {
     key = offer_key stated;
     inherit (stated) name;
@@ -104,7 +104,7 @@ let
       mode = stated.mode or "0400";
     in
     substring 1 (stringLength mode - 1) mode;
-  placed_record =
+  published_record =
     stated:
     let
       key = offer_key stated;
@@ -193,7 +193,7 @@ in
   inherit replacement;
   configuration = replacement configuration;
   secrets = {
-    placed = map placed_record (filter placement_presence offers);
+    published = map published_record (filter publication_presence offers);
     provided = map provided_record (filter provision_presence offers);
   };
 }

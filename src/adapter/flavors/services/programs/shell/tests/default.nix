@@ -59,12 +59,12 @@ in
     };
   }
   {
-    name = "a program that writes to its log keeps it under its own name";
+    name = "a program that writes to its log retains it under its own name";
     outcome = service.log;
     expectation.name = "daemon";
   }
   {
-    name = "a program that reports to the console keeps no log";
+    name = "a program that reports to the console retains no log";
     outcome = console_service.log;
     expectation = null;
   }

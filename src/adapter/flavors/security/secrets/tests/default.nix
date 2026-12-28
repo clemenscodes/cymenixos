@@ -40,7 +40,7 @@ in
     expectation = "list";
   }
   {
-    name = "a secrets port states no settings, and its interface is the placement of its adapters";
+    name = "the secrets port states no settings; its interface is the publication of its adapters";
     outcome = {
       settings = secrets.settings.fields;
       interface = attrNames secrets.interface.fields;

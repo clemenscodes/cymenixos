@@ -67,7 +67,7 @@ restart_service() {
   esac
   if ! sv -w 30 force-restart "$1"; then
     echo "service-publication: $1 reports no run within 30 seconds of its restart;" \
-      "its supervisor keeps starting it: $(sv status "$1" 2>&1)" >&2
+      "its supervisor goes on starting it: $(sv status "$1" 2>&1)" >&2
   fi
 }
 target_root="$service_root"

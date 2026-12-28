@@ -88,7 +88,7 @@ adapter {
       shells = map login_shell shell_logins;
       declared_flavors = attrNames dependencies.flavors.entries;
       flavor_names = declared_flavors;
-      flavor_placements =
+      flavor_publications =
         flavor:
         let
           prefix = "${flavor}.";
@@ -99,7 +99,7 @@ adapter {
       password_reading =
         flavor: name:
         cymenixos.secrets.reading {
-          placements = flavor_placements flavor;
+          publications = flavor_publications flavor;
           path = [
             "adapters"
             "account_database"

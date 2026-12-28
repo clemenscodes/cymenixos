@@ -52,12 +52,12 @@ below the root it receives, with the options the initramfs mounts it with, and `
 mounts the top and grows the file system to its device with `btrfs filesystem resize max`. Where
 the device contains an ext4 with blocks of 4096 bytes, `btrfs-probe` ends with the status
 `migration`, and `btrfs-conversion`, the `migration` of its installation, checks it with `e2fsck`,
-converts it in place with `btrfs-convert`, deletes the image of the old file system that the
-conversion keeps and creates every missing subvolume, so the content stays. `btrfs-shrinkage`
+converts it in location with `btrfs-convert`, deletes the image of the old file system that the
+conversion retains and creates every missing subvolume, so the content stays. `btrfs-shrinkage`
 mounts the top and shrinks the file system by the bytes it receives.
 
 Its interface states its `swap_file`: `btrfs-swap-file-creation` creates a swap file at the path
-and of the size it receives through `btrfs filesystem mkswapfile`, which keeps the file out of
+and of the size it receives through `btrfs filesystem mkswapfile`, which retains the file out of
 copy on write and compression, and `btrfs-swap-file-offset` prints the offset of the swap file at
 the path it receives through `btrfs inspect-internal map-swapfile --resume-offset`, the offset the
 kernel resumes a hibernation from, so the swap knows no tool of btrfs.

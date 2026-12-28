@@ -3,11 +3,11 @@
 The adapter `lvm` of the port `system.storage.pools.(pool).partitions.(partition).subpool`: a volume
 group of LVM, named by the `name` of the subpool, on a partition or on a volume, whose logical
 volumes `lvm vgchange` activates in the initramfs as the work of the phase `block_device` at the
-stage `assembly` of its place, the place `implementation.subpool` of `src/core/storage` hands it,
+stage `assembly` of its location, the location `implementation.subpool` of `src/core/storage` hands it,
 so it runs once the device below it is there: after the presence and the opening of its partition
 or of the volume it lives on, and after the device manager settled every device. The activation is
 retried while a device of the group has not appeared yet, as the import of a pool of ZFS and the
-unlocking are. For every volume it adds the work at the stage `presence` of the place of the
+unlocking are. For every volume it adds the work at the stage `presence` of the location of the
 volume, which waits for the device of the volume, so the opening of an encrypted volume and a
 subpool on that volume follow it, and it offers every encrypted volume in the channel
 `unlocking` with its device below `/dev/mapper`.
@@ -36,12 +36,12 @@ Its interface states its `writer`, the program `lvm-writer` with the name of the
 volume of LVM2 in the second sector, the header of its metadata at 4 KiB and the metadata of the
 group as text after it, each with the checksum LVM computes, and the content of every volume it
 receives by its name and its file, in that order, as extents from the first megabyte on.
-The group keeps its `overhead`, the first megabyte and one extent, for itself, so a volume whose
+The group retains its `overhead`, the first megabyte and one extent, for itself, so a volume whose
 file fills the rest of the file always fits.
 
 Its setting `extent.size.mebibytes` is the size of every extent of the group, 4 by default, the
 size LVM chooses itself, which the writer and `vgcreate --physicalextentsize` both receive. A group
-keeps the extents of its creation, so a change of the setting costs an installation. The
+retains the extents of its creation, so a change of the setting costs an installation. The
 identifiers of the group, its physical volume and its volumes are random.
 
 A volume without a size takes the rest of the group, so a second one is an error at its `size`, and
@@ -85,7 +85,7 @@ activates the group with `vgchange` without a device manager and creates the nod
 with `vgmknodes`, deactivates it before the image hands over, calls `lvm` of its part
 `early_programs`, and needs `MD` and `BLK_DEV_DM` in the kernel of the image.
 
-An encrypted place that no selected adapter of the channel `unlocking` reads is an error, since the
+An encrypted location that no selected adapter of the channel `unlocking` reads is an error, since the
 adapter states that channel in `required_realizations`.
 
 It offers in the channel `probes` of the interface `linux` the probe `volumes`, the program

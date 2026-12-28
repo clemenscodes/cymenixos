@@ -2,7 +2,7 @@
 
 The port `flavors.(flavor).applications.documents.viewer`, a role of an account and an `Option`: the
 programs that show a document, such as a PDF, a list of adapters side by side: its node selects them
-by their names in `adapter`, such as `adapter = [ "zathura" ];`, and keeps the settings of each
+by their names in `adapter`, such as `adapter = [ "zathura" ];`, and retains the settings of each
 under `adapters.<name>`, and every adapter it selects is an instance of its own at
 `adapters.<name>`.
 

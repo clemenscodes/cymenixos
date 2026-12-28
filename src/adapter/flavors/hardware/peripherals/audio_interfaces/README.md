@@ -13,7 +13,7 @@ that distinguishes it from every other device, and its `inputs` by their roles, 
 its `gain_decibels`, its `phantom_power`, true where the input supplies the 48 volts that a condenser
 microphone or an inline preamplifier needs, and its `clip_protection`, true
 where the interface lowers its own gain before a sudden peak clips. A control the configuration
-leaves out keeps the value the interface stored.
+leaves out retains the value the interface stored.
 
 Every audio interface is a device of the resource kind `audio`, whose only action, `use`, a grant
 of `flavors.(flavor).security.authorization` gives an account.

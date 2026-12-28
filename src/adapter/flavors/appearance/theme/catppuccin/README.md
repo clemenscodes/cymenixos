@@ -13,7 +13,7 @@ Catppuccin states for its terminals: `surface1` and `surface2` as the regular an
 black, `red`, `green`, `yellow` and `blue` as themselves, `pink` as magenta, `teal` as cyan,
 `subtext1` and `subtext0` as the regular and the bright white, `lavender` and `overlay0` as the
 borders of the window with the focus and of the rest, `mauve` and `mantle` as their tabs, and
-`lavender`, `mauve` and `sapphire` as the marks. Every flavor keeps its blue in the terminal,
+`lavender`, `mauve` and `sapphire` as the marks. Every flavor retains its blue in the terminal,
 whatever its accent.
 
 It offers the shape its port states, and nothing beyond its name, its mode, its palette and its

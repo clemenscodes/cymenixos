@@ -62,7 +62,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the viewers of images keep the keys of the program by default";
+    name = "the viewers of images retain the keys of the program by default";
     outcome =
       (filling {
         type = viewer.settings;

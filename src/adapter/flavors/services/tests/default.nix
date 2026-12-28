@@ -52,7 +52,7 @@ in
     };
   }
   {
-    name = "a task at an hour keeps the minute and the delay it leaves out";
+    name = "a task at an hour retains the minute and the delay it leaves out";
     outcome = task_time (task // { time.hour = 3; });
     expectation = {
       hour = 3;

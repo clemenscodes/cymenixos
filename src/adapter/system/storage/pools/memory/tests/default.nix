@@ -75,7 +75,7 @@ in
     outcome = map cymenixos.error.description ciphertext_pair.errors;
     expectation = [
       (
-        "the configuration: expected a partition the memory keeps "
+        "the configuration: expected a partition the memory retains "
         + "in plaintext, found the ciphertext partition root"
       )
     ];

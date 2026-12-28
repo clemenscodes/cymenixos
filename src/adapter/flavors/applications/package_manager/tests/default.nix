@@ -38,7 +38,7 @@ in
   {
     name =
       "the package manager offers the interface of an application with its aliases and the"
-      + " collections of directories it keeps";
+      + " collections of directories it retains";
     outcome = attrNames package_manager.interface.fields;
     expectation = [
       "aliases"

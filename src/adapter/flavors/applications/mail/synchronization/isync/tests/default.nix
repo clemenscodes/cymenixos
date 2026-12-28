@@ -106,7 +106,7 @@ let
             settings = { inherit default_account; };
           };
           inherit notifications;
-          secrets = fixture.secret_placements;
+          secrets = fixture.secret_publications;
         };
         entries = {
           user = "alice";
@@ -241,7 +241,7 @@ in
     expectation = "${writeText "isyncrc" synchronization_text}";
   }
   {
-    name = "isync places its configuration in the home";
+    name = "isync writes its configuration in the home";
     outcome = entry_paths "files" homes;
     expectation = [
       ".config/isyncrc"
@@ -249,7 +249,7 @@ in
     ];
   }
   {
-    name = "isync places a watch of every account where the port pushes folders";
+    name = "isync writes a watch of every account where the port pushes folders";
     outcome =
       entry_paths "files"
         (synchronization { node = inbox_push; }).realization.home;
@@ -359,12 +359,12 @@ in
     expectation = "LOGIN";
   }
   {
-    name = "isync keeps every message by default";
+    name = "isync retains every message by default";
     outcome = file_value isync_path "MaxMessages ([^\n]*)" (text_homes { });
     expectation = "0";
   }
   {
-    name = "the retention of the port limits the messages isync keeps";
+    name = "the retention of the port limits the messages isync retains";
     outcome = file_value isync_path "MaxMessages ([^\n]*)" (text_homes {
       node.retention.messages = 10000;
     });
@@ -389,7 +389,7 @@ in
     ];
   }
   {
-    name = "isync keeps the mailbox directory";
+    name = "isync retains the mailbox directory";
     outcome = persistent_paths homes;
     expectation = [ ".local/share/mail" ];
   }
@@ -416,7 +416,7 @@ in
     ];
   }
   {
-    name = "isync names the paths of notmuch by their place in the home";
+    name = "isync names the paths of notmuch by their location in the home";
     outcome = map entry_value (
       cymenixos.linux.field_values [
         "session"
@@ -439,7 +439,7 @@ in
     ];
   }
   {
-    name = "the mailbox directory of the port places the mail";
+    name = "the mailbox directory of the port writes the mail";
     outcome =
       persistent_paths
         (synchronization {
@@ -511,7 +511,7 @@ in
     outcome =
       match (
         "${storeDir}/[^/]*-coreutils-[^/]*/bin/cat"
-        + " ${fixture.placed_secret "alice" "mail/private/password"}"
+        + " ${fixture.published_secret "alice" "mail/private/password"}"
       ) password_command != null;
     expectation = true;
   }

@@ -181,7 +181,7 @@ in
   }
   {
     name =
-      "an endpoint keeps asking for a lease in the background until a server answers, and"
+      "an endpoint goes on asking for a lease in the background until a server answers, and"
       + " its end stops that asking";
     outcome = {
       background = presence ".*udhcpc -i \"[$]name\" -b -q -t 5 [^\n]* [&]\n.*" network_text;

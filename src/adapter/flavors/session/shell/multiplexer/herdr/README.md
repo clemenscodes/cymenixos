@@ -5,7 +5,7 @@ and the program `herdr-ls` of `foreign_code/session_list.sh`, which the alias `t
 lists every session with the workspace, the agent and the directory of every pane.
 
 Its file `.config/herdr/config.toml` is its setting `configuration`, a text in the format of
-herdr, empty by default, so herdr keeps every default of its own. Where its user has a theme,
+herdr, empty by default, so herdr retains every default of its own. Where its user has a theme,
 `flavors.(flavor).appearance.theme`, the adapter lays the `appearance` of the port over it through
 `core.concern` and adds the section `theme.custom` of `foreign_code/theme.toml` after the
 configuration, which fills every color herdr draws from the color of the palette of the same
@@ -18,7 +18,7 @@ focus herdr gives the resizing and the selected row of its sidebar. So no color 
 of herdr shows, and the adapter names none. Only `peach` stays herdr's own: herdr 0.9.5 draws
 nothing in it, and no role of the palette means orange. A configuration therefore states no
 section `theme`. Without a theme, or where the exception states the theme as
-`null`, herdr keeps its own, and an exception without a theme of its user is an error of its
+`null`, herdr retains its own, and an exception without a theme of its user is an error of its
 concern.
 
 Every interactive zsh runs `foreign_code/closing_initialization.zsh` as the conclusion of its
@@ -26,14 +26,14 @@ initialization, after every other part of its start. It defines `tma`, which att
 its name or the default one. A shell inside a pane of herdr whose server has no display takes the
 display whose socket is there and forgets the variables of the ssh session the server came from.
 Where the `automatic_attachment` of the port is `true`, `foreign_code/attachment.zsh` follows
-it: a shell outside herdr in a graphical session starts herdr in its place, which attaches the
+it: a shell outside herdr in a graphical session starts herdr instead of it, which attaches the
 running session as it is or starts the server. With `false`, the default, an account starts
 herdr.
 
-The directories `.config/herdr`, where herdr keeps the layout of its sessions, and
-`.local/state/herdr`, where it keeps its machines, persist across a boot. Its settings name the
+The directories `.config/herdr`, where herdr retains the layout of its sessions, and
+`.local/state/herdr`, where it retains its machines, persist across a boot. Its settings name the
 `machines` herdr connects to over ssh, none by default. Where they name any, an invocation of the
-activation runs `foreign_code/machine_registration.sh` once the entries of the home are placed,
+activation runs `foreign_code/machine_registration.sh` once the entries of the home are written,
 which writes every machine herdr does not know yet into its file of endpoints,
 `.local/state/herdr/client/endpoints.json`, as `herdr machine add` writes it, without connecting
 to the machine, so the activation succeeds the same way whether the machine is reachable or not.

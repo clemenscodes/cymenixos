@@ -14,7 +14,7 @@ zsh as it ships.
 - the completion: where its setting `framework` states one, oh-my-zsh of its `package` with the
   `plugins` it names, none by default, whose cache `.cache/oh-my-zsh` it creates and which
   `.config/zsh/.zshenv` names; without one, the completion system of zsh itself, `compinit`;
-- the `history` of the port: its `size`, the entries zsh keeps and saves, the default of zsh
+- the `history` of the port: its `size`, the entries zsh retains and saves, the default of zsh
   where none is stated, and the `file` of its own setting `history`, a path below the home, such
   as `.local/share/zsh/zsh_history`, none by default, whose directory it creates;
 - the colors of the highlighting of the syntax from the palette of the theme, where it states
@@ -23,9 +23,9 @@ zsh as it ships.
   highlighting as catppuccin does for zsh, commands green, strings and options yellow, separators
   and unclosed quotes red, and comments in the color of the border;
 - the options of the history of the port, every one stated either way, so that no framework sets
-  them in its place: with the `scope` `account` every session of the account shares its history
+  them instead of it: with the `scope` `account` every session of the account shares its history
   through `SHARE_HISTORY`, with `session` by default it stays in its session, and its
-  `exclusions`, `consecutive_duplicate` and `space_prefix`, none by default, keep a line that
+  `exclusions`, `consecutive_duplicate` and `space_prefix`, none by default, retain a line that
   repeats the line before or starts with a space out of the history;
 - its `options`, every name an option of zsh it sets, none by default;
 - the `key_map` of the `line_editor` of the port, `emacs` or `vi`, none by default, where zsh

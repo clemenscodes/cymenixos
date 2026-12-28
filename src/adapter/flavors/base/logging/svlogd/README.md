@@ -5,7 +5,7 @@ is the program `log-recorder`, which receives the directory of a log from the in
 `rotation` of the port into the file `config` of that directory, as `s` with the size in bytes and
 `n` with the count of old files, and hands off to `svlogd`, which writes the file `current` there
 and rotates it by its size. Where the port declares no rotation, the program removes that file, so
-`svlogd` rotates at its own one million bytes and keeps its own ten old files, and a rotation that
+`svlogd` rotates at its own one million bytes and retains its own ten old files, and a rotation that
 a machine no longer declares never outlives it.
 
 Its setting `timestamps` states how `svlogd` stamps every line: none, the default, as

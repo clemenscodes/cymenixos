@@ -12,7 +12,7 @@ Cargo builds `core`, `alloc` and `compiler_builtins` for the target `x86_64-unkn
 source of the standard library of the same compiler, `rustPlatform.rustLibSrc`, which
 `__CARGO_TESTS_ONLY_SRC_ROOT` names. The crates of its `Cargo.lock` come vendored as a derivation of
 fixed output with its own hash, and the build joins them with the crates that the source of the
-standard library vendors, in a directory that its configuration of Cargo puts in place of crates.io,
+standard library vendors, in a directory that its configuration of Cargo puts instead of crates.io,
 so the build needs no network. `lld-link` of LLVM links the image with
 `/subsystem:efi_boot_service_driver`.
 

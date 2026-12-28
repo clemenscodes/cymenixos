@@ -34,7 +34,7 @@ in
     expectation = true;
   }
   {
-    name = "the identifiers of a disk never change, so every machine keeps its disks";
+    name = "the identifiers of a disk never change, so every machine retains its disks";
     outcome = {
       partition = first_identifier;
       disk = disk_identifiers.disk disk;

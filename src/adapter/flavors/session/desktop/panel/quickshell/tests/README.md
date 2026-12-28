@@ -13,7 +13,7 @@ The evaluation builds nothing. The directory of the configuration `cymenix` is t
 writes from text, so a case builds the same part from the theme it fills itself, with the default
 look or the palette of Catppuccin and the fonts of the appearance, from the commands it states
 with the actions of the login of the machine, and from the settings it expects, and compares the
-store path of that directory with the source the adapter places. So the cases show that the
+store path of that directory with the source the adapter writes. So the cases show that the
 border and the corner radius of the theme, the fonts of text and of symbols, the cursor, the
 icons, the formats and the hour cycle of the region, the default client of the mail, the mixer of
 the sound server, the status of the dictation, the level and the setting of the backlight, the device of the battery of the hardware, the profiles of the keyboard, the commands of the
@@ -26,7 +26,7 @@ and from the login.
 A case reads the probes of its home: the panel, and the probes of the notifications only where it
 serves them.
 A case reads that the pattern of the probe of the panel matches the command line of its service,
-which the wrapper of nixpkgs keeps.
+which the wrapper of nixpkgs retains.
 
 The cases of the files read the directory `foreign_code/cymenix` itself: the menu of power reads
 every command from the singleton `Commands`, only the theme and the settings contain a placeholder,

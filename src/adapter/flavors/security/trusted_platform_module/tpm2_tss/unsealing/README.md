@@ -8,7 +8,7 @@ It computes the policy of the current PCRs 4 and 9 in a trial session, compares 
 authorization policy `tpm2 nvreadpublic` states for every index, and reads only an index whose
 policy matches, with its size and a policy session of the same PCRs, so no read fails and no error
 of the TPM reaches the console. Once it has read the secret, it locks that index against every
-further read with `tpm2 nvreadlock` until the TPM starts anew, since the PCRs 4 and 9 keep their
+further read with `tpm2 nvreadlock` until the TPM starts anew, since the PCRs 4 and 9 retain their
 values while the system runs, and the running system could read the secret with the same policy.
 
 It succeeds where it wrote the target. It fails without a TPM and where no index releases the

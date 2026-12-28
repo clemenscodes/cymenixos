@@ -14,8 +14,8 @@ shell, which runs `y` with the directory the shortcut names below the home, such
 `y "$HOME/Downloads"`, and a shortcut that names no directory of the account is an error at its key.
 The program `y` of `foreign_code/y.sh` in the profile runs yazi the same way for a caller outside
 zsh, such as `yazi.desktop`, but changes no directory of its caller, since a program cannot change
-the directory of the process that started it. Both texts are files of the account kept as they are,
-so the program keeps the options of bash its text was made for, and shellcheck skips the two
+the directory of the process that started it. Both texts are files of the account retained as they are,
+so the program retains the options of bash its text was made for, and shellcheck skips the two
 warnings its text raises.
 
 Yazi brings no tool of another role. Its plugin `fzf` calls the tools of the selection of the shell
@@ -48,9 +48,9 @@ account has no such role.
   previewed by the default viewer of `flavors.(flavor).applications.text.viewer`
   (`table_previewer.toml`). The default editor of `flavors.(flavor).applications.text.editors`
   edits every other file (`editor_opener.toml`): it blocks yazi where its `surface` is a
-  `terminal`, and runs on its own where it is a `window`. Without a default editor, yazi keeps its
+  `terminal`, and runs on its own where it is a `window`. Without a default editor, yazi retains its
   own opener, which runs `EDITOR`. The `openers` of the settings decline each role: an `editor` of
-  `false` keeps the opener of yazi, and `documents`, `videos` or `images` of `false` leave that
+  `false` retains the opener of yazi, and `documents`, `videos` or `images` of `false` leave that
   kind of file to the rules of yazi, each `true` by default. The `table` of the `preview`, `true`
   by default, or `false`, leaves a table to the previewers of yazi.
 - `.config/yazi/keymap.toml` contains the `bindings` of the settings, none by default, each with its
@@ -71,7 +71,7 @@ The plugins full-border, git, mediainfo, piper, rsync, smart-enter and toggle-pa
 `.config/yazi/plugins`. The plugin `version-control` is the plugin `lazygit` of yazi, whose call of
 lazygit becomes the `command` of the default client, and the plugin `prompt` is the plugin
 `starship` of yazi, whose call of starship becomes the program and the arguments of the
-`rendering` of the prompt. Each is placed beside the license of its plugin. The `plugins` of the
+`rendering` of the prompt. Each is written beside the license of its plugin. The `plugins` of the
 settings decline either: a `version_control` of `false` leaves out the plugin of the client and
 `g i`, and a `prompt` of `false` leaves out the plugin of the prompt and its setup, each `true` by
 default.
@@ -89,7 +89,7 @@ file chooser of the terminal, for the interface `org.freedesktop.impl.portal.Fil
 frontend of the portals asks it for every file a program requests and no machine names it, and
 `.config/xdg-desktop-portal-termfilechooser/config` makes it run
 `foreign_code/termfilechooser_wrapper.sh`, which opens yazi in the terminal that `TERMCMD` names,
-else in the default terminal of the account, to pick a file, several files, a directory or the place
+else in the default terminal of the account, to pick a file, several files, a directory or the location
 to save a file, starting in the home. It hands yazi the path the portal suggests as an argument of
 its own, never inside the text of a shell, so no name of a file runs as a command. An account
 without a default terminal has no file chooser of yazi, and neither has an account whose settings

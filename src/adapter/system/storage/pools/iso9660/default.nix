@@ -28,7 +28,7 @@ let
     name:
     error.mismatch.type {
       path = [ ];
-      expectation = "a partition the optical disc keeps in plaintext";
+      expectation = "a partition the optical disc retains in plaintext";
       finding = "the ciphertext partition ${name}";
     };
   pool_outcome =
@@ -78,7 +78,7 @@ let
         ];
         phases.block_device = [
           {
-            place = [ pool ];
+            location = [ pool ];
             stage = "presence";
             invocations = [ (medium_invocation // { inherit retry; }) ];
           }
@@ -103,7 +103,7 @@ adapter {
   name = "iso9660";
   kernel_interfaces = [ "linux" ];
   realizations = [ "early" ];
-  implementation = cymenixos.linux.place_devices.implementation.pool {
+  implementation = cymenixos.linux.location_devices.implementation.pool {
     inherit (ports.system.hardware.disks) key;
     implementation = pool_outcome;
   };

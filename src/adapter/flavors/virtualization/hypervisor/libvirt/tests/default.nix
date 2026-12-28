@@ -187,7 +187,7 @@ in
     expectation = [ ];
   }
   {
-    name = "libvirt of the machine keeps no acknowledgement beside the grants";
+    name = "libvirt of the machine retains no acknowledgement beside the grants";
     outcome = (outcome machine).errors or [ ];
     expectation = [ ];
   }
@@ -296,7 +296,7 @@ in
     expectation = true;
   }
   {
-    name = "every transition places the filters of the package the machine lacks";
+    name = "every transition writes the filters of the package the machine lacks";
     outcome = {
       package = package_name transition_invocation.program;
       arguments = map package_name (

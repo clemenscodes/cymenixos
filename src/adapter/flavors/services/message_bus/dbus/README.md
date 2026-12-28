@@ -7,7 +7,7 @@ policies and the services of every provider it receives and of itself from
 policy of that account that allows every message of those accesses, each to its destination and,
 where the message names them, to its interface and its member. Its setting `machine_identifier`,
 none by default, declares the identifier of the machine, 32 hexadecimal digits in lower case, which
-every activation, and so every start, places in `/etc/machine-id`, so a program that seals its state
+every activation, and so every start, locations in `/etc/machine-id`, so a program that seals its state
 with that identifier, such as the login of the launcher of Epic, opens it again after every start of
 a root that is erased. Without it, every activation ensures the identifier in `/etc/machine-id`,
 state that no switch replaces, which a start of such a root creates anew. The link
@@ -66,7 +66,7 @@ The service names the configuration by its path in `/etc`, never by its path in 
 generation that changes a policy, such as a grant of the authorization, leaves the service as it
 is and a switch never restarts the bus, which every service of the bus would lose. The program
 `bus-reload` in the phase `preparation` asks the running bus through `ReloadConfig` to read its
-configuration anew once the activation placed it, before any program of a later phase, such as the
+configuration anew once the activation written it, before any program of a later phase, such as the
 profiles of NetworkManager, calls a service of the bus; at a start, before the bus runs, its socket
 does not exist and the program does nothing.
 

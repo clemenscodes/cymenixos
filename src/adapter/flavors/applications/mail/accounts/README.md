@@ -9,7 +9,7 @@ from where the account names none.
 The `login` names the `name` of the account at the servers and the `password`, the secret
 of the password, such as `password = ./password;` beside the setting. Every adapter that
 reads the account offers it as the secret `mail/(account)/password` of the account, which the
-adapter of the secrets that claims it places below the directory of the account, and reads it
+adapter of the secrets that claims it writes below the directory of the account, and reads it
 there while the session runs, so no password enters the store.
 
 The `servers` are the server of the `submission`, port 465 unless it states another, and of the

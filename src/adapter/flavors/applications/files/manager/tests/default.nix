@@ -98,7 +98,7 @@ in
     expectation = { };
   }
   {
-    name = "the manager keeps the listing, the deletion and the shell of a manager by default";
+    name = "the manager retains the listing, the deletion and the shell of a manager by default";
     outcome = {
       inherit (settings) listing deletion shell;
     };

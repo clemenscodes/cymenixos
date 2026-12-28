@@ -2,7 +2,7 @@
 
 The adapter `swaync` of the role `flavors.(flavor).session.desktop.notifications`: the notification
 center of Sway in the programs of its user, with its files below `.config/swaync` in the home:
-`config.json`, which places it and its notifications at the `position` of the node, lets each
+`config.json`, which writes it and its notifications at the `position` of the node, lets each
 notification disappear after the `expiry` of its urgency in whole seconds, since swaync counts
 seconds alone and an expiry that is no whole second or under one is an error of the adapter,
 shows it at the width of the `popup` and animates it for the `transition` of the node, and
@@ -19,11 +19,11 @@ swaync ships. Every surface is rounded with the corner radius of the shape of th
 the radii of 5, 7 and 10 pixels of the style where the theme states none, and every element
 animates for the `transition` of the node, the same duration as in `config.json`. The exception of
 the appearance of the node is laid over the theme and the font before swaync reads them, and with
-its theme stated as `null` swaync keeps its own colors and radii. Nothing starts it: the
+its theme stated as `null` swaync retains its own colors and radii. Nothing starts it: the
 session bus starts it when a program sends a notification and no other center responds. It offers
 the bus, `flavors.(flavor).services.message_bus`, its two services of the session,
 `org.freedesktop.Notifications` and `org.erikreider.swaync.cc`, each started by the program
-`swaync`, as its realization in the channel `bus` of the interface linux, and places no file of
+`swaync`, as its realization in the channel `bus` of the interface linux, and writes no file of
 the bus itself. Its program and its files are its realization in the channel `home`. The bus is
 required for it: it states the channel `bus` in `required_realizations`, so a flavor that chooses
 swaync without a bus is an error at its realization. It states no dependency on the bus beside

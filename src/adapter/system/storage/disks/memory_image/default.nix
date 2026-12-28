@@ -58,7 +58,7 @@ let
       truncate --size=%4 image/initrd
       cat root.cpio >> image/initrd
       rm root.cpio
-      printf '%s init=%s/flavors/%s/activation\n' ${parameters} "$generation_place" ${flavor} \
+      printf '%s init=%s/flavors/%s/activation\n' ${parameters} "$generation_location" ${flavor} \
         > image/parameters
       cp ${pkgsStatic.kexec-tools}/bin/kexec image/kexec
       tar --create --file ${archive_file} --directory image .

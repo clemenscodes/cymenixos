@@ -8,5 +8,5 @@ credentials and their invocations, and the defaults and the values its settings 
 
 The evaluation builds nothing. The configuration of the dashboard is a file the adapter writes
 from text, so a case fills its template with the palette of Catppuccin, alone or with the accent
-of the exception, and compares the store path of that text with the source the adapter places,
+of the exception, and compares the store path of that text with the source the adapter writes,
 and the primary color of the borders is read from that text.

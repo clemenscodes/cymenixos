@@ -30,7 +30,7 @@ the user, as the file hierarchy of the platform states it.
 Its settings state how every adapter checks a password. `password.hash.algorithm` names the hash
 of a new password, `yescrypt` unless it names `gost_yescrypt`, `blowfish`, `sha512` or `sha256`.
 It is no empty default, since a check of the password without a hash it names falls back to the
-traditional crypt, which keeps only the first eight characters. `password.emptiness`, `false`
+traditional crypt, which retains only the first eight characters. `password.emptiness`, `false`
 by default or `true`, states whether an account whose password is empty may set a new one,
 and `password.quality`, none by default, states the `length.minimum` and the `classes.minimum` of
 the characters of a new password, each none by default, which leaves the default of the check.

@@ -2,7 +2,7 @@
 
 The adapter `device` of the port `system.storage.disks`: the real disks of a machine. It writes no
 image and names no disk to attach. Its interface states `storage`, the document `storage.json`
-that the platform places into every generation, which the command line `cymenixos` reads to install
+that the platform writes into every generation, which the command line `cymenixos` reads to install
 the storage with `cymenixos install` and to migrate it with `cymenixos migrate`, as the section
 "Install and migrate" of `docs/ARCHITECTURE.md` states.
 
@@ -15,17 +15,17 @@ for the copy on every disk of the pool, its `subpool` with its tools and its vol
 `file_system`, `first` on a pool of one disk and `every` on a pool of several, whose every copy
 gains the file system and whose first copy the machine mounts, as an EFI system partition on every
 disk needs it, and the `shrinkage` of its file
-system, which an encryption in place needs. Every volume of a subpool states its name, its device,
+system, which an encryption in situ needs. Every volume of a subpool states its name, its device,
 the tools its subpool states for it and the same layer of a container: its `openings`, the one
-opening of an encrypted volume by the key of its place in the unlocking, the `subpool` below it,
+opening of an encrypted volume by the key of its location in the unlocking, the `subpool` below it,
 whose volumes nest the same way to any depth, its `file_system` and its `shrinkage`. The document
-nests the subpools by reading them from one table of every subpool by its place, so no function
+nests the subpools by reading them from one table of every subpool by its location, so no function
 recurses; the unlocking
 with its tools, the source of its key, the overhead of its header and `remote_unlock`, true where
 an endpoint unlocks it from afar, so a deployment waits for that endpoint after the restart; the swap and the persistence
 as the layers below the root; and the code of the bootloader with the mount point of its boot files:
 its `disk`, the program with the pool and the BIOS boot partition it fills, and its `efi_system`,
-the tree with the pool and the EFI system partition it fills, each the place the bootloader names.
+the tree with the pool and the EFI system partition it fills, each the location the bootloader names.
 
 An evaluation refuses a pool whose adapter states no table, a file system, a subpool or an unlocking
 whose adapter states no installation, and the errors of `boot_errors` of `src/core/storage`: a

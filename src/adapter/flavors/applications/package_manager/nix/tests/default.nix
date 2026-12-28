@@ -112,7 +112,7 @@ let
   };
   configuration_source =
     manager: fixture.file_source configuration_path manager.realization.home;
-  token_path = fixture.placed_secret "alice" "nix/access_tokens";
+  token_path = fixture.published_secret "alice" "nix/access_tokens";
   secret_source = configuration_source secret_manager;
   bob_source = configuration_source secret_manager_bob;
   default_source = configuration_source default_manager;
@@ -271,7 +271,7 @@ in
     expectation = [ configuration_path ];
   }
   {
-    name = "nix places the declared configuration of the packages of its user";
+    name = "nix writes the declared configuration of the packages of its user";
     outcome = fixture.file_source ".config/nixpkgs/config.nix" declared_manager.realization.home;
     expectation = package_set_source;
   }
@@ -281,7 +281,7 @@ in
     expectation = configuration_text_source ''
       experimental-features = nix-command flakes
       max-jobs = 4
-      !include ${fixture.placed_secret "alice" "nix/access_tokens"}
+      !include ${fixture.published_secret "alice" "nix/access_tokens"}
     '';
   }
   {
@@ -315,7 +315,7 @@ in
     };
   }
   {
-    name = "nix removes the old profile of its user after the placement";
+    name = "nix removes the old profile of its user after the publication";
     outcome = map invocation_arguments activation_invocations;
     expectation = [
       [
@@ -327,7 +327,7 @@ in
     ];
   }
   {
-    name = "nix keeps the cache of its user across starts";
+    name = "nix retains the cache of its user across starts";
     outcome = persistent_directories;
     expectation = [ ".cache/nix" ];
   }

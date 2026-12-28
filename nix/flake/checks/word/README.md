@@ -14,6 +14,9 @@ after a dot, `.number`, a binding of `let` or `let mut`, a function of `fn`, a p
 field before a colon, a name of `inherit` and a variable of the shell, `$found` or `''${found}`,
 while the operand `of=` of `dd` is the syntax of that tool. The name of a Rust test,
 the function after `#[test]`, is a sentence and may contain them. `foreign_identifiers.txt` lists
-the identifiers of foreign tools and libraries that the tree names, such as `elemAt` of Nix or
-the option `user_allow_other` of FUSE, which the check leaves alone. The files of this directory
+the names of foreign tools and libraries that the tree uses, such as `elemAt` of Nix, the option
+`user_allow_other` of FUSE or the option `keep-baud` of agetty. Both checks leave such a name alone
+in every file, and only as a whole: a name of this tree never belongs there. A name consists of
+letters, digits, underscores, and inner dots and dashes, and may include the value of an assignment,
+such as `gfxpayload=keep` of GRUB. The files of this directory
 are left out of both checks, since they spell what they refuse.

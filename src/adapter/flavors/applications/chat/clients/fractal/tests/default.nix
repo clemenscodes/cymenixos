@@ -27,7 +27,7 @@ in
     expectation = [ "fractal" ];
   }
   {
-    name = "fractal keeps no directory";
+    name = "fractal retains no directory";
     outcome = persistent_paths;
     expectation = [ ];
   }

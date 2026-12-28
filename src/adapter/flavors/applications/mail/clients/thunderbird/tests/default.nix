@@ -231,7 +231,7 @@ in
     expectation = [ ];
   }
   {
-    name = "thunderbird places its profiles and its preferences in the home";
+    name = "thunderbird writes its profiles and its preferences in the home";
     outcome = entry_paths "files" homes;
     expectation = [
       ".thunderbird/profiles.ini"
@@ -244,7 +244,7 @@ in
     expectation = [ "thunderbird" ];
   }
   {
-    name = "thunderbird keeps its directory";
+    name = "thunderbird retains its directory";
     outcome = persistent_paths;
     expectation = [ ".thunderbird" ];
   }
@@ -370,7 +370,7 @@ in
     );
   }
   {
-    name = "an absence of the fonts in the exception keeps the fonts of thunderbird";
+    name = "an absence of the fonts in the exception retains the fonts of thunderbird";
     outcome = preference_source (client {
       flavor = font_flavor;
       exception = font_absence;
@@ -385,7 +385,7 @@ in
     expectation = single_preferences region_preferences;
   }
   {
-    name = "an absence of the region in its exception keeps the language of thunderbird";
+    name = "an absence of the region in its exception retains the language of thunderbird";
     outcome = preference_source (client {
       flavor = region_flavor;
       region = absence;

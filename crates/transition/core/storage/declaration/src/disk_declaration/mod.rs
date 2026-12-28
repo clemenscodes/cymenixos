@@ -59,7 +59,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_disk_keeps_its_role_its_serial_and_its_namespace() {
+    fn a_disk_retains_its_role_its_serial_and_its_namespace() {
         let parts = DiskDeclarationParts {
             role: Role::from("target"),
             serial: Serial::from("S6B0NL0W000001"),

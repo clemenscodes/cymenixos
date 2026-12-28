@@ -107,13 +107,13 @@ in
   }
   {
     name =
-      "the memory image keeps nothing below the store, writes every package below /usr/lib "
-      + "and starts the activation at the place of the generation there";
+      "the memory image retains nothing below the store, writes every package below /usr/lib "
+      + "and starts the activation at the location of the generation there";
     outcome = map text_presence [
       "store_copy=false"
-      "hierarchy-placement"
+      "hierarchy-creation"
       "rm --recursive --force \"\\$root/nix/var/nix/db\""
-      "init=%s/flavors/%s/activation.*generation_place"
+      "init=%s/flavors/%s/activation.*generation_location"
     ];
     expectation = [
       true

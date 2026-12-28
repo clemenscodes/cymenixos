@@ -8,6 +8,6 @@ Other cases declare the depth of the fallback, leave out the firmware setup and 
 them anew, and compare the header with the expectation.
 Further cases compare the programs of the phases of the interface in their order: the sealing of a
 measured program with the program of the starts and its verification at every start and after the
-sealing, the placement and the registration of the drivers of the firmware around the signature,
+sealing, the copy and the registration of the drivers of the firmware around the signature,
 and the removal of the attempt of the firmware in the start; and they refuse a signature without
 the port of the signature.

@@ -85,7 +85,7 @@ let
           entries = mapAttrs account_filling account_entries;
           settings = { inherit default_account; };
         };
-        dependencies.secrets = fixture.secret_placements;
+        dependencies.secrets = fixture.secret_publications;
         entries = {
           user = "alice";
           adapter = "msmtp";
@@ -141,7 +141,7 @@ in
     expectation = [ ];
   }
   {
-    name = "msmtp places its configuration in the home";
+    name = "msmtp writes its configuration in the home";
     outcome = entry_paths "files" homes;
     expectation = [ configuration_path ];
   }
@@ -190,7 +190,7 @@ in
   {
     name = "msmtp reads the password of an account with cat";
     outcome =
-      match "${cat_pattern} ${fixture.placed_secret "alice" "mail/private/password"}" (
+      match "${cat_pattern} ${fixture.published_secret "alice" "mail/private/password"}" (
         file_value "passwordeval \"([^\n]*)\"" default_homes
       ) != null;
     expectation = true;
@@ -215,7 +215,7 @@ in
     ];
   }
   {
-    name = "msmtp names its queue by its place in the home";
+    name = "msmtp names its queue by its location in the home";
     outcome = session_values entry_value;
     expectation = [
       "/home/alice/.local/share/msmtp/queue"

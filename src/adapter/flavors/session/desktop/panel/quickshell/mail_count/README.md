@@ -9,6 +9,6 @@ no synchronization, and prints their sum with a mailbox, nothing where there is 
 
 A mailbox with an `announcement` announces its new mail: where its count rose since the previous
 call, `qs-mail` sends the `summary` and the `body` of the announcement through the `sender` it
-receives, the sender of the notifications the panel serves. It keeps the previous count of such a
+receives, the sender of the notifications the panel serves. It retains the previous count of such a
 mailbox below `$XDG_RUNTIME_DIR/qs-mail`, so its first call after a login announces nothing. Its
 text in the format of bash is `foreign_code/qs-mail.sh`.

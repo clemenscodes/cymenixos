@@ -234,7 +234,7 @@ in
     ];
   }
   {
-    name = "the names of the entries keep the innermost name of a placeholder that repeats";
+    name = "the names of the entries retain the innermost name of a placeholder that repeats";
     outcome = mapAttrs (_: instance: instance.entry_names) volume_instances;
     expectation =
       let

@@ -42,7 +42,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the manager states no memory by default, so every manager keeps its own";
+    name = "the manager states no memory by default, so every manager retains its own";
     outcome =
       (filling {
         type = manager.settings;

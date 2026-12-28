@@ -100,7 +100,7 @@ let
   layer_handoff = import ../layer_handoff;
   creation_guard = import ../creation_guard;
   volume_growth = import ../volume_growth;
-  place_devices = import ../place_devices { inherit core; };
+  location_devices = import ../location_devices { inherit core; };
   field_values = import ../field_values;
   offer_values = import ../offer_values;
   account_homes = import ../account_homes;
@@ -147,7 +147,7 @@ let
       layer_handoff
       creation_guard
       volume_growth
-      place_devices
+      location_devices
       field_values
       offer_values
       account_homes

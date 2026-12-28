@@ -229,7 +229,7 @@ mod tests {
     }
 
     #[test]
-    fn an_update_keeps_the_status_of_a_refused_transition() {
+    fn an_update_retains_the_status_of_a_refused_transition() {
         let refusal = TransitionStatus::Refusal { status: 3 };
         let update = update_factory(refusal, None);
         let request = request_factory(TransitionKind::Switch);

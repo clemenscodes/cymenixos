@@ -10,6 +10,6 @@ names no adapter. It assembles the machine, reads every offer of every flavor an
   so the start refuses its key;
 - `passphrase_prompts` and `refusal_reports`, every prompt at which a start asks for the passphrase
   and every report with which it refuses a key;
-- `firmware_image`, the file an emulated machine reads in place of its firmware, or `null`;
+- `firmware_image`, the file an emulated machine reads instead of its firmware, or `null`;
 - `rescue`, the inputs that reach the shell of rescue and the reports it prints, or `null`;
 - `refusal_presence`, whether an offer states a `refusal`.

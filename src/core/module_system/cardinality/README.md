@@ -6,7 +6,7 @@ it is stated, and a node of it that selects none is an `adapter_selection_absenc
 states no node of it still evaluates. A port whose cardinality is `list` takes any number of
 adapters side by side, none as well as ten, such as the browsers of an account: its node selects them
 by their names in the list `adapter`, such as `adapter = [ "brave" "firefox" ];`, each name once,
-keeps the settings
+retains the settings
 of each under `adapters.<name>`, and every adapter it selects is an instance of its own at
 `<port>.adapters.<name>`. A setting of the type `selection` names one of the adapters the node
 selects, such as `default_browser`. A port whose cardinality is `multiple` takes any number of

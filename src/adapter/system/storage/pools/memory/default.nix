@@ -12,7 +12,7 @@ let
     name:
     error.mismatch.type {
       path = [ ];
-      expectation = "a partition the memory keeps in plaintext";
+      expectation = "a partition the memory retains in plaintext";
       finding = "the ciphertext partition ${name}";
     };
   pool_outcome =

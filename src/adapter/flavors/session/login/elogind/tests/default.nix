@@ -250,7 +250,7 @@ in
     expectation = true;
   }
   {
-    name = "elogind places no link of an action in the root";
+    name = "elogind writes no link of an action in the root";
     outcome = (root_work { }) ? links;
     expectation = false;
   }
@@ -302,7 +302,7 @@ in
     '';
   }
   {
-    name = "elogind places its configuration in the directory of its drop-ins";
+    name = "elogind writes its configuration in the directory of its drop-ins";
     outcome = (head (root_work { }).configuration_files).path;
     expectation = "/etc/elogind/logind.conf.d/machine.conf";
   }

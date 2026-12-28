@@ -128,7 +128,7 @@ let
       dependencies = {
         file_systems.commands.unmounting = "fixture-unmount";
         managers = { };
-        secrets = fixture.secret_placements;
+        secrets = fixture.secret_publications;
       };
       entries.user = "alice";
     };
@@ -290,7 +290,7 @@ in
     expectation = true;
   }
   {
-    name = "the mount keeps the defaults of rclone for its cache and polling";
+    name = "the mount retains the defaults of rclone for its cache and polling";
     outcome =
       let
         text = mount_text { };
@@ -338,7 +338,7 @@ in
     };
   }
   {
-    name = "the synchronization keeps the defaults of rclone for its transfers";
+    name = "the synchronization retains the defaults of rclone for its transfers";
     outcome =
       let
         text = synchronization_text { };
@@ -423,7 +423,7 @@ in
   {
     name = "the configuration reads the token from its secret while it runs";
     outcome = token_paths default_programs;
-    expectation = [ "${fixture.placed_secret "alice" "rclone/gdrive/token"}" ];
+    expectation = [ "${fixture.published_secret "alice" "rclone/gdrive/token"}" ];
   }
   {
     name =

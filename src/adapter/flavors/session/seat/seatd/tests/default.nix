@@ -79,7 +79,7 @@ in
     };
   }
   {
-    name = "seatd keeps the level of its own log by default";
+    name = "seatd retains the level of its own log by default";
     outcome = settings.log.level;
     expectation = null;
   }
@@ -126,7 +126,7 @@ in
     ];
   }
   {
-    name = "seatd places the group seat in the root";
+    name = "seatd writes the group seat in the root";
     outcome = (offer_value 2).groups;
     expectation = [ "seat" ];
   }

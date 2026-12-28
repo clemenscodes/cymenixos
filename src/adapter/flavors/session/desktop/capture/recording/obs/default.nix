@@ -542,7 +542,7 @@ adapter {
     }:
     let
       password_secret = cymenixos.secrets.reading {
-        placements = dependencies.secrets;
+        publications = dependencies.secrets;
         path = [
           "adapters"
           "obs"

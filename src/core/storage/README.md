@@ -6,15 +6,15 @@ alone: no format of a table, no file system, no tool and no operating system.
 - `partition_record` is a partition as its pool states it: its name, the identifier of its copy
   on the first disk and the `identifiers` of the copy on every disk by its role, its position, its
   `index` in the table, its size and its `ownership`, `system` or
-  `foreign` for a partition of another system the pool keeps. No pool adds a partition of a
+  `foreign` for a partition of another system the pool retains. No pool adds a partition of a
   firmware: every partition, the ones a firmware starts from among them, is one the machine
   declares, and no partition states what it is for: the bootloader names the partitions it needs.
 - `preservation` is what a foreign partition states: its identifier on the disk.
-- `partition_place` is a partition a bootloader names, its `pool` and its `partition`, and
-  `disk_place` the place of the code of a bootloader for the BIOS, its `pool` and its `partition`,
-  none where the code lives in the gap of the table. `place_mount_point` finds the mount point
-  of the file system of a partition place among the file systems a bootloader receives, by the
-  entries of their places.
+- `partition_location` is a partition a bootloader names, its `pool` and its `partition`, and
+  `disk_location` the location of the code of a bootloader for the BIOS, its `pool` and its `partition`,
+  none where the code lives in the gap of the table. `location_mount_point` finds the mount point
+  of the file system of a partition location among the file systems a bootloader receives, by the
+  entries of their locations.
 - `block_device` is the device beneath a file system or a subpool: its path, its
   `firmware_drivers`, the images of the drivers through which the firmware sees the device,
   none needed by default, as for a partition, the driver of the volumes for a volume of a subpool,
@@ -23,10 +23,10 @@ alone: no format of a table, no file system, no tool and no operating system.
   store opens to make the device present, in their order, each subpool adding its own to those of
   the device below it, and none for an opened device, whose unlocking opens it on its own.
 - `partition_reference` is how a machine finds a partition on its disk: by its `identifier` or by
-  its `label`, the name of the partition, as a disk another installer partitioned keeps it.
+  its `label`, the name of the partition, as a disk another installer partitioned retains it.
 - `encryption` is whether a partition and a volume state their content encrypted, a boolean.
-- `encrypted_place` is a place that the unlocking opens, a partition or a volume at any depth: its
-  `place`, the names of its pool, its partition and every volume along its path, and its `copies`,
+- `encrypted_location` is a location that the unlocking opens, a partition or a volume at any depth: its
+  `location`, the names of its pool, its partition and every volume along its path, and its `copies`,
   each the `block_device` its provider states, with the `role` of its disk, none for a volume.
 - `subvolume_mount` is the mount point of a subvolume of a file system.
 - `root` is the root of a machine: the names of its pool and of its partition, and the name of
@@ -52,10 +52,10 @@ alone: no format of a table, no file system, no tool and no operating system.
   of a device, the `creation` of the file system on a device, the `mount` of a device at a mount
   point below a root, each a program, the `growth` of the file system to its grown device, none
   where the format cannot grow, and the `migration`, which changes the file system on a device in
-  place to its format where its probe ended with the status `migration`, none where no other
+  situ to its format where its probe ended with the status `migration`, none where no other
   format converts, and the `shrinkage`, which shrinks the file system on a device by the bytes it
-  receives, so an encryption in place gains the room for its header, and the `swap_file`, none
-  where the format keeps a swap file as most file systems do: the `creation`, which creates a
+  receives, so an encryption in situ gains the room for its header, and the `swap_file`, none
+  where the format retains a swap file as most file systems do: the `creation`, which creates a
   swap file at the path and of the size it receives, and the `offset`, which prints the offset of
   the first extent of the swap file at the path it receives, so the swap knows no tool of a
   format.
@@ -67,34 +67,34 @@ machine: the pool and the partition its `efi_system` and its `disk` name are dec
 file system at the mount point of its boot files is of a
 format it reads, and of a pool whose `pool_compatibility` is the one the `pool_compatibilities` of
 the bootloader state for that format, since the bootloader and the firmware read no pool whose
-features go beyond it. It knows no partition by its name or its mount point, only by the place the
+features go beyond it. It knows no partition by its name or its mount point, only by the location the
 bootloader names, and no type of a table: the adapter of a pool types the partitions the
-bootloader names and decides whether its table keeps the code for the BIOS in a gap.
+bootloader names and decides whether its table retains the code for the BIOS in a gap.
 `renewal_errors` checks that a directory a machine starts from outlasts a start: the file system
 that contains it is none that states it among its `renewed_mount_points`, the mount points a start
 empties, unless a persisted directory contains it as well.
 
 `installation_status` is the status with which the `probe` of every layer of the storage ends, so
 the program that installs the storage knows no tool: 0, the `conformity` of the layer, which
-exists as the configuration states it; 4, the `vacancy` of its place, a device without any
+exists as the configuration states it; 4, the `vacancy` of its location, a device without any
 signature; 5, the
 `contradiction`, a device that contains something else; and 6, the `incompleteness` of a layer
 that exists but lacks a part, such as a volume of a subpool or a subvolume of a file system; and
-7, the `migration` of a layer that its adapter changes in place to the configuration, such as a
-partition that keeps its place and grows into the free space after it, or a file system that
+7, the `migration` of a layer that its adapter changes in situ to the configuration, such as a
+partition that retains its location and grows into the free space after it, or a file system that
 becomes one of another format.
 
 `device_retry` is the retry of an early invocation that waits for a block device: every 250
 milliseconds, for at most 15 seconds. `ancestor_directories` yields the directories above a path,
 from the top down, so the ancestors of `/home/alice/.config` are `/home` and `/home/alice`.
 
-A place is the path of names from the pool to a partition or a volume, as `place_names` reads it
-from the `entry_path` of an implementation, and `place_key` joins it with dots, such as
+A location is the path of names from the pool to a partition or a volume, as `location_names` reads it
+from the `entry_path` of an implementation, and `location_key` joins it with dots, such as
 `system.disk.vault`, the key by which the module system names a node below a recursion. What a
-platform names below a place, such as the device the unlocking opens for it, is decided by the
-adapters of that platform, never by the core. The early work of every place states that place,
-so the initramfs makes the device of an enclosing place present before it opens
-or assembles what the place contains, and a subpool below an encrypted volume follows its
+platform names below a location, such as the device the unlocking opens for it, is decided by the
+adapters of that platform, never by the core. The early work of every location states that location,
+so the initramfs makes the device of an enclosing location present before it opens
+or assembles what the location contains, and a subpool below an encrypted volume follows its
 unlocking without depending on the unlocking, which receives the volumes of every subpool and
 would else close a cycle.
 
@@ -111,9 +111,9 @@ system, so the root is stated once, by the storage, and the errors of the implem
 stay beside it.
 
 `root_errors` checks a root against the interfaces of the pools by their names and of the
-subpools by their places: the pool and the partition the root names exist, the root names a volume
+subpools by their locations: the pool and the partition the root names exist, the root names a volume
 exactly where its partition has a subpool, and exactly one volume below the partition, at any
-depth, has that name, as `volume_places` finds the places of a name below a place. The path of each
+depth, has that name, as `volume_locations` finds the locations of a name below a location. The path of each
 error is the field of the root that names what is missing.
 
 `growth_chain` is the chain of the growth of a volume, from the volume up: the growth of the volume

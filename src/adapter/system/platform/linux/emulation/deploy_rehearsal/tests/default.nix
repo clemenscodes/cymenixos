@@ -37,14 +37,14 @@ in
     expectation = true;
   }
   {
-    name = "every machine keeps its own hardware address on the network";
+    name = "every machine retains its own hardware address on the network";
     outcome = elem "virtio-net-pci,netdev=network,mac=52:54:00:00:00:02" (
       words deployer_network
     );
     expectation = true;
   }
   {
-    name = "a card keeps its store in the file it names behind a controller of xHCI";
+    name = "a card retains its store in the file it names behind a controller of xHCI";
     outcome = words (arguments.card "deployer_card.state");
     expectation = [
       "-device"
@@ -54,7 +54,7 @@ in
     ];
   }
   {
-    name = "a reset of the target restarts it in place with the variables of its firmware";
+    name = "a reset of the target restarts it in location with the variables of its firmware";
     outcome = words firmware;
     expectation = [
       "-drive"

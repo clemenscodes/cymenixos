@@ -44,7 +44,7 @@ let
           value = adapter_settings;
         };
         dependencies = {
-          secrets = fixture.secret_placements;
+          secrets = fixture.secret_publications;
           realizations = { inherit name_resolution; };
           network_interfaces = null;
         };
@@ -116,7 +116,7 @@ let
       };
       settings = filled_settings;
       dependencies = {
-        secrets = fixture.secret_placements;
+        secrets = fixture.secret_publications;
         realizations = { inherit name_resolution; };
         network_interfaces = null;
       };
@@ -191,7 +191,7 @@ let
         };
         settings = filled_settings;
         dependencies = {
-          secrets = fixture.secret_placements;
+          secrets = fixture.secret_publications;
           realizations.name_resolution = [ ];
           network_interfaces = null;
         };
@@ -215,7 +215,7 @@ let
     };
     settings = filled_settings;
     dependencies = {
-      secrets = fixture.secret_placements;
+      secrets = fixture.secret_publications;
       realizations.name_resolution = [ ];
       network_interfaces = null;
     };
@@ -242,7 +242,7 @@ let
       };
       settings = filled_settings;
       dependencies = {
-        secrets = fixture.secret_placements;
+        secrets = fixture.secret_publications;
         realizations.name_resolution = [ ];
         network_interfaces = null;
       };
@@ -291,7 +291,7 @@ let
       dependencies = {
         realizations.name_resolution = [ ];
         network_interfaces = null;
-        secrets = fixture.secret_placements;
+        secrets = fixture.secret_publications;
       };
       collection = { };
       entries.flavor = "desktop";
@@ -411,7 +411,7 @@ in
     ];
   }
   {
-    name = "the supplicant of a networkmanager keeps two capabilities";
+    name = "the supplicant of a networkmanager retains two capabilities";
     outcome = {
       program = baseNameOf supplicant.invocation.program;
       arguments = genList (elemAt supplicant_arguments) 6;
@@ -476,7 +476,7 @@ in
     ];
   }
   {
-    name = "a profile reads the placed secret of its passphrase into the variable of its key";
+    name = "a profile reads the written secret of its passphrase into the variable of its key";
     outcome = {
       file = profile_pattern home_network file_pattern;
       key = profile_pattern home_network ".*psk=[$]wifi_passphrase\n.*";
@@ -508,12 +508,12 @@ in
     outcome = {
       kind = wired_pattern ".*type=ethernet\n.*";
       connection = wired_pattern ".*autoconnect=true\nautoconnect-priority=30\n.*";
-      placement = wired_pattern ".*install --mode=0600 .*wired.nmconnection.*";
+      publication = wired_pattern ".*install --mode=0600 .*wired.nmconnection.*";
     };
     expectation = {
       kind = true;
       connection = true;
-      placement = true;
+      publication = true;
     };
   }
   {
@@ -684,7 +684,7 @@ in
     ];
   }
   {
-    name = "a networkmanager keeps the hardware address and hides it while it scans";
+    name = "a networkmanager retains the hardware address and hides it while it scans";
     outcome = address_lines { };
     expectation = [
       "ethernet.cloned-mac-address=preserve"
@@ -777,7 +777,7 @@ in
   }
   {
     name =
-      "a network whose name is a secret broadcasts the placed name, read like its passphrase, "
+      "a network whose name is a secret broadcasts the written name, read like its passphrase, "
       + "and a network needs exactly one of its name and its secret name";
     outcome = {
       ssid =
@@ -821,7 +821,7 @@ in
     name =
       "at the events up and down alone, while an ethernet device is connected, the dispatcher"
       + " program takes every yielding"
-      + " network down and keeps it from connecting, and without a cable it restores its"
+      + " network down and prevents it from connecting, and without a cable it restores its"
       + " automatic connection";
     outcome = {
       event = dispatcher_pattern ".*up [|] down[)] ;;\n *[*][)] exit 0 ;;\n.*device_states=.*";

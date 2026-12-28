@@ -10,12 +10,12 @@ owner decided on 2026-12-14. Every adapter recognizes the sources it decrypts by
 alone, through its `claim`, takes every offered secret it claims and decrypts it into a file that
 only its owner reads; no other code of CymenixOS knows a format of a secret.
 
-Its interface is the `placement` of `src/core/secrets`: the `directory` of the secrets of the
-machine, the `account_directory` below which the secrets of every account are placed in a directory of
+Its interface is the `publication` of `src/core/secrets`: the `directory` of the secrets of the
+machine, the `account_directory` below which the secrets of every account are written in a directory of
 the account's name, private to that account, and the `claim`, its recognition of a source. Every consumer of a secret depends
 on this port as a `required_map` and reads, through `cymenixos.secrets.reading`, where the adapter
-that claims its secret places it; a secret no selected adapter claims, or two claim, is an error at
+that claims its secret writes it; a secret no selected adapter claims, or two claim, is an error at
 the setting that states it. Every adapter publishes its secrets below `/run/secrets` through
 the family `publication`, so the adapters share that directory, and two adapters that name one
 secret are an error of the start. How an adapter reaches what decrypts its secrets is a matter of
-that adapter, and an adapter that has no secret to place does nothing and needs no decryption.
+that adapter, and an adapter that has no secret to write does nothing and needs no decryption.

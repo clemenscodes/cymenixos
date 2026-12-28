@@ -30,7 +30,7 @@ let
     (manifest_entry [ "flavors" "desktop" "base" "userland" ] "userland")
   ];
   declared_fingerprint = storage_fingerprint (
-    storage_manifest "swap" "kept" "luks"
+    storage_manifest "swap" "retained" "luks"
   );
   reopening_pattern = ''.*until printf '%s\\n' "\$report" > /dev/console; do.*'';
 in
@@ -56,9 +56,9 @@ in
   {
     name =
       "the fingerprint of the storage of a window stays the same when only the swap "
-      + "or the persistence changes, so the disk keeps its store";
+      + "or the persistence changes, so the disk retains its store";
     outcome = storage_fingerprint (
-      storage_manifest "larger swap" "more kept" "luks"
+      storage_manifest "larger swap" "more retained" "luks"
     );
     expectation = declared_fingerprint;
   }
@@ -67,7 +67,7 @@ in
       "the fingerprint of the storage of a window changes with a partition, so the "
       + "window writes the disk anew";
     outcome =
-      storage_fingerprint (storage_manifest "swap" "kept" "plaintext")
+      storage_fingerprint (storage_manifest "swap" "retained" "plaintext")
       != declared_fingerprint;
     expectation = true;
   }

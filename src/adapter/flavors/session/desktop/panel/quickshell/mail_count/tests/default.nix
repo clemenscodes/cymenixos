@@ -45,7 +45,7 @@ in
     };
   }
   {
-    name = "the mail count counts every mailbox it receives and keeps no placeholder";
+    name = "the mail count counts every mailbox it receives and retains no placeholder";
     outcome = {
       mailbox = quiet_presence ".*count_mailbox '.local/share/mail' '' ''.*";
       placeholder = quiet_presence ".*@mailbox_counts@.*";

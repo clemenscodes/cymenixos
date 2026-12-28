@@ -9,4 +9,4 @@ of the setup without building anything: the access to the local network, the ret
 seconds and the rest, the start of the connection by hand or automatically, the reconnection with
 its pause, its refusal beside a manual start, and every declared setting of the relay and the
 tunnel. A further case compares the start of the daemon with a declared device with a script it
-states, which places the device before the daemon starts.
+states, which writes the device before the daemon starts.

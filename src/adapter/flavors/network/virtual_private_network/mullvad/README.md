@@ -3,11 +3,11 @@
 The adapter `mullvad` of the port `flavors.(flavor).network.virtual_private_network`: the
 daemon of Mullvad as the service `mullvad_daemon`, and the service `mullvad_setup`, which waits
 for the daemon, logs in with the account in the secret its setting `account_identifier` states,
-which the adapter offers as the secret `mullvad/account_identifier` and reads where the secrets place it, which it
+which the adapter offers as the secret `mullvad/account_identifier` and reads where the secrets write it, which it
 requires, unless the daemon
 already knows that account, switches auto-connect on where the `connection.automation` of the port is
 `true` and off where it is `false`, the default, switches lockdown mode on where its setting
-`lockdown` is true and off where it is false, the default, keeps the local network reachable where
+`lockdown` is true and off where it is false, the default, retains the local network reachable where
 the `local_network.access` of the port is `true` and blocks it where it is `false`, and blocks the
 kinds of content that `blocked_content` names in the DNS of Mullvad, among `advertisements`,
 `trackers`, `malware`, `gambling`, `adult_content` and `social_media`.
@@ -31,7 +31,7 @@ connects again after that pause, since the daemon does not reconnect after a sus
 it does not by default, and a reconnection beside a connection without automation is refused, since the setup
 never connects then. It then rests, so the service manager does not restart it. Every step after the wait is the program `mullvad-configuration`, and where it ends with an
 error, as when the daemon cannot reach the API of Mullvad without a network, the setup runs it
-again five seconds later and keeps running meanwhile, so the machine logs in with the account of
+again five seconds later and goes on running meanwhile, so the machine logs in with the account of
 the file as soon as its network comes up, and a setup without a network never restarts every
 second. A second login would register the machine as a further device of the account, so the setup
 compares the account number the daemon reports with the one of the file first. It hands the
@@ -42,16 +42,16 @@ Where the machine has a name resolution, the `resolvconf_program` it offers in t
 `name_resolution` of the interface `linux` is on the path of the daemon,
 and the daemon hands it the nameserver of the tunnel as the record
 `wg0-mullvad.mullvad`. The directory `/etc/mullvad-vpn`, with the device the login registered and
-the settings of the daemon, persists, so a machine whose root is renewed at every boot keeps its
+the settings of the daemon, persists, so a machine whose root is renewed at every boot retains its
 device and never registers a further one.
 
 A new installation renews `/persist` as well, so it would register a further device, and an account
 of Mullvad registers five devices at most. Where the setting `device` states a secret,
 offered as the secret `mullvad/device`, with
-the content of `/etc/mullvad-vpn/device.json` of a logged in machine, `mullvad-daemon-start` places
+the content of `/etc/mullvad-vpn/device.json` of a logged in machine, `mullvad-daemon-start` writes
 it before the daemon starts, unless the daemon is already logged in, so the machine remains the same
 device across every installation. The key of WireGuard in the file is older than the one Mullvad
-knows once the daemon has rotated it, so the setup replaces the key once after such a placement,
+knows once the daemon has rotated it, so the setup replaces the key once after such a publication,
 with `mullvad tunnel set rotate-key`, before it connects. The activation creates the directories of the daemon,
 among them its cache of relays, loads the module `tun`, and installs `mullvad-exclude` as a privileged program. The graphical
 program of Mullvad belongs to an account: the role
@@ -75,7 +75,7 @@ directories that persist in the channel `persistence` of the interface `linux`.
 
 It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`,
 as a `required_map`, so a flavor without one is an error at the adapter, whether or not it
-states a secret, and it reads the path of a secret from the placement of the adapter of the
+states a secret, and it reads the path of a secret from the publication of the adapter of the
 secrets that claims it.
 
 It offers the probe `mullvad` in the channel `probes`, which expects mullvad-daemon to run.

@@ -8,7 +8,7 @@ use crate::decimal::Decimal;
 use crate::decimal::parts::DecimalParts;
 
 const PERCENT: u64 = 100;
-const DECIMAL_PLACE_LIMIT: u32 = 6;
+const DECIMAL_DIGIT_LIMIT: u32 = 6;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub enum Share {
@@ -46,12 +46,12 @@ impl TryFrom<&str> for Share {
             }
             None => None,
         };
-        let decimal_places = maybe_fraction.map_or(0, |fraction| fraction.digit_count());
+        let decimal_digits = maybe_fraction.map_or(0, |fraction| fraction.digit_count());
         let fraction_value = maybe_fraction.map_or(0, |fraction| fraction.value());
-        if decimal_places > DECIMAL_PLACE_LIMIT {
+        if decimal_digits > DECIMAL_DIGIT_LIMIT {
             return Err(notation_error());
         }
-        let denominator = 10u64.pow(decimal_places);
+        let denominator = 10u64.pow(decimal_digits);
         let scaled_percentage = integer
             .value()
             .checked_mul(denominator)
@@ -134,7 +134,7 @@ mod tests {
     }
 
     #[test]
-    fn a_decimal_share_keeps_its_decimal_places() {
+    fn a_decimal_share_retains_its_decimal_locations() {
         let text = "33.3%";
 
         let share = Share::try_from(text);

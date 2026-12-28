@@ -35,12 +35,12 @@ let
   chosen = instance {
     applications = directories { };
     inherit key;
-    alice.applications.files.directories.places.music = "Audio";
+    alice.applications.files.directories.locations.music = "Audio";
   };
   bob = instance {
     applications = directories { };
     inherit key;
-    alice.applications.files.directories.places.music = "Audio";
+    alice.applications.files.directories.locations.music = "Audio";
     user = "bob";
   };
   xdg_user_dirs =
@@ -81,7 +81,7 @@ in
     expectation = [ ];
   }
   {
-    name = "xdg_user_dirs places its files in the home";
+    name = "xdg_user_dirs writes its files in the home";
     outcome = entry_paths "files" default_assembly.realization.home;
     expectation = [
       ".config/user-dirs.dirs"
@@ -94,7 +94,7 @@ in
     expectation = [ "xdg-user-dirs" ];
   }
   {
-    name = "xdg_user_dirs creates every place and every collection";
+    name = "xdg_user_dirs creates every location and every collection";
     outcome = entry_paths "directories" default_assembly.realization.home;
     expectation = [
       "Desktop"
@@ -116,7 +116,7 @@ in
     ];
   }
   {
-    name = "only the places persist across starts";
+    name = "only the locations persist across starts";
     outcome = persistent_directories;
     expectation = [
       "Desktop"
@@ -160,7 +160,7 @@ in
   {
     name = "a directory xdg_user_dirs does not know is a variable of its name";
     outcome = map variable_name (home_variables {
-      places = { };
+      locations = { };
       collections.games = "Games";
     });
     expectation = [
@@ -174,7 +174,7 @@ in
   {
     name = "a collection without a path takes the path of xdg_user_dirs, or none it does not know";
     outcome = map variable_value (home_variables {
-      places = { };
+      locations = { };
       collections = {
         games = null;
         sources = null;
@@ -191,7 +191,7 @@ in
   {
     name = "every variable of a directory names it below the home";
     outcome = map variable_value (home_variables {
-      places.downloads = "Downloads";
+      locations.downloads = "Downloads";
       collections = { };
     });
     expectation = [
@@ -203,7 +203,7 @@ in
     ];
   }
   {
-    name = "xdg_user_dirs offers every place and every collection by its name";
+    name = "xdg_user_dirs offers every location and every collection by its name";
     outcome = attrNames default_assembly.interface.paths;
     expectation = [
       "desktop"
@@ -229,7 +229,7 @@ in
     outcome =
       entry_paths "directories"
         (stated {
-          places.public_share = "Public";
+          locations.public_share = "Public";
           collections.disk_images = "Public";
         }).realization.home;
     expectation = [ "Public" ];
@@ -239,7 +239,7 @@ in
     outcome =
       entry_paths "directories"
         (stated {
-          places = { };
+          locations = { };
           collections.notes = "notes";
           contents = [
             {
@@ -269,7 +269,7 @@ in
     ];
   }
   {
-    name = "alice keeps her music elsewhere, and bob keeps the flavor";
+    name = "alice retains her music elsewhere, and bob retains the flavor";
     outcome = {
       alice = chosen.interface.paths.music;
       bob = bob.interface.paths.music;
@@ -323,7 +323,7 @@ in
     };
   }
   {
-    name = "a directory the account states keeps its path over a offered one of its name";
+    name = "a directory the account states retains its path over a offered one of its name";
     outcome = sources_directories.interface.paths.sources;
     expectation = ".local/src";
   }

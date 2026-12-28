@@ -16,10 +16,10 @@ let
   option_attributes = "3";
   directory_name = "drivers";
   efi_location = "\\EFI\\cymenixos\\${directory_name}";
-  placement_program =
+  copy_program =
     { directory, images }:
     writeShellApplication {
-      name = "firmware-driver-placement";
+      name = "firmware-driver-copy";
       runtimeInputs = [ coreutils ];
       text = ''
         directory="${directory}"
@@ -36,7 +36,7 @@ let
           cp "$image" "$target.part"
           mv "$target.part" "$target"
           printf '%s' "$image" > "$origin_file"
-          echo "firmware-driver: $name placed"
+          echo "firmware-driver: $name written"
         done
       '';
     };
@@ -56,9 +56,9 @@ let
         if [ ! -d "$directory" ]; then
           exit 0
         fi
-        declare -A kept_names=()
+        declare -A retained_names=()
         for image in "''${images[@]}"; do
-          kept_names["$(basename "$image")"]=1
+          retained_names["$(basename "$image")"]=1
         done
         variable_state=""
         if variable_presence; then
@@ -66,7 +66,7 @@ let
         elif [ "''${#images[@]}" -gt 0 ]; then
           echo "firmware-driver: ''${#images[@]} drivers without EFI variables"
         fi
-        declare -A kept_indices=()
+        declare -A retained_indices=()
         if [ -n "$variable_state" ]; then
           driver_order=""
           if [ "''${#images[@]}" -gt 0 ]; then
@@ -88,7 +88,7 @@ let
               fi
               echo "firmware-driver: Driver$driver_index loads $name"
             fi
-            kept_indices["$driver_index"]=1
+            retained_indices["$driver_index"]=1
             driver_order+=$(little_endian $((16#$driver_index)) 2)
           done
           label_prefix_bytes=$(text_bytes "${label_prefix} ")
@@ -100,7 +100,7 @@ let
             if [ "''${listed_bytes:12:''${#label_prefix_bytes}}" != "$label_prefix_bytes" ]; then
               continue
             fi
-            if [ -z "''${kept_indices["$listed_index"]-}" ]; then
+            if [ -z "''${retained_indices["$listed_index"]-}" ]; then
               remove_variable "Driver$listed_index"
               echo "firmware-driver: Driver$listed_index removed"
             fi
@@ -131,12 +131,12 @@ let
           file_name=$(basename "$driver_file")
           case "$file_name" in
           *.origin)
-            if [ -z "''${kept_names["''${file_name%.origin}"]-}" ]; then
+            if [ -z "''${retained_names["''${file_name%.origin}"]-}" ]; then
               rm "$driver_file"
             fi
             ;;
           *)
-            if [ -z "''${kept_names["$file_name"]-}" ]; then
+            if [ -z "''${retained_names["$file_name"]-}" ]; then
               rm "$driver_file"
               echo "firmware-driver: $file_name removed"
             fi
@@ -163,18 +163,18 @@ in
     let
       directory = "${efi_system_directory}/EFI/cymenixos/${directory_name}";
       location = { inherit directory images; };
-      placement = placement_program location;
+      copy = copy_program location;
       registration = registration_program location;
-      placement_invocations =
+      copy_invocations =
         if images == [ ] then
           [ ]
         else
           [
-            (process.invocation "${placement}/bin/firmware-driver-placement" [ ])
+            (process.invocation "${copy}/bin/firmware-driver-copy" [ ])
           ];
     in
     {
-      inherit directory placement_invocations;
+      inherit directory copy_invocations;
       registration_invocations = [
         (process.invocation "${registration}/bin/firmware-driver-registration" [ ])
       ];

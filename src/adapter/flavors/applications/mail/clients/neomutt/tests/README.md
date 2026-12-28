@@ -11,10 +11,10 @@ the program of the opening, the width of lynx, the sidebar, the confirmation of 
 checks, the defaults of NeoMutt unless declared, a file for every account, the colors of the theme
 and their absence in the exception, the effect of the default account on the configuration, the
 editor `$EDITOR`, which the default editor sets, or the `editor_command`, the dates of the region,
-its clock, the `date_format` that takes its place and the absence of the region in the exception,
+its clock, the `date_format` that replaces it and the absence of the region in the exception,
 and the interface with the application and the default flag.
 
 The evaluation builds nothing. The mailcap is a file the adapter writes from text, so a case
 states every line it expects, with the programs of the opening, lynx and setsid, the gpg of the agent of keys, the editor and
 the commands of the roles of alice, and compares the store path of that text with the source the
-adapter places. A case of the configuration compares the store paths of two configurations.
+adapter writes. A case of the configuration compares the store paths of two configurations.

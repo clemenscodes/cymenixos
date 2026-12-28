@@ -11,7 +11,7 @@ the roles know no desktop entry: xdg_mime reads the channel `applications` of th
 and finds the desktop entry of the application of every role by its command, and an application
 that no value of the channel names there has no desktop entry.
 
-Three cases are errors at the place `defaults.<media type>`: a media type that several roles claim,
+Three cases are errors at the location `defaults.<media type>`: a media type that several roles claim,
 or several adapters of one role without a default adapter among them, and that `defaults` does not
 decide, which names them; a role that `defaults` names and the account does not state; and a role
 that `defaults` names whose program has no desktop entry.

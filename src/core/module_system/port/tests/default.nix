@@ -86,7 +86,7 @@ in
     ];
   }
   {
-    name = "a port with an entry keeps its admission and its binding";
+    name = "a port with an entry retains its admission and its binding";
     outcome = {
       inherit (binding_port.admission) setting;
       marker = binding_port.binding.marker.name;

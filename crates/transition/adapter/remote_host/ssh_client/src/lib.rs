@@ -37,7 +37,7 @@ use transition_application::port::remote_host::ImagePresence;
 use transition_application::port::remote_host::InstallationPassphrase;
 use transition_application::port::remote_host::RemoteAddress;
 use transition_application::port::remote_host::RemoteInstallation;
-use transition_application::storage::secret_placement::SecretPlacement;
+use transition_application::storage::secret_copy::SecretCopy;
 use transition_application::window_heading::HEADING_VARIABLE;
 use transition_application::window_heading::STEP_VARIABLE;
 
@@ -410,12 +410,12 @@ fn installation_command(
     }
     for (index, secret) in installation.secrets.iter().enumerate() {
         words.push("--secret".to_owned());
-        let placement = format!(
+        let copy = format!(
             "{DEPLOYMENT_DIRECTORY}/{}:{}",
             secret_name(index),
             secret.target
         );
-        words.push(quoted_word(&placement));
+        words.push(quoted_word(&copy));
     }
     for copy in &installation.copies {
         words.push("--copy".to_owned());
@@ -1008,7 +1008,7 @@ impl RemoteHost {
         self.known_hosts_directory.join(name)
     }
 
-    fn try_keep_firmware_measurements(&self, address: &RemoteAddress) -> Result<(), Error> {
+    fn try_retain_firmware_measurements(&self, address: &RemoteAddress) -> Result<(), Error> {
         self.try_create_control_directory()?;
         let measurements_file = self.measurements_file(address);
         let reading = format!(
@@ -1173,11 +1173,11 @@ impl RemoteHost {
             .map_err(|error| command_error(&private_file.display().to_string(), &error))?;
         let public_key = public_key
             .map_err(|error| command_error(&public_file.display().to_string(), &error))?;
-        let placement = SecretPlacement {
+        let copy = SecretCopy {
             source: private_file.display().to_string(),
             target: host_key_path.trim().to_owned(),
         };
-        let archive = seed_archive::archive(&[(placement, private_key)]);
+        let archive = seed_archive::archive(&[(copy, private_key)]);
         let remote_command = format!(
             "umask 077 && mkdir -p {DEPLOYMENT_DIRECTORY} && cat >> {DEPLOYMENT_DIRECTORY}/seed"
         );
@@ -1369,7 +1369,7 @@ impl remote_host::RemoteHost for RemoteHost {
     fn try_send_image_secrets(
         &self,
         address: &RemoteAddress,
-        secrets: &[SecretPlacement],
+        secrets: &[SecretCopy],
     ) -> Result<(), Self::Error> {
         self.try_create_control_directory()?;
         let mut contents = Vec::new();
@@ -1423,7 +1423,7 @@ impl remote_host::RemoteHost for RemoteHost {
         let source_keys_file = self.source_keys_file(address);
         fs::write(&source_keys_file, source_keys)
             .map_err(|error| command_error(&source_keys_file.display().to_string(), &error))?;
-        self.try_keep_firmware_measurements(address)?;
+        self.try_retain_firmware_measurements(address)?;
         let image_directory = Path::new(image)
             .parent()
             .ok_or_else(|| command_error(image, &"no directory"))?;
@@ -2003,7 +2003,7 @@ mod tests {
     }
 
     #[test]
-    fn an_installation_opens_its_own_connection_so_no_older_master_keeps_its_forwardings() {
+    fn an_installation_opens_its_own_connection_so_no_older_master_retains_its_forwardings() {
         let options = [
             "-o",
             "ServerAliveCountMax=6",
@@ -2135,7 +2135,7 @@ mod tests {
                 path: "/home/owner/passphrase".to_owned(),
             }),
             copies: Vec::new(),
-            secrets: vec![SecretPlacement {
+            secrets: vec![SecretCopy {
                 source: "/home/owner/keys.txt".to_owned(),
                 target: "/persist/age/keys.txt".to_owned(),
             }],
@@ -2308,7 +2308,7 @@ mod tests {
     }
 
     #[test]
-    fn a_session_reads_no_configuration_file_and_keeps_only_where_its_host_is() {
+    fn a_session_reads_no_configuration_file_and_retains_only_where_its_host_is() {
         let mut remote_host = remote_host_factory();
         remote_host.configuration_reach = ConfigurationReach::Account;
         let address = switch_address();

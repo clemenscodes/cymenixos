@@ -47,7 +47,7 @@ in
   }
   {
     name =
-      "a sound server left out keeps the clock of pipewire itself, "
+      "a sound server left out retains the clock of pipewire itself, "
       + "a period of 1024 frames between 32 and 2048 and the rate 48000";
     outcome = (filled_settings { }).clock;
     expectation = {
@@ -61,7 +61,7 @@ in
     };
   }
   {
-    name = "the clock of a sound server keeps the values it leaves out";
+    name = "the clock of a sound server retains the values it leaves out";
     outcome = (filled_settings { clock.period.size = 256; }).clock;
     expectation = {
       rate = 48000;

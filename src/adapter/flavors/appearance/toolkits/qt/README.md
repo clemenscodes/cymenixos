@@ -10,14 +10,14 @@ the palette, through `custom_palette` and `color_scheme_path`, and, in the secti
 the user has a font of text, that font as `general`, and where the user has a monospaced font,
 that font as `fixed`, with the exception of the appearance of its node laid over each through
 `core.concern`, so an exception overrides a color or a size, or declines the theme or a font and
-keeps the palette or the font of Qt itself.
+retains the palette or the font of Qt itself.
 
 Its setting `style`, none by default, is the style of every program of Qt, such as `kvantum`,
 Kvantum in the theme it brings itself, since the format of a theme of Kvantum takes more than the
 colors of a palette; `QT_STYLE_OVERRIDE` names it as well. Without a style, Qt draws its own. Its
 setting `window_decoration`, none by default, is false where the compositor decorates the
 windows and no program of Qt draws a decoration of its own, through
-`QT_WAYLAND_DISABLE_WINDOWDECORATION`, or true, where every program keeps the decoration Qt
+`QT_WAYLAND_DISABLE_WINDOWDECORATION`, or true, where every program retains the decoration Qt
 draws, as it does without the setting.
 
 The variables of the session select qt5ct as the platform theme and scale by the screen, and where

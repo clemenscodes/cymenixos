@@ -63,7 +63,7 @@ let
     };
   implementation = age_outcome filled_settings;
   sealed_offer.value.keyring_prefix = "cymenixos:sealed:";
-  placement_prefix =
+  publication_prefix =
     sealed_keys:
     let
       sealed_work =
@@ -83,16 +83,16 @@ let
     (head sealed_work.phases.preparation).environment.KEYRING_PREFIX;
   yielded_outcome = implementation { alice = [ account_home ]; } hardware_tokens;
   root_work = head yielded_outcome.interface.realization.root;
-  placement = head root_work.phases.preparation;
+  publication = head root_work.phases.preparation;
   argument_text = argument: argument.text;
-  arguments = map argument_text placement.arguments;
+  arguments = map argument_text publication.arguments;
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
   program_name = program: (parseDrvName (store_name "${program}")).name;
 in
 [
   {
     name =
-      "two secrets of one source, as one key of several hosts, are both placed, and no file "
+      "two secrets of one source, as one key of several hosts, are both written, and no file "
       + "of age reaches the initramfs";
     outcome =
       let
@@ -108,22 +108,24 @@ in
         ];
         provided = implementation { alice = [ shared_home ]; } hardware_tokens;
         provided_root = head provided.interface.realization.root;
-        placed_arguments = map argument_text (head provided_root.phases.preparation)
+        published_arguments = map argument_text (head provided_root.phases.preparation)
         .arguments;
       in
       {
         early = provided.interface.realization ? early;
-        placed = length (filter (argument: argument == "--secret") placed_arguments);
+        published = length (
+          filter (argument: argument == "--secret") published_arguments
+        );
       };
     expectation = {
       early = false;
-      placed = 3;
+      published = 3;
     };
   }
   {
     name =
       "a secret with a provision path is decrypted there once at the start, sealed for no "
-      + "unlock and placed nowhere else, and a secret of sops is left to another adapter";
+      + "unlock and written nowhere else, and a secret of sops is left to another adapter";
     outcome =
       let
         provided = age.implementation {
@@ -158,7 +160,8 @@ in
         provisioning = map (
           invocation: map argument_text invocation.arguments
         ) provided_root.phases.provisioning;
-        placement = map argument_text (head provided_root.phases.preparation).arguments;
+        publication = map argument_text (head provided_root.phases.preparation)
+        .arguments;
       };
     expectation = {
       provisioning = [
@@ -168,16 +171,16 @@ in
           "0400"
         ]
       ];
-      placement = [ ];
+      publication = [ ];
     };
   }
   {
     name =
-      "the placement takes sealed keys under the prefix an unlocking offers, "
+      "the publication takes sealed keys under the prefix an unlocking offers, "
       + "and none without an unlocking that offers one";
     outcome = {
-      unlocking = placement_prefix [ sealed_offer ];
-      absence = placement_prefix [ ];
+      unlocking = publication_prefix [ sealed_offer ];
+      absence = publication_prefix [ ];
     };
     expectation = {
       unlocking = "cymenixos:sealed:";
@@ -185,7 +188,7 @@ in
     };
   }
   {
-    name = "one invocation of the preparation places every secret from its own file of age";
+    name = "one invocation of the preparation writes every secret from its own file of age";
     outcome = arguments;
     expectation = [
       "--secret"
@@ -290,7 +293,7 @@ in
     expectation = [ "../shadow" ];
   }
   {
-    name = "a secret of an account that two settings offer alike is placed once, without an error";
+    name = "a secret of an account that two settings offer alike is written once, without an error";
     outcome =
       let
         outcome = implementation {
@@ -351,8 +354,8 @@ in
   }
   {
     name =
-      "age without a secret to place offers no work and needs no decryption, "
-      + "and its placement names where it places secrets and what it claims";
+      "age without a secret to write offers no work and needs no decryption, "
+      + "and its publication names where it writes secrets and what it claims";
     outcome =
       let
         empty = age.implementation {

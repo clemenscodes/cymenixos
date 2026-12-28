@@ -32,7 +32,7 @@ while read -r encoded_target file_system_root; do
   fi
 done <<< "$file_system_mounts"
 if [ "$package_directory" = / ] || [ -z "$package_file_system" ]; then
-  echo "flavor-overlay: the packages fill a file system of their own, which leaves no place for the work of an overlay, so the root stays as it is"
+  echo "flavor-overlay: the packages fill a file system of their own, which leaves no location for the work of an overlay, so the root stays as it is"
   rm --force "$marker"
   exit 0
 fi

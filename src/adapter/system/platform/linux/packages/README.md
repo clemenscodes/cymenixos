@@ -20,7 +20,7 @@ allocation from its start, a tool of debugging that costs memory and time at eve
 warns that it failed to create the vector of a slab where an atomic allocation of its records fails
 under the pressure of the cache of pages, while nothing of the platform reads those records. `sysctl
 vm.mem_profiling=1` turns it on where an account debugs the memory of the kernel. Its patches in
-`foreign_code` keep the log of the kernel free of warnings about what works:
+`foreign_code` retain the log of the kernel free of warnings about what works:
 `acpi-dsm-without-handle` lets `acpi_evaluate_dsm` answer nothing for a device without a node of
 ACPI, as iwlwifi asks under a firmware without one, where it warned that the evaluation failed;
 `btintel-reset-method-absence` reports a missing method `_PRR` of the Bluetooth of Intel at the
@@ -31,14 +31,14 @@ the control briefly on, so they settle in MWAIT, and the warnings of MDS and VMS
 those moments, which never last; `ata-quirk-information` reports at the level info the quirks the
 kernel applies to a drive and the link power management it turns off for a drive whose support is
 broken, since the kernel handles both itself; `aspm-disable-without-control` warns that a driver
-cannot disable ASPM on a link the firmware keeps from the kernel only where the firmware left a
+cannot disable ASPM on a link the firmware retains from the kernel only where the firmware left a
 requested state on, since r8169 asks for it on every board whose FADT denies the kernel ASPM, such
 as the MSI B460M of oro, whose firmware left ASPM off, and still receives `-EPERM`, so the driver
 never takes over ASPM it does not control; and `blacklist-duplicate-hash` reports at the level debug
 a hash the list of forbidden signatures of the firmware names twice, since the kernel forbids it
 once all the same. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
 it, whose paths are those of NixOS, and its wrapper names the drivers of Vulkan below
-`/usr/share/vulkan/icd.d`, where the graphics places them in the root, and leaves the libraries
+`/usr/share/vulkan/icd.d`, where the graphics writes them in the root, and leaves the libraries
 of the drivers to the `LD_LIBRARY_PATH` of the session, which names them in the store.
 `glibc_loader` is the glibc whose loader reads `/etc/ld.so.cache`, the loader of `/lib64` for every
 program built elsewhere. `vulkan_loader` is the loader of Vulkan that reads its configuration below
@@ -51,7 +51,7 @@ own name for the same reason, which reads the vendors of EGL below `/etc/glvnd/e
 and whose `libGLX` names no `/run/opengl-driver/lib` in its runtime path, so it finds the drivers of
 GLX through the `LD_LIBRARY_PATH` of the session. `web_engine` is WebKitGTK 4.1, under its own name
 as well, whose sandbox of bubblewrap binds the store alone, through
-`foreign_code/webkit-store-sandbox.patch`, in place of the patch of nixpkgs that binds
+`foreign_code/webkit-store-sandbox.patch`, instead of the patch of nixpkgs that binds
 `/run/current-system` and `/run/opengl-driver` beside it, since the sandbox binds `/usr` and `/etc`
 of the root anyway. `mpv` names no `/run/opengl-driver/lib` in its runtime path, where nixpkgs
 looks for CUDA, and `zsh`, `oh-my-zsh` and `neovim-unwrapped` rewrite every path of NixOS in their
@@ -66,7 +66,7 @@ Xwayland and GStreamer where the drivers of DRI are, `libva` and `libva-minimal`
 in `/usr/lib/lv2`, each through the `driverLink` of `/usr` or the replaced path, `ffmpeg` and
 `ffmpeg-headless` name no `/run/opengl-driver/lib` in their runtime path, and `openssh` calls
 `passwd` at `/usr/bin/passwd`, its own path outside NixOS. glibc, dbus, kmod, linux-pam, util-linux
-and at-spi2-core keep the paths of NixOS nixpkgs compiles into them, which reach nothing on a
+and at-spi2-core retain the paths of NixOS nixpkgs compiles into them, which reach nothing on a
 machine of CymenixOS, since building them anew builds the whole system anew.
 `grub2_efi` gains the module `bootnext` of `foreign_code/grub-bootnext.patch`, whose command
 `bootnext <number>` sets `BootNext` to the entry `Boot<number>` of the firmware, where it exists, and
@@ -91,7 +91,7 @@ drivers of UEFI of EfiFs and of the repository `volume-driver`, through which th
 file system of the boot files and the volume of LVM below it, as their own READMEs state; `efifs`
 takes `foreign_code/efifs-device-iterate.patch`, so its reader of ZFS finds every vdev of a pool.
 `yubikey-touch-detector` gains the switch `YUBIKEY_TOUCH_DETECTOR_NOSSH` of
-`foreign_code/touch-detector-ssh-watcher.patch`, which keeps it from moving the socket of the agent
+`foreign_code/touch-detector-ssh-watcher.patch`, which prevents it from moving the socket of the agent
 of SSH aside for a proxy that fails once that agent restarts. `podman` links the
 `libelogind` of the platform where nixpkgs gives it `libsystemd`, through an overridable copy that
 takes the arguments podman passes to `libsystemd`, such as `withCompression`. `device_mapper_rules`
@@ -99,9 +99,9 @@ are the rules of eudev that `lvm2` ships for the devices of the device mapper, `
 `11-dm-lvm.rules`, `13-dm-disk.rules` and `95-dm-notify.rules`, without `69-dm-lvm.rules`, which
 activates a volume group through `systemd-run` at `/run/current-system`, since the adapter `lvm`
 activates its volume group in the initramfs. The platform hands these packages to its adapters in
-place of those of nixpkgs.
+location of those of nixpkgs.
 
-elogind keeps the state of its seats, sessions, users and inhibitors below `/run/elogind`, since
+elogind retains the state of its seats, sessions, users and inhibitors below `/run/elogind`, since
 the platform has no `/run/systemd`: its build replaces every path below `/run/systemd` in its
 sources, so the daemon, `pam_elogind` and `libelogind` agree on it. Every program the platform
 runs that reads that state links this `libelogind`: polkit; `linux-pam`, whose `pam_limits` counts

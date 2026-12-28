@@ -50,7 +50,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the protocol one server keeps to itself is no protocol of the port";
+    name = "the protocol one server retains to itself is no protocol of the port";
     outcome = protocol_errors [ "pipewire" ];
     expectation = [ "type_mismatch" ];
   }

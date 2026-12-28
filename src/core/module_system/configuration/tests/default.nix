@@ -1037,7 +1037,7 @@ in
     ];
   }
   {
-    name = "a field the entry of a user states is checked at its place";
+    name = "a field the entry of a user states is checked at its location";
     outcome = binding_errors (preferred_machine {
       alice.applications.terminal.adapters.kitty.socket = 3;
     });

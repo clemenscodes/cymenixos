@@ -196,7 +196,7 @@ in
     expectation = "#18192680";
   }
   {
-    name = "catppuccin keeps the corner radius the port states";
+    name = "catppuccin retains the corner radius the port states";
     outcome =
       (catppuccin.implementation {
         node.shape.corner_radius = 8;
@@ -215,7 +215,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the flavor alice prefers wins, and bob keeps macchiato";
+    name = "the flavor alice prefers wins, and bob retains macchiato";
     outcome = {
       alice = alice_mode "alice";
       bob = alice_mode "bob";

@@ -51,7 +51,7 @@ system.storage.pools.system = {
 - `/boot` is plaintext ext4 on LVM, which every GRUB reads without a passphrase, the one of
   Libreboot in the flash among them. The kernels never block a switch: the volume grows by its
   rule `growth` before a transition writes boot files, and the oldest generations its rule
-  `retention` does not keep go before anything else.
+  `retention` does not retain go before anything else.
 - `vault` is ZFS on LUKS, `raidz1` across three disks or a single vdev on one, so the same
   declaration differs only in its disks and its layout. Every copy of `vault` is a volume of LUKS,
   which the initramfs opens with the factors entered once, and the pool lives on the opened
@@ -69,7 +69,7 @@ system.storage.pools.system = {
   recorded answer opens nothing later.
 - The backups of `vault` land in the dataset `storage/backup` of the existing raidz2 pool
   `storage` of the machine with three disks, which encrypts them natively where they land, so the
-  pool keeps its data and needs no new format; `zfs send` and `zfs recv` meet in a pipe on the
+  pool retains its data and needs no new format; `zfs send` and `zfs recv` meet in a pipe on the
   machine itself. That pool joins the declaration as a second pool, which the installation finds
   present and never writes.
 - The derivation of argon2id costs a start in QEMU some ten seconds for every copy, since the
@@ -89,13 +89,13 @@ at its console and reaches the endpoint over a cable only to test it.
 | D2 | done, gated by `boot_growth`; the boot volume that never fills up: the rule `growth` of a volume of LVM with `reserve`, `step` and `limit`, the rule `retention` of the boot files, the computation of the space before a transition writes boot files, and the service of `lvm` that grows the volume once its reserve is reached | `boot_growth`: generations with large kernels until the volume grows, then until the oldest go, and a refusal before anything is written where neither helps |
 | D3 | done, gated by `remote_unlock` for the passphrase and by `card_unlock` for the conjunction of a passphrase and a card: the factor `fido2`, `cymenixos enroll` and `cymenixos unlock`, and `cymenixos wake` with the wake of the network interfaces, gated by `network_wake`; `system.storage.unlocking.endpoint` with the adapter `dropbear`: the network of the initramfs through `dhcp` or a static address on a wired interface alone, since a key of a wireless network would be a secret in the plaintext `/boot`, the keys of every account with the grant `machine_authority.act` and `origin.network`, and a session in which `cymenixos unlock <machine>` on the client answers the challenge of the card and sends the passphrase, which open every copy of `vault`; at the console the initramfs asks for the passphrase and challenges a card in its own port of USB; the same session is the shell of rescue wherever a step of the initramfs fails, beside the console, whose keyboard the initramfs contains | `remote_unlock`: the gate unlocks the machine over SSH into the initramfs, and a step made to fail leaves the session open |
 | D4 | done, gated by `kexec_deployment`, with `--secret` for the files of the installation and `--image-secret` for the host key of the system in memory; the pool `memory`, the disks `memory_image`, the connection `udhcpc`, the remote shell `dropbear`, and the request `cymenixos deploy <host> <generation> --image --closure --overwrite --passphrase-file` with the adapter `ssh_client`; the deployment over SSH: `cymenixos deploy <host> <generation>` copies a system of the installation that lives in memory, kexecs into it, copies the closure of the generation, and runs `cymenixos install --overwrite <serial>` for every disk the person names, then reboots; a failure leaves the system in memory reachable over SSH | `kexec_deployment`: a machine of NixOS in QEMU, deployed over SSH onto the storage above, boots and unlocks over SSH |
-| D5 | the first real machine, over SSH, with the plan of `docs/plans/HARDWARE.md` for what QEMU cannot show; the deployment replaces its disk, and NixOS goes with it, since the endpoint of D3 and the rescue of D6 take its place as the fallback | the machine boots, unlocks from afar and runs its desktop |
+| D5 | the first real machine, over SSH, with the plan of `docs/plans/HARDWARE.md` for what QEMU cannot show; the deployment replaces its disk, and NixOS goes with it, since the endpoint of D3 and the rescue of D6 replace it as the fallback | the machine boots, unlocks from afar and runs its desktop |
 | D6 | done in QEMU, gated by `flash_rescue`: the port `system.hardware.firmware.flash` with the adapter `coreboot`, a GRUB with the keys of the cards embedded, a signed menu with a superuser, the fallback to a signed rescue with dropbear in the CBFS; the plan `signature` signs the boot files, gated by `flash_signed_boot`; the protection of the flash, gated by `flash_protection`; the system of rescue in the flash of a machine of Libreboot: a kernel and an initramfs with the network and the endpoint of D3 in its CBFS beside GRUB, the entry of GRUB that starts it where the start from the disk fails, and the protections below | `flash_rescue`: the image of the flash boots in QEMU through coreboot and SeaBIOS, its GRUB refuses a kernel without a signature of an enrolled card, falls back to the rescue where the disk does not start, and the rescue takes a key of the owner over SSH and refuses every other |
 
 D4 needs nothing on the machine but SSH and kexec, as nixos-anywhere does, so no stick is needed
 to deploy, and D3 makes every failure of a start reachable over SSH. A failure that leaves no
 bootable disk, such as a loss of power while the disk is written, needs a source outside the
-disk: a pool of several disks keeps a copy of the boot partitions on every disk, and a machine of
+disk: a pool of several disks retains a copy of the boot partitions on every disk, and a machine of
 Libreboot has the system of rescue of D6 in its flash.
 
 ## The access to the rescue and to the unlock
@@ -133,7 +133,7 @@ flash; the data stay encrypted on the disks, and no key of them is ever on the m
 
 ## Open points for the owner
 
-None. Secure Boot for the machines of UEFI, the port `system.startup.signature`, keeps its keys in
+None. Secure Boot for the machines of UEFI, the port `system.startup.signature`, retains its keys in
 the slots of PIV of the cards, decided by the owner on 2026-12-04: every card has its own key of
 the database, every certificate of them is in `db`, so either card signs, and PK and KEK live in
 other slots of PIV. The key of the database signs GRUB alone, which checks every other file with
@@ -149,7 +149,7 @@ the owner, with the reset to the keys of the factory as the way back.
 - **The early archive is packed at `cymenixos boot` alone**, where it is signed. An activation
   that packed it again at every start broke its signature at the next start.
 - **The storage check of a running system closes only what it opened.** `zfs-closing` exported
-  the pool of the running root and failed `cymenixos boot`; it now keeps the pool of
+  the pool of the running root and failed `cymenixos boot`; it now retains the pool of
   the root of the running system.
 - **The signature reaches the card through `pcscd`.** The daemon of the cards owns the reader,
   so the keyring of the signature uses `disable-ccid` and `pcsc-shared`.
@@ -159,14 +159,14 @@ the owner, with the reset to the keys of the factory as the way back.
 - **One card per enrollment.** A second resident credential of the same user replaces the first
   one on its card, so `cymenixos enroll` refuses while more than one card is plugged in.
 - **Keys that bypass the card never stay.** The keys `enroll` derives are added as slots, tested,
-  and shredded on both machines; the vault keeps slots of the cards alone.
-- **The host keys stay stable.** A machine keeps its host key through a new installation, the
+  and shredded on both machines; the vault retains slots of the cards alone.
+- **The host keys stay stable.** A machine retains its host key through a new installation, the
   system in memory gets its key through `--image-secret`, and the client pins every one of them.
 - **The flash of a ThinkPad W541** is two chips, `SPI1` of 8 MiB and `SPI2` of 4 MiB, side by side
   near the reader of SD cards, reached with the board out of the case; the README of the flash of
   nani records the wiring of the Pico and the split of the image. The protection of the flash is the setting `protection` of the flash: the writer replaces
 the BIOS region of the saved image of Libreboot with coreboot built from its own configuration
-with the lock of the controller, read only as a whole and writable in SMM alone, keeps its
+with the lock of the controller, read only as a whole and writable in SMM alone, retains its
 descriptor, its ME and its GbE, and starts its GRUB as `fallback/payload`, which removes SeaBIOS
 and its menu, the path around the signatures; the graphics need no SeaBIOS, since coreboot sets
 up the framebuffer through libgfxinit. The gate `flash_protection` shows the build and the

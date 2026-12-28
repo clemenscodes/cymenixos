@@ -89,17 +89,17 @@ in
   }
   {
     name =
-      "the release keeps /proc, so the protection of the root reads /proc/mounts after it and"
+      "the release retains /proc, so the protection of the root reads /proc/mounts after it and"
       + " remounts the root read only";
     outcome = {
-      proc_kept =
+      proc_retained =
         match ".*,proc,.*" (elemAt (elemAt shutdown 3).arguments 3).text != null;
       protection_reading =
         match ".*findmnt .*--mountpoint /[)].*" (elemAt (elemAt shutdown 4).arguments 2)
         .text != null;
     };
     expectation = {
-      proc_kept = true;
+      proc_retained = true;
       protection_reading = true;
     };
   }

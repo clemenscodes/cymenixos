@@ -5,7 +5,7 @@ card of the owner, such as a YubiKey, offered as a module of PKCS#11 to every pr
 and of every machine the account reaches over SSH, so a program that signs through PKCS#11, such as
 the signature of the boot, signs with the card wherever it is plugged in. Its servers are a list of
 adapters side by side, each on a socket of its own: its node selects them by their names in
-`adapter`, such as `adapter = [ "p11_kit" ];`, and keeps the settings of each under
+`adapter`, such as `adapter = [ "p11_kit" ];`, and retains the settings of each under
 `adapters.<name>`. The node of a flavor is the card of every user, and
 `preferences.(user).applications.keys.card` states the card of one user.
 

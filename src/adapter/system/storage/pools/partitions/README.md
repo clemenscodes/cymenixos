@@ -19,7 +19,7 @@ adds a partition, as the owner decided on 2026-12-11.
 A partition of another system on a disk of the pool, such as Windows beside CymenixOS, states its
 `preservation`: the `identifier` it has on the disk, its `PARTUUID`, such as the EFI system
 partition the two systems share, which the bootloader names like any other. The pool finds it by that identifier,
-keeps its place, its size and its content, and puts the partitions of the system into the free
+retains its location, its size and its content, and puts the partitions of the system into the free
 space around it.
 
 The identifier of every other partition follows from the serial of its disk and the names of its

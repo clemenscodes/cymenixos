@@ -2,7 +2,7 @@
 
 The port `flavors.(flavor).applications.browsers`, an `Option`: the programs that show the web to a
 account, such as Firefox for the day and Brave for work, a list of adapters side by side: its node
-selects them by their names in `adapter`, such as `adapter = [ "firefox" ];`, and keeps the settings
+selects them by their names in `adapter`, such as `adapter = [ "firefox" ];`, and retains the settings
 of each under `adapters.<name>`, and every adapter it selects is an instance of its own at
 `adapters.<name>`.
 

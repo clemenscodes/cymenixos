@@ -85,7 +85,7 @@ in
     expectation = "Papirus-Dark";
   }
   {
-    name = "the folders of papirus keep the color of its package without a theme";
+    name = "the folders of papirus retain the color of its package without a theme";
     outcome = package_path (outcome { });
     expectation = cymenixos.packages.papirus-icon-theme.outPath;
   }
@@ -116,7 +116,7 @@ in
     expectation = "Papirus";
   }
   {
-    name = "an exception that declines the theme keeps the dark theme and its folders";
+    name = "an exception that declines the theme retains the dark theme and its folders";
     outcome = {
       inherit (declined_outcome.interface) name;
       package = package_path declined_outcome;

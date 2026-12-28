@@ -71,7 +71,7 @@ in
     };
   }
   {
-    name = "an exception that states nothing keeps the interface whole";
+    name = "an exception that states nothing retains the interface whole";
     outcome = (theme_concern theme empty_exception.theme).value;
     expectation = theme;
   }

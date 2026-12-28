@@ -149,25 +149,25 @@ impl ModeRecord {
         let speed_presence = self.speed_presence();
         let brightness_presence = self.brightness_presence(version);
         let color_presence = !self.colors.is_empty();
-        let kept = |presence: bool, value: u32| if presence { value } else { 0 };
+        let retained = |presence: bool, value: u32| if presence { value } else { 0 };
         let mut writer = Writer::from(());
         writer.push_i32(index);
         writer.try_push_text(&self.name)?;
         writer.push_i32(self.value);
         writer.push_u32(self.flags);
-        writer.push_u32(kept(speed_presence, self.speed_minimum));
-        writer.push_u32(kept(speed_presence, self.speed_maximum));
+        writer.push_u32(retained(speed_presence, self.speed_minimum));
+        writer.push_u32(retained(speed_presence, self.speed_maximum));
         if version >= BRIGHTNESS_VERSION {
-            writer.push_u32(kept(brightness_presence, self.brightness_minimum));
-            writer.push_u32(kept(brightness_presence, self.brightness_maximum));
+            writer.push_u32(retained(brightness_presence, self.brightness_minimum));
+            writer.push_u32(retained(brightness_presence, self.brightness_maximum));
         }
-        writer.push_u32(kept(color_presence, self.colors_minimum));
-        writer.push_u32(kept(color_presence, self.colors_maximum));
-        writer.push_u32(kept(speed_presence, self.speed));
+        writer.push_u32(retained(color_presence, self.colors_minimum));
+        writer.push_u32(retained(color_presence, self.colors_maximum));
+        writer.push_u32(retained(speed_presence, self.speed));
         if version >= BRIGHTNESS_VERSION {
-            writer.push_u32(kept(brightness_presence, self.brightness));
+            writer.push_u32(retained(brightness_presence, self.brightness));
         }
-        writer.push_u32(kept(self.direction_presence(), self.direction));
+        writer.push_u32(retained(self.direction_presence(), self.direction));
         writer.push_u32(self.color_mode);
         writer.try_push_colors(&self.colors)?;
         writer.try_sized()

@@ -77,7 +77,7 @@ in
     };
   }
   {
-    name = "a declared encryption keeps the defaults of rclone for its names";
+    name = "a declared encryption retains the defaults of rclone for its names";
     outcome =
       (filling {
         type = remote_storage.settings;

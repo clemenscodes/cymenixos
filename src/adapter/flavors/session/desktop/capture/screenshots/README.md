@@ -19,6 +19,6 @@ Its settings state what an account decides about a screenshot, whatever program 
   `false` by default.
 - `appearance`, the exception of the appearance of `src/core/appearance`. Its `theme` replaces the
   colours it states in the theme of the flavor, and the `theme` set to `null` declines that
-  theme, so every program keeps its own colours. By default it states nothing.
+  theme, so every program retains its own colours. By default it states nothing.
 
 Its interface offers the `key_bindings` of its chords, which the desktop reads.

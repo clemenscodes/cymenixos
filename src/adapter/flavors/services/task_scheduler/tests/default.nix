@@ -80,7 +80,7 @@ in
     };
   }
   {
-    name = "a task with a time keeps its hour, its minute and its delay";
+    name = "a task with a time retains its hour, its minute and its delay";
     outcome = filled_time {
       hour = 4;
       minute = 30;

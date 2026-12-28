@@ -290,7 +290,7 @@ in
     ];
   }
   {
-    name = "claude_code places thirteen skills for the base account";
+    name = "claude_code writes thirteen skills for the base account";
     outcome = length (
       filter skill_presence (entry_paths "files" plain_instance.realization.home)
     );
@@ -318,7 +318,7 @@ in
     ];
   }
   {
-    name = "an announcement places peon-ping below the hooks of the account";
+    name = "an announcement writes peon-ping below the hooks of the account";
     outcome = filter skill_absence (stated_paths "files" { inherit announcement; });
     expectation = [
       ".config/claude/hooks/peon-ping/peon.sh"
@@ -343,7 +343,7 @@ in
     expectation = [ ".config/claude/hooks/peon-ping/packs" ];
   }
   {
-    name = "the accounts keep their projects apart while they are separated";
+    name = "the accounts retain their projects apart while they are separated";
     outcome = elem ".config/claudework/projects" (
       stated_paths "links" { accounts = work_accounts; }
     );
@@ -657,7 +657,7 @@ in
     expectation = true;
   }
   {
-    name = "assistants that decline notifications keep peon-ping off the desktop";
+    name = "assistants that decline notifications retain peon-ping off the desktop";
     outcome = desktop_notifications {
       value = {
         inherit announcement;

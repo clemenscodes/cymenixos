@@ -70,7 +70,7 @@ let
       };
       secret_replacement = _: {
         secrets = {
-          placed = [ ];
+          published = [ ];
           provided = [ ];
         };
         replacement = configuration: configuration;
@@ -167,7 +167,7 @@ let
     console_line: any (prompt: hasInfix prompt console_line) prompt_lines;
   console_lines = [
     "cymenixos: activated flavor desktop of generation 1"
-    "place_secrets: the decryption of the machine opened 23 secrets"
+    "secret_opening: the decryption of the machine opened 23 secrets"
     "secret_publication: 23 secrets of age published below /run/secrets"
     "gpg: no gpg-agent running in this session"
     "[    1.766333] amd_pstate: The CPPC feature is supported but currently disabled by the BIOS."
@@ -193,7 +193,7 @@ in
   {
     name =
       "the disks of the pool of the boot partitions come first, so the firmware starts the disk"
-      + " the bootloader was installed on, and every blank disk keeps the serial of its disk";
+      + " the bootloader was installed on, and every blank disk retains the serial of its disk";
     outcome = {
       inherit roles serials;
     };

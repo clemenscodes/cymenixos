@@ -7,4 +7,4 @@ its desktop entry and the links it opens, the arguments of Wayland, which its pr
 desktop of Wayland alone, the arguments and features of its command line, no configuration without
 a theme, a region and notifications, the theme it follows and its dark mode, the language of its
 spelling, each with the absence in its exception, and its notifications turned off, sent through
-Electron with a service or with a panel that serves them, and kept without one.
+Electron with a service or with a panel that serves them, and retained without one.

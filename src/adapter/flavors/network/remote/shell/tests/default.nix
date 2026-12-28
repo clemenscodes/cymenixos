@@ -23,7 +23,7 @@ in
     expectation = [ 22 ];
   }
   {
-    name = "a remote shell leaves the place of its host key to its adapter by default";
+    name = "a remote shell leaves the location of its host key to its adapter by default";
     outcome = filled.host_key;
     expectation = {
       file = null;

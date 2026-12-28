@@ -20,7 +20,7 @@ set them. The adapter adds the behaviour its settings declare, each left to Zed 
   itself, or `null`, the default, where it never saves by itself and the settings state `off`, and `editing.saving.delay`, the duration of a save on `delay`, which `delay`
   requires;
 - `layout.minimap` and `layout.scroll_bars`, each `true` where Zed shows it, or `false`;
-- `terminal.scrollback.lines`, the lines the terminal keeps, and
+- `terminal.scrollback.lines`, the lines the terminal retains, and
   `terminal.selection.copying_automation`, `true` where a selection in the terminal is copied at
   once, or `false`;
 - `trust.worktrees`, `true` where Zed trusts every worktree it opens, or `false`, which asks.
@@ -31,24 +31,24 @@ of `flavors.(flavor).appearance`, bound with the exception the node of the edito
 `appearance.theme`, Zed shows One Dark or One Light as the mode of the theme, with the colors of
 its palette laid over it in `experimental.theme_overrides`: the background, the text, the accent,
 the border, the selection, the panels and the bars, and the states, and the icons of VS Code in
-the variant of that mode; without a theme Zed keeps its own colors and icons. Zed reads the region,
+the variant of that mode; without a theme Zed retains its own colors and icons. Zed reads the region,
 the keyboard, the selection and the fonts itself, since the port of the editors reads none of
 them. Where the account has a region, `flavors.(flavor).region`, bound with the exception of its own
 setting `region`, its `clock.hour_cycle` is the `hour_format` of Zed, `hour12` for `twelve_hour_cycle` and
-`hour24` for `twenty_four_hour_cycle`; without one Zed keeps its own clock. The style of the key
+`hour24` for `twenty_four_hour_cycle`; without one Zed retains its own clock. The style of the key
 bindings of the keyboard of the flavor, `flavors.(flavor).input.keyboard`, bound with the exception
 of its own setting `input.keyboard`, is `vim_mode` of Zed, `true` for `vim_style` and `false` for `standard_style`;
-without a style Zed keeps its own keys.
+without a style Zed retains its own keys.
 Where the account has
 the fonts of
 `flavors.(flavor).appearance.fonts`, bound with the exception the node of the editor states in
 `appearance.fonts`, the font of `monospace` is the font of the buffer and the terminal and the
 font of `text` the font of the interface, each with its family and its size; without them Zed
-keeps its own fonts.
+retains its own fonts.
 
 `keymap.json` and `debug.json` are the files of `foreign_code`. `tasks.json` is
 `foreign_code/tasks.json` with Zed and the pickers of the default selection of the account,
-`flavors.(flavor).session.shell.selection`, in place of their placeholders, where the account has
+`flavors.(flavor).session.shell.selection`, instead of their placeholders, where the account has
 one: it finds a file, a text or the selected text through the picker of `files` or of `lines` and
 opens it in Zed. Without a selection these tasks are left out, and without a picker of `lines`,
 which a selection offers only where the account has a search of text, the tasks that find a text. Where the account has a default

@@ -18,7 +18,7 @@ account, names it in `XDG_RUNTIME_DIR` and removes it at its last session. The s
 runs the program `account-session` as the account through `setpriv`, with its runtime directory,
 the variables of `/etc/environment`, of `/etc/profile` and of `$HOME/.profile`, the programs of its
 own behind the `PATH` they set, and, where the flavor has a bus, every variable of `session.variables` of
-the interface of the message bus, each with the runtime directory of the account in place of
+the interface of the message bus, each with the runtime directory of the account instead of
 `${XDG_RUNTIME_DIR}`. That
 program builds the directory of the services, starts the `runsvdir` and checks every second that
 the runtime directory still names that `runsvdir` in `account_supervisor`; once the login removed
@@ -58,7 +58,7 @@ roles of alice name the agent of her keys and those of bob name none, alice runs
 does. The interface names the same directory of every user, with or without services, as
 `service_directories`, so the generation of the home of every user links it as `services`, and a
 home an account builds and switches to itself links the services of its own roles. An account
-may also keep
+may also retain
 services of its own, each a directory with `run` at `$HOME/.config/service/<name>`. The program
 `account-services`, which `account-session` runs, builds the directory of the session from all
 three, those of the
@@ -110,14 +110,14 @@ process it names in `$XDG_RUNTIME_DIR/session_supervisor`.
 The adapter starts every service of an account once it runs and orders none after another, so a
 service of an account, of the machine or of a user, that states dependencies or awaited ports, a
 readiness other
-than `execution` or a log, which the adapter keeps for none, is an error of the adapter at that
+than `execution` or a log, which the adapter retains for none, is an error of the adapter at that
 service, never a service started in silence.
 
-The same program keeps a running session in step with the generation. At every start and switch,
+The same program retains a running session in step with the generation. At every start and switch,
 an invocation of the phase `completion` of the channel `root` runs it as every user, after every
-home is placed in the phase `transition`, where the user has a directory of services in its
+home is written in the phase `transition`, where the user has a directory of services in its
 runtime directory, and does nothing where the user has no session, as during a start. A service the new generation adds is prepared in a hidden directory and renamed
-into place, so `runsvdir` starts it whole; a session service it adds receives the environment of
+to its path, so `runsvdir` starts it whole; a session service it adds receives the environment of
 the running graphical session from `session_environment`, also where it is the first session
 service, so the `runsvdir` of the session starts it, and waits for the next graphical session where
 none runs; a service changes its
@@ -133,7 +133,7 @@ therefore leaves every account with exactly the services of the new generation, 
 It offers its realization in the channels `services`, `authentication` and `root` of the
 interface linux. Where it hands the stack no participant, as beside a login that creates the
 runtime directories in a flavor without a bus, it offers nothing in the channel `authentication`,
-so a flavor without a stack keeps its account services.
+so a flavor without a stack retains its account services.
 
 It reads the services the selected adapters offer in the channel `account_services` of the
 interface `linux`, and the homes of every user from the channel `home`.

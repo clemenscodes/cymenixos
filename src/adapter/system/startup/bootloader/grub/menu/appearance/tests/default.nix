@@ -205,7 +205,7 @@ in
     '';
   }
   {
-    name = "a declared colour sets its variable of GRUB, and an undeclared one keeps that of GRUB";
+    name = "a declared colour sets its variable of GRUB, and another retains that of GRUB";
     outcome =
       (outcome {
         colors = none.colors // {

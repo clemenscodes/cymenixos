@@ -225,13 +225,13 @@ let
   swallowing = structure "hyprland swallowing" {
     class = text_option;
   };
-  placement = structure "hyprland monitor placement" {
+  monitor_layout = structure "hyprland monitor layout" {
     mode = field type.text { };
     position = field type.text { };
     scale = field type.text { };
   };
   lid = structure "hyprland lid" {
-    restoration = option_field placement;
+    restoration = option_field monitor_layout;
   };
   image_extensions = [
     "bmp"
@@ -338,7 +338,7 @@ let
   };
   monitors = structure "hyprland monitors" {
     rules = list_field monitor;
-    fallback = option_field placement;
+    fallback = option_field monitor_layout;
   };
   high_range_properties =
     range:
@@ -350,7 +350,7 @@ let
       "sdr_max_luminance = ${toString range.standard_maximal_luminance}"
       "sdrsaturation = ${range.standard_saturation}"
     ];
-  placement_properties = stated: [
+  layout_properties = stated: [
     "output = ${lua_text stated.output}"
     "mode = ${lua_text stated.mode}"
     "position = ${lua_text stated.position}"
@@ -361,7 +361,7 @@ let
   monitor_line =
     stated:
     monitor_rule (
-      placement_properties stated ++ high_range_properties stated.high_range
+      layout_properties stated ++ high_range_properties stated.high_range
     );
   fallback_line =
     fallback:

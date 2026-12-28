@@ -197,7 +197,7 @@ in
       + "--sessions /usr/share/wayland-sessions";
   }
   {
-    name = "a memory of the port that is false keeps tuigreet without a memory";
+    name = "a memory of the port that is false retains tuigreet without a memory";
     outcome = greeting_text forgetting_node settings;
     expectation = default_greeting;
   }
@@ -221,7 +221,7 @@ in
   {
     name =
       "greetd creates the cache of tuigreet for the greeter in every activation, so"
-      + " --remember keeps the last account";
+      + " --remember retains the last account";
     outcome =
       let
         root_phases = (elemAt realization_values 2).phases;
@@ -380,7 +380,7 @@ in
       + "--sessions /usr/share/wayland-sessions";
   }
   {
-    name = "a region without a clock keeps the format of tuigreet";
+    name = "a region without a clock retains the format of tuigreet";
     outcome = regional_greeting (region_clock {
       hour_cycle = null;
       patterns = {
@@ -396,7 +396,7 @@ in
     expectation = default_greeting;
   }
   {
-    name = "an exception that declines the region keeps the format of tuigreet";
+    name = "an exception that declines the region retains the format of tuigreet";
     outcome = regional_greeting (region_clock german_clock) (
       node // { region = null; }
     ) clock_settings;

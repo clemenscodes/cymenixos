@@ -2,7 +2,7 @@
 
 The port `flavors.(flavor).applications.text.search`, a role of an account and an `Option`: the
 programs that find a text in the files below a directory, a list of adapters side by side: its node
-selects them by their names in `adapter`, such as `adapter = [ "ripgrep" ];`, and keeps the settings
+selects them by their names in `adapter`, such as `adapter = [ "ripgrep" ];`, and retains the settings
 of each under `adapters.<name>`. The settings of the node are what an account decides about a search,
 for every tool it selects.
 
@@ -15,7 +15,7 @@ for every tool it selects.
   only once the pattern contains a capital.
 - `lines` names how a search shows a line it finds. A line longer than its `width` in columns is cut,
   and its `preview`, `true`, shows its start, or `false`, nothing of it; each is none by
-  default, so every tool keeps its own.
+  default, so every tool retains its own.
 
 Every tool offers its `program` in its interface, the path of its program below the directory
 `bin` of its package, such as the `rg` of ripgrep, which a role that searches in a way of its own
@@ -28,5 +28,5 @@ them.
 Every tool reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`,
 where the flavor has one. The setting `appearance` is the exception of the appearance for the
 tools: every field it states replaces that of the flavor for them alone, none is stated by
-default, and `appearance.theme = null` declines the theme, so the tools keep the
+default, and `appearance.theme = null` declines the theme, so the tools retain the
 look of their programs.

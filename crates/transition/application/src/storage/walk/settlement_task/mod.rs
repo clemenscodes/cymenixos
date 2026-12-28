@@ -17,7 +17,7 @@ pub(crate) enum SettlementTask<'declaration> {
     },
     Volume {
         pool: &'declaration Pool,
-        place: String,
+        location: String,
         serial: Serial,
         parent: LayerState,
         volume: &'declaration Volume,
@@ -25,7 +25,7 @@ pub(crate) enum SettlementTask<'declaration> {
     FileSystem {
         pool: &'declaration Pool,
         owner: ContainerOwner,
-        place: String,
+        location: String,
         parent: LayerState,
         devices: Vec<DevicePath>,
         file_system: &'declaration FileSystem,

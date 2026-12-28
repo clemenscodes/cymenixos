@@ -26,7 +26,7 @@ let
   mount_points = concatStringsSep " " (map root_directory system_directories);
   menu_expressions = concatStringsSep " " [
     ''--expression "s|@generation_name@|$generation_name|g"''
-    ''--expression "s|@generation@|$generation_place|g"''
+    ''--expression "s|@generation@|$generation_location|g"''
   ];
   root =
     dependencies:
@@ -44,16 +44,16 @@ let
         pool != null && elem storage_root.partition partition_names;
       root_member = record: record.name == storage_root.partition;
       partition = head (filter root_member pool.partitions);
-      partition_place = "${storage_root.pool}.${storage_root.partition}";
+      partition_location = "${storage_root.pool}.${storage_root.partition}";
       encryption_presence =
-        unlocking != null && hasAttr partition_place unlocking.devices;
+        unlocking != null && hasAttr partition_location unlocking.devices;
       volume_presence = storage_root.volume != null;
       file_systems =
         if volume_presence then
           dependencies.volume_file_systems
         else
           dependencies.partition_file_systems;
-      root_place = concatStringsSep "." (
+      root_location = concatStringsSep "." (
         [
           storage_root.pool
           storage_root.partition
@@ -67,8 +67,9 @@ let
       partition_name = storage_root.partition;
       inherit pool partition_presence;
       inherit partition;
-      file_system = file_systems.${root_place} or null;
-      subpool = if volume_presence then subpools.${partition_place} or null else null;
+      file_system = file_systems.${root_location} or null;
+      subpool =
+        if volume_presence then subpools.${partition_location} or null else null;
       encryption =
         if encryption_presence then { inherit (unlocking) writer; } else null;
     };
@@ -137,7 +138,7 @@ let
       store_copy ? true,
     }:
     let
-      placement_program = writeShellScript "hierarchy-placement" ''
+      creation_program = writeShellScript "hierarchy-creation" ''
         root="$1"
         generation="$2"
         if [ ! -e "$root$generation" ]; then
@@ -147,7 +148,7 @@ let
         mount --rbind /proc "$root/proc"
         command="$generation/cymenixos/bin/cymenixos"
         chroot "$root" "$command" hierarchy --contents "$generation" >&2
-        exec chroot "$root" "$command" hierarchy --place "$generation"
+        exec chroot "$root" "$command" hierarchy --location "$generation"
       '';
       inherit (dependencies)
         kernels
@@ -182,7 +183,7 @@ let
       profile="$root/nix/var/nix/profiles/cymenixos"
       mkdir --parents ${mount_points} ${menu_directory} "$profile"
       if [ -n "$store_paths" ]; then
-        if [ "$store_copy" = true ] && [ "''${STORE_PLACEMENT-closure}" != image ]; then
+        if [ "$store_copy" = true ] && [ "''${STORE_SUPPLY-closure}" != image ]; then
           echo "disk-writer: copying closure"
           while read -r store_path; do
             cp --archive "$store_path" "$root/nix/store/"
@@ -196,8 +197,8 @@ let
         echo "disk-writer: closure registered (''${SECONDS}s)"
       fi
       mkdir --parents "$root/dev" "$root/proc" "$root/tmp"
-      generation_place=$(unshare --user --map-root-user --mount \
-        ${placement_program} "$root" "$generation")
+      generation_location=$(unshare --user --map-root-user --mount \
+        ${creation_program} "$root" "$generation")
       echo "disk-writer: packages written below /usr/lib (''${SECONDS}s)"
       if [ "$store_copy" = false ]; then
         rm --recursive --force "$root/nix/var/nix/db"

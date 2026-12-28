@@ -3,7 +3,7 @@
 The rehearsal of `emulation.installation` for a machine of Libreboot, whose GRUB in the flash
 reads only `grub.cfg`: the board `q35` with the chipset ICH9 that Libreboot supports, the disk of
 the target on its controller of AHCI, the stick behind a controller of xHCI, and the GRUB of the
-payload in place of the flash. The stick and the target state `grub_libreboot`, and the target
+payload instead of the flash. The stick and the target state `grub_libreboot`, and the target
 brings the adapter `libreboot_board` of `system.hardware.model` in its own `src`. The gate types
 `/run/installation/modules`, `/run/installation/install --overwrite cymenixos-target`,
 `/run/installation/storage_report` and `/run/installation/next_entry`, and the target must then boot alone

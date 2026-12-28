@@ -457,7 +457,7 @@ adapter {
       secret_reading =
         profile_name: setting: source:
         cymenixos.secrets.reading {
-          placements = dependencies.secrets;
+          publications = dependencies.secrets;
           path = [
             "wifi"
             "networks"

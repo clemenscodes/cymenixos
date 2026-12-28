@@ -8,10 +8,10 @@ let
     ;
   inherit (cymenixos.tree.ports.flavors.session.desktop) panel;
   marker_name = marker: marker.name;
-  place_name = place: place.name;
-  option_key = place: {
-    inherit (place.type) variant;
-    inherit (place.type.element.port) key;
+  location_name = location: location.name;
+  option_key = location: {
+    inherit (location.type) variant;
+    inherit (location.type.element.port) key;
   };
   errors =
     value:
@@ -82,7 +82,9 @@ in
       + " the battery,"
       + " the clients and the synchronizations of the mail, the center of the notifications and"
       + " the roles it starts";
-    outcome = table place_name option_key (dependency.places panel.dependencies);
+    outcome = table location_name option_key (
+      dependency.locations panel.dependencies
+    );
     expectation = {
       backlight = {
         variant = "option";

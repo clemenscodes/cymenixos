@@ -29,7 +29,7 @@ and 16 KiB of entries at the end of the disk and stores the identifier and the n
 partition; a master boot record has four slots, an extension of type `5`, partitions identified by
 their position and no partition that ends beyond sector 2^32; an `entire_disk` has the disk
 itself as its carrier, with no table and no partition of its own, since its single partition is the disk.
-Every partition keeps the type it
+Every partition retains the type it
 states, and no scheme derives a type.
 
 A file that cannot be read, an unknown field anywhere in the document, an unknown reference or

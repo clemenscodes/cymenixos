@@ -85,7 +85,7 @@ let
     };
     inherit key;
   };
-  token_path = fixture.placed_secret "alice" "gh/token";
+  token_path = fixture.published_secret "alice" "gh/token";
   token_text =
     (head token_instance.realization.shell).initialization.body.z_shell;
   shell_absence = plain_instance.realization.shell == [ ];
@@ -126,12 +126,12 @@ in
     ];
   }
   {
-    name = "gh places its configuration in the home without a theme";
+    name = "gh writes its configuration in the home without a theme";
     outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [ ".config/gh/config.yml" ];
   }
   {
-    name = "gh places the configuration of its dashboard with a theme";
+    name = "gh writes the configuration of its dashboard with a theme";
     outcome = entry_paths "files" themed_instance.realization.home;
     expectation = [
       ".config/gh/config.yml"

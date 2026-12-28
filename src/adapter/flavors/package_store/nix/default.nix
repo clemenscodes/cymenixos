@@ -60,7 +60,7 @@ let
     modification_time = field (type.option type.integer) { default = null; };
     revision = field (type.option type.text) { default = null; };
   };
-  substitution_places = type.enumeration [
+  substitution_locations = type.enumeration [
     "machine"
     "remote_builder"
   ];
@@ -77,7 +77,7 @@ let
   build_settings = structure "nix build" {
     account_count = field type.integer { default = 32; };
     continuation = field type.boolean { default = false; };
-    substitution = field substitution_places { default = "machine"; };
+    substitution = field substitution_locations { default = "machine"; };
     sandbox = field sandbox_settings { default = { }; };
   };
   size = structure "size" {

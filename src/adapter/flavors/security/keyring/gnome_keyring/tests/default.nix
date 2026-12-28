@@ -19,7 +19,7 @@ let
     gnome_keyring.implementation {
       node = { inherit purposes; };
       settings = { inherit ssh_agent passwords; };
-      dependencies.secrets = fixture.secret_placements;
+      dependencies.secrets = fixture.secret_publications;
     };
   keyring = ssh_agent: unlocked_keyring ssh_agent { };
   yielded = keyring true;

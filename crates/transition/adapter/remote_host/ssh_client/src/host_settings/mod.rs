@@ -1,4 +1,4 @@
-const KEPT_KEYS: [&str; 12] = [
+const RETAINED_KEYS: [&str; 12] = [
     "hostname",
     "hostkeyalias",
     "addressfamily",
@@ -23,7 +23,7 @@ pub fn host_settings(configuration: &str, file_presence: &dyn Fn(&str) -> bool) 
             continue;
         };
         let value = value.trim();
-        if !KEPT_KEYS.contains(&key) || value.is_empty() || value == "none" {
+        if !RETAINED_KEYS.contains(&key) || value.is_empty() || value == "none" {
             continue;
         }
         if FILE_KEYS.contains(&key) && !file_presence(value) {
@@ -40,7 +40,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_session_keeps_where_the_host_is_and_its_keys_but_no_forwarding_of_the_account() {
+    fn a_session_retains_where_the_host_is_and_its_keys_but_no_forwarding_of_the_account() {
         let configuration = "user clemens\nhostname 192.168.178.250\nport 22\n\
                              hostkeyalias oro\nidentitiesonly yes\n\
                              identityfile /home/clemens/.ssh/id_ed25519\n\

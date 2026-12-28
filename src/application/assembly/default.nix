@@ -137,34 +137,34 @@ let
   extra_names =
     dependent: candidate:
     concatStringsSep "." (map entry_text (extra_entries dependent candidate));
-  single_place_presence =
+  single_location_presence =
     variant:
     elem variant [
       "adapter"
       "collection"
     ];
-  port_place_presence =
+  port_location_presence =
     variant:
     elem variant [
       "adapter"
       "collection"
       "enclosing"
     ];
-  place_port =
+  location_port =
     dependency_type:
-    if port_place_presence dependency_type.variant then
+    if port_location_presence dependency_type.variant then
       dependency_type.port
     else
       dependency_type.element.port;
-  realization_place_presence =
+  realization_location_presence =
     dependency_type: dependency_type.variant == "realizations";
   realization_offer_presence =
     channel: candidate: elem channel candidate.adapter.realizations;
-  collection_place_presence =
+  collection_location_presence =
     dependency_type:
     dependency_type.variant == "collection"
     || (dependency_type.element.variant or null) == "collection";
-  enclosing_place_presence =
+  enclosing_location_presence =
     dependency_type: dependency_type.variant == "enclosing";
   enclosing_candidates =
     instance: directory:
@@ -201,22 +201,22 @@ let
     filter offer_presence instance_list;
   dependency_candidates =
     instance: dependency_type:
-    if realization_place_presence dependency_type then
+    if realization_location_presence dependency_type then
       realization_candidates instance dependency_type
     else
       located_candidates instance dependency_type;
   located_candidates =
     instance: dependency_type:
     let
-      directory = identifier (place_port dependency_type).path;
+      directory = identifier (location_port dependency_type).path;
       directory_presence = candidate: candidate.directory == directory;
       collection_candidate_presence =
         candidate:
         directory_presence candidate && agreement_presence instance candidate;
     in
-    if collection_place_presence dependency_type then
+    if collection_location_presence dependency_type then
       filter collection_candidate_presence configuration_check.collections
-    else if enclosing_place_presence dependency_type then
+    else if enclosing_location_presence dependency_type then
       enclosing_candidates instance directory
     else
       filter (agreement_presence instance) (by_directory.${directory} or [ ]);
@@ -224,9 +224,9 @@ let
     dependency: candidates:
     let
       inherit (dependency) instance dependency_name dependency_type;
-      inherit (place_port dependency_type) key;
+      inherit (location_port dependency_type) key;
       inherit (dependency_type) variant;
-      single_variant_presence = single_place_presence variant;
+      single_variant_presence = single_location_presence variant;
       required_presence =
         single_variant_presence || dependency_type.required or false;
       count = length candidates;
@@ -258,22 +258,22 @@ let
       dependent_entries = instance.entry_names;
       structure = dependency_type.structure or null;
       port =
-        if realization_place_presence dependency_type then
+        if realization_location_presence dependency_type then
           null
         else
-          place_port dependency_type;
-      collection = collection_place_presence dependency_type;
+          location_port dependency_type;
+      collection = collection_location_presence dependency_type;
       entry_instances = concatMap collection_entry_instances candidates;
       errors = resolution_errors dependency candidates;
     };
-  place_name = place: place.name;
+  location_name = location: location.name;
   instance_resolutions =
     instance:
     let
-      place_resolution = place: resolution instance place.name place.type;
-      places = dependency.places instance.adapter.dependencies;
+      location_resolution = location: resolution instance location.name location.type;
+      locations = dependency.locations instance.adapter.dependencies;
     in
-    table place_name place_resolution places;
+    table location_name location_resolution locations;
   resolutions = mapAttrs (_: instance_resolutions) instances;
   dependency_errors =
     let
@@ -502,8 +502,9 @@ let
   implementation_outcome =
     text: instance:
     let
-      place_resolutions = resolutions.${text};
-      resolved_dependency = name: dependency_value instance place_resolutions.${name};
+      location_resolutions = resolutions.${text};
+      resolved_dependency =
+        name: dependency_value instance location_resolutions.${name};
     in
     instance.adapter.implementation {
       inherit (instance) node settings collection;

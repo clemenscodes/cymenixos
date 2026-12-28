@@ -184,7 +184,7 @@ in
     };
   }
   {
-    name = "fontconfig builds no cache while the home is placed";
+    name = "fontconfig builds no cache while the home is written";
     outcome = (home every_use).activation or [ ];
     expectation = [ ];
   }

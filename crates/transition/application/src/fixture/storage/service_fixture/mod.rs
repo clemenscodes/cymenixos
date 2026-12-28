@@ -63,7 +63,7 @@ impl From<ServiceFixtureParts> for ServiceFixture {
             closure_store: fake(),
             closure_supply: fake(),
             mount_table: fake(),
-            tree_placement: fake(),
+            tree_copy: fake(),
             report_sink: fake(),
             transition,
         };

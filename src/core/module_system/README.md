@@ -1,7 +1,7 @@
 # The module system
 
 The module system knows no machine. It is the port, the adapter, the cardinality, the structure, the
-field, the types of settings and of places, the realizations, the marker, the cost, the record of
+field, the types of settings and of locations, the realizations, the marker, the cost, the record of
 a value and its filling with defaults, the overlay of a value over a base, the table of a list, the
 errors, the tree of ports read from directories, the recursion of a port below itself, the
 family of what several adapters share, the
@@ -30,19 +30,19 @@ nor an adapter, and the tree offers it in `families` by the directory of its pat
 adapter that shares it reads it.
 
 Below a recursion a placeholder repeats, and the entries of an instance are a path from the root,
-the volumes `vault` and `root` in the example above. `entry_names` keeps the innermost name of every
+the volumes `vault` and `root` in the example above. `entry_names` retains the innermost name of every
 placeholder, `{ pool = "system"; partition = "disk"; volume = "root"; }`, so every adapter that
 reads `entries.volume` reads the name of its own volume. `entry_path` is the whole path as a list
 of steps, `[ { entry = "pool"; name = "system"; } ... { entry = "volume"; name = "vault"; }
 { entry = "volume"; name = "root"; } ]`, and an implementation receives it beside `entries`. Every
-error of a configuration or of an implementation names the full nested path of its place.
+error of a configuration or of an implementation names the full nested path of its location.
 
 An instance or a collection below a recursion also records its `positions`: for every directory of
 a recursion it passes, the number of its entries before its last passage through that directory.
 The assembly matches a dependent and a candidate in two ways. They agree on every placeholder both
 have along the path, the first names with the first, the second with the second, as far as both
 reach. And where their directories share an ancestor directory inside a recursion, they passed it
-last at the same place, so a dependency resolves at the depth of its dependent: the file system of
+last at the same location, so a dependency resolves at the depth of its dependent: the file system of
 `vault.root` reads the volume `vault.root` alone, a subpool reads the volumes of its own depth alone,
 and a port outside the recursion, such as `system.storage.mounts`, reads the nodes of every depth.
 The names of the entries a dependent lacks, which key a `type.map`, are the entries of the

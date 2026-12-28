@@ -23,9 +23,11 @@ let
     unique =
       elements:
       let
-        keep = kept: element: if elem element kept then kept else kept ++ [ element ];
+        retain =
+          retained: element:
+          if elem element retained then retained else retained ++ [ element ];
       in
-      foldl' keep [ ] elements;
+      foldl' retain [ ] elements;
   };
   grub_libreboot = import ../. {
     cymenixos = cymenixos // {
@@ -142,7 +144,7 @@ in
   }
   {
     name =
-      "a grub_libreboot keeps its boot files in /boot/cymenixos and has no submenu, no look,"
+      "a grub_libreboot retains its boot files in /boot/cymenixos and has no submenu, no look,"
       + " no command and no signature by default";
     outcome = filling {
       type = grub_libreboot.settings;
@@ -236,7 +238,7 @@ in
     '';
   }
   {
-    name = "an entry keeps the graphics mode, loads the kernel and the initramfs";
+    name = "an entry retains the graphics mode, loads the kernel and the initramfs";
     outcome = (outcome { }).interface.menu.entry_template;
     expectation = ''
       menuentry "@title@" --id @identifier@ {
@@ -478,7 +480,7 @@ in
   }
   {
     name =
-      "a bootloader with an error keeps its interface, so the ports that read it report"
+      "a bootloader with an error retains its interface, so the ports that read it report"
       + " their own errors instead of failing";
     outcome = (outcome { start = "boot_sector"; }).interface.installation;
     expectation = {

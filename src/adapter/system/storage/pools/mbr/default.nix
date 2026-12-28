@@ -34,7 +34,7 @@ adapter {
   dependencies.realizations = {
     boot_partitions = cymenixos.type.realizations "boot_partitions" boot_partitions;
   };
-  implementation = cymenixos.linux.place_devices.implementation.pool {
+  implementation = cymenixos.linux.location_devices.implementation.pool {
     inherit (ports.system.hardware.disks) key;
     implementation = pool_layout.outcome {
       table = "mbr";

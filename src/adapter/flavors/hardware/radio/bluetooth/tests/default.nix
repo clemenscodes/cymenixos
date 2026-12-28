@@ -3,7 +3,7 @@ let
   inherit (cymenixos) type;
   bluetooth = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) bluetooth.markers;
-  error_places =
+  error_locations =
     value:
     map
       (settings_error: {
@@ -34,7 +34,7 @@ in
   }
   {
     name = "a controller that is dual, basic rate or low energy conforms";
-    outcome = map (mode: error_places { controller = { inherit mode; }; }) [
+    outcome = map (mode: error_locations { controller = { inherit mode; }; }) [
       "dual_mode"
       "basic_rate"
       "low_energy"
@@ -47,7 +47,7 @@ in
   }
   {
     name = "a fast connection that is no boolean is refused";
-    outcome = error_places { controller.fast_connection = "fast"; };
+    outcome = error_locations { controller.fast_connection = "fast"; };
     expectation = [
       {
         variant = "type_mismatch";
@@ -60,7 +60,7 @@ in
   }
   {
     name = "an automatic power that is no boolean is refused";
-    outcome = error_places { controller.automatic_power = "always_on"; };
+    outcome = error_locations { controller.automatic_power = "always_on"; };
     expectation = [
       {
         variant = "type_mismatch";
@@ -73,7 +73,7 @@ in
   }
   {
     name = "a setting that the controller does not declare is refused";
-    outcome = error_places { controller.discoverable = true; };
+    outcome = error_locations { controller.discoverable = true; };
     expectation = [
       {
         variant = "field_excess";

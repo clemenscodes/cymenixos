@@ -44,7 +44,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_root_layer_keeps_its_name() {
+    fn a_root_layer_retains_its_name() {
         let parts = RootLayerParts {
             name: LayerName::from("swap"),
             tools: crate::tools::Tools::from(crate::tools::parts::ToolsParts {

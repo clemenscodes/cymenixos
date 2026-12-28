@@ -3,7 +3,7 @@ let
   inherit (cymenixos) filling type;
   printing = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) printing.markers;
-  error_places =
+  error_locations =
     value:
     map
       (settings_error: {
@@ -51,7 +51,7 @@ in
   }
   {
     name = "the locale belongs to the adapter, never the port";
-    outcome = error_places { locale = null; };
+    outcome = error_locations { locale = null; };
     expectation = [
       {
         variant = "field_excess";
@@ -73,7 +73,7 @@ in
     };
   }
   {
-    name = "a print server that stops browsing keeps its other defaults";
+    name = "a print server that stops browsing retains its other defaults";
     outcome = {
       inherit (network_settings) browsing default_sharing;
       inherit (network_settings.addresses) server clients;
@@ -87,7 +87,7 @@ in
   }
   {
     name = "a browsing that is no boolean is refused";
-    outcome = error_places { browsing = "sometimes"; };
+    outcome = error_locations { browsing = "sometimes"; };
     expectation = [
       {
         variant = "type_mismatch";
@@ -97,7 +97,7 @@ in
   }
   {
     name = "a sharing scope beside the machine and the network is refused";
-    outcome = error_places { default_sharing = "world"; };
+    outcome = error_locations { default_sharing = "world"; };
     expectation = [
       {
         variant = "type_mismatch";
@@ -107,7 +107,7 @@ in
   }
   {
     name = "an address of the server that is a single text is refused";
-    outcome = error_places { addresses.server = "127.0.0.1:631"; };
+    outcome = error_locations { addresses.server = "127.0.0.1:631"; };
     expectation = [
       {
         variant = "type_mismatch";
@@ -120,7 +120,7 @@ in
   }
   {
     name = "a setting that the print server does not declare is refused";
-    outcome = error_places { unknown = true; };
+    outcome = error_locations { unknown = true; };
     expectation = [
       {
         variant = "field_excess";

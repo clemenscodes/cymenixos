@@ -129,7 +129,7 @@ in
     ];
   }
   {
-    name = "an interface without controls keeps them and stays powered";
+    name = "an interface without controls retains them and stays powered";
     outcome = rule_lines { studio = { inherit serial; }; };
     expectation = [
       (control_line [ ])

@@ -58,7 +58,7 @@ in
     };
   }
   {
-    name = "a directory is kept with the mode 0755 and no owner unless it states them";
+    name = "a directory is retained with the mode 0755 and no owner unless it states them";
     outcome =
       (filling {
         type = persistence.settings;
@@ -76,7 +76,7 @@ in
     ];
   }
   {
-    name = "a file is kept with the mode 0755 for its directory unless stated";
+    name = "a file is retained with the mode 0755 for its directory unless stated";
     outcome =
       (filling {
         type = persistence.settings;

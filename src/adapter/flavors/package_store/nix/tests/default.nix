@@ -113,7 +113,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a substitution at a mirror is no place of substitution";
+    name = "a substitution at a mirror is no location of substitution";
     outcome = settings_errors { build.substitution = "mirror"; };
     expectation = [ "type_mismatch" ];
   }
@@ -189,7 +189,7 @@ in
     ];
   }
   {
-    name = "the root places the configuration below the etc";
+    name = "the root writes the configuration below the etc";
     outcome = map (file: file.path) (root_work plain).configuration_files;
     expectation = [ "/etc/nix" ];
   }

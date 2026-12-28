@@ -268,7 +268,7 @@ in
     expectation = "1";
   }
   {
-    name = "a stated absence of notifications keeps a center of a user away from the detector";
+    name = "a stated absence of notifications retains a center of a user away from the detector";
     outcome = silent_detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOTIFY;
     expectation = "";
   }

@@ -8,8 +8,8 @@ the account has a theme, `foreign_code/palette.tmTheme`, filled with its palette
 caret, the selection and the gutter, comments with the subtext, strings with the success, constants
 with the warning, keywords with the accent, functions with the highlight and errors with the error,
 and `.config/bat/config`, `foreign_code/config`, makes it the theme of bat by its name `palette`. An
-invocation after the placement of the home renews the cache of bat, so bat knows every theme below
-`.config/bat/themes` and forgets one that is gone; it keeps the report of progress of `bat cache
+invocation after the publication of the home renews the cache of bat, so bat knows every theme below
+`.config/bat/themes` and forgets one that is gone; it retains the report of progress of `bat cache
 --build` off the console and every error on it.
 
 Its interface states the command `bat --color=always`, which shows a file with its syntax in color

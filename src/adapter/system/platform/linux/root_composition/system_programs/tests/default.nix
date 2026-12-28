@@ -75,7 +75,7 @@ in
     expectation = true;
   }
   {
-    name = "a program of sbin keeps its name in bin";
+    name = "a program of sbin retains its name in bin";
     outcome = match link_pattern script != null;
     expectation = true;
   }

@@ -11,7 +11,7 @@ states it, and hands its drivers to this part in their order and each once, so t
 a volume of LVM comes before the driver of EfiFs of the format, such as `ext2_x64.efi`. A record
 whose drivers are none, as on a volume of LUKS, or no record at all leaves the part without
 drivers, and the firmware then does not read the boot files. It yields the invocations of the
-placement and of the registration, which the menu lists in the phase `signature`.
+copy and of the registration, which the menu lists in the phase `signature`.
 
 A firmware may hang at every start while it loads a driver, as the AMI firmware of oro did with the
 volume driver and EfiFs, and only the hands of the owner bring it back. So no variable `Driver####`
@@ -19,7 +19,7 @@ is ever written for a set of drivers that nobody tried on that firmware: the men
 only where the setting `firmware.confirmed_drivers` of the bootloader names exactly their file
 names in their order, such as `[ "lvm_x64.efi" "ext2_x64.efi" ]`, which the owner states for a
 machine once a start with that set succeeded there, after a manual test such as loading them from
-the shell of UEFI. By default it names none, so a machine whose boot files need drivers places
+the shell of UEFI. By default it names none, so a machine whose boot files need drivers writes
 none, its registration removes every `Driver####` of CymenixOS, its entries of `DriverOrder` and every
 copy, and
 the firmware reads no boot files, so every entry of a flavor of the firmware starts from its copies
@@ -28,11 +28,11 @@ added, removed or reordered, is no longer the confirmed one and is removed the s
 owner confirms it again. A machine whose boot files need no driver, such as vfat on a partition,
 needs no confirmation.
 
-The placement, the program `firmware-driver-placement`, runs before the program
+The copy, the program `firmware-driver-copy`, runs before the program
 `boot-signature-files` and copies every image to `EFI/cymenixos/drivers/<name>` on the EFI system
-partition, beside a file `<name>.origin` that keeps the path of the image in the store, so a driver
-whose image did not change keeps its file, and with it its signature. A machine without drivers has
-no placement.
+partition, beside a file `<name>.origin` that retains the path of the image in the store, so a driver
+whose image did not change retains its file, and with it its signature. A machine without drivers has
+no copy.
 
 The program `boot-signature-files` of the part `signed_files` then hands every driver in that directory to
 the program `image` of the signing of the start, which signs the ones its certificates do not verify yet, in the
@@ -55,12 +55,12 @@ contains those bytes. `DriverOrder` then contains these entries, in this order, 
 entry of the order before whose `Driver####` is no driver of CymenixOS, such as one of the maker of
 the board, and is written only where it differs. Every variable `Driver####` whose description starts with `CymenixOS driver`
 and that no driver states any more is removed, and every copy and file of origin without its driver,
-and the directory once it is empty, so a machine without drivers removes all of them and keeps in `DriverOrder`
+and the directory once it is empty, so a machine without drivers removes all of them and retains in `DriverOrder`
 only the drivers of others, removing it where none remain. A machine where the directory does not exist, which never had such a driver, reads no
 variable of the firmware at all. A machine without EFI variables, such as an installer that writes
-the disks of another machine, keeps the copies, and the registration states that in one line. An
+the disks of another machine, retains the copies, and the registration states that in one line. An
 EFI system partition whose path `firmware-device-path` cannot name is an error. No program of this
 part touches `BootOrder`.
 
-The program `firmware-entry-removal` of the part `firmware_entry` keeps the directory `drivers`, so no
+The program `firmware-entry-removal` of the part `firmware_entry` retains the directory `drivers`, so no
 flavor of the firmware may be named `drivers`.

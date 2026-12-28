@@ -184,7 +184,7 @@ in
     expectation = [ "mpv-with-scripts" ];
   }
   {
-    name = "mpv without settings and a theme keeps its own configuration";
+    name = "mpv without settings and a theme retains its own configuration";
     outcome = entry_paths "files" homes;
     expectation = [ ];
   }

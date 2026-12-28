@@ -38,7 +38,7 @@ its `decoration`, 0 by default, and that of every other window with its border, 
 windows with its shadow, the background behind every window with its background, the border of a
 group like that of a window, with its highlight for a locked group, and the bar of a group with its
 accent, its border and its foreground for its text; a color of eight digits, such as `#33ccffee`
-in an exception of the node, keeps its last two as its opacity. Where the user has a text font,
+in an exception of the node, retains its last two as its opacity. Where the user has a text font,
 `flavors.(flavor).appearance.fonts.text`, with the same exception laid over it, its family is the
 font of Hyprland and of the bar of a group, and its size the size of that bar. Where
 the user has a cursor, with the same exception laid over it, Hyprland sets it with
@@ -67,19 +67,19 @@ of their modifiers, are an error, since Hyprland would run both. Where the node 
 of the `lid`, closing the lid while that display is the only one locks the session through the
 command of the lock screen, or switches the display off where the user has no lock screen, and
 closing it beside further displays disables the display of the lid. Opening the lid brings that
-display back in the `restoration` of its `lid`, a placement with its `mode`, its `position` and
+display back in the `restoration` of its `lid`, a publication with its `mode`, its `position` and
 its `scale`, or, by default, in its preferred mode at an automatic position.
 
-Every rule of the `rules` of its `monitors` comes before the `fallback`, a placement for every other
+Every rule of the `rules` of its `monitors` comes before the `fallback`, a publication for every other
 output, none by default, which leaves the rule of Hyprland: the `output`, a name such as `DP-1` or a
 description such as `desc:ASUSTek COMPUTER INC PG32UCDP`, its `mode`, by default `preferred`, the
 mode the monitor prefers, its `position`, by default `auto`, its `scale`, by default 1, and its
 `high_range`, where the monitor shows HDR: its `bit_depth`, by default 10, the transfer of the
 content of standard range, `standard_transfer`, by default `gamma22`, its
 `standard_minimal_luminance` and `standard_maximal_luminance` in nits and its `standard_saturation`,
-by default 1.0. Where a monitor shows HDR, the rendering keeps an unmodified copy of every frame,
+by default 1.0. Where a monitor shows HDR, the rendering retains an unmodified copy of every frame,
 scans no surface out directly, leaves the automatic HDR of a fullscreen window off and forces the
-transfer `gamma22` on content of standard range, so a window of standard range keeps its colours on
+transfer `gamma22` on content of standard range, so a window of standard range retains its colours on
 that monitor.
 
 It writes no preference of the portals: the `preferences` of `flavors.(flavor).display.portals`

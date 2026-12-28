@@ -10,9 +10,9 @@ invocation of `boot-signature-files` in the phase `signature` runs once `cymenix
 root of the installation, empty on the machine itself, as its argument. With an `image_signing` it
 first hands that program every file of the boot directory that is no signature, the GRUB at
 `EFI/BOOT/BOOTX64.EFI` below the `efi_system_directory`, `/efi` for `grub_efi`, and every driver
-below the `efi_driver_directory`, `EFI/cymenixos/drivers`, which the part `firmware_driver` places
+below the `efi_driver_directory`, `EFI/cymenixos/drivers`, which the part `firmware_driver` writes
 before this invocation, so the card signs GRUB, every driver and every kernel in one run, and a program a
-certificate of the port already verifies keeps its signature. With a `signature` it then hands the
+certificate of the port already verifies retains its signature. With a `signature` it then hands the
 program `file` of the signing the signer, the public keys and the exclusion of `grubenv`, the block
 of the environment that GRUB writes and reads without its signature, and the boot directory and the
 directory of the menu, so every file there, the menu, every kernel and initramfs, the archive of the

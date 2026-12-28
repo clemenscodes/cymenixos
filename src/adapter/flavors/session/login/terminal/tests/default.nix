@@ -46,7 +46,7 @@ in
     ];
   }
   {
-    name = "the login of a terminal accepts an empty password and keeps its record";
+    name = "the login of a terminal accepts an empty password and retains its record";
     outcome = terminal_login.authentication_service;
     expectation = {
       name = "login";

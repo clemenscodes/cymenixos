@@ -40,7 +40,7 @@ Every check changes only what QEMU cannot be, and names no adapter to do so:
   refusal;
 - `secret_replacement` replaces every secret with a test value encrypted for a test identity,
   since no card leaves its owner;
-- the window signs its flash with the test card, `test_card`, in place of the cards of the owner.
+- the window signs its flash with the test card, `test_card`, instead of the cards of the owner.
 
 Every start of the machine ends within the bound of the gate once its activation reports
 `cymenixos: activated`, the readiness of the machine itself, and its probes run within their own

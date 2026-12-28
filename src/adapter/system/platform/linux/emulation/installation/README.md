@@ -14,7 +14,7 @@ hardware needs:
   where it is `menu_file`, whose GRUB in the flash reads the `grub.cfg` of the stick. A firmware
   whose start is `kernel_payload` boots no stick, and the installation is an error that names
   the start. Its root of ext4 declares the UUID by which GRUB finds the boot files
-  of the stick, and none of the target. It keeps the hardware of the machine but its disks, so its processor
+  of the stick, and none of the target. It retains the hardware of the machine but its disks, so its processor
   and the adapter of its model, and has one disk, `stick`, with the given serial. Its flavor is the
   flavor of the machine with `agetty` on `tty2` and a program that links `/run/installation` and
   logs root in on `tty1` without a password;

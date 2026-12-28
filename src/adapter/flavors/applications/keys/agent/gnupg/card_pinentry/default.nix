@@ -147,13 +147,13 @@ writeShellApplication {
       if [ -n "$fan_out" ]; then
         agent_sockets+=("''${remote_sockets[@]}")
         if [ -n "''${CARD_AGENT_SOCKET-}" ]; then
-          place_presence=""
+          location_presence=""
           for agent_socket in "''${agent_sockets[@]}"; do
             if [ "$agent_socket" -ef "$CARD_AGENT_SOCKET" ]; then
-              place_presence=yes
+              location_presence=yes
             fi
           done
-          if [ -z "$place_presence" ]; then
+          if [ -z "$location_presence" ]; then
             agent_sockets+=("$CARD_AGENT_SOCKET")
           fi
         fi

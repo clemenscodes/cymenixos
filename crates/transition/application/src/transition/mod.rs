@@ -24,8 +24,8 @@ use transition_core_menu::firmware::Firmware as MenuFirmware;
 use transition_core_menu::menu::Menu;
 use transition_core_menu::menu::entry_path;
 use transition_core_menu::menu::parts::MenuParts;
-use transition_core_package::place::PackagePlace;
-use transition_core_package::places::PackagePlaces;
+use transition_core_package::location::PackageLocation;
+use transition_core_package::locations::PackageLocations;
 
 use crate::Error;
 use crate::account_kind::AccountKind;
@@ -69,13 +69,13 @@ use crate::synchronizer::record_path;
 use parts::TransitionParts;
 
 const TREE_NAME: &str = "tree";
-const PACKAGE_PLACES_PATH: &str = "/var/lib/cymenixos/packages.json";
+const PACKAGE_LOCATIONS_PATH: &str = "/var/lib/cymenixos/packages.json";
 const PLAIN_MODES: [u32; 2] = [0o644, 0o755];
 const DIRECTORY_MODE: u32 = 0o755;
 const TREE_PARAMETER: &str = "cymenixos.tree";
 const COMMAND_PATH: &str = "/cymenixos/bin/cymenixos";
 const HIERARCHY_REQUEST: &str = "hierarchy";
-const KEPT_GENERATION_COUNT: usize = 2;
+const RETAINED_GENERATION_COUNT: usize = 2;
 const START_NAME: &str = "start";
 const HOME_ROOT: &str = "/home/";
 const BOOT_SNAPSHOT_DIRECTORY: &str = "/run/cymenixos/boot_snapshot";
@@ -95,7 +95,7 @@ pub struct Transition<C: Composition> {
     package_summary: Cell<Option<PackageSummary>>,
 }
 
-struct BootPlacement {
+struct BootPreparation {
     flavor_generation: FlavorGeneration,
     record: BootRecord,
     kernel_name: String,
@@ -138,13 +138,16 @@ fn base_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
-fn stale_boot_file_names(placements: &[BootPlacement], present_names: &[String]) -> Vec<String> {
-    let stated_names: BTreeSet<&str> = placements
+fn stale_boot_file_names(
+    preparations: &[BootPreparation],
+    present_names: &[String],
+) -> Vec<String> {
+    let stated_names: BTreeSet<&str> = preparations
         .iter()
-        .flat_map(|placement| {
+        .flat_map(|preparation| {
             [
-                placement.kernel_name.as_str(),
-                placement.initramfs_name.as_str(),
+                preparation.kernel_name.as_str(),
+                preparation.initramfs_name.as_str(),
             ]
         })
         .collect();
@@ -207,72 +210,76 @@ fn menu_relative_path(system_path: &str, mount_point: &str) -> String {
 
 impl<C: Composition> Transition<C> {
     pub fn try_read_store_path(&self, path: &str) -> Result<String, Error> {
-        let places = self
+        let locations = self
             .state_store
-            .try_read_package_places()
+            .try_read_package_locations()
             .map_err(|error| state_error(&error))?;
-        Ok(places
+        Ok(locations
             .maybe_store_path(path)
             .unwrap_or_else(|| path.to_owned()))
     }
 
-    pub fn try_read_hierarchy_place(&self, generation: &str) -> Result<String, Error> {
-        let places = self
+    pub fn try_read_hierarchy_location(&self, generation: &str) -> Result<String, Error> {
+        let locations = self
             .state_store
-            .try_read_package_places()
+            .try_read_package_locations()
             .map_err(|error| state_error(&error))?;
-        places
+        locations
             .maybe_hierarchy_path(generation)
-            .ok_or_else(|| Error::PackagePlace {
-                description: format!("package: {generation} has no place in the hierarchy"),
+            .ok_or_else(|| Error::PackageLocation {
+                description: format!("package: {generation} has no location in the hierarchy"),
             })
     }
 
-    pub fn try_hand_package_places(&self, root: &str) -> Result<(), Error> {
+    pub fn try_hand_package_locations(&self, root: &str) -> Result<(), Error> {
         let presence = self
             .file_system
-            .try_read_presence(PACKAGE_PLACES_PATH)
-            .map_err(|error| file_system_error(PACKAGE_PLACES_PATH, &error))?;
+            .try_read_presence(PACKAGE_LOCATIONS_PATH)
+            .map_err(|error| file_system_error(PACKAGE_LOCATIONS_PATH, &error))?;
         if presence != Presence::Entry {
             return Ok(());
         }
         let text = self
             .file_system
-            .try_read_text(PACKAGE_PLACES_PATH)
-            .map_err(|error| file_system_error(PACKAGE_PLACES_PATH, &error))?;
-        let path = format!("{root}{PACKAGE_PLACES_PATH}");
+            .try_read_text(PACKAGE_LOCATIONS_PATH)
+            .map_err(|error| file_system_error(PACKAGE_LOCATIONS_PATH, &error))?;
+        let path = format!("{root}{PACKAGE_LOCATIONS_PATH}");
         self.file_system
             .try_write_text(&path, &text)
             .map_err(|error| file_system_error(&path, &error))?;
-        let places = self
+        let locations = self
             .state_store
-            .try_read_package_places()
+            .try_read_package_locations()
             .map_err(|error| state_error(&error))?;
-        let place_paths: Vec<String> = places.places().values().map(PackagePlace::path).collect();
-        let place_total = place_paths.len();
-        for (index, place_path) in place_paths.iter().enumerate() {
+        let location_paths: Vec<String> = locations
+            .locations()
+            .values()
+            .map(PackageLocation::path)
+            .collect();
+        let location_total = location_paths.len();
+        for (index, location_path) in location_paths.iter().enumerate() {
             let presence = self
                 .file_system
-                .try_read_presence(place_path)
-                .map_err(|error| file_system_error(place_path, &error))?;
+                .try_read_presence(location_path)
+                .map_err(|error| file_system_error(location_path, &error))?;
             if presence != Presence::Entry {
                 continue;
             }
             let copy = Entry::from(EntryParts {
-                path: format!("{root}{place_path}"),
+                path: format!("{root}{location_path}"),
                 content: Content::File {
-                    source: place_path.clone(),
+                    source: location_path.clone(),
                     mode: transition_core_entry::mode::Mode::from(DIRECTORY_MODE),
                     capabilities: None,
                 },
             });
             self.file_system
-                .try_place_entry(&copy)
+                .try_write_entry(&copy)
                 .map_err(|error| file_system_error(copy.path(), &error))?;
             self.activity_log.record(&format!(
-                "cymenixos: package {} of {place_total} placed: {}",
+                "cymenixos: package {} of {location_total} copied: {}",
                 index + 1,
-                place_path.rsplit('/').next().unwrap_or(place_path)
+                location_path.rsplit('/').next().unwrap_or(location_path)
             ));
         }
         Ok(())
@@ -289,10 +296,12 @@ impl<C: Composition> Transition<C> {
             })
     }
 
-    fn try_read_root_places(&self) -> Result<PackagePlaces, Error> {
+    fn try_read_root_locations(&self) -> Result<PackageLocations, Error> {
         match &self.root {
-            MachineRoot::Running => self.state_store.try_read_package_places(),
-            MachineRoot::Directory { path } => self.state_store.try_read_package_places_below(path),
+            MachineRoot::Running => self.state_store.try_read_package_locations(),
+            MachineRoot::Directory { path } => {
+                self.state_store.try_read_package_locations_below(path)
+            }
         }
         .map_err(|error| state_error(&error))
     }
@@ -301,8 +310,8 @@ impl<C: Composition> Transition<C> {
         let MachineRoot::Running = self.root else {
             return Ok(generation.to_owned());
         };
-        let places = self.try_read_root_places()?;
-        Ok(places
+        let locations = self.try_read_root_locations()?;
+        Ok(locations
             .maybe_hierarchy_path(generation)
             .unwrap_or_else(|| generation.to_owned()))
     }
@@ -339,15 +348,15 @@ impl<C: Composition> Transition<C> {
         let Some(tree_source) = self.try_read_tree_source(generation)? else {
             return Ok(None);
         };
-        let places = self.try_read_root_places()?;
-        let Some(tree) = places.maybe_hierarchy_path(&tree_source) else {
+        let locations = self.try_read_root_locations()?;
+        let Some(tree) = locations.maybe_hierarchy_path(&tree_source) else {
             return Ok(None);
         };
-        let placed_tree = self.root.place_path(&tree);
+        let copied_tree = self.root.location_path(&tree);
         let presence = self
             .file_system
-            .try_read_presence(&placed_tree)
-            .map_err(|error| file_system_error(&placed_tree, &error))?;
+            .try_read_presence(&copied_tree)
+            .map_err(|error| file_system_error(&copied_tree, &error))?;
         Ok((presence == Presence::Entry).then_some(tree))
     }
 
@@ -356,9 +365,9 @@ impl<C: Composition> Transition<C> {
         let stated_entries =
             synchronizer.try_read_stated_entries(&self.try_read_record_root(generation)?)?;
         let expanded_entries = synchronizer.try_expand_entries(&stated_entries)?;
-        let places = self
+        let locations = self
             .state_store
-            .try_read_package_places()
+            .try_read_package_locations()
             .map_err(|error| state_error(&error))?;
         let previous_allocation = self
             .state_store
@@ -374,7 +383,7 @@ impl<C: Composition> Transition<C> {
             .collect();
         let mut home_operations: BTreeMap<String, Vec<Operation>> = BTreeMap::new();
         for entry in &expanded_entries {
-            let relocated_entry = relocate_entry(entry, &places);
+            let relocated_entry = relocate_entry(entry, &locations);
             let tree_entry = Entry::from(EntryParts {
                 path: format!("{tree}{}", relocated_entry.path()),
                 content: relocated_entry.content().clone(),
@@ -394,7 +403,7 @@ impl<C: Composition> Transition<C> {
                         path: tree_entry.path().to_owned(),
                     });
                 }
-                account_operations.push(Operation::Placement { entry: tree_entry });
+                account_operations.push(Operation::Creation { entry: tree_entry });
                 continue;
             }
             let is_rights_entry = match entry.content() {
@@ -413,7 +422,7 @@ impl<C: Composition> Transition<C> {
                     .map_err(|error| file_system_error(tree_entry.path(), &error))?;
             }
             self.file_system
-                .try_place_entry(&tree_entry)
+                .try_write_entry(&tree_entry)
                 .map_err(|error| file_system_error(tree_entry.path(), &error))?;
         }
         for account in homed_accounts {
@@ -437,15 +446,15 @@ impl<C: Composition> Transition<C> {
         Ok(())
     }
 
-    fn try_place_hidden_entries(
+    fn try_write_hidden_entries(
         &self,
         stated_entries: &[Entry],
         homed_accounts: &[&Account],
     ) -> Result<(), Error> {
         let expanded_entries = self.synchronizer().try_expand_entries(stated_entries)?;
-        let places = self
+        let locations = self
             .state_store
-            .try_read_package_places()
+            .try_read_package_locations()
             .map_err(|error| state_error(&error))?;
         let allocation = self
             .state_store
@@ -460,7 +469,7 @@ impl<C: Composition> Transition<C> {
             if presence != Presence::Absence {
                 continue;
             }
-            let hidden_entry = relocate_entry(entry, &places);
+            let hidden_entry = relocate_entry(entry, &locations);
             let maybe_home = homed_accounts.iter().find(|account| {
                 entry
                     .path()
@@ -471,13 +480,13 @@ impl<C: Composition> Transition<C> {
                 home_operations
                     .entry(account.name().to_owned())
                     .or_default()
-                    .push(Operation::Placement {
+                    .push(Operation::Creation {
                         entry: hidden_entry,
                     });
                 continue;
             }
             self.file_system
-                .try_place_entry(&hidden_entry)
+                .try_write_entry(&hidden_entry)
                 .map_err(|error| file_system_error(hidden_entry.path(), &error))?;
         }
         for account in homed_accounts {
@@ -523,7 +532,7 @@ impl<C: Composition> Transition<C> {
         let tree_sources = self.try_read_tree_sources(machine_generation)?;
         let package_summary = self
             .synchronizer()
-            .try_place_generation_packages(machine_generation, &tree_sources)?;
+            .try_write_generation_packages(machine_generation, &tree_sources)?;
         self.package_summary.replace(Some(package_summary));
         Ok(())
     }
@@ -571,7 +580,7 @@ impl<C: Composition> Transition<C> {
             && mounted_tree == self.try_read_flavor_tree(generation)?;
         if is_tree_mounted {
             self.try_realize_accounts(generation)?;
-            self.try_place_hidden_entries(&stated_entries, &homed_accounts)?;
+            self.try_write_hidden_entries(&stated_entries, &homed_accounts)?;
             return synchronizer.try_mark_current_generation(generation);
         }
         let outcome = synchronizer.try_synchronize_entries(
@@ -614,12 +623,12 @@ impl<C: Composition> Transition<C> {
             return Err(Error::CurrentGenerationAbsence);
         };
         let store_path = record_path(&path, START_NAME);
-        let places = self
+        let locations = self
             .state_store
-            .try_read_package_places()
+            .try_read_package_locations()
             .map_err(|error| state_error(&error))?;
         let arguments = Vec::new();
-        let hierarchy_description = match places.maybe_hierarchy_path(&store_path) {
+        let hierarchy_description = match locations.maybe_hierarchy_path(&store_path) {
             Some(hierarchy_path) => {
                 let error = self
                     .program_runner
@@ -672,16 +681,16 @@ impl<C: Composition> Transition<C> {
             .map_err(|error| record_error(&newest_record_path, &error))?;
         let files = newest_record.files();
         let files_directory = format!("{}/files", files.directory());
-        let placed_files_directory = self.root.place_path(&files_directory);
-        let (placements, released_generations) =
-            self.try_settle_boot_space(files, &placed_files_directory, &mut machine_generations)?;
+        let copied_files_directory = self.root.location_path(&files_directory);
+        let (preparations, released_generations) =
+            self.try_settle_boot_space(files, &copied_files_directory, &mut machine_generations)?;
         let record_menu = newest_record.menu();
         let directories = boot_directories(files.directory(), record_menu.path());
         self.try_save_boot_directories(&directories, &files_directory)?;
         let writing = self.try_write_boot(
             &newest_generation,
             &newest_record,
-            &placements,
+            &preparations,
             &machine_generations,
             &files_directory,
         );
@@ -694,9 +703,9 @@ impl<C: Composition> Transition<C> {
         self.file_system
             .try_remove_entry(BOOT_SNAPSHOT_DIRECTORY)
             .map_err(|error| file_system_error(BOOT_SNAPSHOT_DIRECTORY, &error))?;
-        let present_names = self.try_read_boot_file_names(&placed_files_directory)?;
-        let stale_names = stale_boot_file_names(&placements, &present_names);
-        self.try_remove_boot_files(&placed_files_directory, &stale_names)?;
+        let present_names = self.try_read_boot_file_names(&copied_files_directory)?;
+        let stale_names = stale_boot_file_names(&preparations, &present_names);
+        self.try_remove_boot_files(&copied_files_directory, &stale_names)?;
         for released_generation in &released_generations {
             self.profile_store
                 .try_remove_generation(released_generation)
@@ -709,19 +718,19 @@ impl<C: Composition> Transition<C> {
         &self,
         newest_generation: &str,
         newest_record: &BootRecord,
-        placements: &[BootPlacement],
+        preparations: &[BootPreparation],
         machine_generations: &[String],
         files_directory: &str,
     ) -> Result<(), Error> {
         let generation_count = machine_generations.len();
         let mut entries = Vec::new();
         for machine_generation_path in machine_generations.iter().rev() {
-            let generation_placements = placements.iter().filter(|placement| {
-                placement.flavor_generation.machine_generation() == machine_generation_path
+            let generation_preparations = preparations.iter().filter(|preparation| {
+                preparation.flavor_generation.machine_generation() == machine_generation_path
             });
-            for placement in generation_placements {
+            for preparation in generation_preparations {
                 let entry = self.try_install_boot_files(
-                    placement,
+                    preparation,
                     machine_generations,
                     generation_count,
                     files_directory,
@@ -746,19 +755,19 @@ impl<C: Composition> Transition<C> {
         };
         let menu = Menu::from(menu_parts);
         let menu_text = menu.to_string();
-        let menu_path = self.root.place_path(record_menu.path());
+        let menu_path = self.root.location_path(record_menu.path());
         self.file_system
             .try_write_text(&menu_path, &menu_text)
             .map_err(|error| file_system_error(&menu_path, &error))?;
         if let Some(firmware) = record_menu.maybe_firmware() {
-            let placed_firmware_list_path = self.root.place_path(firmware.list_path());
+            let copied_firmware_list_path = self.root.location_path(firmware.list_path());
             let firmware_list_text = menu.firmware_list().to_string();
             self.file_system
-                .try_write_text(&placed_firmware_list_path, &firmware_list_text)
-                .map_err(|error| file_system_error(&placed_firmware_list_path, &error))?;
+                .try_write_text(&copied_firmware_list_path, &firmware_list_text)
+                .map_err(|error| file_system_error(&copied_firmware_list_path, &error))?;
         }
         if let Some(environment) = record_menu.environment() {
-            let environment_path = self.root.place_path(environment.path());
+            let environment_path = self.root.location_path(environment.path());
             let environment_text = environment.try_compose_text("")?;
             self.file_system
                 .try_write_text(&environment_path, &environment_text)
@@ -774,12 +783,12 @@ impl<C: Composition> Transition<C> {
         files_directory: &str,
     ) -> Result<(), Error> {
         for (position, directory) in directories.iter().enumerate() {
-            let placed_directory = self.root.place_path(directory);
+            let copied_directory = self.root.location_path(directory);
             let snapshot = boot_snapshot_path(position);
             let excluded_paths = excluded_boot_paths(directory, files_directory);
             self.file_system
-                .try_mirror_directory(&placed_directory, &snapshot, &excluded_paths)
-                .map_err(|error| file_system_error(&placed_directory, &error))?;
+                .try_mirror_directory(&copied_directory, &snapshot, &excluded_paths)
+                .map_err(|error| file_system_error(&copied_directory, &error))?;
         }
         Ok(())
     }
@@ -790,12 +799,12 @@ impl<C: Composition> Transition<C> {
         files_directory: &str,
     ) -> Result<(), Error> {
         for (position, directory) in directories.iter().enumerate() {
-            let placed_directory = self.root.place_path(directory);
+            let copied_directory = self.root.location_path(directory);
             let snapshot = boot_snapshot_path(position);
             let excluded_paths = excluded_boot_paths(directory, files_directory);
             self.file_system
-                .try_mirror_directory(&snapshot, &placed_directory, &excluded_paths)
-                .map_err(|error| file_system_error(&placed_directory, &error))?;
+                .try_mirror_directory(&snapshot, &copied_directory, &excluded_paths)
+                .map_err(|error| file_system_error(&copied_directory, &error))?;
         }
         Ok(())
     }
@@ -818,10 +827,10 @@ impl<C: Composition> Transition<C> {
     fn try_settle_boot_space(
         &self,
         files: &Files,
-        placed_files_directory: &str,
+        copied_files_directory: &str,
         machine_generations: &mut Vec<String>,
-    ) -> Result<(Vec<BootPlacement>, Vec<String>), Error> {
-        let placed_mount_point = self.root.place_path(files.mount_point());
+    ) -> Result<(Vec<BootPreparation>, Vec<String>), Error> {
+        let copied_mount_point = self.root.location_path(files.mount_point());
         let retention = files
             .maybe_retention()
             .unwrap_or(machine_generations.len())
@@ -829,15 +838,15 @@ impl<C: Composition> Transition<C> {
         let mut growth_presence = !files.growths().is_empty();
         let mut released_generations = Vec::new();
         loop {
-            let placements = self.try_compose_boot_placements(machine_generations)?;
-            let present_names = self.try_read_boot_file_names(placed_files_directory)?;
-            let stale_names = stale_boot_file_names(&placements, &present_names);
-            let stale_bytes = self.try_read_stale_bytes(placed_files_directory, &stale_names)?;
-            let needed_bytes = self.try_read_needed_bytes(&placements, &present_names)?;
+            let preparations = self.try_compose_boot_preparations(machine_generations)?;
+            let present_names = self.try_read_boot_file_names(copied_files_directory)?;
+            let stale_names = stale_boot_file_names(&preparations, &present_names);
+            let stale_bytes = self.try_read_stale_bytes(copied_files_directory, &stale_names)?;
+            let needed_bytes = self.try_read_needed_bytes(&preparations, &present_names)?;
             let available_bytes = self
                 .file_system
-                .try_read_available_bytes(&placed_mount_point)
-                .map_err(|error| file_system_error(&placed_mount_point, &error))?;
+                .try_read_available_bytes(&copied_mount_point)
+                .map_err(|error| file_system_error(&copied_mount_point, &error))?;
             let parts = BootSpaceParts {
                 needed_bytes,
                 available_bytes,
@@ -845,16 +854,16 @@ impl<C: Composition> Transition<C> {
                 growth_presence,
                 releasable_count: machine_generations
                     .len()
-                    .saturating_sub(retention.max(KEPT_GENERATION_COUNT)),
+                    .saturating_sub(retention.max(RETAINED_GENERATION_COUNT)),
             };
             match BootSpaceRule.decision(parts) {
-                BootSpaceDecision::Placement => return Ok((placements, released_generations)),
+                BootSpaceDecision::Sufficiency => return Ok((preparations, released_generations)),
                 BootSpaceDecision::Removal => {
-                    self.try_remove_boot_files(placed_files_directory, &stale_names)?;
+                    self.try_remove_boot_files(copied_files_directory, &stale_names)?;
                 }
                 BootSpaceDecision::Growth => {
                     growth_presence =
-                        self.try_grow_boot_volume(files.growths(), &placed_mount_point)?;
+                        self.try_grow_boot_volume(files.growths(), &copied_mount_point)?;
                 }
                 BootSpaceDecision::Release => {
                     let oldest = machine_generations.remove(0);
@@ -873,11 +882,11 @@ impl<C: Composition> Transition<C> {
         }
     }
 
-    fn try_compose_boot_placements(
+    fn try_compose_boot_preparations(
         &self,
         machine_generations: &[String],
-    ) -> Result<Vec<BootPlacement>, Error> {
-        let mut placements = Vec::new();
+    ) -> Result<Vec<BootPreparation>, Error> {
+        let mut preparations = Vec::new();
         for machine_generation_path in machine_generations {
             let flavor_record = self.try_read_flavor_record(machine_generation_path)?;
             for flavor in flavor_record.menu_flavors() {
@@ -895,7 +904,7 @@ impl<C: Composition> Transition<C> {
                 let store_directory = self.package_store.store_directory();
                 let kernel_name = boot_file_name(store_directory, record.kernel());
                 let initramfs_name = boot_file_name(store_directory, record.initramfs());
-                placements.push(BootPlacement {
+                preparations.push(BootPreparation {
                     flavor_generation,
                     record,
                     kernel_name,
@@ -903,7 +912,7 @@ impl<C: Composition> Transition<C> {
                 });
             }
         }
-        Ok(placements)
+        Ok(preparations)
     }
 
     fn try_read_boot_file_names(&self, directory: &str) -> Result<Vec<String>, Error> {
@@ -921,15 +930,15 @@ impl<C: Composition> Transition<C> {
 
     fn try_read_needed_bytes(
         &self,
-        placements: &[BootPlacement],
+        preparations: &[BootPreparation],
         present_names: &[String],
     ) -> Result<u64, Error> {
         let mut counted = BTreeSet::new();
         let mut needed_bytes: u64 = 0;
-        for placement in placements {
+        for preparation in preparations {
             let sources = [
-                (&placement.kernel_name, placement.record.kernel()),
-                (&placement.initramfs_name, placement.record.initramfs()),
+                (&preparation.kernel_name, preparation.record.kernel()),
+                (&preparation.initramfs_name, preparation.record.initramfs()),
             ];
             for (name, source) in sources {
                 if present_names.contains(name) || !counted.insert(name.clone()) {
@@ -1050,7 +1059,7 @@ impl<C: Composition> Transition<C> {
             return Err(Error::EnvironmentAbsence);
         };
         let path = entry_path(flavor, ordinal);
-        let environment_path = self.root.place_path(environment.path());
+        let environment_path = self.root.location_path(environment.path());
         let environment_text = environment.try_compose_text(&path)?;
         self.file_system
             .try_write_text(&environment_path, &environment_text)
@@ -1137,25 +1146,25 @@ impl<C: Composition> Transition<C> {
 
     fn try_install_boot_files(
         &self,
-        placement: &BootPlacement,
+        preparation: &BootPreparation,
         machine_generations: &[String],
         generation_count: usize,
         files_directory: &str,
     ) -> Result<BootEntry, Error> {
-        let flavor_generation = &placement.flavor_generation;
-        let record = &placement.record;
+        let flavor_generation = &preparation.flavor_generation;
+        let record = &preparation.record;
         let generation = flavor_generation.to_string();
         let flavor = flavor_generation.flavor();
-        let kernel_path = format!("{files_directory}/{}", placement.kernel_name);
-        let initramfs_path = format!("{files_directory}/{}", placement.initramfs_name);
-        let placed_kernel_path = self.root.place_path(&kernel_path);
-        let placed_initramfs_path = self.root.place_path(&initramfs_path);
+        let kernel_path = format!("{files_directory}/{}", preparation.kernel_name);
+        let initramfs_path = format!("{files_directory}/{}", preparation.initramfs_name);
+        let copied_kernel_path = self.root.location_path(&kernel_path);
+        let copied_initramfs_path = self.root.location_path(&initramfs_path);
         self.file_system
-            .try_copy_file(record.kernel(), &placed_kernel_path)
-            .map_err(|error| file_system_error(&placed_kernel_path, &error))?;
+            .try_copy_file(record.kernel(), &copied_kernel_path)
+            .map_err(|error| file_system_error(&copied_kernel_path, &error))?;
         self.file_system
-            .try_copy_file(record.initramfs(), &placed_initramfs_path)
-            .map_err(|error| file_system_error(&placed_initramfs_path, &error))?;
+            .try_copy_file(record.initramfs(), &copied_initramfs_path)
+            .map_err(|error| file_system_error(&copied_initramfs_path, &error))?;
         let mount_point = record.files().mount_point();
         let position = machine_generations
             .iter()
@@ -1171,7 +1180,7 @@ impl<C: Composition> Transition<C> {
         };
         let mut parameters = record.parameters().to_vec();
         let activation_root = self
-            .try_read_root_places()?
+            .try_read_root_locations()?
             .maybe_hierarchy_path(&generation)
             .unwrap_or_else(|| generation.clone());
         let init_parameter = format!("init={activation_root}/activation");
@@ -1364,9 +1373,9 @@ mod tests {
     use transition_core_entry::content::Content;
     use transition_core_entry::entry::Entry;
     use transition_core_package::digest::PackageDigest;
-    use transition_core_package::place::PackagePlace;
-    use transition_core_package::place::PackagePlaceParts;
-    use transition_core_package::places::PackagePlaces;
+    use transition_core_package::location::PackageLocation;
+    use transition_core_package::location::PackageLocationParts;
+    use transition_core_package::locations::PackageLocations;
 
     use crate::boot::record::BootRecord;
     use crate::boot::record::files::Files;
@@ -1409,7 +1418,7 @@ mod tests {
     }
 
     #[test]
-    fn an_activation_places_the_entries_realizes_the_accounts_and_marks_the_generation() {
+    fn an_activation_writes_the_entries_realizes_the_accounts_and_marks_the_generation() {
         let records = fixture::records_factory("/nix/store/a-generation", "a");
         let transition = fixture::transition_factory(records);
 
@@ -1435,7 +1444,7 @@ mod tests {
     }
 
     #[test]
-    fn an_entry_below_the_home_of_an_account_is_placed_with_the_rights_of_that_account() {
+    fn an_entry_below_the_home_of_an_account_is_written_with_the_rights_of_that_account() {
         let mut records = fixture::records_factory("/nix/store/a-generation", "a");
         records.insert_entries(
             "/nix/store/a-generation/configuration",
@@ -1450,13 +1459,15 @@ mod tests {
 
         let operations = transition.file_system.operations();
         assert_eq!(outcome, Ok(()));
-        assert!(operations.contains(&"place /etc/hostname".to_owned()));
-        assert!(operations.contains(&"place as 1000 /home/clemens/.config/kitty.conf".to_owned()));
-        assert!(!operations.contains(&"place /home/clemens/.config/kitty.conf".to_owned()));
+        assert!(operations.contains(&"write /etc/hostname".to_owned()));
+        assert!(
+            operations.contains(&"location as 1000 /home/clemens/.config/kitty.conf".to_owned())
+        );
+        assert!(!operations.contains(&"write /home/clemens/.config/kitty.conf".to_owned()));
     }
 
     #[test]
-    fn the_rights_of_a_tree_copy_a_privileged_file_and_place_a_home_as_its_account()
+    fn the_rights_of_a_tree_copy_a_privileged_file_and_write_a_home_as_its_account()
     -> Result<(), Error> {
         let mut records = RecordReaderFixture::default();
         records.insert_machine_generation("/nix/store/b-generation", "a");
@@ -1478,15 +1489,16 @@ mod tests {
             ],
         );
         let transition = fixture::transition_factory(records);
-        let place = PackagePlace::from(PackagePlaceParts {
+        let location = PackageLocation::from(PackageLocationParts {
             digest: PackageDigest::from(&[0_u8; 32]),
             name: "desktop".to_owned(),
         });
-        let tree = place.path();
-        let places = PackagePlaces::from(BTreeMap::from([(format!("{generation}/tree"), place)]));
+        let tree = location.path();
+        let locations =
+            PackageLocations::from(BTreeMap::from([(format!("{generation}/tree"), location)]));
         transition
             .state_store
-            .try_write_package_places(&places)
+            .try_write_package_locations(&locations)
             .map_err(|error| state_error(&error))?;
         transition.file_system.insert_entry(Entry::from(EntryParts {
             path: tree.clone(),
@@ -1499,19 +1511,19 @@ mod tests {
 
         let operations = transition.file_system.operations();
         assert!(operations.contains(&format!("remove {tree}/usr/bin/mount")));
-        assert!(operations.contains(&format!("place {tree}/usr/bin/mount")));
+        assert!(operations.contains(&format!("write {tree}/usr/bin/mount")));
         assert!(operations.contains(&format!(
             "remove as 1000 {tree}/home/clemens/.config/kitty.conf"
         )));
         assert!(operations.contains(&format!(
-            "place as 1000 {tree}/home/clemens/.config/kitty.conf"
+            "location as 1000 {tree}/home/clemens/.config/kitty.conf"
         )));
-        assert!(!operations.contains(&format!("place {tree}/etc/hostname")));
+        assert!(!operations.contains(&format!("write {tree}/etc/hostname")));
         Ok(())
     }
 
     #[test]
-    fn a_start_on_the_tree_of_its_flavor_places_only_the_entries_a_mount_hides() -> Result<(), Error>
+    fn a_start_on_the_tree_of_its_flavor_writes_only_the_entries_a_mount_hides() -> Result<(), Error>
     {
         let mut records = fixture::records_factory("/nix/store/a-generation", "a");
         records.insert_entries(
@@ -1522,18 +1534,18 @@ mod tests {
             ],
         );
         let transition = fixture::transition_factory(records);
-        let place = PackagePlace::from(PackagePlaceParts {
+        let location = PackageLocation::from(PackageLocationParts {
             digest: PackageDigest::from(&[0_u8; 32]),
             name: "desktop".to_owned(),
         });
-        let tree = place.path();
-        let places = PackagePlaces::from(BTreeMap::from([(
+        let tree = location.path();
+        let locations = PackageLocations::from(BTreeMap::from([(
             "/nix/store/a-generation/tree".to_owned(),
-            place,
+            location,
         )]));
         transition
             .state_store
-            .try_write_package_places(&places)
+            .try_write_package_locations(&locations)
             .map_err(|error| state_error(&error))?;
         transition.file_system.insert_entry(Entry::from(EntryParts {
             path: tree.clone(),
@@ -1550,8 +1562,10 @@ mod tests {
 
         let operations = transition.file_system.operations();
         assert_eq!(outcome, Ok(()));
-        assert!(operations.contains(&"place as 1000 /home/clemens/.config/kitty.conf".to_owned()));
-        assert!(!operations.contains(&"place /etc/hostname".to_owned()));
+        assert!(
+            operations.contains(&"location as 1000 /home/clemens/.config/kitty.conf".to_owned())
+        );
+        assert!(!operations.contains(&"write /etc/hostname".to_owned()));
         assert_eq!(
             transition.state_store.maybe_current_generation().as_deref(),
             Some("/nix/store/a-generation")
@@ -1560,34 +1574,34 @@ mod tests {
     }
 
     #[test]
-    fn a_start_of_a_generation_in_the_hierarchy_reads_it_there_and_places_no_package()
+    fn a_start_of_a_generation_in_the_hierarchy_reads_it_there_and_writes_no_package()
     -> Result<(), Error> {
-        let place = PackagePlace::from(PackagePlaceParts {
+        let location = PackageLocation::from(PackageLocationParts {
             digest: PackageDigest::from(&[0_u8; 32]),
             name: "a-generation".to_owned(),
         });
-        let place_path = place.path();
-        let padded_path = place_path.replacen("/usr/lib/", "/usr/lib///", 1);
-        let mut records = fixture::records_factory(&place_path, "a");
+        let location_path = location.path();
+        let padded_path = location_path.replacen("/usr/lib/", "/usr/lib///", 1);
+        let mut records = fixture::records_factory(&location_path, "a");
         records.insert_entries(
-            &format!("{place_path}/configuration"),
+            &format!("{location_path}/configuration"),
             vec![
                 fixture::link_factory("/etc/hostname", &format!("{padded_path}/hostname")),
-                fixture::mirror_factory("/usr/bin", &format!("{place_path}/bin")),
+                fixture::mirror_factory("/usr/bin", &format!("{location_path}/bin")),
             ],
         );
         let transition = fixture::transition_factory(records);
-        let places = PackagePlaces::from(BTreeMap::from([(
+        let locations = PackageLocations::from(BTreeMap::from([(
             "/nix/store/a-generation".to_owned(),
-            place,
+            location,
         )]));
         transition
             .state_store
-            .try_write_package_places(&places)
+            .try_write_package_locations(&locations)
             .map_err(|error| state_error(&error))?;
         transition
             .file_system
-            .insert_entry_names(&format!("{place_path}/bin"), &["env", "sh"]);
+            .insert_entry_names(&format!("{location_path}/bin"), &["env", "sh"]);
 
         let outcome = transition.try_activate("/nix/store/a-generation");
 
@@ -1597,7 +1611,7 @@ mod tests {
         assert_eq!(
             entries.get("/etc/hostname").map(Entry::content),
             Some(&Content::Link {
-                target: format!("{place_path}/hostname"),
+                target: format!("{location_path}/hostname"),
             })
         );
         assert!(entries.contains_key("/usr/bin/env"));
@@ -1609,31 +1623,31 @@ mod tests {
     }
 
     #[test]
-    fn the_place_of_a_generation_is_its_directory_in_the_hierarchy() -> Result<(), Error> {
+    fn the_location_of_a_generation_is_its_directory_in_the_hierarchy() -> Result<(), Error> {
         let records = fixture::records_factory("/nix/store/a-generation", "a");
         let transition = fixture::transition_factory(records);
-        let place = PackagePlace::from(PackagePlaceParts {
+        let location = PackageLocation::from(PackageLocationParts {
             digest: PackageDigest::from(&[0_u8; 32]),
             name: "generation".to_owned(),
         });
-        let place_path = place.path();
-        let places = PackagePlaces::from(BTreeMap::from([(
+        let location_path = location.path();
+        let locations = PackageLocations::from(BTreeMap::from([(
             "/nix/store/a-generation".to_owned(),
-            place,
+            location,
         )]));
         transition
             .state_store
-            .try_write_package_places(&places)
+            .try_write_package_locations(&locations)
             .map_err(|error| state_error(&error))?;
 
-        let known_place = transition.try_read_hierarchy_place("/nix/store/a-generation");
-        let foreign_place = transition.try_read_hierarchy_place("/nix/store/b-generation");
+        let known_location = transition.try_read_hierarchy_location("/nix/store/a-generation");
+        let foreign_location = transition.try_read_hierarchy_location("/nix/store/b-generation");
 
-        assert_eq!(known_place, Ok(place_path));
+        assert_eq!(known_location, Ok(location_path));
         assert_eq!(
-            foreign_place,
-            Err(Error::PackagePlace {
-                description: "package: /nix/store/b-generation has no place in the hierarchy"
+            foreign_location,
+            Err(Error::PackageLocation {
+                description: "package: /nix/store/b-generation has no location in the hierarchy"
                     .to_owned(),
             })
         );
@@ -1652,7 +1666,7 @@ mod tests {
     }
 
     #[test]
-    fn a_start_on_another_tree_places_every_entry() {
+    fn a_start_on_another_tree_writes_every_entry() {
         let records = fixture::records_factory("/nix/store/a-generation", "a");
         let transition = fixture::transition_factory(records);
         transition
@@ -1747,7 +1761,7 @@ mod tests {
     }
 
     #[test]
-    fn an_activation_removes_a_file_the_generation_no_longer_states_and_keeps_a_directory() {
+    fn an_activation_removes_a_file_the_generation_no_longer_states_and_retains_a_directory() {
         let records = fixture::records_factory("/nix/store/b-generation", "b");
         let transition = fixture::transition_factory(records);
         let motd = fixture::file_factory("/etc/motd", "/nix/store/a-motd");
@@ -1765,7 +1779,7 @@ mod tests {
     }
 
     #[test]
-    fn an_activation_removes_before_it_places_and_places_parents_first() {
+    fn an_activation_removes_before_it_writes_and_writes_parents_first() {
         let records = fixture::records_factory("/nix/store/b-generation", "b");
         let transition = fixture::transition_factory(records);
         let motd = fixture::file_factory("/etc/motd", "/nix/store/a-motd");
@@ -1776,18 +1790,18 @@ mod tests {
         let operations = transition.file_system.operations();
         let expectation = vec![
             "remove /etc/motd",
-            "place /etc/hostname",
-            "place /root",
-            "place /usr/bin",
-            "place /usr/bin/env",
-            "place /usr/bin/sh",
+            "write /etc/hostname",
+            "write /root",
+            "write /usr/bin",
+            "write /usr/bin/env",
+            "write /usr/bin/sh",
         ];
         assert_eq!(outcome, Ok(()));
         assert_eq!(operations, expectation);
     }
 
     #[test]
-    fn an_activation_of_a_link_already_in_place_places_nothing_for_it() {
+    fn an_activation_of_a_link_already_present_writes_nothing_for_it() {
         let records = fixture::records_factory("/nix/store/b-generation", "b");
         let transition = fixture::transition_factory(records);
         let hostname = fixture::link_factory("/etc/hostname", "/nix/store/b-generation/hostname");
@@ -1797,7 +1811,7 @@ mod tests {
 
         let operations = transition.file_system.operations();
         assert_eq!(outcome, Ok(()));
-        assert!(!operations.contains(&"place /etc/hostname".to_owned()));
+        assert!(!operations.contains(&"write /etc/hostname".to_owned()));
     }
 
     #[test]
@@ -1847,14 +1861,14 @@ mod tests {
     }
 
     #[test]
-    fn an_installation_hands_the_places_of_the_packages_to_its_root() -> Result<(), Error> {
+    fn an_installation_hands_the_locations_of_the_packages_to_its_root() -> Result<(), Error> {
         let records = RecordReaderFixture::default();
         let transition = fixture::rooted_transition_factory(records, MachineRoot::Running);
         transition
             .file_system
-            .insert_text("/var/lib/cymenixos/packages.json", "{\"places\":{}}");
+            .insert_text("/var/lib/cymenixos/packages.json", "{\"locations\":{}}");
 
-        transition.try_hand_package_places("/mnt")?;
+        transition.try_hand_package_locations("/mnt")?;
 
         assert_eq!(
             transition
@@ -1862,7 +1876,7 @@ mod tests {
                 .texts()
                 .get("/mnt/var/lib/cymenixos/packages.json")
                 .map(String::as_str),
-            Some("{\"places\":{}}")
+            Some("{\"locations\":{}}")
         );
         Ok(())
     }
@@ -1890,17 +1904,17 @@ mod tests {
     -> Result<(), Error> {
         let records = RecordReaderFixture::default();
         let transition = fixture::rooted_transition_factory(records, MachineRoot::Running);
-        let place = PackagePlace::from(PackagePlaceParts {
+        let location = PackageLocation::from(PackageLocationParts {
             digest: PackageDigest::from(&[0_u8; 32]),
             name: "generation".to_owned(),
         });
-        let places = PackagePlaces::from(BTreeMap::from([(
+        let locations = PackageLocations::from(BTreeMap::from([(
             "/nix/store/a-generation".to_owned(),
-            place,
+            location,
         )]));
         transition
             .state_store
-            .try_write_package_places(&places)
+            .try_write_package_locations(&locations)
             .map_err(|error| state_error(&error))?;
         transition
             .state_store
@@ -1928,17 +1942,17 @@ mod tests {
         let maybe_path = Some("/mnt".to_owned());
         let root = MachineRoot::from(maybe_path);
         let transition = fixture::rooted_transition_factory(records, root);
-        let place = PackagePlace::from(PackagePlaceParts {
+        let location = PackageLocation::from(PackageLocationParts {
             digest: PackageDigest::from(&[0_u8; 32]),
             name: "generation".to_owned(),
         });
-        let places = PackagePlaces::from(BTreeMap::from([(
+        let locations = PackageLocations::from(BTreeMap::from([(
             "/nix/store/a-generation".to_owned(),
-            place,
+            location,
         )]));
         transition
             .state_store
-            .try_write_package_places(&places)
+            .try_write_package_locations(&locations)
             .map_err(|error| state_error(&error))?;
 
         transition.try_boot("/nix/store/a-generation")?;
@@ -1948,7 +1962,7 @@ mod tests {
             .texts()
             .get("/mnt/boot/grub/grub.cfg")
             .cloned();
-        let place_path = "/usr/lib/00000000000000000000000000000000-generation";
+        let location_path = "/usr/lib/00000000000000000000000000000000-generation";
         assert_eq!(
             menu,
             Some(
@@ -1961,8 +1975,8 @@ mod tests {
         assert_eq!(
             transition.program_runner.programs(),
             vec![
-                format!("{place_path}/flavors/desktop/boot"),
-                format!("{place_path}/flavors/desktop/signature"),
+                format!("{location_path}/flavors/desktop/boot"),
+                format!("{location_path}/flavors/desktop/signature"),
             ]
         );
         Ok(())
@@ -1976,18 +1990,18 @@ mod tests {
         let maybe_path = Some("/mnt".to_owned());
         let root = MachineRoot::from(maybe_path);
         let transition = fixture::rooted_transition_factory(records, root);
-        let place = PackagePlace::from(PackagePlaceParts {
+        let location = PackageLocation::from(PackageLocationParts {
             digest: PackageDigest::from(&[0_u8; 32]),
             name: "desktop".to_owned(),
         });
-        let tree = place.path();
-        let places = PackagePlaces::from(BTreeMap::from([(
+        let tree = location.path();
+        let locations = PackageLocations::from(BTreeMap::from([(
             "/nix/store/a-generation/flavors/desktop/tree".to_owned(),
-            place,
+            location,
         )]));
         transition
             .state_store
-            .try_write_package_places(&places)
+            .try_write_package_locations(&locations)
             .map_err(|error| state_error(&error))?;
         transition.file_system.insert_entry(Entry::from(EntryParts {
             path: format!("/mnt{tree}"),
@@ -2011,7 +2025,7 @@ mod tests {
     }
 
     #[test]
-    fn a_boot_below_a_root_places_the_boot_files_and_the_menu_below_that_root() {
+    fn a_boot_below_a_root_writes_the_boot_files_and_the_menu_below_that_root() {
         let mut records = RecordReaderFixture::default();
         records.insert_machine_generation("/nix/store/a-generation", "a");
         let maybe_path = Some("/mnt".to_owned());
@@ -2319,7 +2333,7 @@ mod tests {
     }
 
     #[test]
-    fn a_switch_keeps_the_flavor_that_runs_now_and_completes_its_program() {
+    fn a_switch_retains_the_flavor_that_runs_now_and_completes_its_program() {
         let mut records = RecordReaderFixture::default();
         records.insert_machine_generation("/nix/store/a-generation", "a");
         records.insert_machine_generation("/nix/store/b-generation", "a");
@@ -2620,7 +2634,7 @@ mod tests {
         ]
     }
 
-    fn insert_placed_generations(
+    fn insert_copied_generations(
         transition: &Transition<CompositionFixture>,
         generations: &[&str],
     ) {
@@ -2648,7 +2662,7 @@ mod tests {
         let transition = spaced_transition_factory(&generations, Some(1), &[]);
         let first = transition.try_boot("/nix/store/a-generation");
         let second = transition.try_boot("/nix/store/b-generation");
-        insert_placed_generations(&transition, &["a-generation", "b-generation"]);
+        insert_copied_generations(&transition, &["a-generation", "b-generation"]);
         transition
             .file_system
             .insert_available_byte_counts(&[15, 15, 50]);
@@ -2676,7 +2690,7 @@ mod tests {
         let generations = ["/nix/store/a-generation", "/nix/store/b-generation"];
         let transition = spaced_transition_factory(&generations, Some(1), &[]);
         let first = transition.try_boot("/nix/store/a-generation");
-        insert_placed_generations(&transition, &["a-generation"]);
+        insert_copied_generations(&transition, &["a-generation"]);
         transition
             .file_system
             .insert_available_byte_counts(&[15, 15, 15]);
@@ -2782,7 +2796,7 @@ mod tests {
     }
 
     #[test]
-    fn a_boot_whose_signature_fails_restores_the_menu_and_keeps_every_boot_file_it_found() {
+    fn a_boot_whose_signature_fails_restores_the_menu_and_retains_every_boot_file_it_found() {
         let generations = ["/nix/store/a-generation", "/nix/store/b-generation"];
         let transition = spaced_transition_factory(&generations, None, &[]);
         let first = transition.try_boot("/nix/store/a-generation");
@@ -2851,7 +2865,7 @@ mod tests {
     }
 
     #[test]
-    fn a_boot_keeps_every_companion_of_a_stated_boot_file_and_removes_those_of_a_stale_one() {
+    fn a_boot_retains_every_companion_of_a_stated_boot_file_and_removes_those_of_a_stale_one() {
         let generations = ["/nix/store/a-generation"];
         let transition = spaced_transition_factory(&generations, None, &[]);
         let kernel_name = "a-generation-flavors-desktop-kernel";

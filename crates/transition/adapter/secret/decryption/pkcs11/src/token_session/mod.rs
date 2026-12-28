@@ -18,14 +18,14 @@ use crate::pin_tries::PinTries;
 use crate::token_agreement::parts::TokenAgreementParts;
 use crate::token_agreement::token_error;
 use crate::token_agreement::try_read_token_keys;
-use crate::token_place::TokenPlace;
+use crate::token_location::TokenLocation;
 use crate::token_probe::TokenKeys;
 use parts::TokenSessionParts;
 
 pub struct TokenSession<'source, P: PassphraseSource> {
     context: Pkcs11,
     slots: Vec<Slot>,
-    place: &'source TokenPlace,
+    location: &'source TokenLocation,
     subject: &'source str,
     passphrase_source: &'source P,
 }
@@ -45,9 +45,9 @@ fn pin_prompt(subject: &str, card_lines: &str, maybe_refusal: Option<PinTries>) 
     }
 }
 
-fn absence_error(place: &TokenPlace, cause: &impl ToString) -> Error {
+fn absence_error(location: &TokenLocation, cause: &impl ToString) -> Error {
     Error::TokenAbsence {
-        place: place.to_string(),
+        location: location.to_string(),
         cause: cause.to_string(),
     }
 }
@@ -60,25 +60,25 @@ impl<'source, P: PassphraseSource> TryFrom<TokenSessionParts<'source, P>>
     fn try_from(parts: TokenSessionParts<'source, P>) -> Result<Self, Self::Error> {
         let TokenSessionParts {
             module,
-            place,
+            location,
             subject,
             passphrase_source,
         } = parts;
-        let context = Pkcs11::new(module).map_err(|error| token_error(place, &error))?;
+        let context = Pkcs11::new(module).map_err(|error| token_error(location, &error))?;
         let arguments = CInitializeArgs::new(CInitializeFlags::OS_LOCKING_OK);
         context
             .initialize(arguments)
-            .map_err(|error| absence_error(place, &error))?;
+            .map_err(|error| absence_error(location, &error))?;
         let slots = context
             .get_slots_with_token()
-            .map_err(|error| absence_error(place, &error))?;
+            .map_err(|error| absence_error(location, &error))?;
         if slots.is_empty() {
-            return Err(absence_error(place, &"no token"));
+            return Err(absence_error(location, &"no token"));
         }
         Ok(Self {
             context,
             slots,
-            place,
+            location,
             subject,
             passphrase_source,
         })
@@ -88,11 +88,11 @@ impl<'source, P: PassphraseSource> TryFrom<TokenSessionParts<'source, P>>
 impl<P: PassphraseSource> TokenSession<'_, P> {
     fn try_open_session(&self, token: usize) -> Result<Session, Error> {
         let Some(slot) = self.slots.get(token).copied() else {
-            return Err(token_error(self.place, &format!("no token {token}")));
+            return Err(token_error(self.location, &format!("no token {token}")));
         };
         self.context
             .open_ro_session(slot)
-            .map_err(|error| token_error(self.place, &error))
+            .map_err(|error| token_error(self.location, &error))
     }
 
     pub fn try_read_card_recipients(&self) -> Result<Vec<CardRecipient>, Error> {
@@ -101,7 +101,7 @@ impl<P: PassphraseSource> TokenSession<'_, P> {
             let token_information = self
                 .context
                 .get_token_info(*slot)
-                .map_err(|error| token_error(self.place, &error))?;
+                .map_err(|error| token_error(self.location, &error))?;
             let serial = token_information.serial_number().trim().to_owned();
             for card_key in self.try_read_keys(token)? {
                 if !card_key.retirement() {
@@ -120,12 +120,12 @@ impl<P: PassphraseSource> TokenSession<'_, P> {
         let mut serials = Vec::new();
         for token in tokens {
             let Some(slot) = self.slots.get(*token).copied() else {
-                return Err(token_error(self.place, &format!("no token {token}")));
+                return Err(token_error(self.location, &format!("no token {token}")));
             };
             let token_information = self
                 .context
                 .get_token_info(slot)
-                .map_err(|error| token_error(self.place, &error))?;
+                .map_err(|error| token_error(self.location, &error))?;
             serials.push(token_information.serial_number().trim().to_owned());
         }
         Ok(serials.join(", "))
@@ -133,12 +133,12 @@ impl<P: PassphraseSource> TokenSession<'_, P> {
 
     fn pin_tries(&self, token: usize) -> Result<PinTries, Error> {
         let Some(slot) = self.slots.get(token).copied() else {
-            return Err(token_error(self.place, &format!("no token {token}")));
+            return Err(token_error(self.location, &format!("no token {token}")));
         };
         let token_information = self
             .context
             .get_token_info(slot)
-            .map_err(|error| token_error(self.place, &error))?;
+            .map_err(|error| token_error(self.location, &error))?;
         Ok(PinTries::from(&token_information))
     }
 
@@ -151,7 +151,7 @@ impl<P: PassphraseSource> TokenSession<'_, P> {
         self.passphrase_source
             .try_read_pin(&prompt)
             .map_err(|error| Error::Pin {
-                place: self.place.to_string(),
+                location: self.location.to_string(),
                 description: error.to_string(),
             })
     }
@@ -167,7 +167,7 @@ impl<P: PassphraseSource> TokenSession<'_, P> {
                 })
             }
             Err(error) => Err(Error::Pin {
-                place: self.place.to_string(),
+                location: self.location.to_string(),
                 description: error.to_string(),
             }),
         }
@@ -185,7 +185,7 @@ impl<P: PassphraseSource> TokenSession<'_, P> {
         let (pin, first_session) = loop {
             if maybe_refusal == Some(PinTries::Locked) {
                 return Err(Error::Pin {
-                    place: self.place.to_string(),
+                    location: self.location.to_string(),
                     description: "locked after wrong PINs. Only its PUK unlocks it".to_owned(),
                 });
             }
@@ -202,7 +202,7 @@ impl<P: PassphraseSource> TokenSession<'_, P> {
                 PinAnswer::Refusal { .. } => eprintln!(
                     "cymenixos: a second card of {} refuses the PIN the first card accepted; it \
                      stays out of this race",
-                    self.place
+                    self.location
                 ),
             }
         }
@@ -211,21 +211,21 @@ impl<P: PassphraseSource> TokenSession<'_, P> {
 
     pub fn try_agreement_parts(&self, token: usize) -> Result<TokenAgreementParts, Error> {
         let Some(slot) = self.slots.get(token).copied() else {
-            return Err(token_error(self.place, &format!("no token {token}")));
+            return Err(token_error(self.location, &format!("no token {token}")));
         };
         Ok(TokenAgreementParts {
             context: self.context.clone(),
             slot,
             token,
-            place: self.place.clone(),
+            location: self.location.clone(),
             subject: self.subject.to_owned(),
         })
     }
 }
 
 impl<P: PassphraseSource> TokenKeys for TokenSession<'_, P> {
-    fn place(&self) -> String {
-        self.place.to_string()
+    fn location(&self) -> String {
+        self.location.to_string()
     }
 
     fn token_count(&self) -> usize {
@@ -234,7 +234,7 @@ impl<P: PassphraseSource> TokenKeys for TokenSession<'_, P> {
 
     fn try_read_keys(&self, token: usize) -> Result<Vec<CardKey>, Error> {
         let session = self.try_open_session(token)?;
-        try_read_token_keys(&session, token, self.place)
+        try_read_token_keys(&session, token, self.location)
     }
 }
 
@@ -277,15 +277,15 @@ mod tests {
     }
 
     #[test]
-    fn a_place_whose_token_fails_to_start_waits_for_a_card() {
-        let place = TokenPlace::from("192.168.178.43");
+    fn a_location_whose_token_fails_to_start_waits_for_a_card() {
+        let location = TokenLocation::from("192.168.178.43");
 
-        let error = absence_error(&place, &"CKR_DEVICE_ERROR");
+        let error = absence_error(&location, &"CKR_DEVICE_ERROR");
 
         assert_eq!(
             error,
             Error::TokenAbsence {
-                place: "the card in 192.168.178.43".to_owned(),
+                location: "the card in 192.168.178.43".to_owned(),
                 cause: "CKR_DEVICE_ERROR".to_owned(),
             }
         );

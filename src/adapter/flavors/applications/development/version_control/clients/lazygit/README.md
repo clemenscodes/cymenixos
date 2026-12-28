@@ -22,7 +22,7 @@ The configuration takes its clock from the region of the account: the date as `g
 the time as `gui.shortTimeFormat`, each a layout of Go turned from the patterns of strftime of
 `clock.patterns` of the region, such as `02.01.2006` for `%d.%m.%Y`, and where the region states no
 pattern of the time, `15:04` for the hour cycle `twenty_four_hour_cycle` and `3:04PM` for
-`twelve_hour_cycle`. What the region leaves out keeps the clock of lazygit, `02 Jan 06` and
+`twelve_hour_cycle`. What the region leaves out retains the clock of lazygit, `02 Jan 06` and
 `3:04PM`. Where the monospace font of the account offers glyphs of icons, `features.icons`,
 `gui.nerdFontsVersion` is `3`, so lazygit shows the icons of Nerd Fonts, and empty otherwise.
 
@@ -30,7 +30,7 @@ The theme it reads is the theme of the flavor, in which the exception of the app
 replaces every field it states, through `core.concern`, so an account states another theme for
 lazygit alone at the node of the role or in `preferences`. The region and the monospace font are
 bound the same way, through the exception `region` and the exception `appearance.fonts.monospace`
-of the node, and `null` in either keeps the clock or the glyphs of lazygit.
+of the node, and `null` in either retains the clock or the glyphs of lazygit.
 
 It supports the interface `linux` of the system and offers its realization in the channels `home`
 and `shell` of that interface, the bindings of its keys as code of zsh in the channel `shell`. Its aliases reach the shell of the account through its interface, `aliases`.

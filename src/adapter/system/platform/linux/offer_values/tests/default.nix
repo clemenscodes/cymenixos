@@ -9,7 +9,7 @@ let
 in
 [
   {
-    name = "the values of the offers keep the order of the offers";
+    name = "the values of the offers retain the order of the offers";
     outcome = offer_values [
       (offer "first")
       (offer "second")

@@ -438,37 +438,37 @@ let
         "accounts"
         account_name
       ];
-      own_grant = placement: {
+      own_grant = position: {
         inherit account_name principal;
         role_name = null;
-        grant = placement.entry;
+        grant = position.entry;
         path = account_path ++ [
           "grants"
-          placement.index
+          position.index
         ];
       };
       role_grants =
-        role_placement:
+        role_position:
         let
-          role_grant = placement: {
+          role_grant = position: {
             inherit account_name principal;
-            role_name = role_placement.entry.name;
-            grant = placement.entry;
+            role_name = role_position.entry.name;
+            grant = position.entry;
             path = account_path ++ [
               "roles"
-              role_placement.index
+              role_position.index
               "grants"
-              placement.index
+              position.index
             ];
           };
-          grant_entries = indexed_entries (role_placement.entry.grants or [ ]);
+          grant_entries = indexed_entries (role_position.entry.grants or [ ]);
         in
         map role_grant grant_entries;
       own_entries = indexed_entries (account_value.grants or [ ]);
       role_entries = indexed_entries (account_value.roles or [ ]);
     in
     map own_grant own_entries ++ concatMap role_grants role_entries;
-  placed_grants =
+  located_grants =
     authorization_value:
     let
       account_names = attrNames (authorization_value.accounts or { });
@@ -483,7 +483,7 @@ let
     identity_value.acknowledgement or null;
   identity_need_presence = need: need.principal.variant == "service_account";
   account_need_presence = need: need.principal.variant == "account";
-  placed_need =
+  located_need =
     authorization_value: need:
     let
       identity = need.principal.name;
@@ -504,52 +504,52 @@ let
       ];
     };
   action_error =
-    constructor: placed_grant: placement:
+    constructor: located_grant: position:
     constructor {
-      path = placed_grant.path ++ [
+      path = located_grant.path ++ [
         "actions"
-        placement.index
+        position.index
       ];
-      kind_name = placed_grant.grant.resource.kind.name;
-      action_name = placement.entry;
+      kind_name = located_grant.grant.resource.kind.name;
+      action_name = position.entry;
     };
   grant_acknowledgement_error = action_error error.absence.acknowledgement;
   need_acknowledgement_error =
-    placed_grant: placement:
+    located_grant: position:
     error.absence.acknowledgement {
-      path = placed_grant.path ++ [ "acknowledgement" ];
-      kind_name = placed_grant.grant.resource.kind.name;
-      action_name = placement.entry;
+      path = located_grant.path ++ [ "acknowledgement" ];
+      kind_name = located_grant.grant.resource.kind.name;
+      action_name = position.entry;
     };
   action_errors =
-    acknowledgement_error: placed_grant:
+    acknowledgement_error: located_grant:
     let
-      granted_resource = placed_grant.grant.resource;
-      acknowledgement = placed_grant.grant.acknowledgement or null;
+      granted_resource = located_grant.grant.resource;
+      acknowledgement = located_grant.grant.acknowledgement or null;
       inherit (granted_resource.kind) actions;
       escalations = granted_resource.kind.escalations or [ ];
-      placement_errors =
-        placement:
+      location_errors =
+        position:
         let
-          action_name = placement.entry;
+          action_name = position.entry;
           escalation_presence = elem action_name escalations;
         in
         if !(elem action_name actions) then
-          [ (action_error error.absence.action placed_grant placement) ]
+          [ (action_error error.absence.action located_grant position) ]
         else if escalation_presence && acknowledgement == null then
-          [ (acknowledgement_error placed_grant placement) ]
+          [ (acknowledgement_error located_grant position) ]
         else
           [ ];
-      action_entries = indexed_entries placed_grant.grant.actions;
+      action_entries = indexed_entries located_grant.grant.actions;
     in
-    concatMap placement_errors action_entries;
+    concatMap location_errors action_entries;
   ownership_errors =
-    grantor: placed_grant:
+    grantor: located_grant:
     let
-      granted_resource = placed_grant.grant.resource;
+      granted_resource = located_grant.grant.resource;
       resource_owner = granted_resource.owner or machine_owner;
       ownership_error = error.mismatch.ownership {
-        path = placed_grant.path ++ [ "resource" ];
+        path = located_grant.path ++ [ "resource" ];
         resource_name = granted_resource.name;
         owner = resource_owner;
         inherit grantor;
@@ -558,9 +558,9 @@ let
     in
     if ownership_presence then [ ] else [ ownership_error ];
   grant_errors =
-    grantor: placed_grant:
-    action_errors grant_acknowledgement_error placed_grant
-    ++ ownership_errors grantor placed_grant;
+    grantor: located_grant:
+    action_errors grant_acknowledgement_error located_grant
+    ++ ownership_errors grantor located_grant;
   authorization_errors =
     {
       authorization,
@@ -568,8 +568,8 @@ let
       grantor ? machine_owner,
     }:
     let
-      granted_placements = placed_grants authorization;
-      errors = concatMap (grant_errors grantor) granted_placements;
+      granted_positions = located_grants authorization;
+      errors = concatMap (grant_errors grantor) granted_positions;
     in
     map (module_system.error.prefixed_error path) errors;
   identity_need_errors =
@@ -580,13 +580,13 @@ let
     }:
     let
       identity_needs = filter identity_need_presence needs;
-      placed_needs = map (placed_need authorization) identity_needs;
-      placed_need_errors =
-        placed_need_value:
-        action_errors need_acknowledgement_error placed_need_value
-        ++ ownership_errors grantor placed_need_value;
+      located_needs = map (located_need authorization) identity_needs;
+      located_need_errors =
+        located_need_value:
+        action_errors need_acknowledgement_error located_need_value
+        ++ ownership_errors grantor located_need_value;
     in
-    concatMap placed_need_errors placed_needs;
+    concatMap located_need_errors located_needs;
   account_need_errors =
     {
       grants,
@@ -663,14 +663,14 @@ let
       };
     in
     filter condition_item_presence walked_items;
-  placed_condition_items =
-    placed_grant:
+  located_condition_items =
+    located_grant:
     condition_items {
-      inherit (placed_grant.grant) condition;
-      path = placed_grant.path ++ [ "condition" ];
+      inherit (located_grant.grant) condition;
+      path = located_grant.path ++ [ "condition" ];
     };
   condition_presence =
-    placed_grant: (placed_grant.grant.condition or null) != null;
+    located_grant: (located_grant.grant.condition or null) != null;
   authentication_presence =
     item:
     let
@@ -685,9 +685,9 @@ let
       key,
     }:
     let
-      placements = placed_grants authorization;
-      conditioned_grants = filter condition_presence placements;
-      walked_items = concatMap placed_condition_items conditioned_grants;
+      positions = located_grants authorization;
+      conditioned_grants = filter condition_presence positions;
+      walked_items = concatMap located_condition_items conditioned_grants;
       authentication_items = filter authentication_presence walked_items;
       policy_errors =
         item:
@@ -698,15 +698,15 @@ let
         };
     in
     concatMap policy_errors authentication_items;
-  effective_grant = placed_grant: {
-    inherit (placed_grant) principal role_name path;
-    resource_name = placed_grant.grant.resource.name;
-    kind_name = placed_grant.grant.resource.kind.name;
-    inherit (placed_grant.grant) actions;
-    condition = placed_grant.grant.condition or null;
-    mechanisms = placed_grant.mechanisms or [ ];
-    resource_path = placed_grant.grant.resource.path or null;
-    resource_owner = placed_grant.grant.resource.owner or machine_owner;
+  effective_grant = located_grant: {
+    inherit (located_grant) principal role_name path;
+    resource_name = located_grant.grant.resource.name;
+    kind_name = located_grant.grant.resource.kind.name;
+    inherit (located_grant.grant) actions;
+    condition = located_grant.grant.condition or null;
+    mechanisms = located_grant.mechanisms or [ ];
+    resource_path = located_grant.grant.resource.path or null;
+    resource_owner = located_grant.grant.resource.owner or machine_owner;
   };
   effective_grants =
     {
@@ -714,11 +714,11 @@ let
       needs ? [ ],
     }:
     let
-      account_placements = placed_grants authorization;
+      account_positions = located_grants authorization;
       identity_needs = filter identity_need_presence needs;
-      need_placements = map (placed_need authorization) identity_needs;
+      need_positions = map (located_need authorization) identity_needs;
     in
-    map effective_grant (account_placements ++ need_placements);
+    map effective_grant (account_positions ++ need_positions);
   mechanism_value =
     {
       name,

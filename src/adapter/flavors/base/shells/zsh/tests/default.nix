@@ -138,7 +138,7 @@ in
     expectation = [ "zsh" ];
   }
   {
-    name = "zsh places its four files below the etc of the flavor";
+    name = "zsh writes its four files below the etc of the flavor";
     outcome = map (file: file.path) plain_root.configuration_files;
     expectation = [
       "/etc/zshenv"
@@ -167,7 +167,7 @@ in
     expectation = true;
   }
   {
-    name = "zsh keeps the history of zsh itself by default";
+    name = "zsh retains the history of zsh itself by default";
     outcome = {
       inherit (settings) history;
       history_lines = match ".*(SAVEHIST|HISTSIZE|HISTFILE)=.*" (
@@ -197,7 +197,7 @@ in
     expectation = [ ];
   }
   {
-    name = "without a prompt of the flavor the file zshrc keeps the prompt suse";
+    name = "without a prompt of the flavor the file zshrc retains the prompt suse";
     outcome = prompt_lines (prompt_text { });
     expectation = [
       "autoload -U promptinit && promptinit && prompt suse && setopt prompt_sp\n"
@@ -213,7 +213,7 @@ in
     ];
   }
   {
-    name = "the absence of the prompt in the shell keeps the prompt suse";
+    name = "the absence of the prompt in the shell retains the prompt suse";
     outcome = prompt_lines (prompt_text {
       prompt = { inherit rendering; };
       exception = false;

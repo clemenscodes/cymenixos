@@ -31,9 +31,9 @@ every activation loads; a provider that names a tunable of the settings decides 
 
 `modules.refusals` is `snd_pcsp` by default: it and `pcspkr` both drive the speaker of a PC, the
 second to load fails with `Driver 'pcspkr' is already registered`, and `snd_pcsp` offers nothing
-beside a real sound card, so the kernel keeps `pcspkr` and its beep.
+beside a real sound card, so the kernel retains `pcspkr` and its beep.
 
-Its parameters begin with `printk.devkmsg=on`, so the kernel keeps every line a program writes to
+Its parameters begin with `printk.devkmsg=on`, so the kernel retains every line a program writes to
 `/dev/kmsg` instead of limiting their rate, since the programs of the start of a machine write their
 output there.
 

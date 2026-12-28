@@ -16,7 +16,7 @@ names no theme of herdr and leaves no placeholder unfilled, and every color of h
 of the palette of its meaning, such as the hint of Catppuccin, `overlay1`, as `overlay1` and the
 focus of its tabs, `mauve`, as `mauve`, while `peach` stays herdr's own. A palette of the exception of the
 multiplexer reaches the file and every color it states, a theme of `null` in the
-exception keeps the colors of herdr, and an exception without a theme of the account is an error of
+exception retains the colors of herdr, and an exception without a theme of the account is an error of
 its concern for alice and bob. No case builds a file: a case compares the store path of the
 configuration with the path of a file of the text it expects, so two paths agree only where the
 texts agree, and reads the colors of the theme from that text.

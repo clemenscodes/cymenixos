@@ -68,7 +68,7 @@ in
     expectation = "stack.services.hyprlock: different values from lock.alice and lock.bob";
   }
   {
-    name = "a collision of offers keeps its providers below a prefix";
+    name = "a collision of offers retains its providers below a prefix";
     outcome =
       (error.prefixed_error [ "flavors" ] (
         error.collision.offer {
@@ -139,7 +139,7 @@ in
       + "flavors.(flavor).startup, required by an entry of preferences.(user)";
   }
   {
-    name = "a prefixed error places its path and its paths below the prefix";
+    name = "a prefixed error writes its path and its paths below the prefix";
     outcome = map (error.prefixed_error [ "environment" ]) [
       (error.absence.key {
         path = [ "shell" ];

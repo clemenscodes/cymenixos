@@ -64,7 +64,7 @@ in
     expectation = alice_test "subject.local || !(!subject.local)";
   }
   {
-    name = "a nested condition keeps its own parentheses";
+    name = "a nested condition retains its own parentheses";
     outcome = test_line (
       reboot_rule (
         condition.conjunction [
@@ -120,7 +120,7 @@ in
     expectation = true;
   }
   {
-    name = "a retention of the confirmation keeps an authentication for a while";
+    name = "a retention of the confirmation retains an authentication for a while";
     outcome = trim (
       head (
         filter (hasPrefix "return polkit.Result.") (

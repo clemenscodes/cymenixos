@@ -2,7 +2,7 @@
 
 The port `flavors.(flavor).applications.text.viewer`, a role of an account and an `Option`: the
 programs that show a text with its syntax in the terminal, a list of adapters side by side: its node
-selects them by their names in `adapter`, such as `adapter = [ "bat" ];`, and keeps the settings of
+selects them by their names in `adapter`, such as `adapter = [ "bat" ];`, and retains the settings of
 each under `adapters.<name>`, and every adapter it selects is an instance of its own at
 `adapters.<name>`.
 

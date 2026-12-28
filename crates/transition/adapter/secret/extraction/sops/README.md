@@ -3,7 +3,7 @@
 The adapter `sops` of the port `SecretExtraction` of `transition_application`: one value of a
 document of sops, opened with the key of that document, the 32 bytes the cards of the owner seal
 in its metadata `sops.age`, which `cymenixos card decryption` unseals. The document is the JSON
-form of the file of sops, whose keys keep their order, since the digest of sops follows it.
+form of the file of sops, whose keys retain their order, since the digest of sops follows it.
 
 It walks the document as sops does: every value below a key that ends in the
 `unencrypted_suffix` is plain, and where the metadata states an `encrypted_suffix`, only a value

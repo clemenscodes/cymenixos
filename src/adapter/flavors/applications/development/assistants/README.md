@@ -3,7 +3,7 @@
 The port `flavors.(flavor).applications.development.assistants`, an `Option`: the assistants that
 write code beside an account, so an account runs Claude Code, Codex and OpenCode at the same time, a
 list of adapters side by side: its node selects them by their names in `adapter`, such as `adapter =
-[ "claude_code" ];`, and keeps the settings of each under `adapters.<name>`, and every adapter it
+[ "claude_code" ];`, and retains the settings of each under `adapters.<name>`, and every adapter it
 selects is an instance of its own at `adapters.<name>`.
 
 The port depends on no port. An assistant whose program takes the theme of the appearance, such as

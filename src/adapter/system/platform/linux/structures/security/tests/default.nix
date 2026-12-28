@@ -47,7 +47,7 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a participant keeps the rules of its kind of the core";
+    name = "a participant retains the rules of its kind of the core";
     outcome = variants {
       participants = [ (removeAttrs keyring [ "phase" ]) ];
     };

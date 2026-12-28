@@ -124,7 +124,7 @@ in
     expectation = true;
   }
   {
-    name = "the program of Mullvad keeps its settings across starts";
+    name = "the program of Mullvad retains its settings across starts";
     outcome = values [
       "persistence"
       "directories"
@@ -145,12 +145,12 @@ in
     ];
   }
   {
-    name = "the program of Mullvad keeps its notifications where a service shows them";
+    name = "the program of Mullvad retains its notifications where a service shows them";
     outcome = filter_arguments { };
     expectation = [ ];
   }
   {
-    name = "the program of Mullvad keeps its notifications where a panel serves them";
+    name = "the program of Mullvad retains its notifications where a panel serves them";
     outcome = filter_arguments {
       notifications = null;
       panels.quickshell.notifications = notification_service;
@@ -179,7 +179,7 @@ in
     expectation = [ ".preferredLocale = \"de\"" ];
   }
   {
-    name = "the program of Mullvad keeps its language where the node declines the region";
+    name = "the program of Mullvad retains its language where the node declines the region";
     outcome = filter_arguments {
       region = german_region;
       node_value.region = null;

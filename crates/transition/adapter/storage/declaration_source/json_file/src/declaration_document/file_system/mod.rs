@@ -43,7 +43,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_file_system_keeps_its_mount_points_in_order() -> Result<(), serde_json::Error> {
+    fn a_file_system_retains_its_mount_points_in_order() -> Result<(), serde_json::Error> {
         let text = r#"{"tools": {}, "mount_points": ["/", "/home"], "replication": "first"}"#;
         let document: FileSystemDocument = serde_json::from_str(text)?;
 

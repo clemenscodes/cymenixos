@@ -9,14 +9,14 @@ use transition_core_entry::entry::Entry;
 use transition_core_entry::expansion::Expansion;
 use transition_core_entry::expansion::parts::ExpansionParts;
 use transition_core_generation::cost::Cost;
-use transition_core_package::place::PackagePlace;
-use transition_core_package::places::PackagePlaces;
+use transition_core_package::location::PackageLocation;
+use transition_core_package::locations::PackageLocations;
 
 use crate::Error;
 use crate::activation_occasion::ActivationOccasion;
 use crate::composition::Composition;
 use crate::current::generation::CurrentGeneration;
-use crate::entry_placement::EntryPlacement;
+use crate::entry_creation::EntryCreation;
 use crate::error::file_system_error;
 use crate::error::profile_error;
 use crate::error::record_error;
@@ -96,9 +96,9 @@ impl<C: Composition> Synchronizer<'_, C> {
             .state_store
             .try_read_managed_entries()
             .map_err(|error| state_error(&error))?;
-        let previous_places = self
+        let previous_locations = self
             .state_store
-            .try_read_package_places()
+            .try_read_package_locations()
             .map_err(|error| state_error(&error))?;
         let materialization = PackageMaterialization::<C>::from(PackageMaterializationParts {
             file_system: self.file_system,
@@ -109,67 +109,74 @@ impl<C: Composition> Synchronizer<'_, C> {
         });
         let mut sources = entry_sources(&expanded_entries);
         sources.push(generation.to_owned());
-        let is_placed_start = occasion == ActivationOccasion::Start
-            && previous_places.maybe_hierarchy_path(generation).is_some();
-        let current_places = if is_placed_start {
-            previous_places.clone()
+        let is_present_start = occasion == ActivationOccasion::Start
+            && previous_locations
+                .maybe_hierarchy_path(generation)
+                .is_some();
+        let current_locations = if is_present_start {
+            previous_locations.clone()
         } else {
-            materialization.try_place_packages(&sources, &previous_places, occasion)?
+            materialization.try_write_packages(&sources, &previous_locations, occasion)?
         };
-        let placed_places = PackagePlaces::from(
-            previous_places
-                .places()
+        let present_locations = PackageLocations::from(
+            previous_locations
+                .locations()
                 .iter()
-                .chain(current_places.places())
-                .map(|(source, place)| (source.clone(), place.clone()))
-                .collect::<BTreeMap<String, PackagePlace>>(),
+                .chain(current_locations.locations())
+                .map(|(source, location)| (source.clone(), location.clone()))
+                .collect::<BTreeMap<String, PackageLocation>>(),
         );
         self.state_store
-            .try_write_package_places(&placed_places)
+            .try_write_package_locations(&present_locations)
             .map_err(|error| state_error(&error))?;
         let desired_entries: Vec<Entry> = expanded_entries
             .iter()
-            .map(|entry| relocate_entry(entry, &current_places))
+            .map(|entry| relocate_entry(entry, &current_locations))
             .collect();
         let managed_entries = desired_entries.clone();
-        let placement = EntryPlacement::from(self.file_system);
+        let creation = EntryCreation::from(self.file_system);
         let home_operations =
-            placement.try_place_entries(desired_entries, previous_entries, homes)?;
+            creation.try_write_entries(desired_entries, previous_entries, homes)?;
         self.state_store
             .try_write_managed_entries(&managed_entries)
             .map_err(|error| state_error(&error))?;
-        let (kept_places, package_removals) = match occasion {
+        let (retained_locations, package_removals) = match occasion {
             ActivationOccasion::Start => {
                 let package_removals =
-                    materialization.try_remove_packages(&placed_places, &current_places)?;
-                (current_places.clone(), package_removals)
+                    materialization.try_remove_packages(&present_locations, &current_locations)?;
+                (current_locations.clone(), package_removals)
             }
-            ActivationOccasion::Switch => (placed_places, 0),
+            ActivationOccasion::Switch => (present_locations, 0),
         };
         let tree_paths: Vec<String> = tree_sources
             .iter()
             .filter_map(|source| {
-                current_places
-                    .maybe_place(source)
-                    .or_else(|| previous_places.maybe_place(source))
-                    .map(PackagePlace::path)
+                current_locations
+                    .maybe_location(source)
+                    .or_else(|| previous_locations.maybe_location(source))
+                    .map(PackageLocation::path)
             })
             .collect();
-        let kept_paths = kept_place_paths(occasion, &previous_places, &current_places, &tree_paths);
+        let retained_paths = retained_location_paths(
+            occasion,
+            &previous_locations,
+            &current_locations,
+            &tree_paths,
+        );
         let undeclared_removals =
-            materialization.try_remove_undeclared_paths(&managed_entries, &kept_paths)?;
+            materialization.try_remove_undeclared_paths(&managed_entries, &retained_paths)?;
         let removals = package_removals + undeclared_removals;
         self.state_store
-            .try_write_package_places(&kept_places)
+            .try_write_package_locations(&retained_locations)
             .map_err(|error| state_error(&error))?;
-        let placements = current_places
-            .places()
+        let creations = current_locations
+            .locations()
             .keys()
-            .filter(|source| previous_places.maybe_place(source).is_none())
+            .filter(|source| previous_locations.maybe_location(source).is_none())
             .count();
         let package_summary = PackageSummary::from(PackageSummaryParts {
-            packages: current_places.places().len(),
-            placements,
+            packages: current_locations.locations().len(),
+            creations,
             removals,
         });
         Ok(SynchronizationOutcome {
@@ -178,14 +185,14 @@ impl<C: Composition> Synchronizer<'_, C> {
         })
     }
 
-    pub(crate) fn try_place_generation_packages(
+    pub(crate) fn try_write_generation_packages(
         &self,
         generation: &str,
         tree_sources: &BTreeSet<String>,
     ) -> Result<PackageSummary, Error> {
-        let previous_places = self
+        let previous_locations = self
             .state_store
-            .try_read_package_places()
+            .try_read_package_locations()
             .map_err(|error| state_error(&error))?;
         let materialization = PackageMaterialization::<C>::from(PackageMaterializationParts {
             file_system: self.file_system,
@@ -194,22 +201,22 @@ impl<C: Composition> Synchronizer<'_, C> {
             activity_log: self.activity_log,
             tree_sources,
         });
-        let current_places = materialization.try_place_packages(
+        let current_locations = materialization.try_write_packages(
             &[generation.to_owned()],
-            &previous_places,
+            &previous_locations,
             ActivationOccasion::Switch,
         )?;
         self.state_store
-            .try_write_package_places(&current_places)
+            .try_write_package_locations(&current_locations)
             .map_err(|error| state_error(&error))?;
-        let placements = current_places
-            .places()
+        let creations = current_locations
+            .locations()
             .keys()
-            .filter(|source| previous_places.maybe_place(source).is_none())
+            .filter(|source| previous_locations.maybe_location(source).is_none())
             .count();
         Ok(PackageSummary::from(PackageSummaryParts {
-            packages: current_places.places().len(),
-            placements,
+            packages: current_locations.locations().len(),
+            creations,
             removals: 0,
         }))
     }
@@ -246,11 +253,11 @@ impl<C: Composition> Synchronizer<'_, C> {
         program_name: &str,
     ) -> Result<(), Error> {
         let store_path = record_path(generation, program_name);
-        let places = self
+        let locations = self
             .state_store
-            .try_read_package_places()
+            .try_read_package_locations()
             .map_err(|error| state_error(&error))?;
-        let program_path = places
+        let program_path = locations
             .maybe_hierarchy_path(&store_path)
             .unwrap_or(store_path);
         let arguments = Vec::new();
@@ -315,23 +322,23 @@ impl<C: Composition> Synchronizer<'_, C> {
     }
 }
 
-fn kept_place_paths(
+fn retained_location_paths(
     occasion: ActivationOccasion,
-    previous_places: &PackagePlaces,
-    current_places: &PackagePlaces,
+    previous_locations: &PackageLocations,
+    current_locations: &PackageLocations,
     trees: &[String],
 ) -> BTreeSet<String> {
-    let current_paths = current_places
-        .places()
+    let current_paths = current_locations
+        .locations()
         .values()
-        .map(PackagePlace::path)
+        .map(PackageLocation::path)
         .chain(trees.iter().cloned());
     match occasion {
         ActivationOccasion::Start => current_paths.collect(),
-        ActivationOccasion::Switch => previous_places
-            .places()
+        ActivationOccasion::Switch => previous_locations
+            .locations()
             .values()
-            .map(PackagePlace::path)
+            .map(PackageLocation::path)
             .chain(current_paths)
             .collect(),
     }
@@ -341,65 +348,65 @@ fn kept_place_paths(
 mod tests {
     use super::*;
     use transition_core_package::digest::PackageDigest;
-    use transition_core_package::place::PackagePlaceParts;
+    use transition_core_package::location::PackageLocationParts;
 
     const SOURCE: &str = "/nix/store/00000000000000000000000000000001-polkit-127";
     const TREE: &str = "/usr/lib/00000000000000000000000000000002-desktop";
 
-    fn places_factory(digest_byte: u8) -> PackagePlaces {
-        let place = PackagePlace::from(PackagePlaceParts {
+    fn locations_factory(digest_byte: u8) -> PackageLocations {
+        let location = PackageLocation::from(PackageLocationParts {
             digest: PackageDigest::from(&[digest_byte; 32]),
             name: "polkit-127".to_owned(),
         });
-        PackagePlaces::from(BTreeMap::from([(SOURCE.to_owned(), place)]))
+        PackageLocations::from(BTreeMap::from([(SOURCE.to_owned(), location)]))
     }
 
-    fn place_path(places: &PackagePlaces) -> String {
-        places
-            .places()
+    fn location_path(locations: &PackageLocations) -> String {
+        locations
+            .locations()
             .values()
-            .map(PackagePlace::path)
+            .map(PackageLocation::path)
             .next()
             .unwrap_or_default()
     }
 
     #[test]
-    fn a_switch_keeps_the_previous_place_of_a_package_whose_place_changed() {
-        let previous_places = places_factory(1);
-        let current_places = places_factory(2);
+    fn a_switch_retains_the_previous_location_of_a_package_whose_location_changed() {
+        let previous_locations = locations_factory(1);
+        let current_locations = locations_factory(2);
 
-        let kept_paths = kept_place_paths(
+        let retained_paths = retained_location_paths(
             ActivationOccasion::Switch,
-            &previous_places,
-            &current_places,
+            &previous_locations,
+            &current_locations,
             &[TREE.to_owned()],
         );
 
         assert_eq!(
-            kept_paths,
+            retained_paths,
             BTreeSet::from([
-                place_path(&previous_places),
-                place_path(&current_places),
+                location_path(&previous_locations),
+                location_path(&current_locations),
                 TREE.to_owned(),
             ])
         );
     }
 
     #[test]
-    fn a_start_keeps_only_the_current_place_of_every_package() {
-        let previous_places = places_factory(1);
-        let current_places = places_factory(2);
+    fn a_start_retains_only_the_current_location_of_every_package() {
+        let previous_locations = locations_factory(1);
+        let current_locations = locations_factory(2);
 
-        let kept_paths = kept_place_paths(
+        let retained_paths = retained_location_paths(
             ActivationOccasion::Start,
-            &previous_places,
-            &current_places,
+            &previous_locations,
+            &current_locations,
             &[TREE.to_owned()],
         );
 
         assert_eq!(
-            kept_paths,
-            BTreeSet::from([place_path(&current_places), TREE.to_owned()])
+            retained_paths,
+            BTreeSet::from([location_path(&current_locations), TREE.to_owned()])
         );
     }
 }

@@ -22,8 +22,8 @@ stdenvNoCC.mkDerivation {
       for unit_directory in "$store_path/lib/systemd" "$store_path/etc/systemd"; do
         if [ -d "$unit_directory" ] &&
           find "$unit_directory" -name '*.service' -print -quit | grep --quiet .; then
-          unit_place="''${unit_directory#"$store_path"/}"
-          echo "error: systemd: $package_name brings units in $unit_place" >&2
+          unit_location="''${unit_directory#"$store_path"/}"
+          echo "error: systemd: $package_name brings units in $unit_location" >&2
           refusal_count=$((refusal_count + 1))
         fi
       done

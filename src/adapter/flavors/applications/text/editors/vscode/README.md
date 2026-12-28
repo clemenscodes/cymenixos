@@ -7,7 +7,7 @@ as `code` from `code.desktop`. It reads the keyring of its flavor,
 the flavor has one, VS Code starts with `--password-store=` and the store of Electron for the
 `protocol` the keyring offers there,
 `gnome-libsecret` for the Secret Service, and
-keeps its secrets there, since it recognizes no keyring of its own under Hyprland. It starts with the `arguments` of the family `chromium_runtime` and the
+retains its secrets there, since it recognizes no keyring of its own under Hyprland. It starts with the `arguments` of the family `chromium_runtime` and the
 hint `--ozone-platform-hint=auto`, so it chooses Wayland itself in a session of Wayland and never
 runs through XWayland there, and X11 in a session of X11. It depends on no desktop, since the
 desktop receives the key bindings of the mail clients, which read the viewer of documents, which
@@ -50,7 +50,7 @@ settings declare, each left to VS Code by default unless its default is named be
   and `editing.saving.delay`, the duration of a save on `delay`;
 - `editing.line_ending`, `lf` or `crlf`, the end of every line of a new file;
 - `layout.minimap` and `layout.scroll_bars`, each `true` where VS Code shows it, or `false`;
-- `terminal.scrollback.lines`, the lines the terminal keeps, and
+- `terminal.scrollback.lines`, the lines the terminal retains, and
   `terminal.scrollback.restoration.lines`, the lines it restores into a session it reopens;
 - `terminal.selection.copying_automation`, `true` where a selection in the terminal is copied at
   once, or `false`;
@@ -70,7 +70,7 @@ reads itself, bound with
 the exception the node of the editor states in `appearance.fonts.monospace`: where the account has
 one, its family is every font of the editor, the terminal, the debug console, the chat and source
 control, its size is the size of the editor, and its ligatures, `features.ligatures`, turn the
-ligatures of the editor and of the terminal on or off; without one VS Code keeps its own fonts.
+ligatures of the editor and of the terminal on or off; without one VS Code retains its own fonts.
 
 The colors follow the theme of `flavors.(flavor).appearance.theme`, bound with the exception the
 node of the editor states in `appearance.theme`: where the account has one, the theme of VS Code is
@@ -80,10 +80,10 @@ editor, the selection for the selection and the current line, the shadow behind 
 activity bar, the panel, the status bar, the title bar and the tabs, the border between them, the
 accent for the focus and the links, the subtext for descriptions, and the colors of an error, a
 warning and a success. Without one, or where the exception is `null`, VS Code
-keeps its own default theme, since its foreign settings name no theme.
+retains its own default theme, since its foreign settings name no theme.
 
 Its setting `icon_theme` names the theme of the icons of VS Code, `workbench.iconTheme`, such as
-`vscode-icons` of the extension of the same name; none by default, so VS Code keeps its own icons.
+`vscode-icons` of the extension of the same name; none by default, so VS Code retains its own icons.
 The icons of `flavors.(flavor).appearance.icons` are themes of the desktop, such as Papirus, which
 VS Code cannot show, so the editor reads no port for them.
 
@@ -102,8 +102,8 @@ dependency would be a cycle; the terminal of VS Code starts the shell of the acc
 `.config/Code/User/keybindings.json` contains the `bindings` of its settings, none by default: a
 binding has its `key` and its `command`, a command that starts with `-` removing a binding of VS
 Code, and its `condition` and its `arguments`, each none by default, the `when` and the `args` of
-VS Code. Since VS Code keeps the order of the activity bar in its database of state alone, the
-invocation of `foreign_code/view_order.sh`, after the one of the registry, a script of the account kept as it is, sorts it at every
+VS Code. Since VS Code retains the order of the activity bar in its database of state alone, the
+invocation of `foreign_code/view_order.sh`, after the one of the registry, a script of the account retained as it is, sorts it at every
 activation: the explorer, search, tests, the debugger, source control and the containers first,
 the console of moon and the extensions last, and it moves a view of files that was dragged out of
 the explorer back into it. It doubles every single quote of a value it writes, so no value ends

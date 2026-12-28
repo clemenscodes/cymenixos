@@ -16,4 +16,4 @@ Its interface states as well the `kernel` of an early image that reads the flash
 image of the bootloader that opens the disks before it starts the kernel: the options `MTD`, `MTD_SPI_NOR`, `SPI`, `SPI_MEM` and
 `SPI_INTEL_PCI`, built in, since such a kernel loads no module.
 
-In a machine that QEMU emulates it offers in the channel `emulation` to read `/sys/class/block/sda/size`, which the installer and the unlocker read alike, in place of the flash that QEMU does not have, and as its refusal `/sys/class/block/sda/ro`, an image other than the one the enrollment read.
+In a machine that QEMU emulates it offers in the channel `emulation` to read `/sys/class/block/sda/size`, which the installer and the unlocker read alike, instead of the flash that QEMU does not have, and as its refusal `/sys/class/block/sda/ro`, an image other than the one the enrollment read.

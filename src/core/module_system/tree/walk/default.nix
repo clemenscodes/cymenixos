@@ -35,9 +35,9 @@ let
   directory_presence =
     source: path:
     let
-      place = location source path;
+      directory = location source path;
     in
-    pathExists place && readFileType place == "directory";
+    pathExists directory && readFileType directory == "directory";
   source_presence = path: source: directory_presence source path;
   present_sources = path: filter (source_presence path) sources;
   declaration_presence =

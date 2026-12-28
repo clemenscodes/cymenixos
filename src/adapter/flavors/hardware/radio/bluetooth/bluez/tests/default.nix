@@ -106,7 +106,7 @@ in
 [
   {
     name =
-      "bluez offers its realization in seven channels of the flavor and keeps its pairings in the"
+      "bluez offers its realization in seven channels of the flavor and retains its pairings in the"
       + " channel persistence";
     outcome = attrNames (outcome { } { }).interface.realization;
     expectation = [
@@ -121,7 +121,7 @@ in
     ];
   }
   {
-    name = "bluez keeps the kernel as handler of the input devices by default";
+    name = "bluez retains the kernel as handler of the input devices by default";
     outcome = {
       inherit (default_settings)
         enabled_features
@@ -175,7 +175,7 @@ in
     expectation = [ "btusb.enable_autosuspend=n" ];
   }
   {
-    name = "the root keeps the state of bluetooth private to its owner";
+    name = "the root retains the state of bluetooth private to its owner";
     outcome = (plain_value "root").directories;
     expectation = [
       {

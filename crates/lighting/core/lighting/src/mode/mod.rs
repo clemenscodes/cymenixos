@@ -165,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mode_without_a_range_keeps_its_speed_and_its_brightness() -> Result<(), Error> {
+    fn a_mode_without_a_range_retains_its_speed_and_its_brightness() -> Result<(), Error> {
         let mode = Mode::from(ModeParts {
             name: "Static".to_owned(),
             ..ModeParts::default()

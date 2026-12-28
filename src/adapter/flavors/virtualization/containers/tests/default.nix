@@ -3,10 +3,10 @@ let
   inherit (cymenixos) filling type;
   containers = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) containers.markers;
-  error_place = settings_error: {
+  error_location = settings_error: {
     inherit (settings_error) variant path;
   };
-  error_places =
+  error_locations =
     value:
     let
       arguments = {
@@ -18,14 +18,14 @@ let
       type_conformity = type_errors == [ ];
       settings_errors = if type_conformity then rule_errors else type_errors;
     in
-    map error_place settings_errors;
+    map error_location settings_errors;
   filled =
     value:
     filling {
       type = containers.settings;
       inherit value;
     };
-  mismatch_places = path: [
+  mismatch_locations = path: [
     {
       variant = "type_mismatch";
       inherit path;
@@ -76,7 +76,7 @@ in
   }
   {
     name = "a pruning within the hours and minutes of a day conforms";
-    outcome = error_places {
+    outcome = error_locations {
       authority = "machine";
       pruning = {
         hour = 23;
@@ -87,29 +87,29 @@ in
   }
   {
     name = "a pruning at an hour beyond the day is refused";
-    outcome = error_places {
+    outcome = error_locations {
       authority = "machine";
       pruning.hour = 24;
     };
-    expectation = mismatch_places [
+    expectation = mismatch_locations [
       "pruning"
       "hour"
     ];
   }
   {
     name = "a pruning at a minute beyond the hour is refused";
-    outcome = error_places {
+    outcome = error_locations {
       authority = "machine";
       pruning.minute = 60;
     };
-    expectation = mismatch_places [
+    expectation = mismatch_locations [
       "pruning"
       "minute"
     ];
   }
   {
     name = "the authority of the machine and of the account conform";
-    outcome = map (authority: error_places { inherit authority; }) [
+    outcome = map (authority: error_locations { inherit authority; }) [
       "machine"
       "account"
     ];
@@ -120,7 +120,7 @@ in
   }
   {
     name = "an authority beside the machine and the account is refused";
-    outcome = error_places { authority = "root"; };
+    outcome = error_locations { authority = "root"; };
     expectation = [
       {
         variant = "type_mismatch";
@@ -130,7 +130,7 @@ in
   }
   {
     name = "a setting that an engine of containers does not declare is refused";
-    outcome = error_places { storage_driver = "overlay"; };
+    outcome = error_locations { storage_driver = "overlay"; };
     expectation = [
       {
         variant = "field_excess";
@@ -140,12 +140,12 @@ in
   }
   {
     name = "an engine of the accounts that prunes is refused by the port";
-    outcome = error_places { pruning = { }; };
-    expectation = mismatch_places [ "pruning" ];
+    outcome = error_locations { pruning = { }; };
+    expectation = mismatch_locations [ "pruning" ];
   }
   {
     name = "an engine of the accounts with subnets is refused by the port";
-    outcome = error_places {
+    outcome = error_locations {
       network.subnets = [
         {
           address = "10.89.0.0/16";
@@ -153,14 +153,14 @@ in
         }
       ];
     };
-    expectation = mismatch_places [
+    expectation = mismatch_locations [
       "network"
       "subnets"
     ];
   }
   {
     name = "an engine of the machine that prunes conforms";
-    outcome = error_places {
+    outcome = error_locations {
       authority = "machine";
       pruning = { };
     };
@@ -170,7 +170,7 @@ in
     name =
       "a pruning with an age that removes volumes conforms to the port,"
       + " whose adapters refuse what their tool cannot";
-    outcome = error_places {
+    outcome = error_locations {
       authority = "machine";
       pruning = {
         volume_removal = true;
@@ -186,7 +186,7 @@ in
   }
   {
     name = "a subnet without its gateway misses a field";
-    outcome = error_places {
+    outcome = error_locations {
       network.subnets = [ { address = "10.89.0.0/16"; } ];
     };
     expectation = [

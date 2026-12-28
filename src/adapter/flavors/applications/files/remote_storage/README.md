@@ -3,13 +3,13 @@
 The port `flavors.(flavor).applications.files.remote_storage`, an `Option`: the clients of the
 storage of a remote service that an account mounts and copies into the home, so the files of the
 service are there to browse and stay there without the network, a list of adapters side by side: its
-node selects them by their names in `adapter`, such as `adapter = [ "rclone" ];`, and keeps the
+node selects them by their names in `adapter`, such as `adapter = [ "rclone" ];`, and retains the
 settings of each under `adapters.<name>`, and every adapter it selects is an instance of its own at
 `adapters.<name>`.
 
 Its settings name the storage: its `name`, by which the account reaches it, such as `gdrive`, and its
 `service`, the kind of remote service it lives on, `google_drive` so far. Neither has a default,
-since only the account knows the storage they keep.
+since only the account knows the storage they retain.
 
 The rest says what the account does with the storage, and each part is absent by default, so a
 storage without them only configures its client:

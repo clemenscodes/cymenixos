@@ -101,10 +101,10 @@ adapter {
       ...
     }:
     let
-      inherit (node) places contents;
+      inherit (node) locations contents;
       collections = base_collection_entries node.collections;
       home = account_home entries.user;
-      paths = places // collections;
+      paths = locations // collections;
       manager_collections = manager: manager.collections;
       offered_collections = concatMap manager_collections (
         attrValues dependencies.package_managers
@@ -112,16 +112,16 @@ adapter {
       offered_paths = listToAttrs (map collection_entry offered_collections);
       interface_paths = offered_paths // paths;
       content_paths = map content_path contents;
-      place_line =
-        place_name:
+      location_line =
+        location_name:
         let
-          path = places.${place_name};
-          variable_name = head (variable_names place_name);
+          path = locations.${location_name};
+          variable_name = head (variable_names location_name);
         in
         "${variable_name}=\"$HOME/${path}\"\n";
-      place_names = attrNames places;
+      location_names = attrNames locations;
       user_directory_file = writeText "user-dirs.dirs" (
-        concatMapStrings place_line place_names
+        concatMapStrings location_line location_names
       );
       content_absence = path: !(elem path content_paths);
       created_paths = filter content_absence (unique (attrValues paths));
@@ -154,7 +154,7 @@ adapter {
             ++ contents;
             directories = map home_directory created_paths;
             session = { inherit variables; };
-            persistence.directories = attrValues places;
+            persistence.directories = attrValues locations;
           }
         ];
       };

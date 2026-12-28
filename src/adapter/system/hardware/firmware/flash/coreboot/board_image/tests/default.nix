@@ -24,7 +24,7 @@ in
   {
     name =
       "the options replace every line of the configuration that names them, "
-      + "set or not set, and follow it in its place";
+      + "set or not set, and follow it instead of it";
     outcome = map text_presence [
       option_pattern
       "\n# CONFIG_MAINBOARD_USE_LIBGFXINIT is not set\nCONFIG_VGA_ROM_RUN=y\n"
@@ -39,7 +39,7 @@ in
     ];
   }
   {
-    name = "a board without options keeps every line of its configuration";
+    name = "a board without options retains every line of its configuration";
     outcome = match "[^%]*OPTIONS[^%]*" plain_board.buildPhase;
     expectation = null;
   }

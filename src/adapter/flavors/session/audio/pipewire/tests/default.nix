@@ -303,7 +303,7 @@ in
     ];
   }
   {
-    name = "the home keeps the volumes and default devices of wireplumber across starts";
+    name = "the home retains the volumes and default devices of wireplumber across starts";
     outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
@@ -354,7 +354,7 @@ in
   {
     name =
       "the period and the bounds alice prefers reach her clock as its quantum, "
-      + "and bob keeps those of the flavor";
+      + "and bob retains those of the flavor";
     outcome = {
       alice = clock_source period_audio;
       bob = clock_source period_audio_bob;

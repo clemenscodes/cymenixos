@@ -2,7 +2,7 @@
 
 The port `flavors.(flavor).applications.remote.shell`, an `Option` and a role of an account: the
 clients through which an account opens a shell on other machines, a list of adapters side by side: its
-node selects them by their names in `adapter`, such as `adapter = [ "openssh" ];`, and keeps the
+node selects them by their names in `adapter`, such as `adapter = [ "openssh" ];`, and retains the
 settings of each under `adapters.<name>`. The node of a flavor states the clients of every user, and
 `preferences.(user).applications.remote.shell` those of one user, whose hosts join the hosts of the
 flavor. The setting `hosts` of the node states every machine the account reaches, by the name the
@@ -16,7 +16,7 @@ this machine that the host reaches while the account is connected, each with the
 binds on the host and the `local_socket` it leads to here, such as a socket of a program of the
 account that the host reaches here.
 
-A host also states its `port`, which the client reaches in place of port 22, its `jump`, a host the
+A host also states its `port`, which the client reaches instead of port 22, its `jump`, a host the
 connection passes through first, its `keepalive_interval`, a duration after which a silent
 connection sends a sign of life, and its `forwardings.agent`, a boolean, whether the
 host reaches the agent of the account through the client. Its `forwardings.keys` state whether the
@@ -27,7 +27,7 @@ whose `sockets` name the socket of this machine and the directory on the host wh
 no host states a path of a socket of the keys. The setting `defaults` states the same values,
 without an address, the alias of a key and a fallback, for every host, and a host overrides them.
 
-The port starts no agent: the agent that keeps the keys of the account while the account is logged
+The port starts no agent: the agent that retains the keys of the account while the account is logged
 in is the port `flavors.(flavor).applications.keys.agent`.
 
 The server through which other machines reach the shell of this machine is the port

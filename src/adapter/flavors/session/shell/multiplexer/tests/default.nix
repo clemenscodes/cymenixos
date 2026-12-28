@@ -91,8 +91,8 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a label states no place of the pane";
-    outcome = label_errors [ (account_label // { place = "window_title"; }) ];
+    name = "a label states no location of the pane";
+    outcome = label_errors [ (account_label // { location = "window_title"; }) ];
     expectation = [ "field_excess" ];
   }
   {

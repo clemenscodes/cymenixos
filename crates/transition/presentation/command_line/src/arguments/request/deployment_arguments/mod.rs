@@ -1,5 +1,5 @@
 use clap::Args;
-use transition_application::storage::secret_placement::SecretPlacement;
+use transition_application::storage::secret_copy::SecretCopy;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Args)]
 pub struct DeploymentArguments {
@@ -11,7 +11,7 @@ pub struct DeploymentArguments {
     #[arg(long, requires = "generation")]
     pub image: Option<String>,
     #[arg(long = "image-secret", value_name = "SOURCE:TARGET")]
-    pub image_secrets: Vec<SecretPlacement>,
+    pub image_secrets: Vec<SecretCopy>,
     #[arg(long, requires = "generation")]
     pub closure: Option<String>,
     #[arg(long, default_value_t = 22)]
@@ -23,7 +23,7 @@ pub struct DeploymentArguments {
     #[arg(long)]
     pub passphrase_file: Option<String>,
     #[arg(long = "secret", value_name = "SOURCE:TARGET")]
-    pub secrets: Vec<SecretPlacement>,
+    pub secrets: Vec<SecretCopy>,
     #[arg(long)]
     pub partial_cards: bool,
     #[arg(long)]

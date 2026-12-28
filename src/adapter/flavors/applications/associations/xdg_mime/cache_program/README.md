@@ -7,5 +7,5 @@ shared MIME database below `share/mime/packages`, it builds the database over al
 `update-mime-database`, and where several programs bring desktop entries below
 `share/applications`, it builds the cache of their media types, `mimeinfo.cache`, with
 `update-desktop-database`, so every program finds the type of a file and the applications that
-open it. A directory that one program alone brings is a link into that program and keeps the
+open it. A directory that one program alone brings is a link into that program and retains the
 database or the cache of that program.

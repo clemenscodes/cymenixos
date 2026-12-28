@@ -15,7 +15,7 @@ states a custom theme `CymenixOS` from its palette, dark or light by its mode, a
 and a dark mode adds `--force-dark-mode` to its command line. Where its user has a region,
 `flavors.(flavor).region`, with the exception of its own setting `region` laid over it, the file states
 the tag of its language as the default language. An exception that is `null`
-declines its concern, and without a theme and a region Element receives no file and keeps its own
+declines its concern, and without a theme and a region Element receives no file and retains its own
 look and language.
 
 It supports the interface `linux` of the system and offers its realization in the channels

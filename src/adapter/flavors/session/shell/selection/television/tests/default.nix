@@ -137,7 +137,7 @@ in
     expectation = true;
   }
   {
-    name = "television places no configuration without a theme of its user";
+    name = "television writes no configuration without a theme of its user";
     outcome = entry_paths "files" (offered_values television);
     expectation = [ ];
   }
@@ -167,7 +167,7 @@ in
     expectation = text_source foreign_text;
   }
   {
-    name = "the absence of the theme in the exception keeps the colors of television";
+    name = "the absence of the theme in the exception retains the colors of television";
     outcome = {
       errors = map cymenixos.error.description declined_television.errors;
       files = entry_paths "files" (offered_values declined_television);

@@ -2,7 +2,7 @@
 
 The concepts every desktop and every role of a desktop share: a
 `chord`, the `modifiers` and the `key` an account presses together, and a `key_binding`, a chord with
-the `command` it runs, its `repetition`, false by default where it fires once, or true where it fires again while the account keeps the
+the `command` it runs, its `repetition`, false by default where it fires once, or true where it fires again while the account retains the
 chord pressed, and its `lock_validity`, false by default or true where it also
 works while the session is locked. A role that binds a chord of its own, such as a recorder or a
 picker of colors, states it as a setting of this structure, so a machine moves it and the desktop

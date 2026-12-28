@@ -11,7 +11,7 @@ has a theme, `foreign_code/colors.zathurarc` filled with that palette. The optio
 account has a monospace font, `flavors.(flavor).appearance.fonts.monospace`, its family and size
 become the `font` of zathura, with the exception of the font of its node laid over it, and an
 exception that is `null` leaves zathura its own font, `monospace normal 9`. Every
-other option keeps the default of zathura until the account states it: the `target` of the
+other option retains the default of zathura until the account states it: the `target` of the
 `selection` of the port, the `padding` of the settings, `horizontal_edges` and `vertical_edges` for the `page`,
 1 pixel each, and for the `status_bar`, 8 and 2 pixels, and synctex, which is on. Where the settings
 name the `command` of `synctex`, the command a click with synctex runs, such as `nvim --headless -c

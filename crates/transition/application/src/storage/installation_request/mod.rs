@@ -4,7 +4,7 @@ use transition_core_storage_declaration::serial::Serial;
 
 use crate::storage::closure_source::ClosureSource;
 use crate::storage::key_choice::KeyChoice;
-use crate::storage::secret_placement::SecretPlacement;
+use crate::storage::secret_copy::SecretCopy;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct InstallationRequest {
@@ -14,8 +14,8 @@ pub struct InstallationRequest {
     pub closure_source: ClosureSource,
     pub declaration_directory: Option<String>,
     pub consents: Vec<Serial>,
-    pub secrets: Vec<SecretPlacement>,
-    pub copies: Vec<SecretPlacement>,
+    pub secrets: Vec<SecretCopy>,
+    pub copies: Vec<SecretCopy>,
 }
 
 impl Layer for InstallationRequest {

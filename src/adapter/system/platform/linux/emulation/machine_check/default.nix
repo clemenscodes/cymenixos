@@ -183,13 +183,13 @@ let
   boot_partitions =
     (tested_machine false)
     .outcome.realizations."system.startup.bootloader".boot_partitions or { };
-  boot_places = filter (place: place != null) [
+  boot_locations = filter (location: location != null) [
     (boot_partitions.efi_system or null)
     (boot_partitions.bios_boot or null)
   ];
-  boot_place_disks =
-    place: configuration.system.storage.pools.${place.pool}.disks or [ ];
-  boot_disk_names = concatMap boot_place_disks boot_places;
+  boot_location_disks =
+    location: configuration.system.storage.pools.${location.pool}.disks or [ ];
+  boot_disk_names = concatMap boot_location_disks boot_locations;
   remaining_disk_presence = name: !(elem name boot_disk_names);
   disk_names =
     boot_disk_names

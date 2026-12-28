@@ -1,7 +1,7 @@
 # Dictation
 
 The port `preferences.(user).applications.dictation`: the dictation of an account, which records the
-speech of that account and turns it into text, transcribed on the machine, and places the text where
+speech of that account and turns it into text, transcribed on the machine, and writes the text where
 the owner types.
 
 Its settings leave every choice to the program until an account states one:
@@ -10,14 +10,14 @@ Its settings leave every choice to the program until an account states one:
   one, `cancellation`, each a `desktop chord` of `modifiers` and a `key`; a chord left out binds
   nothing;
 - `output.target`, where a transcription goes: `clipboard`, `typing`, which types it where the
-  account types, or `pasting`, which places it into the clipboard and pastes it;
+  account types, or `pasting`, which writes it into the clipboard and pastes it;
 - `notifications`, booleans, whether a notification marks the `start` and the `stop` of a recording and
   each `transcription`;
 - `transcription`, whether spoken words of `punctuation` become punctuation and whether the
   speech is translated into English, `translation`;
 - `language`, the language the account speaks, such as `en`;
 - `region`, the exception of the region of the account for the dictation, whose `null` declines
-  the region, so the program keeps its own language.
+  the region, so the program retains its own language.
 
 The port depends on the region of the account, `flavors.(flavor).region`, where the flavor has one.
 An adapter that transcribes with the graphics, such as `voxtype`, reads every device of the graphics

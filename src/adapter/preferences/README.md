@@ -22,7 +22,7 @@ below the home:
 - `session.variables`, the variables of the sessions of that user alone, each a name and a value,
   and `session.services`, the services of that user, `login`, which start at its first login, and
   `graphical_session`, which start once its graphical session runs;
-- `activation`, the invocations that run with the rights of the user after the placement of its
+- `activation`, the invocations that run with the rights of the user after the publication of its
   home, in the order of the list;
 - `persistence.directories` and `persistence.files`, the paths of the home that outlive a start of
   an ephemeral root.

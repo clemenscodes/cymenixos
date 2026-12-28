@@ -14,7 +14,7 @@ encrypted storage, the `password` and the `salt` of the `encryption`; an encrypt
 them is an error at `adapters.rclone.secrets.encryption`. rclone offers each as the secret
 `rclone/(name)/client_identifier`, `client_secret`, `token`, `encryption_password` or
 `encryption_salt` of the account in `secrets` of its home, and the programs read them where the
-adapter of the secrets that claims them places them, below the directory of the account. Every other setting keeps the default of rclone until the
+adapter of the secrets that claims them writes them, below the directory of the account. Every other setting retains the default of rclone until the
 account states it:
 
 - `cache` of the mount: its `mode`, `null` by default, which turns the cache off, or `minimal`, `writes` or `full`, its `size`, no limit by default, and its
@@ -49,7 +49,7 @@ where the mount is still busy after fifteen, and unmounts it with that command.
 Where the port states a `synchronization`, the service `rclone_<name>_synchronization` runs
 `sync-<name>`, which copies the storage into its location, or that location onto the storage for an
 `upload`, once in every interval, and goes on after a copy fails. That location is a directory of
-the home kept across starts.
+the home retained across starts.
 
 `<NAME>_STORAGE` and `<NAME>_SYNC`, such as `GDRIVE_STORAGE` and `GDRIVE_SYNC`, name the location of
 the mount and of the synchronization for every session, by their absolute paths below the home of
@@ -62,5 +62,5 @@ that interface.
 
 It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`,
 as a `required_map`, so a flavor without one is an error at the adapter, whether or not it
-states a secret, and it reads the path of a secret from the placement of the adapter of the
+states a secret, and it reads the path of a secret from the publication of the adapter of the
 secrets that claims it.

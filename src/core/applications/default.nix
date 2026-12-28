@@ -25,8 +25,8 @@ let
   forwardings = structure "application forwardings" {
     origins = list_field type.text;
   };
-  role = place: { inherit (place) name path; };
-  roles = dependencies: map role (dependency.places dependencies);
+  role = location: { inherit (location) name path; };
+  roles = dependencies: map role (dependency.locations dependencies);
   absolute_path =
     home: path: if substring 0 1 path == "/" then path else "${home}/${path}";
 in

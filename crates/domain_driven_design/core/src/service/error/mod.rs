@@ -54,7 +54,7 @@ mod tests {
     use alloc::string::ToString;
 
     #[test]
-    fn an_absence_names_the_identity_the_repository_does_not_keep() {
+    fn an_absence_names_the_identity_the_repository_does_not_retain() {
         let identity: u32 = 7;
         let error: Error<u32, &str> = Error::Absence { identity };
 

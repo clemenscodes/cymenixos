@@ -4,13 +4,13 @@ The adapter `wg_quick` of the port `flavors.(flavor).network.tunnels.(tunnel)`: 
 tunnel that `wg-quick` brings up from `/etc/wireguard/<interface>.conf`, as the service
 `tunnel_<interface>`. Its settings are the `routing_table`, `off` unless it states another, the
 `private_key`, the secret of the private key of the tunnel, such as `private_key = ./private_key.age`,
-which keeps it out of the store, and its `peers`. The adapter offers the private key as the secret
+which retains it out of the store, and its `peers`. The adapter offers the private key as the secret
 `tunnels/<interface>/private_key` and the preshared key of the peer at a position as
 `tunnels/<interface>/peers/<position>/preshared_key` in the channel `secrets` of the interface
-`linux`, and the configuration reads each from where the secrets place it.
+`linux`, and the configuration reads each from where the secrets write it.
 A peer states its `public_key`, its `preshared_key`, a secret, none by default, the
 `allowed_addresses` it reaches, its `keepalive_interval`, none by default, which sends
-no packet to keep the connection alive, and its
+no packet to retain the connection alive, and its
 `endpoint` by its `name` and its `port`, none by default. Its setting `listening_port`, none by
 default, which lets the kernel choose a port, is the port of UDP the tunnel listens on, which the
 adapter opens through the channel `firewall` of the interface `linux`, and its setting `firewall_mark`, none by default, marks every
@@ -38,7 +38,7 @@ interface `linux`.
 
 It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`,
 as a `required_map`, so a flavor without one is an error at the adapter, whether or not it
-states a secret, and it reads the path of a secret from the placement of the adapter of the
+states a secret, and it reads the path of a secret from the publication of the adapter of the
 secrets that claims it.
 
 It offers the probe `tunnel_<interface>` in the channel `probes`, which expects the interface of the tunnel to exist.

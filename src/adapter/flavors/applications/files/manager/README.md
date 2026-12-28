@@ -2,7 +2,7 @@
 
 The port `flavors.(flavor).applications.files.manager`, an `Option`: the programs an account browses
 and opens files with, a list of adapters side by side: its node selects them by their names in
-`adapter`, such as `adapter = [ "yazi" ];`, and keeps the settings of each under `adapters.<name>`.
+`adapter`, such as `adapter = [ "yazi" ];`, and retains the settings of each under `adapters.<name>`.
 Its setting `default_manager` names one of the adapters it selects, or none: the manager that
 another role opens a directory in, such as the remote storage; where the node selects one adapter
 alone, that one is the default. The interface of every manager is a tool of `core.applications`:
@@ -19,7 +19,7 @@ directory of the account that command opens in the manager, by its name in the `
 directories, such as `D = "downloads";`, none by default. An account without directories has no
 shortcut, and a shortcut that names a directory the account does not have is an error at its key.
 
-Every other setting keeps the behaviour of the managers until the account states it:
+Every other setting retains the behaviour of the managers until the account states it:
 
 - `listing`: whether the list shows `hidden_files`, `false` by default, and the
   `link_targets` of links, `true` by default; each is a boolean.

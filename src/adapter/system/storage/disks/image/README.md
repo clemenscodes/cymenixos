@@ -18,14 +18,14 @@ point first, which leaves the mount point empty in the root. Before that, the tr
 system partition of the bootloader lands below the mount point of the partition its `efi_system`
 names, and the tree of its boot files below the mount point of its boot files. The code for the
 BIOS goes into the BIOS boot partition its `disk` names, or into the gap before the first partition
-where it names none, which `boot_errors` admits only on a table that keeps the code there.
+where it names none, which `boot_errors` admits only on a table that retains the code there.
 
 The file system of the root is written under `fakeroot` by the `writer` of the interface of that
 file system: ext4 and btrfs state one, and btrfs fills every subvolume with the content of its
 mount point, the subvolume at `/` with the rest of the tree. Where the root is a volume of a
 subpool, the file system fills the subpool apart from the `overhead` of the writer of the
 subpool, and that writer writes the subpool with the volume into the partition. Where the
-unlocking opens the root partition, the image places a random key of 64 bytes at the
+unlocking opens the root partition, the image writes a random key of 64 bytes at the
 `key_source` of the writer of the unlocking in the tree of the root, so the running machine finds
 it there as the key of its factor, the content fills the partition apart from the `overhead` of
 that writer, and the writer encrypts the partition with that key, and adds the passphrase in the
@@ -47,10 +47,10 @@ The root contains the generation of the machine as the first generation of the p
 `/nix/var/nix/profiles/cymenixos`, the kernel and the initramfs of every flavor in the boot
 directory of its bootloader below the name of the generation, the menu of `platform.boot_menu`
 with an entry for every flavor, the default flavor first, and the mount points of the system.
-Where the bootloader states an archive of early files, its writer places the archive of the first
+Where the bootloader states an archive of early files, its writer writes the archive of the first
 start in the tree, once the key is there, and the image leaves a copy as `early_files.cpio` in the
 current directory, which its interface names as its `early_archive`. Since no interface can name
-the generation, the writer takes it as its first argument and places it into the menu and the
+the generation, the writer takes it as its first argument and writes it into the menu and the
 boot directory. Where the caller names a file of paths of the store as the third argument, such as
 the `store-paths` of the closure of the generation, the root contains every path of it in
 `/nix/store`; without it, the machine mounts the store from elsewhere, as a gate shares the store
@@ -59,4 +59,4 @@ never enters the store: the writer removes its tree and every file it wrote besi
 `writer` names the programs it needs.
 
 What the writers of an image share, the errors of the root, the record of the disk and the start
-of the writer, is the family `image_writer` beside it, so this adapter keeps only its format.
+of the writer, is the family `image_writer` beside it, so this adapter retains only its format.

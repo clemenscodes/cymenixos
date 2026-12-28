@@ -108,7 +108,7 @@ adapter {
       option_lines = concatStrings (mapAttrsToList option_line configuration);
       token_presence = access_tokens != null;
       token_secret = cymenixos.secrets.reading {
-        placements = dependencies.secrets;
+        publications = dependencies.secrets;
         path = [
           "adapters"
           "nix"

@@ -74,7 +74,7 @@ mod tests {
     }
 
     #[test]
-    fn a_variable_the_call_still_has_keeps_the_value_of_the_call() {
+    fn a_variable_the_call_still_has_retains_the_value_of_the_call() {
         let parts = RestorationParts {
             session_variables: vec![variable_factory("TMPDIR", "/tmp")],
             received_names: names_factory(&["TMPDIR"]),
@@ -87,7 +87,7 @@ mod tests {
     }
 
     #[test]
-    fn a_session_variable_the_loader_keeps_is_never_restored() {
+    fn a_session_variable_the_loader_retains_is_never_restored() {
         let parts = RestorationParts {
             session_variables: vec![variable_factory("XDG_DATA_DIRS", "/usr/share")],
             received_names: names_factory(&["HOME"]),

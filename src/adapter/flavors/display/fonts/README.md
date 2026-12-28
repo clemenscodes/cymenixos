@@ -1,7 +1,7 @@
 # Fonts
 
 The port `flavors.(flavor).display.fonts`: the fonts of a flavor and how they are drawn. Every
-setting states nothing by default, so fontconfig keeps its own choices.
+setting states nothing by default, so fontconfig retains its own choices.
 
 - `packages` are the fonts the flavor installs, none by default.
 - `families` name the family a program receives for the generic families `monospace`,
@@ -9,7 +9,7 @@ setting states nothing by default, so fontconfig keeps its own choices.
   of the appearance.
 - `replacement`, none by default, names a `family`, none by default, so the adapter takes the font
   of text of the appearance, and its `families`, every one of which a program receives as that
-  family in its place.
+  family instead of it.
 
 The fonts read the fonts of the appearance of the flavor, its font of text,
 `flavors.(flavor).appearance.fonts.text`, its monospaced font,

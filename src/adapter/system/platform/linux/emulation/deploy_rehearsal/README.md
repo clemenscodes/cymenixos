@@ -16,7 +16,7 @@ The gate runs in one build, in this order:
   its variables in `target_variables.fd`, so a `BootNext` that one start writes takes effect in
   the next, and an rtl8139 of QEMU as its network card, whose driver accepts the wake by magic
   packet a machine such as oro declares, which virtio and e1000 of QEMU refuse,
-  its card and its hardware address on the network, and a reset restarts it in place.
+  its card and its hardware address on the network, and a reset restarts it in situ.
   The gate types the passphrase at the prompt of its console and waits for `cymenixos: activated`
   with a `progress_bound` of 20 seconds, a bound against a deadlock alone.
 - The deployer starts through its kernel with its own card, from a disk whose store contains its
@@ -49,7 +49,7 @@ the generation, its closure and its image in memory that the build of the gate m
 build of a flake needs its inputs from the network. It names each by its name in the store and
 joins the store directory at run time, as a build reports a path of the store, so the copy of the
 program below `/usr/lib` names no path of the store and still links into the store. A machine runs one emulated card of canokey
-alone, since its library keeps one card per process of QEMU, so the second card of the
+alone, since its library retains one card per process of QEMU, so the second card of the
 enrollment is the card plugged into the target.
 
 Every console streams into the log of the gate with its name. The gate fails at once on the first

@@ -4,8 +4,8 @@ let
     cymenixos.tree.families."flavors/security/secrets/decryption";
   secret_publication =
     cymenixos.tree.families."flavors/security/secrets/publication";
-  secret_placement =
-    cymenixos.tree.families."flavors/security/secrets/placement_probe";
+  secret_publication_probe =
+    cymenixos.tree.families."flavors/security/secrets/publication_probe";
   inherit (cymenixos.linux) account_homes;
   inherit (cymenixos.linux.structures) channels;
   inherit (builtins)
@@ -62,7 +62,7 @@ let
   pattern_presence = content: pattern: match pattern content != null;
   claim_presence =
     source: any (pattern_presence (readFile "${source}")) content_patterns;
-  placement = {
+  publication = {
     directory = secrets_directory;
     account_directory = "${secrets_directory}/${secrets.account_directory}";
     claim = claim_presence;
@@ -91,8 +91,8 @@ let
     hardware_tokens = structure.field type.boolean { default = false; };
     identity_file = structure.field (type.option type.text) { default = null; };
   };
-  placement_program = writeShellApplication {
-    name = "place_secrets";
+  opening_program = writeShellApplication {
+    name = "secret_opening";
     runtimeInputs = [
       coreutils
       secret_publication.program
@@ -101,7 +101,7 @@ let
       util-linux
     ];
     runtimeEnv.SECRET_OWNER = "sops";
-    text = readFile ./placement.sh;
+    text = readFile ./opening.sh;
   };
   provisioning_program = writeShellApplication {
     name = "provision_secret";
@@ -138,7 +138,7 @@ let
       account_offer = stated: stated // { owner = account; };
     in
     map account_offer (concatMap home_offers homes);
-  placed_secret =
+  published_secret =
     stated:
     let
       account_presence = stated.owner != null;
@@ -222,7 +222,7 @@ adapter {
       keyring_prefix =
         if sealed_keys == [ ] then "" else (head sealed_keys).value.keyring_prefix;
       decryption_environment.DECRYPTION_PROGRAM = "${decryption_program}/bin/secret_decryption";
-      placement_environment = decryption_environment // {
+      opening_environment = decryption_environment // {
         KEYRING_PREFIX = keyring_prefix;
       };
       secret_offers = dependencies.realizations.secrets or [ ];
@@ -239,15 +239,15 @@ adapter {
           "${source}" == replacement.document
         else
           claim_presence source;
-      replaced_placement = placement // {
+      replaced_publication = publication // {
         claim = replacement_claim;
       };
-      stated_placement =
-        if replacement_presence then replaced_placement else placement;
-      claimed_presence = stated: stated_placement.claim stated.source;
+      stated_publication =
+        if replacement_presence then replaced_publication else publication;
+      claimed_presence = stated: stated_publication.claim stated.source;
       claimed_offers = filter claimed_presence (machine_offers ++ account_offers);
       provision_presence = stated: stated.provision_path != null;
-      placed_presence = stated: !(provision_presence stated);
+      publication_presence = stated: !(provision_presence stated);
       replacement_source =
         source: if replacement_presence then replacement.document else source;
       replaced_secret =
@@ -255,8 +255,10 @@ adapter {
       replaced_provision =
         stated: stated // { source = replacement_source stated.source; };
       provisions = map replaced_provision (filter provision_presence claimed_offers);
-      placed_secrets = map placed_secret (filter placed_presence claimed_offers);
-      every_secret = unique (map replaced_secret placed_secrets);
+      published_secrets = map published_secret (
+        filter publication_presence claimed_offers
+      );
+      every_secret = unique (map replaced_secret published_secrets);
       sources = unique (map (secret: secret.source) every_secret);
       private_directories = unique (
         concatMap (
@@ -279,14 +281,14 @@ adapter {
         "--private"
         directory
       ];
-      placement_invocation =
-        process.invocation "${placement_program}/bin/place_secrets" (
+      publication_invocation =
+        process.invocation "${opening_program}/bin/secret_opening" (
           concatMap sealing_arguments sources
           ++ concatMap secret_arguments every_secret
           ++ concatMap private_arguments private_directories
         )
         // {
-          environment = placement_environment;
+          environment = opening_environment;
         };
       account_secrets = filter (secret: secret.owner != null) every_secret;
       accounts = unique (map (secret: secret.owner) account_secrets);
@@ -368,9 +370,9 @@ adapter {
         finding = "neither";
       };
       work_presence = every_secret != [ ] || provisions != [ ];
-      placement_probe = secret_placement.probe {
+      publication_probe = secret_publication_probe.probe {
         owner = "sops";
-        placed_paths = map (secret: secret.path) every_secret;
+        published_paths = map (secret: secret.path) every_secret;
         inherit private_directories;
       };
       stated_decryption_errors =
@@ -384,13 +386,13 @@ adapter {
         ++ map nesting_error (unique (enclosing_paths ++ private_collisions))
         ++ optionals work_presence stated_decryption_errors;
       outcome = {
-        interface = stated_placement // {
+        interface = stated_publication // {
           realization = {
-            probes = optional work_presence { probes = [ placement_probe ]; };
+            probes = optional work_presence { probes = [ publication_probe ]; };
             root = optional work_presence {
               programs = [ sops ];
               phases = {
-                preparation = [ placement_invocation ];
+                preparation = [ publication_invocation ];
                 transition = map secret_ownership_invocation accounts ++ ownership_invocations;
                 provisioning = map provisioning_invocation provisions;
               };
@@ -401,7 +403,7 @@ adapter {
     in
     {
       inherit errors;
-      interface = stated_placement // {
+      interface = stated_publication // {
         realization = if errors == [ ] then outcome.interface.realization else { };
       };
     };

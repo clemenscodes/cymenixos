@@ -24,7 +24,7 @@ and a configuration states another derivation for either, such as a build of a l
 An invocation of the phase `transition`, so of every start and every switch, recreates
 `/var/lib/easyanticheat_eos/authorizedusers` with one empty file named after the identifier of every
 account of `players`, since the service of Epic refuses every connection of an account without one.
-The service keeps no other state across starts. A player that `accounts` of the interface of
+The service retains no other state across starts. A player that `accounts` of the interface of
 `system.users` does not name is an error of the evaluation at `players.<player>`, so no activation
 fails on an account that does not exist.
 

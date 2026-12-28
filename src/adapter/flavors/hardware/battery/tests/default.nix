@@ -42,7 +42,7 @@ in
     expectation = null;
   }
   {
-    name = "the charge of the battery keeps its start and its stop";
+    name = "the charge of the battery retains its start and its stop";
     outcome = settings.charge;
     expectation = {
       start = 75;

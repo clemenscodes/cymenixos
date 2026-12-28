@@ -28,7 +28,7 @@ gh alone at the node of the role or in `preferences`.
 Where its setting `token` states the secret of a token of GitHub, such as
 `token = ./token;`, gh offers it as the secret `gh/token` of the account in `secrets` of its
 home, and every interactive zsh of its user exports the token as `GH_TOKEN` from the path where
-the adapter of the secrets that claims it places it while that file is readable, through `foreign_code/token.zsh`, so gh and every other program of the shell reach GitHub
+the adapter of the secrets that claims it writes it while that file is readable, through `foreign_code/token.zsh`, so gh and every other program of the shell reach GitHub
 with it, and no other shell and no service of the account sees it.
 
 It supports the interface `linux` of the system and offers its realization in the channels `home`
@@ -36,5 +36,5 @@ and `shell` of that interface.
 
 It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`,
 as a `required_map`, so a flavor without one is an error at the adapter, whether or not it
-states a secret, and it reads the path of a secret from the placement of the adapter of the
+states a secret, and it reads the path of a secret from the publication of the adapter of the
 secrets that claims it.

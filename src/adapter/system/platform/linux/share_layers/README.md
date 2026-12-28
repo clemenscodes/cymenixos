@@ -17,4 +17,4 @@ alone and the share itself never changes.
 
 Once the overlay is mounted, `layer_handoff` of the platform moves the share and the layer in
 memory of every tag below `/run/layers/shares/<tag>` of the new root, so `switch_root` finds no
-mount left in the old root and the overlay keeps its layers.
+mount left in the old root and the overlay retains its layers.

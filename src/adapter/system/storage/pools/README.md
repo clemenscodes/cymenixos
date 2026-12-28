@@ -14,7 +14,7 @@ Its interface states its `medium`, the medium its partitions live on: a `fixed_d
 an `optical_disc`, or a `memory_archive` that the initramfs unpacks, so a writer of a disk checks
 the medium of the pool of the root without knowing its adapter. Its interface states its
 `tables`, the description of the partition table of every role of its disks as JSON, which the
-command line `cymenixos` places, compares and writes onto a real disk or the file of an image. A
+command line `cymenixos` arranges, compares and writes onto a real disk or the file of an image. A
 pool `entire_disk` writes no table at all: its single partition is the entire disk, and its
 description states no partition, so the command line writes nothing and the layer of the
 partition rests on the disk itself. It has no firmware and adds no partition: an EFI system

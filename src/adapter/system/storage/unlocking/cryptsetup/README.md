@@ -1,15 +1,15 @@
 # Cryptsetup
 
-The adapter `cryptsetup` of the port `system.storage.unlocking`: every encrypted place, a partition
+The adapter `cryptsetup` of the port `system.storage.unlocking`: every encrypted location, a partition
 or a volume, is a volume of LUKS that `cryptsetup` opens in the initramfs under the mapper name of
-its place, such as `/dev/mapper/system-vault` for the partition `vault` of the pool `system` or
+its location, such as `/dev/mapper/system-vault` for the partition `vault` of the pool `system` or
 `/dev/mapper/system-disk-vault` for the volume `vault` below the partition `disk`, from the device
 its provider states, such as `/dev/disk/by-partuuid/<identifier>` of a partition or
-`/dev/mapper/<group>-<volume>` of a volume of LVM. The opening of a place is the work of the phase
-`block_device` at the stage `opening` of its place, so it runs once the console has its layout, so
+`/dev/mapper/<group>-<volume>` of a volume of LVM. The opening of a location is the work of the phase
+`block_device` at the stage `opening` of its location, so it runs once the console has its layout, so
 a passphrase is typed with the keyboard of the machine, once the device manager of the initramfs
 has settled every device in the phase `devices`, so the links below `/dev/disk` exist, and once the
-work of every shorter place and the presence of its own place have run, such as the activation of
+work of every shorter location and the presence of its own location have run, such as the activation of
 the group of a volume. No opened device is seen by the firmware, so its `firmware_drivers` is
 none.
 
@@ -42,12 +42,12 @@ bootloader that opens the volume by that identifier finds it at once. An identif
 header, so it beside more than one encrypted partition is an error.
 
 Its interface states its `writer`, the program `luks-writer`, which encrypts the content of a file
-in place as a volume of LUKS in its `format`, with the key in the file it receives, through the
+in location as a volume of LUKS in its `format`, with the key in the file it receives, through the
 reencryption of `cryptsetup` that runs without the device mapper and without the journal of its
 resilience, which a file in a build that is written anew on any failure does not need, and where it receives a third
 file, adds every line of that file as a slot of its own, such as the passphrase the owner types
 into a bootloader that opens the volume, so a writer of a disk encrypts
-an image in the sandbox of a build. The volume keeps its `overhead`, the last 32 MiB of the file,
+an image in the sandbox of a build. The volume retains its `overhead`, the last 32 MiB of the file,
 for the header and the shift of the data, so the content fills the file apart from them. Its
 `key_source` is the source of the first factor of the policy whose key is a file: the writer of
 the disk fills that source with a random key, which needs no cost of derivation, so the key is
@@ -78,9 +78,9 @@ states `--disable-keyring`, so the volume key stays in the table of the device m
 `cryptsetup resize` reloads it, and never in the keyring of the kernel, from which it would need a
 passphrase again, and `luks-encryption`, its `migration`: where `luks-probe` finds a plaintext file
 system of any format instead of a header, it ends with the status `migration` and names no format,
-so the installer encrypts in place only where the file system the machine declares there states a
+so the installer encrypts in situ only where the file system the machine declares there states a
 `shrinkage`, and finds a contradiction everywhere else, and `luks-encryption`
-encrypts the partition in place with `cryptsetup reencrypt --encrypt` in the `format` of the
+encrypts the partition in location with `cryptsetup reencrypt --encrypt` in the `format` of the
 volume, giving the header the 32 MiB at the end of the partition that the file system gave up
 before, and adds the passphrase of the file it receives. Opening and closing leave a volume that is already open or closed as it is, `luks-closing` prints
 `luks-closing: <name> closed` where it closes one, and
@@ -88,10 +88,10 @@ both run without the device manager of the system, as the initramfs does.
 
 A partition of a pool of several disks has a copy on every disk, and the pool states every copy
 with its role and its device. The copy on the first disk opens as `<pool>-<partition>`, every
-other one as `<pool>-<partition>--<role>`, the `copy_mapper_name` of `platform.place_devices`, whose two dashes
-keep it apart from a volume below the partition, such as `<pool>-<partition>-<volume>`. A volume
+other one as `<pool>-<partition>--<role>`, the `copy_mapper_name` of `platform.location_devices`, whose two dashes
+retain it apart from a volume below the partition, such as `<pool>-<partition>-<volume>`. A volume
 has one copy. Where a partition has more than one copy, a factor whose key is a file opens every copy with that
-file in one program of busybox. A factor whose key is typed is always such a program: it keeps the
+file in one program of busybox. A factor whose key is typed is always such a program: it retains the
 named pipe `/run/cymenixos/unlocking` open, the `pipe` of its interface, asks
 `Enter passphrase for <pool>-<partition>` on the console without its echo and writes what the
 account types into that pipe, reads the first key that arrives there, from the console or from a
@@ -101,20 +101,20 @@ empty challenge, `/run/cymenixos/unlocking.challenge`, beside the pipe, so a cli
 endpoint that waits for nothing yet, and every such program removes the challenge with the pipe. A line `sealed:` followed
 by words `<fingerprint>:<key>` is no key of a disk and spends no attempt: each word is the key of the
 sealing of a card, in hexadecimal, which a client derived from the same touch as the keys of the
-disks, and `keyctl` of keyutils places it in the keyring of root in the kernel as
+disks, and `keyctl` of keyutils writes it in the keyring of root in the kernel as
 `cymenixos:sealed:<fingerprint>`, the `keyring_prefix` it offers in the channel `sealed_keys` of the
 interface `linux`, followed by the fingerprint of the card, for an hour at most, where the secrets
 of the system that starts find it, since the keyring outlives the switch to the root and the key
 touches no file system. An invocation of the phase `completion` of the root, `sealing-key-removal`,
-unlinks every such key once every placement of the secrets has read it. The opening of a place first waits for the device of every copy, by
+unlinks every such key once every publication of the secrets has read it. The opening of a location first waits for the device of every copy, by
 invocations of `test -e` that repeat for the retry of the devices of the storage, and ends once
 every copy is open, so a subpool that spans the copies, such as a pool of ZFS, starts after all of
 them. The phase `devices` creates the directory of the locks of cryptsetup, `/run/cryptsetup`,
-before any place opens.
+before any location opens.
 
 A machine with several encrypted partitions, such as a pool of the system on one disk and a pool of
 data on another, asks once: the openings of the partitions follow one another, and the first key that
-opens a partition, the typed key or the key a conjunction with cards derives, is kept in
+opens a partition, the typed key or the key a conjunction with cards derives, is retained in
 `/run/cymenixos/unlocking.key`, readable by root alone, in the memory of the initramfs. Every later
 partition tries that key first and asks only where it opens nothing, and an invocation of the phase
 `completion`, after every partition, removes the file before the initramfs hands over.
@@ -129,7 +129,7 @@ each secret in base64, and where the conjunction names a factor `firmware`, a ne
 SHA-256 of its image in hexadecimal, in hexadecimal, so the passphrase alone opens nothing, and
 neither does a card. Where the card states a `sealing`, its assertion answers a second secret in the
 same touch, and the key of the sealing is derived from it as the key of the slot is from the first;
-once the key of a card opens the place, the attempt places the key of the sealing of that card in
+once the key of a card opens the location, the attempt writes the key of the sealing of that card in
 the keyring as a line `sealed:` does, by the fingerprint of the card, the first 16 hexadecimal
 digits of the SHA-256 of its first secret in base64, so the start opens the secrets of the machine
 without a further touch and without a PIN. The channel `sealed_keys` states beside the prefix the
@@ -142,22 +142,22 @@ of the machine answers. A card factor without an assertion realizes no conjuncti
 Where a policy or its recovery is such a conjunction, its interface states the `early_opening` of
 the first, for an image that starts without the store, such as an image of the bootloader that opens the disks before it starts the kernel:
 the text writes the challenge to `/run/unlocker.challenge`, derives the keys as the initramfs does,
-asking the console for a touch for `the disk`, and defines `open_places`, which asks `Passphrase:`
+asking the console for a touch for `the disk`, and defines `open_locations`, which asks `Passphrase:`
 three times at most, and for every key tries every device of `/sys/class/block` that has a header
 of LUKS, dumps its volume key with `luksDump` into `/run/cymenixos/volume/<identifier>.key` below
 the directory it receives, opens the device as `unlocker<number>` with that volume key, and
 succeeds where it opened one, writing the key of the sealing of the card that opened it to
 `/run/cymenixos/sealing/<fingerprint>` below the same directory. The initramfs of the machine then
-opens every copy with the volume key it finds there, places every key of the sealing it finds there
+opens every copy with the volume key it finds there, writes every key of the sealing it finds there
 in the keyring, and asks nothing. Its `programs` are `cryptsetup` of its part `early_programs` and
 the `programs` of every assertion, and its `kernel` the device mapper, dm-crypt and the ciphers and
 digests that cryptsetup asks the cryptography of the kernel for, with the `kernel` of every factor
 of the conjunction.
 
-It reads the encrypted places the selected adapters offer in the channel `unlocking` of the
+It reads the encrypted locations the selected adapters offer in the channel `unlocking` of the
 interface `linux`.
 
-Where it opens an encrypted place, it offers in the channel `probes` of the interface `linux` the
+Where it opens an encrypted location, it offers in the channel `probes` of the interface `linux` the
 probe `unlocking`, the program `cryptsetup-probe`, which finds every copy it opens opened as LUKS2.
 
 Where it unlocks something, it offers in the channel `emulation` the prompts at which it asks for the passphrase, `Passphrase: ` and `Enter passphrase for`, and the report `No key opens` with which it refuses a key.

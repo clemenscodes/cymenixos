@@ -537,7 +537,7 @@ in
     ];
   }
   {
-    name = "SDDM keeps a home and an account of its own";
+    name = "SDDM retains a home and an account of its own";
     outcome = (root_work { }).service_accounts;
     expectation = [
       {
@@ -730,7 +730,7 @@ in
     expectation = false;
   }
   {
-    name = "SDDM keeps its own theme, cursor and font without the appearance";
+    name = "SDDM retains its own theme, cursor and font without the appearance";
     outcome = (configuration { }).Theme;
     expectation = {
       Current = "";
@@ -755,7 +755,7 @@ in
     expectation = "catppuccin-macchiato-blue";
   }
   {
-    name = "a theme the greeters do not name selects no greeter, so SDDM keeps its own";
+    name = "a theme the greeters do not name selects no greeter, so SDDM retains its own";
     outcome =
       (appearance_theme (
         appearance_dependencies_stated // { theme.alice = foreign_theme; }
@@ -792,7 +792,7 @@ in
     ];
   }
   {
-    name = "the greeter of Catppuccin keeps its own font where the font of text is declined";
+    name = "the greeter of Catppuccin retains its own font where the font of text is declined";
     outcome =
       (appearance_root_work appearance_dependencies_stated {
         fonts.text = null;
@@ -821,7 +821,7 @@ in
     };
   }
   {
-    name = "an exception that declines every concern keeps the greeter of SDDM as it is";
+    name = "an exception that declines every concern retains the greeter of SDDM as it is";
     outcome = appearance_theme appearance_dependencies_stated {
       theme = null;
       cursor = null;

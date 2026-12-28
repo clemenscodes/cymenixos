@@ -73,7 +73,7 @@ in
     expectation.milliseconds = 600000;
   }
   {
-    name = "the synchronization of mail keeps every message by default";
+    name = "the synchronization of mail retains every message by default";
     outcome = filled_settings.retention.messages;
     expectation = null;
   }

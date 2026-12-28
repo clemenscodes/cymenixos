@@ -316,11 +316,11 @@ in
       ...
     }:
     let
-      label = cymenixos.linux.place_devices.file_system_label {
+      label = cymenixos.linux.location_devices.file_system_label {
         inherit entries entry_path;
       };
       subvolume_names = attrNames settings.subvolumes;
-      subvolume_placement =
+      subvolume_location =
         name:
         let
           inherit (settings.subvolumes.${name}) mount_point;
@@ -341,7 +341,7 @@ in
       subvolume_arguments = concatStringsSep " " (
         map subvolume_argument subvolume_names
       );
-      top_placement =
+      top_location =
         name:
         let
           inherit (settings.subvolumes.${name}) mount_point;
@@ -355,20 +355,20 @@ in
         '';
       nested_subvolume = name: !(root_subvolume name);
       nested_subvolume_names = filter nested_subvolume subvolume_names;
-      nested_placements = concatStrings (map top_placement nested_subvolume_names);
+      nested_locations = concatStrings (map top_location nested_subvolume_names);
       root_parent = "$(dirname \"$top/${first_root_subvolume}\")";
-      root_placement = ''
+      root_location = ''
         top="$directory.top"
         mkdir "$top"
-        ${nested_placements}mkdir --parents "${root_parent}"
+        ${nested_locations}mkdir --parents "${root_parent}"
         mv "$directory" "$top/${first_root_subvolume}"
         mv "$top" "$directory"
       '';
-      placements =
+      locations =
         if subvolume_root then
-          root_placement
+          root_location
         else
-          concatStrings (map subvolume_placement subvolume_names);
+          concatStrings (map subvolume_location subvolume_names);
       writer = writeShellApplication {
         name = "btrfs-writer";
         runtimeInputs = [
@@ -388,7 +388,7 @@ in
             echo "btrfs-writer: copies without reflink: $clone_text" >&2
           fi
           rm --force "$clone_probe"
-          ${placements}env --unset=LD_PRELOAD --unset=FAKEROOTKEY \
+          ${locations}env --unset=LD_PRELOAD --unset=FAKEROOTKEY \
             unshare --map-root-user mkfs.btrfs --quiet ${uuid_option settings.uuid}\
             "''${clone_arguments[@]}" \
             --label "${label}" --rootdir "$directory" ${subvolume_arguments} "$file"

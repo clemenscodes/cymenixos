@@ -17,8 +17,8 @@ receives the program `audio-output-switch` of `output_switch.sh`, which makes th
 current one in that list the default of wireplumber, skips an output that is not present and
 responds with the title of the output it switched to, so its caller, such as a binding of the
 desktop, announces it through the notifications of its own choice; the switch knows no tool of the
-notifications. The home keeps `.local/state/wireplumber` across starts, where wireplumber remembers the volume of
-every device and the default devices, so a root that a start resets keeps them. It offers the
+notifications. The home retains `.local/state/wireplumber` across starts, where wireplumber remembers the volume of
+every device and the default devices, so a root that a start resets retains them. It offers the
 socket of `pipewire_pulse` in the channel `audio` of the interface `linux`, `pulse/native` below the
 runtime directory of the user, of the protocol `pulseaudio`, and the protocols its clients speak to
 it, `pipewire` and `pulseaudio`. Its interface states the `mixer` with the main program of its package as its `command`, the

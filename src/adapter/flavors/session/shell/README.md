@@ -27,13 +27,13 @@ a text in that language is an error at the path of its provider, which names the
 shell runs and the languages the provider has texts in, so a text is never dropped in silence;
 two roles that state one alias with different values are an error that names both, and an alias of the settings of the
 shell wins over every offer. Its interface offers its `package`, whose main program becomes the
-login shell of the account of its user in its flavor: an adapter of the users places it where its
-system keeps programs, such as `/usr/bin/zsh` on Linux, so no path of the store is the login shell.
+login shell of the account of its user in its flavor: an adapter of the users writes it where its
+system retains programs, such as `/usr/bin/zsh` on Linux, so no path of the store is the login shell.
 
-Its setting `history` states the history every shell of an account keeps: its `size`, the entries
-the shell keeps and saves, its `scope`, `session` by default, where every session keeps its own
+Its setting `history` states the history every shell of an account retains: its `size`, the entries
+the shell retains and saves, its `scope`, `session` by default, where every session retains its own
 history until it ends, or `account`, where every session of the account shares one history at
-once, and its `exclusions`, the lines it keeps out of the history, `consecutive_duplicate`, a line
+once, and its `exclusions`, the lines it leaves out of the history, `consecutive_duplicate`, a line
 that repeats the line before, and `space_prefix`, a line that starts with a space, none by default.
 Its setting `line_editor` states the `key_map` of the editor of the command line, `emacs` or `vi`,
 none by default, where the shell chooses for itself. Every default is the one of the shell itself.
@@ -44,7 +44,7 @@ flavor has one, and its setting `appearance` is the exception of the appearance 
 
 The tools of the shell are ports below it, each with its own adapter: the `prompt` every
 interactive shell shows, the `navigation` into a directory by a part of its name, the `selection`
-of a line among many, the `multiplexer` that keeps the sessions of a terminal, and the
+of a line among many, the `multiplexer` that retains the sessions of a terminal, and the
 `project_variables` it loads when it enters the directory of a project. Each of them reaches the
 shell through its aliases or its code of a shell alone, so the shell knows none of them.
 

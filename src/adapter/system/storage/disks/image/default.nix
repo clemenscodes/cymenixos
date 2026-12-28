@@ -157,24 +157,24 @@ let
     let
       inherit (stated_root) pool pool_name;
       inherit (dependencies) partition_file_systems subpools unlocking;
-      owner_place = record: "${pool_name}.${record.name}";
+      owner_location = record: "${pool_name}.${record.name}";
       encrypted_presence =
-        record: unlocking != null && hasAttr (owner_place record) unlocking.devices;
+        record: unlocking != null && hasAttr (owner_location record) unlocking.devices;
       owner_presence =
         record:
         let
-          file_system = partition_file_systems.${owner_place record} or null;
+          file_system = partition_file_systems.${owner_location record} or null;
         in
         record.ownership == "system"
         && record.name != stated_root.partition_name
-        && !(hasAttr (owner_place record) subpools)
+        && !(hasAttr (owner_location record) subpools)
         && !(encrypted_presence record)
         && file_system != null
         && file_system.mount_point != null
         && file_system.writer != null;
       owner_extra = record: {
         inherit record;
-        inherit (partition_file_systems.${owner_place record}) mount_point writer;
+        inherit (partition_file_systems.${owner_location record}) mount_point writer;
       };
       owner_extras = map owner_extra (filter owner_presence pool.partitions);
     in

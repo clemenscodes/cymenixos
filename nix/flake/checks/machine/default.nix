@@ -221,7 +221,7 @@ let
   };
   program_invocation = program: process.invocation (getExe program) [ ];
   recovery_text =
-    "services of alice kept through a restart of their supervision,"
+    "services of alice retained through a restart of their supervision,"
     + " the display on a new session bus";
   scenario_probe = name: expectation: program: repetition: {
     inherit name expectation repetition;

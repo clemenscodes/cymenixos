@@ -19,7 +19,7 @@ language of its spelling. Its own setting `notifications`, `false`, turns its no
 and `true` sends them through Electron to the service of the notifications,
 `flavors.(flavor).session.desktop.notifications`, or to a panel of the desktop that serves them,
 where its user has either. An exception that is `null` declines its concern, and
-without any of them Teams for Linux receives no file and keeps the behaviour of its program.
+without any of them Teams for Linux receives no file and retains the behaviour of its program.
 
 It supports the interface `linux` of the system and offers its realization in the channels
 `applications` and `home` of that interface, its desktop entry, `teams-for-linux.desktop`, in the channel `applications`, beside its

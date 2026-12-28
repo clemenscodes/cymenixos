@@ -4,7 +4,7 @@ The port `system.startup.signature`, an `Option`: the signature of the start, Se
 signatures of the boot files. Its interface states the `image`, the program the firmware of UEFI
 starts as its owner signed it with the key of the database of the firmware, none before the first
 signature, and the `certificates` of the keys of the database, every one of them in `db`, so any card
-of the owner signs. The bootloader starts that image in place of its own and refuses an image whose
+of the owner signs. The bootloader starts that image instead of its own and refuses an image whose
 content differs from its own program, so a change of the bootloader waits for a new signature. The
 keys never enter a machine or the store: they stay in the slots of PIV of the cards, and the signed
 image is public.
@@ -21,4 +21,4 @@ signature beside every file below the directories of its arguments, after the op
 Its `verification`, none by default, states what an image that starts without the store needs to
 check such a signature: the `text` of the shell that defines `verified`, which verifies the file of
 its first argument with the public keys in the directory of its second argument, and the `programs`
-that text calls, linked statically, which the image places at `/bin` by their names.
+that text calls, linked statically, which the image writes at `/bin` by their names.

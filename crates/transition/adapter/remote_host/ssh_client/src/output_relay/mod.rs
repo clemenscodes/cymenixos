@@ -149,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn a_long_output_keeps_its_last_lines() {
+    fn a_long_output_retains_its_last_lines() {
         let mut command = fixture_ssh("seq 1 100");
 
         let outcome = run(&mut command).map_err(|error| error.to_string());

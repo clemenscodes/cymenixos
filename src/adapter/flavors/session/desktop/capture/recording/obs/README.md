@@ -8,11 +8,11 @@ lists of packages, empty by default, and its `package` is OBS itself, `obs-studi
 obs-websocket listens on the `port` of its `websocket`, 4455 by default, with the password of its
 `websocket.password`, a secret, such as `password = ./password;` beside the setting,
 which obs offers as the secret `obs/websocket_password` of the account in `secrets` of its home and
-the adapter of the secrets that claims it places below the directory of the account, and shows
+the adapter of the secrets that claims it writes below the directory of the account, and shows
 its `alerts` only where they are `true`, a boolean, `false` by default. An invocation of every activation, run with the rights
-of the user, reads that placed file at that moment and writes the configuration of obs-websocket,
+of the user, reads that written file at that moment and writes the configuration of obs-websocket,
 readable by the user alone, so the password never enters the store. An invocation before
-it creates the directory of the recordings, the place `videos` of the directories of the account below the home of
+it creates the directory of the recordings, the location `videos` of the directories of the account below the home of
 its user.
 
 Its `profile` names the profile of OBS, `Untitled` by default as in OBS itself. Every switch
@@ -21,7 +21,7 @@ both encoders, `recordEncoder.json` and `streamEncoder.json`. The profile always
 advanced mode into the directory of the recordings with the `encoders` of its settings, `file` for
 the recording and `stream` for the stream, `obs_x264` by default for both, and `audio`,
 `ffmpeg_aac` by default. Every other line of the profile appears only where a setting states it,
-so OBS keeps its own default for the rest:
+so OBS retains its own default for the rest:
 
 - from the port: the `video` with its rate and its resolution, the `container` of the `file`, the
   `replay` buffer with its duration, and the `chords` of the recording, the streaming, the replay
@@ -40,7 +40,7 @@ so OBS keeps its own default for the rest:
   `channels`.
 - `streaming`, the `reconnection` with its `delay` and its `attempts`, and the `address_family`.
 
-`.config/obs-studio` and `.local/share/flatpak/db`, where the desktop portal keeps the permission
+`.config/obs-studio` and `.local/share/flatpak/db`, where the desktop portal retains the permission
 to capture the screen, survive every boot of an ephemeral root, and the directory of the scenes
 exists in the home.
 
@@ -72,7 +72,7 @@ activation, `foreign_code/programs/obs-theme-configuration.sh`, selects it as `c
 in `[Appearance]` of `.config/obs-studio/user.ini` and leaves every other line of that file as OBS
 wrote it. The `appearance` of the port changes the values or declines the theme and the font, and
 where both are absent obs writes no theme, and the same invocation removes the selection of
-`com.cymenixos.Theme` it may have left in `user.ini`, so OBS keeps its own theme.
+`com.cymenixos.Theme` it may have left in `user.ini`, so OBS retains its own theme.
 
 Its interface names `obs-toggle` as the command that starts OBS, and OBS opens no media type. It
 offers `com.obsproject.Studio.desktop` as the desktop entry of that command in the channel
@@ -84,5 +84,5 @@ is an error of the evaluation.
 
 It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`,
 as a `required_map`, so a flavor without one is an error at the adapter, whether or not it
-states a secret, and it reads the path of a secret from the placement of the adapter of the
+states a secret, and it reads the path of a secret from the publication of the adapter of the
 secrets that claims it.

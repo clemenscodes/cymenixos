@@ -209,7 +209,7 @@ let
           port_variant_presence = (port.module_system_variant or null) == "port";
         in
         !port_variant_presence || !(ancestor_presence port.path item.parent_path);
-      placement_errors =
+      location_errors =
         item:
         let
           inherit (item.directory) declaration;
@@ -220,14 +220,14 @@ let
           [ (error.mismatch.declaration { directory = item.path; }) ]
         else if recursion_presence && recursion_misplacement item then
           [
-            (error.recursion_placement {
+            (error.recursion_location {
               directory = item.path;
               key = declaration.port.key or "without a key";
             })
           ]
         else if adapter_presence && misplacement item then
           [
-            (error.adapter_placement {
+            (error.adapter_location {
               directory = item.path;
               key = declaration.port.key or "without a key";
             })
@@ -279,7 +279,7 @@ let
           [ (error.absence.collection { directory = item.path; }) ]
         else
           [ ];
-      place_shape_presence =
+      location_shape_presence =
         dependency:
         let
           inherit (dependency) variant;
@@ -314,23 +314,23 @@ let
       declaration_presence =
         item:
         let
-          adapter_placement_presence =
+          adapter_location_presence =
             item.variant == "adapter" && item.parent_variant == "port";
         in
-        item.variant == "port" || adapter_placement_presence;
+        item.variant == "port" || adapter_location_presence;
       shape_errors =
         item:
         let
-          shape_absence = place: !(place_shape_presence place.type);
+          shape_absence = location: !(location_shape_presence location.type);
           shape_error =
-            place:
+            location:
             error.dependency_shape {
               directory = item.path;
-              dependency_name = place.name;
+              dependency_name = location.name;
             };
-          places = dependency.places (own_dependencies item);
-          misshapen_places = filter shape_absence places;
-          misshapen_errors = map shape_error misshapen_places;
+          locations = dependency.locations (own_dependencies item);
+          misshapen_locations = filter shape_absence locations;
+          misshapen_errors = map shape_error misshapen_locations;
         in
         if declaration_presence item then misshapen_errors else [ ];
       declaration_errors =
@@ -341,7 +341,7 @@ let
           [ ];
       item_errors =
         item:
-        placement_errors item
+        location_errors item
         ++ collision_errors item
         ++ collection_errors item
         ++ shape_errors item

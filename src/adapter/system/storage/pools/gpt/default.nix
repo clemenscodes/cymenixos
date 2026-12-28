@@ -114,7 +114,7 @@ adapter {
           default = "identifier";
         };
   };
-  implementation = cymenixos.linux.place_devices.implementation.pool {
+  implementation = cymenixos.linux.location_devices.implementation.pool {
     inherit (ports.system.hardware.disks) key;
     implementation = pool_outcome;
   };

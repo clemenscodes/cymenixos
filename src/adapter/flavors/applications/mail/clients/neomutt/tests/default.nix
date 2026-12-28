@@ -205,7 +205,7 @@ in
     expectation = [ ];
   }
   {
-    name = "neomutt places its configuration and every account in the home";
+    name = "neomutt writes its configuration and every account in the home";
     outcome = entry_paths "files" homes;
     expectation = [
       ".config/neomutt/neomuttrc"
@@ -296,7 +296,7 @@ in
     ];
   }
   {
-    name = "the terminal command of neomutt takes the place of the terminal";
+    name = "the terminal command of neomutt replaces the terminal";
     outcome = map binding_command (bindings {
       terminal = kitty;
       settings = launch_settings // {
@@ -375,7 +375,7 @@ in
     expectation = false;
   }
   {
-    name = "an absence of the theme in its exception keeps the colors of neomutt";
+    name = "an absence of the theme in its exception retains the colors of neomutt";
     outcome = {
       paths = entry_paths "files" (themed_homes {
         theme = null;
@@ -411,7 +411,7 @@ in
     expectation = "${plain_mailcap_file}";
   }
   {
-    name = "neomutt keeps the sidebar, deletion and checking of NeoMutt by default";
+    name = "neomutt retains the sidebar, deletion and checking of NeoMutt by default";
     outcome = {
       inherit (default_settings) sidebar deletion checking;
     };
@@ -468,7 +468,7 @@ in
     };
   }
   {
-    name = "the editor command of neomutt takes the place of the editor of its user";
+    name = "the editor command of neomutt replaces the editor of its user";
     outcome = mailcap_source (client {
       terminal = neovim_role;
       settings.editor_command = "hx";
@@ -491,7 +491,7 @@ in
     expectation = false;
   }
   {
-    name = "the date format of neomutt takes the place of the region";
+    name = "the date format of neomutt replaces the region";
     outcome =
       configuration (regional_client {
         settings = date_settings;
@@ -501,7 +501,7 @@ in
     expectation = true;
   }
   {
-    name = "an absence of the region in its exception keeps the dates of neomutt";
+    name = "an absence of the region in its exception retains the dates of neomutt";
     outcome =
       configuration (regional_client {
         region = absent_region;

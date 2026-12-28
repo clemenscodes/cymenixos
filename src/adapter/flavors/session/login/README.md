@@ -2,7 +2,7 @@
 
 The port `flavors.(flavor).session.login`: the login on the terminals of a flavor. The names of
 the terminals are names of a platform, so each adapter states them in its own setting `terminals`.
-A change of its adapter needs a reboot, since a login that keeps
+A change of its adapter needs a reboot, since a login that retains
 the sessions of the machine takes over while the machine starts.
 
 Its setting `actions`, none by default, states what happens when the lid closes,

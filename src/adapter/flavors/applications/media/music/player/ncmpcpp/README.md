@@ -11,13 +11,13 @@ pipe.
 ncmpcpp edits lyrics and tags in the default editor of text of its user, which it reads through its
 dependency `editors`, every editor of the port `flavors.(flavor).applications.text.editors` by its
 name, through `module_system.selection`. It controls the default server among the servers of music
-it reads, and an account without one has an error at the place `servers` of ncmpcpp. The placeholder
+it reads, and an account without one has an error at the location `servers` of ncmpcpp. The placeholder
 `@external_editor@` becomes the command of that editor and `@console_editor@` becomes `yes` for an
 editor in a terminal and `no` for one in a window. Where the flavor and the user name no default
-editor, both lines are left out, so ncmpcpp keeps its own default. Its setting `editor`, `true`
+editor, both lines are left out, so ncmpcpp retains its own default. Its setting `editor`, `true`
 by default, or `false`, declines the default editor the same way.
 
-Everything else keeps the defaults of ncmpcpp until the account states it, each setting `null`
+Everything else retains the defaults of ncmpcpp until the account states it, each setting `null`
 by default. A stated setting becomes a line `<option>=<value>` after the lines above, in the order
 of the names of the options of ncmpcpp. A boolean becomes `yes` or `no`, and a `duration` its whole
 seconds.

@@ -1,7 +1,7 @@
 # Mpd
 
 The adapter `mpd` of the port `flavors.(flavor).applications.media.music.server`: the Music Player
-Daemon as a service of the user. mpd plays the place `music` of the directories of the account, keeps
+Daemon as a service of the user. mpd plays the location `music` of the directories of the account, retains
 its database, its state, its stickers and its playlists in `.config/mpd`, which persists across a
 boot of an ephemeral root, and plays through one output alone, so no song plays twice: the first
 protocol of the audio server of the machine, `flavors.(flavor).audio.server`, that mpd knows,
@@ -10,7 +10,7 @@ server mpd chooses its output itself. It listens on the socket `${XDG_RUNTIME_DI
 the runtime directory of the user alone, never on a port of the network, and `MPD_HOST` names that
 socket, so every client of mpd in the session of that user finds it.
 
-Every other setting keeps the behaviour of mpd until the account states it:
+Every other setting retains the behaviour of mpd until the account states it:
 
 - `visualizer`, absent by default: a second output into the pipe `.config/mpd/fifo` in its `format`,
   `44100:16:2` by default, which a player of music reads for its visualizer from the source of its own settings.

@@ -9,7 +9,7 @@ let
     type
     ;
   inherit (cymenixos.packages.lib) optional;
-  inherit (cymenixos.storage.structures) disk_place;
+  inherit (cymenixos.storage.structures) disk_location;
   grub = cymenixos.tree.families."system/startup/bootloader/grub";
   inherit (grub) menu;
   grub_installation = grub.installation;
@@ -42,7 +42,7 @@ adapter {
   settings = structure "grub_bios" (
     menu.settings_fields
     // {
-      bios_boot = structure.field disk_place { };
+      bios_boot = structure.field disk_location { };
     }
   );
   implementation =

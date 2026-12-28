@@ -15,7 +15,7 @@ the zone the port states or else the zone of the machine, and `LOCALE_ARCHIVE` n
 by default, since the glibc of nixpkgs reads its own archive unless the variable names another.
 
 Its interface offers the language by its locale, by its tag of BCP 47, the locale without its
-encoding and its modifier and with a hyphen in place of the underscore, such as `de-DE` for
+encoding and its modifier and with a hyphen instead of the underscore, such as `de-DE` for
 `de_DE.UTF-8`, and by its code, the part of that tag before the territory, such as `de`, every
 format with its locale, the fallback languages, the time zone, that of the machine where the port
 states none, and the clock of the port.

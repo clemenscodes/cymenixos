@@ -10,7 +10,7 @@ let
     type
     ;
   inherit (cymenixos.packages.lib) optional;
-  inherit (cymenixos.storage.structures) disk_place partition_place;
+  inherit (cymenixos.storage.structures) disk_location partition_location;
   grub = cymenixos.tree.families."system/startup/bootloader/grub";
   inherit (grub) menu;
   grub_installation = grub.installation;
@@ -22,12 +22,12 @@ let
       finding = "a firmware that starts the ${start}";
     };
   mount_error =
-    place:
+    location:
     error.mismatch.type {
       path = [ "efi_system" ];
       expectation =
-        "a file system with a mount point on the partition ${place.partition} "
-        + "of the pool ${place.pool}";
+        "a file system with a mount point on the partition ${location.partition} "
+        + "of the pool ${location.pool}";
       finding = "none";
     };
 in
@@ -53,8 +53,8 @@ adapter {
     menu.settings_fields
     // {
       firmware = structure.field menu.firmware_settings { default = { }; };
-      efi_system = structure.field partition_place { };
-      bios_boot = structure.field (type.option disk_place) { default = null; };
+      efi_system = structure.field partition_location { };
+      bios_boot = structure.field (type.option disk_location) { default = null; };
     }
   );
   implementation =
@@ -67,17 +67,17 @@ adapter {
     let
       receptions = cymenixos.linux.offer_values dependencies.realizations.boot;
       inherit (dependencies.firmware) start;
-      system_place = settings.efi_system;
+      system_location = settings.efi_system;
       file_systems = field_values [ "file_systems" ] receptions;
-      stated_mount_point = cymenixos.storage.place_mount_point {
-        place = system_place;
+      stated_mount_point = cymenixos.storage.location_mount_point {
+        location = system_location;
         inherit file_systems;
       };
       system_mount_point =
         if stated_mount_point == null then "" else stated_mount_point;
       errors =
         optional (start != "efi_application") (start_error start)
-        ++ optional (stated_mount_point == null) (mount_error system_place);
+        ++ optional (stated_mount_point == null) (mount_error system_location);
       startup_signature = dependencies.signature or null;
       menu_outcome = menu.outcome {
         inherit
@@ -115,7 +115,7 @@ adapter {
         inherit (installation_code) optical_disc;
         efi_system = {
           tree = installation_code.efi_system;
-          inherit (system_place) pool partition;
+          inherit (system_location) pool partition;
           mount_point = system_mount_point;
         };
         boot_tree = null;

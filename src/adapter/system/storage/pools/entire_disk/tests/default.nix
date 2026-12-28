@@ -54,7 +54,7 @@ let
     {
       roles ? [ "first" ],
       partitions,
-      boot_places ? [ ],
+      boot_locations ? [ ],
     }:
     entire_disk.implementation {
       node.disks = roles;
@@ -69,7 +69,7 @@ let
           };
         };
         partitions.entries = partitions;
-        realizations.boot_partitions = map (value: { inherit value; }) boot_places;
+        realizations.boot_partitions = map (value: { inherit value; }) boot_locations;
       };
     };
   error_paths = result: map (entry: entry.path) result.errors;
@@ -140,7 +140,7 @@ in
   {
     name =
       "the initramfs links every disk of the pool by its serial "
-      + "as the presence of the place of the pool";
+      + "as the presence of the location of the pool";
     outcome =
       let
         work = head (head encrypted_pair.interface.realization.early)
@@ -158,11 +158,11 @@ in
           };
       in
       {
-        inherit (work) place stage;
+        inherit (work) location stage;
         invocations = map invocation_record work.invocations;
       };
     expectation = {
-      place = [ "system" ];
+      location = [ "system" ];
       stage = "presence";
       invocations = [
         {
@@ -205,10 +205,10 @@ in
   }
   {
     name = "the copies of a ciphertext partition are the links of its disks";
-    outcome = (head encrypted_pair.interface.realization.unlocking).places;
+    outcome = (head encrypted_pair.interface.realization.unlocking).locations;
     expectation = [
       {
-        place = [
+        location = [
           "system"
           "vault"
         ];
@@ -328,13 +328,13 @@ in
   }
   {
     name =
-      "a partition or a place of the BIOS boot that the bootloader names on an entire disk is a"
+      "a partition or a location of the BIOS boot that the bootloader names on an entire disk is a"
       + " type mismatch, since no table types it";
     outcome =
       map cymenixos.error.description
         (outcome {
           partitions.root = plaintext;
-          boot_places = [
+          boot_locations = [
             {
               efi_system = {
                 pool = "system";
@@ -349,12 +349,12 @@ in
         }).errors;
     expectation = [
       (
-        "partitions: expected no place of the bootloader, since a disk without a table types no"
-        + " partition, found the partition root the bootloader names"
+        "partitions: expected no location of the bootloader, since a table is absent,"
+        + " found the partition root the bootloader names"
       )
       (
-        "partitions: expected no place of the bootloader, since a disk without a table types no"
-        + " partition, found the place of the BIOS boot in the gap of the table"
+        "partitions: expected no location of the bootloader, since a table is absent,"
+        + " found the location of the BIOS boot in the gap of the table"
       )
     ];
   }

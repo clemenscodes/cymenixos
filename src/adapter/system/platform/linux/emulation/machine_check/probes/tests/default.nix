@@ -77,7 +77,7 @@ let
     flavor = "desktop";
     account = "alice";
     secrets = {
-      placed = [ ];
+      published = [ ];
       provided = [ ];
     };
     persisted_directories = [ ];
@@ -102,7 +102,7 @@ in
       "pool on its devices"
       "session variables set for alice"
       "every home file owned by its account"
-      "test secrets placed"
+      "test secrets written"
       "no systemd process"
       "the activation started below /usr/lib"
       "the store refuses every write"

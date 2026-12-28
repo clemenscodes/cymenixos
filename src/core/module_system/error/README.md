@@ -11,10 +11,10 @@ selection, the `selection_collision` of an adapter a list names twice, `mismatch
 of a type, a declaration, a name or the name of an entry, the `entry_name_mismatch` of an entry
 whose name contains a dot, the separator of the keys of instances, and `excess` of a field, the `field_excess` of a field a
 structure lacks, or of a dependency, beside
-`key_exclusion`, `adapter_placement`, `recursion_placement`, `dependency_shape` and `cycle`. `description` turns an error into the text a
+`key_exclusion`, `adapter_location`, `recursion_location`, `dependency_shape` and `cycle`. `description` turns an error into the text a
 account reads, through `descriptions`, the text of every variant, which a domain extends with its
-own, and `prefixed_error` moves an error into a place of a larger configuration, its `path` and its
-`paths` below a prefix, such as the place of an instance before an error its implementation yields.
+own, and `prefixed_error` moves an error into a location of a larger configuration, its `path` and its
+`paths` below a prefix, such as the location of an instance before an error its implementation yields.
 `error_value` is the constructor of every variant, from its name and the names of its fields, which
 a domain uses for its own variants, and `name_listing` the text of a list of names, such as `a, b
 and c`.

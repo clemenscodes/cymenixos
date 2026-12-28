@@ -7,7 +7,7 @@ QEMU attaches as the store. It offers its realization in the channel `early` of 
 linux, so the initramfs mounts it by that label below the root in its phase
 `completion`, after every file system of the root, and retries the mount as long as a device of a
 disk may still appear, since the kernel finds a block device only a moment after its start. Each
-file of the image is a block of the device, which the kernel reads once and then keeps in its
+file of the image is a block of the device, which the kernel reads once and then retains in its
 cache, so a share that a program reads often, as a store of Nix, never asks the host again.
 
 Its setting `memory_writes` states what becomes of a write to the share, as `share_layers` of the

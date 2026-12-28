@@ -75,7 +75,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a factor of a service suffices in place of its password by default";
+    name = "a factor of a service suffices instead of its password by default";
     outcome = service.factor_combination;
     expectation = "alternative";
   }

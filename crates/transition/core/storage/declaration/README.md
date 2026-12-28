@@ -21,7 +21,7 @@ name of a program that an adapter of the command line runs, so the decisions sta
 format.
 
 The `Unlocking` states the `KeySource`, the path of the key file of its factor in the root, and its
-`Overhead`, the bytes its header takes at the end of a partition it encrypts in place. Its
+`Overhead`, the bytes its header takes at the end of a partition it encrypts in situ. Its
 `Enrollment` names the `Card`s of the unlocking and its `PassphraseSecret`, none or the `source`,
 the `name` and the `decryption` of the secret of the passphrase, a `Tool` that prints the
 passphrase when a deployment runs it with the source and the name. The

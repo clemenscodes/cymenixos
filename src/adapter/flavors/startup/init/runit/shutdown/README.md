@@ -4,7 +4,7 @@ The invocations of stage 3 of runit, which runs once stage 2 has ended and runsv
 service. It first ends every process that is no service, such as a session over SSH or a program a
 account left running, with `killall5` of busybox, which spares the session of the stage itself: the
 signal TERM, then the `termination_delay` it receives, the `shutdown.termination.delay` of the
-init in seconds, then the signal KILL, since such a process keeps the file systems busy. It then
+init in seconds, then the signal KILL, since such a process retains the file systems busy. It then
 turns off every swap and syncs the disks, then unmounts every file system it can, remounts the
 others read only and remounts the root read only, so the machine halts or reboots with clean file
 systems even where an unmount fails.
@@ -14,7 +14,7 @@ The release leaves the file systems of the kernel alone, `proc`, `sysfs`, `devtm
 root reads `/proc/mounts` through `findmnt` after the release, so a release that unmounted `/proc`
 left the root writable at the power off and its journal to replay at the next start.
 
-Both leave every overlay alone, the root among them: an overlay keeps no data of its own, its
+Both leave every overlay alone, the root among them: an overlay retains no data of its own, its
 upper layer is a file system of its own that the release unmounts or remounts read only, and the
 kernel refuses to remount an overlay read only while its layers are in use, such as the root of a
 system in memory, whose upper layer is a tmpfs.

@@ -1,14 +1,14 @@
 # Firmware entry
 
-The part of the menu of GRUB that places the starts of a flavor directly in the firmware, for every
+The part of the menu of GRUB that writes the starts of a flavor directly in the firmware, for every
 flavor whose kernel states `firmware_entry`, so no program but the kernel authenticates such a
 start, as Easy Anti-Cheat Linux v2 demands of a kernel signed by the CachyOS EAC CA. Every
-generation of such a flavor that the menu keeps has an entry of its own, `Boot####` with a number
+generation of such a flavor that the menu retains has an entry of its own, `Boot####` with a number
 fixed by rule: the high byte is the block of the flavor, which the menu derives from the name of
 the flavor, and the low byte is the number of the generation modulo 256, so the generation 5 of
 `eac`, whose block is `ED`, is `BootED05`. The menu of GRUB starts that generation with
 `bootnext ED05`, which sets `BootNext` and restarts, so the firmware starts the generation once,
-without GRUB in its chain. Where the firmware keeps no `BootED05` or refuses `BootNext`, the entry
+without GRUB in its chain. Where the firmware retains no `BootED05` or refuses `BootNext`, the entry
 starts the same generation through GRUB instead, as the menu of GRUB states.
 
 For every such flavor it yields an invocation of the program `firmware-entry-<flavor>`, which the
@@ -30,7 +30,7 @@ mounted at `/boot` whole, `\boot\cymenixos\<kernel>` on the subvolume `boot` of 
 `\boot@\cymenixos\<kernel>` on the dataset `boot` of ZFS, the syntax of GRUB, which EfiFs is made of.
 The firmware reads that file system through the drivers that the part `firmware_driver` registers,
 a volume of LVM through the volume driver and ext4, btrfs or zfs through EfiFs, and vfat on its own,
-so the place of the kernels grows with the volume and every generation the menu keeps has its
+so the location of the kernels grows with the volume and every generation the menu retains has its
 entry.
 
 Where the firmware cannot read the boot files, even with the drivers, the entry falls back to copies
@@ -43,7 +43,7 @@ share its copy, and the entry names the copies on the path of that partition. A 
 copies do not fit on the partition, with 4 MiB to spare, is left out with a line that names it, and
 the older generations come last, so the newest are the ones that fit.
 
-The program compares the bytes of every entry with the variable the firmware keeps and writes only an
+The program compares the bytes of every entry with the variable the firmware retains and writes only an
 entry that differs, so an activation that changes nothing writes no variable of the firmware. An
 entry the firmware refuses, such as for a full NVRAM, is left out with a line that names it. Copies
 that no entry uses any more are removed, all of them once the entries start from the boot files,
@@ -62,8 +62,8 @@ start, and that one alone, starts that generation through the firmware, which
 On every GRUB of UEFI, with or without such a flavor, its program `firmware-entry-removal` removes what
 no flavor states any more: every directory below `EFI/cymenixos` and every entry of the firmware
 labelled `CymenixOS <flavor> ...` whose flavor no kernel names as a firmware entry, and
-`EFI/cymenixos` itself once it is empty. It keeps the directory `drivers`, the copies of the drivers
-of the firmware that the part `firmware_driver` places. It reads the entries of the firmware on
+`EFI/cymenixos` itself once it is empty. It retains the directory `drivers`, the copies of the drivers
+of the firmware that the part `firmware_driver` writes. It reads the entries of the firmware on
 every machine that has EFI variables, since entries that start from the boot files leave no
 directory below `EFI/cymenixos` behind; a machine without EFI variables removes the directories
 alone.

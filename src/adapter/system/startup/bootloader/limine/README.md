@@ -24,7 +24,7 @@ its offer in the channel `bootloader` states as an invocation of the phases `tra
 Where the default flavor states a theme, the header of its menu colours the terminal of limine with
 the palette of that theme, from `foreign_code/terminal.conf`: the background, the foreground and the
 eight regular and eight bright colours of the terminal, each opaque. Its setting `appearance` is the exception of
-that concern, so `appearance.theme = null` keeps the colours of limine.
+that concern, so `appearance.theme = null` retains the colours of limine.
 
 Limine predicts no measurement of its start, so a program that seals a key to those measurements,
 such as the host key of an endpoint in the TPM, is an error at `measured_programs`: nothing would

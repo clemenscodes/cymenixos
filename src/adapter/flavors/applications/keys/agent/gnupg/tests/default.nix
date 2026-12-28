@@ -191,7 +191,7 @@ in
     expectation = [ "gnupg" ];
   }
   {
-    name = "gnupg places the configuration of its agent and its card daemon";
+    name = "gnupg writes the configuration of its agent and its card daemon";
     outcome = entry_paths "files" homes;
     expectation = [
       ".gnupg/gpg-agent.conf"
@@ -199,12 +199,12 @@ in
     ];
   }
   {
-    name = "gnupg keeps its directory private to its user";
+    name = "gnupg retains its directory private to its user";
     outcome = private_paths;
     expectation = [ ".gnupg" ];
   }
   {
-    name = "the machine keeps the directory of gnupg across starts";
+    name = "the machine retains the directory of gnupg across starts";
     outcome = cymenixos.linux.field_values [ "persistence" "directories" ] homes;
     expectation = [ ".gnupg" ];
   }
@@ -216,7 +216,7 @@ in
   {
     name =
       "the agent of gnupg ends an agent a program started on its own and lives as"
-      + " long as the program its supervisor keeps, whoever moves its socket";
+      + " long as the program its supervisor retains, whoever moves its socket";
     outcome =
       let
         service = head (home_values [ "session" "services" "login" ] default_instance);

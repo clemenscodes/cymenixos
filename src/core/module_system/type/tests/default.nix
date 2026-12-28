@@ -30,7 +30,7 @@ in
     ];
   }
   {
-    name = "a place of adapters admits no value of a setting";
+    name = "a location of adapters admits no value of a setting";
     outcome = type.errors {
       type = type.adapter { key = "startup.kernel"; };
       value = "linux";

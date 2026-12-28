@@ -28,7 +28,7 @@ let
       '
     }
   '';
-  placement_program =
+  copy_program =
     {
       mount_point,
       list_path,
@@ -90,15 +90,15 @@ let
               variable_state=""
             fi
           fi
-          declare -A kept_files=()
-          declare -A kept_indices=()
+          declare -A retained_files=()
+          declare -A retained_indices=()
           declare -A firmware_labels=()
           if [ -n "$variable_state" ]; then
             while IFS=$'\t' read -r listed_index listed_label; do
               firmware_labels["$listed_index"]="$listed_label"
             done < <(list_firmware_entries)
           fi
-          place_file() {
+          location_file() {
             local source_file="$1"
             local target_file="$2"
             local needed_bytes available_bytes
@@ -131,17 +131,17 @@ let
               kernel_name="''${kernel_digest:0:16}.efi"
               image_name="''${image_digest:0:16}.img"
               room_presence=yes
-              if ! place_file "$kernel_file" "$flavor_directory/$kernel_name"; then
+              if ! location_file "$kernel_file" "$flavor_directory/$kernel_name"; then
                 room_presence=""
-              elif ! place_file "$image_file" "$flavor_directory/$image_name"; then
+              elif ! location_file "$image_file" "$flavor_directory/$image_name"; then
                 room_presence=""
               fi
               if [ -z "$room_presence" ]; then
                 echo "firmware-entry: $label left out, no room on the EFI system partition"
                 continue
               fi
-              kept_files["$kernel_name"]=1
-              kept_files["$image_name"]=1
+              retained_files["$kernel_name"]=1
+              retained_files["$image_name"]=1
               loader_path="$system_location$(file_node "$efi_location\\$kernel_name")7FFF0400"
               options="$parameters initrd=$efi_location\\$image_name"
             fi
@@ -162,13 +162,13 @@ let
               fi
               echo "firmware-entry: Boot$entry_index starts $label"
             fi
-            kept_indices["$entry_index"]=1
+            retained_indices["$entry_index"]=1
           done < "$list"
           if [ -d "$flavor_directory" ]; then
             shopt -s nullglob
             for flavor_file in "$flavor_directory"/*; do
               file_name=$(basename "$flavor_file")
-              if [ -n "''${kept_files["$file_name"]-}" ]; then
+              if [ -n "''${retained_files["$file_name"]-}" ]; then
                 continue
               fi
               rm "$flavor_file"
@@ -191,7 +191,7 @@ let
             if [ "$listed_prefix" != ${label_prefix} ] || [ "$listed_flavor" != "$flavor" ]; then
               continue
             fi
-            if [ -z "''${kept_indices["$listed_index"]-}" ]; then
+            if [ -z "''${retained_indices["$listed_index"]-}" ]; then
               efibootmgr --quiet --bootnum "$listed_index" --delete-bootnum
               echo "firmware-entry: Boot$listed_index of $listed_label removed"
             fi
@@ -252,7 +252,7 @@ let
                 echo "firmware-entry-removal: system in memory removed from ${boot_mount_point}"
               fi
             ''
-          }          declare -A kept_flavors=(${
+          }          declare -A retained_flavors=(${
             concatMapStrings (flavor: "[${flavor}]=1 ") flavors
           })
           shopt -s nullglob
@@ -261,7 +261,7 @@ let
             if [ "$flavor" = ${driver_directory_name} ]; then
               continue
             fi
-            if [ -z "''${kept_flavors["$flavor"]-}" ]; then
+            if [ -z "''${retained_flavors["$flavor"]-}" ]; then
               rm --recursive "$flavor_directory"
               echo "firmware-entry-removal: files of $flavor removed"
             fi
@@ -272,7 +272,7 @@ let
               if [ "$listed_prefix" != ${label_prefix} ] || [ -z "$listed_flavor" ]; then
                 continue
               fi
-              if [ -z "''${kept_flavors["$listed_flavor"]-}" ]; then
+              if [ -z "''${retained_flavors["$listed_flavor"]-}" ]; then
                 efibootmgr --quiet --bootnum "$boot_index" --delete-bootnum
                 echo "firmware-entry-removal: Boot$boot_index of $listed_label removed"
               fi
@@ -288,11 +288,11 @@ in
   entry =
     location: flavor: high_byte:
     let
-      placement = placement_program location flavor;
+      copy = copy_program location flavor;
       selection = selection_program flavor high_byte;
     in
     {
-      invocation = process.invocation "${placement}/bin/firmware-entry-${flavor}" [ ];
+      invocation = process.invocation "${copy}/bin/firmware-entry-${flavor}" [ ];
       selection = "${selection}/bin/firmware-selection-${flavor}";
     };
   removal =

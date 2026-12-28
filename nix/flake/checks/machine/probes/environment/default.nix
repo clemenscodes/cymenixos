@@ -31,7 +31,7 @@ let
       exit 1
     fi
     if [ -e "${search_path}" ]; then
-      echo "error: probe: ripgreprc kept in home"
+      echo "error: probe: ripgreprc retained in home"
       exit 1
     fi
   '';

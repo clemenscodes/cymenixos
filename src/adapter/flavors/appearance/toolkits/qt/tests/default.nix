@@ -274,7 +274,7 @@ in
     expectation = [ ];
   }
   {
-    name = "qt states no style and keeps the decorations of its programs by default";
+    name = "qt states no style and retains the decorations of its programs by default";
     outcome = {
       settings = qt_settings { };
       text = settings_text "qt6ct" open_home;
@@ -311,7 +311,7 @@ in
     '';
   }
   {
-    name = "an exception that declines the monospaced font keeps it out of qt";
+    name = "an exception that declines the monospaced font retains it out of qt";
     outcome = monospace_text { fonts.monospace = null; };
     expectation = ''
       [Appearance]
@@ -354,7 +354,7 @@ in
     '';
   }
   {
-    name = "an exception that declines the theme and the font of text keeps qt as it is";
+    name = "an exception that declines the theme and the font of text retains qt as it is";
     outcome = themed_text {
       theme = null;
       fonts.text = null;

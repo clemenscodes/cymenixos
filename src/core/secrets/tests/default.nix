@@ -3,15 +3,15 @@ let
   inherit (core.module_system) filling type;
   inherit (core.secrets) reading;
   inherit (core.secrets.structures) offer secret;
-  placement = {
+  publication = {
     directory = "/run/secrets";
     account_directory = "/run/secrets/home";
     claim = source: "${source}" == "${./secret.age}";
   };
   secret_reading =
-    placements: source: owner:
+    publications: source: owner:
     reading {
-      inherit placements source owner;
+      inherit publications source owner;
       path = [ "token" ];
       name = "gh/token";
     };
@@ -56,11 +56,11 @@ in
     };
   }
   {
-    name = "a secret one adapter claims is placed where that adapter places it";
+    name = "a secret one adapter claims is written where that adapter writes it";
     outcome =
       let
-        machine_reading = secret_reading { age = placement; } ./secret.age null;
-        account_reading = secret_reading { age = placement; } ./secret.age "alice";
+        machine_reading = secret_reading { age = publication; } ./secret.age null;
+        account_reading = secret_reading { age = publication; } ./secret.age "alice";
       in
       {
         machine = machine_reading.path;
@@ -79,7 +79,7 @@ in
     name = "a secret of a format no selected adapter claims is an error at its setting";
     outcome =
       let
-        stated = secret_reading { age = placement; } ./README.md null;
+        stated = secret_reading { age = publication; } ./README.md null;
       in
       {
         variants = error_variants stated;
@@ -94,8 +94,8 @@ in
     name = "a secret that two adapters claim is an error";
     outcome = error_variants (
       secret_reading {
-        age = placement;
-        sops = placement;
+        age = publication;
+        sops = publication;
       } ./secret.age null
     );
     expectation = [ "type_mismatch" ];

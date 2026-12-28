@@ -16,13 +16,13 @@ remote control, as kitty does by default. The `bell.audio` of the node is `enabl
 `confirmation.closing` `confirm_os_window_close`, `-1` or `0`, and its `scrollback.lines`
 `scrollback_lines`; the `configuration.reloading` of the adapter, a boolean, is `auto_reload_config`, `0.1` for `true` and
 `-1` for `false`, and its `background.opacity.adjustment`, a boolean, `dynamic_background_opacity`. A setting left out
-writes no line, so kitty keeps its own default. The shell of the user receives every alias of the
+writes no line, so kitty retains its own default. The shell of the user receives every alias of the
 setting `aliases`, none by default, and every interactive zsh loads the integration of kitty itself.
 
 It reads the theme, the monospace font and the symbols font of the appearance, which its port depends on, each an
 option and each that of the same flavor and the same user, and binds each with the exception of the
 setting `appearance` of its node through `core.concern`, so the terminal of alice may state a
-monospace size of its own, and `appearance.fonts.symbols = null` keeps the
+monospace size of its own, and `appearance.fonts.symbols = null` retains the
 pictographs of the monospace font. Its settings are the `package` of kitty, the `remote_control` with its
 `socket`, the `shell` kitty starts, the `configuration.reloading`, the
 `background.opacity.adjustment` and the `aliases`. Its texts in the formats of their tools are in

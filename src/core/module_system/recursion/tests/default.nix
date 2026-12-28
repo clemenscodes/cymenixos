@@ -142,12 +142,12 @@ in
     };
   }
   {
-    name = "a recursion to a port that is no ancestor is a recursion placement";
+    name = "a recursion to a port that is no ancestor is a recursion location";
     outcome = map error.description stray_tree.errors;
     expectation = [ "src/inner/nested: recursion to outer, no ancestor port" ];
   }
   {
-    name = "a recursion to a scope is a recursion placement without a key";
+    name = "a recursion to a scope is a recursion location without a key";
     outcome = map error.description scope_tree.errors;
     expectation = [
       "src/outer/inner/nested: recursion to without a key, no ancestor port"
@@ -162,7 +162,7 @@ in
   }
   {
     name =
-      "an enclosing place is a dependency of its own, and an option of it "
+      "an enclosing location is a dependency of its own, and an option of it "
       + "is a dependency shape, since it is nothing where nothing encloses";
     outcome = {
       enclosing = enclosing_errors (dependency_type: dependency_type);
@@ -172,7 +172,7 @@ in
       enclosing = [ ];
       option = [
         (
-          "src/outer/inner: dependency enclosing is no place of adapters, "
+          "src/outer/inner: dependency enclosing is no location of adapters, "
           + "collection, realizations or enclosing node"
         )
       ];

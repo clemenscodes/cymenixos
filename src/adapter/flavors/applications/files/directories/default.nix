@@ -12,7 +12,7 @@ let
   inherit (cymenixos.generation.structures) configuration_file;
   paths = type.map type.text;
   collection_paths = type.map (type.option type.text);
-  default_places = {
+  default_locations = {
     desktop = "Desktop";
     documents = "Documents";
     downloads = "Downloads";
@@ -39,7 +39,7 @@ port {
   markers = [ cymenixos.authority.account_marker ];
   dependencies.package_managers = type.map (type.adapter package_manager);
   settings = structure "directories" {
-    places = field paths { default = default_places; };
+    locations = field paths { default = default_locations; };
     collections = field collection_paths { default = default_collections; };
     contents = list_field configuration_file;
   };

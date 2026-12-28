@@ -37,21 +37,21 @@ let
   sops_replacement = secret_replacement {
     configuration = configuration "sops" ./secrets.yaml;
   };
-  placed_path = record: record.path;
-  placed_paths =
-    replaced: sort (a: b: a < b) (map placed_path replaced.secrets.placed);
+  published_path = record: record.path;
+  published_paths =
+    replaced: sort (a: b: a < b) (map published_path replaced.secrets.published);
   owner_record = record: { inherit (record) path owner; };
   adapter_replacement =
     replaced: adapter:
     replaced.configuration.flavors.console.security.secrets.adapters.${adapter}.replacement;
-  placed_owners =
+  published_owners =
     replaced:
-    sort (a: b: a.path < b.path) (map owner_record replaced.secrets.placed);
+    sort (a: b: a.path < b.path) (map owner_record replaced.secrets.published);
 in
 [
   {
-    name = "a replacement places a test value for every secret of the machine and of an account";
-    outcome = placed_paths age_replacement;
+    name = "a replacement writes a test value for every secret of the machine and of an account";
+    outcome = published_paths age_replacement;
     expectation = [
       "/run/secrets/accounts/alice/password"
       "/run/secrets/home/alice/gh/token"
@@ -59,7 +59,7 @@ in
   }
   {
     name = "a secret of an account is owned by its account and one of the machine by root";
-    outcome = placed_owners age_replacement;
+    outcome = published_owners age_replacement;
     expectation = [
       {
         path = "/run/secrets/accounts/alice/password";
@@ -72,7 +72,7 @@ in
     ];
   }
   {
-    name = "a provision such as the host key is provided at its path and placed nowhere";
+    name = "a provision such as the host key is provided at its path and written nowhere";
     outcome = age_replacement.secrets.provided;
     expectation = [
       {
@@ -98,9 +98,9 @@ in
     ];
   }
   {
-    name = "a replacement of sops places the same secrets as one of age";
-    outcome = placed_paths sops_replacement;
-    expectation = placed_paths age_replacement;
+    name = "a replacement of sops writes the same secrets as one of age";
+    outcome = published_paths sops_replacement;
+    expectation = published_paths age_replacement;
   }
   {
     name =

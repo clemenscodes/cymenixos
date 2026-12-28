@@ -3,7 +3,7 @@
 A working note of 2026-12-12, which decides nothing. The owner stated that every behaviour must be
 declared through settings instead of being fixed inside an adapter, and that settings are missing in
 every adapter and port. Four inventories below list about 830 values that adapters fix today, each
-with its place, a proposed setting and the value of today, which moves into the layer of the owner
+with its location, a proposed setting and the value of today, which moves into the layer of the owner
 or into the machine.
 
 ## Proposed conventions
@@ -19,7 +19,7 @@ receives the key bindings of the owner and no adapter is written anew for a mach
 2. Every default is neutral, the default of the program itself or nothing, never a choice of the
    owner. The value an adapter fixes today moves into the layer of the owner, or into the machine
    where the hardware decides it, such as `BAT0`, the sensor of the temperature or the monitors, so
-   the machines of the owner keep their behaviour through that layer.
+   the machines of the owner retain their behaviour through that layer.
 3. A duration is the structure `duration` of `cymenixos.process.structures`, `{milliseconds;}`, so
    no setting names a unit in its name.
 4. A chord a role contributes to the desktop, such as the chords of OBS, voxtype, grim, hyprpicker
@@ -55,7 +55,7 @@ Notation of a proposed setting:
   `flavors.(flavor).session.<port path>.adapters.<adapter>.key.sub`.
 - A chord is the existing structure `desktop chord` `{modifiers; key;}` of the desktop port;
   a "binding" is the existing `desktop key binding` `{chord; command; repetition; validity;}`.
-- "default" is the value that keeps today's behaviour.
+- "default" is the value that retains today's behaviour.
 
 Excluded: store paths, internal script structure, values that are settings already
 (`desktop.key_bindings`, `desktop.start_commands`, `desktop.lid.display`, `desktop.wallpapers`,
@@ -174,7 +174,7 @@ The port has no settings at all.
 | 64 | obs/default.nix:212 | replay buffer toggle `SUPER+CTRL+B` | P | `P desktop.capture.recording: chords.replay.buffer` | `SUPER+CTRL+B` |
 | 65 | obs/default.nix:213 | replay save `SUPER+CTRL+S` | P | `P desktop.capture.recording: chords.replay.preservation` | `SUPER+CTRL+S` |
 | 66 | obs/default.nix:214 | virtual camera toggle `SUPER+CTRL+V` | P | `P desktop.capture.recording: chords.camera` | `SUPER+CTRL+V` |
-| 67 | obs/foreign_code/basic.ini:71-79 | OBS internal hotkeys duplicate the same chords as OBS key codes, kept apart from #61-66 | A | render from the chords of #62-66, no setting of its own | derived |
+| 67 | obs/foreign_code/basic.ini:71-79 | OBS internal hotkeys duplicate the same chords as OBS key codes, retained apart from #61-66 | A | render from the chords of #62-66, no setting of its own | derived |
 | 68 | obs/foreign_code/basic.ini:5-12 | 60 fps, base and output 1920x1080 | P | `P desktop.capture.recording: video = {rate; resolution = {base = {width; height;}; output = {width; height;};};}` | `60`, `1920x1080` both |
 | 69 | basic.ini:13-19 | NV12, 10 bit, Rec. 709, full range, SDR white 300, HDR peak 1000, bicubic scaling | A | `A obs: video.color = {format; depth; space; range; levels = {standard_white; high_range_peak;};}`; `A obs: video.scaling` | as today |
 | 70 | basic.ini:31,59 | container `mkv` | P | `P desktop.capture.recording: file.container` | `"mkv"` |
@@ -313,7 +313,7 @@ the stages, each with its own delay, so a person can declare dim/lock/off/suspen
 | 163 | Theme.qml:27 | fade 300 ms; TrayMenu.qml:168-177 slide 150 ms | A | `A quickshell: configuration.animation = {fade; slide;}` | `300`, `150` |
 | 164 | Notifs.qml:30 | at most 5 toasts | P | `P desktop.notifications`-like setting on the panel: `P desktop.panel: notifications.popup.limit` | `5` |
 | 165 | Notifs.qml:44 | toast expiry 5 s when the app asks for none; critical never | P | `P desktop.panel: notifications.expiry = {normal; critical;}` (same structure as #115) | `{normal=5; critical=0;}` |
-| 166 | Notifs.qml:57 | hover contains a toast 1.5 s | A | `A quickshell: configuration.notifications.keep` | `1500` |
+| 166 | Notifs.qml:57 | hover contains a toast 1.5 s | A | `A quickshell: configuration.notifications.retain` | `1500` |
 | 167 | NotificationPopups.qml:13-14,32-33 | toasts top right, margins 8/12 | P | `P desktop.panel: notifications.position` (same structure as #114) | top right |
 | 168 | PowerMenu.qml:9-10; EmojiPicker.qml:17-19 | card sizes 360x380 and 560x520, emoji cell 52 | A | `A quickshell: configuration.cards = {power_menu; emoji_picker = {size; cell;};}` | as today |
 | 169 | EmojiPicker.qml:67 | typing delay 120 ms before `wtype` | A | `A quickshell: configuration.emoji_picker.delay` | `120` |
@@ -392,7 +392,7 @@ Conventions of this list.
   `PORT` means the setting belongs to the port, because every adapter of it would honour it.
   `ADAPTER` means it lives below `adapters.<adapter>` of the node, because it only means something
   to that tool. Every proposal nests by concept, never flat (`docs/STYLE.md`, "Nothing is flat").
-- **Default** keeps today's behaviour exactly; the hardwired value moves into the default.
+- **Default** retains today's behaviour exactly; the hardwired value moves into the default.
 - Excluded: store paths, package lists that only satisfy runtime dependencies, internal script
   structure, desktop entry names, media types an application handles, and every value that
   already is a setting (listed per port under "already declared").
@@ -514,7 +514,7 @@ Already declared: port `default_manager`, `appearance`, `shortcuts`; yazi `packa
 | F13 | files/manager/yazi/foreign_code/yazi.toml:38 | glow style `dark` fixed, not from `appearance.theme.mode` | ADAPTER (theme) | derive from theme mode | `dark` |
 | F14 | files/manager/yazi/foreign_code/yazi.toml:49-52 | preview image delay 0, maximum 1000 x 1000 | ADAPTER | `yazi.preview.{delay,size.{width,height}}` | 0, 1000, 1000 |
 | F15 | files/manager/yazi/foreign_code/table_previewer.toml:4 | only `*.csv` goes to the highlighter | ADAPTER | `yazi.previewers.highlighter.patterns` | `["*.csv"]` |
-| F16 | files/manager/yazi/foreign_code/termfilechooser.conf:3 | file chooser starts in `$HOME` | PORT | `file_chooser.start_directory` (name of a place of `directories`) | home |
+| F16 | files/manager/yazi/foreign_code/termfilechooser.conf:3 | file chooser starts in `$HOME` | PORT | `file_chooser.start_directory` (name of a location of `directories`) | home |
 | F17 | files/manager/yazi/default.nix:228-234 | the termfilechooser portal is always installed when a terminal exists | PORT | `file_chooser.presence` | on |
 
 ### files.remote_storage (rclone)
@@ -550,7 +550,7 @@ Already declared: `automount`, `notification`, `tray`. Missing:
 
 ### files.directories (xdg_user_dirs)
 
-Already declared: `places`, `collections`, `contents`.
+Already declared: `locations`, `collections`, `contents`.
 
 | # | File:line | Hardwired value | Level | Proposed setting | Default |
 |---|---|---|---|---|---|
@@ -590,7 +590,7 @@ Already declared: player port none; ncmpcpp `package`; server port `default_serv
 | N12 | media/music/server/mpd/foreign_code/mpd.conf:22-23 | auto update on, zeroconf off | ADAPTER | `mpd.library.update`, `mpd.announcement` | on, off |
 | N13 | media/music/server/mpd/foreign_code/mpd.conf:2-5; default.nix:58 | playlists, database, state, stickers under `.config/mpd` | ADAPTER | `mpd.data_directory` | `.config/mpd` |
 | N14 | media/music/server/mpd/default.nix:87-89,141-144 | MPRIS bridge always runs | PORT | `media_control.presence` | on |
-| N15 | media/music/server/mpd/default.nix:108 | library is always the `music` place | PORT | `library.place` (name of a directory place) | `music` |
+| N15 | media/music/server/mpd/default.nix:108 | library is always the `music` location | PORT | `library.location` (name of a directory location) | `music` |
 
 ### documents.viewer (zathura) and documents.office (libreoffice)
 
@@ -638,7 +638,7 @@ Already declared: port `default_terminal`, `appearance` (fonts.monospace, theme)
 | T10 | terminal/kitty/default.nix:128 | alias `kssh` = `kitten ssh` | ADAPTER | `kitty.aliases` | `{kssh = "kitten ssh";}` |
 | T11 | terminal/kitty/default.nix:27 | only three palette marks are used | ADAPTER | none (kitty limit); plumbing | 3 |
 | T12 | terminal/kitty/foreign_code/kitty.conf (no padding, cursor, tab bar) | window padding, cursor shape and blink, tab bar style are kitty defaults | PORT and ADAPTER | port `appearance.{padding,cursor}`, adapter `kitty.tab_bar.style` | kitty defaults |
-| T13 | terminal/kitty/default.nix:58 | remote control socket default `unix:/tmp/kitty` in a world writable place | ADAPTER (exists) | default could be below `$XDG_RUNTIME_DIR` | `unix:/tmp/kitty` |
+| T13 | terminal/kitty/default.nix:58 | remote control socket default `unix:/tmp/kitty` in a world writable location | ADAPTER (exists) | default could be below `$XDG_RUNTIME_DIR` | `unix:/tmp/kitty` |
 
 ### text.viewer (bat) and text.search (ripgrep)
 
@@ -665,7 +665,7 @@ Already declared: accounts `address`, `display_name`, `login.{name,password_file
 | A1 | mail/synchronization/isync/foreign_code/account.isyncrc:7; account.msmtprc:7-8; isync/default.nix:138-139; thunderbird/default.nix:56,62 | transport security is always implicit TLS (IMAPS, `tls_starttls off`, socketType 3, try_ssl 3); STARTTLS servers cannot be declared | PORT (accounts) | `servers.(server).encryption` enum `implicit_tls`/`starttls` | `implicit_tls` |
 | A2 | isync/foreign_code/account.isyncrc:2; thunderbird/default.nix:59; neomutt/foreign_code/neomuttrc:99 | login mechanism `LOGIN` (thunderbird authMethod 3, neomutt `gssapi:login`); no OAuth2 or XOAUTH2 | PORT (accounts) | `login.mechanism` enum `password`/`oauth` | `password` |
 | A3 | isync/foreign_code/account.isyncrc:3; account.msmtprc:9; neomutt/foreign_code/neomuttrc:184 | `/etc/ssl/certs/ca-certificates.crt` | ADAPTER | plumbing, but a path of the host; should come from a certificate port | today's |
-| A4 | isync/foreign_code/account.isyncrc:19-27 | channel: create both, expunge both, remove none, `MaxMessages 10000`, unread kept, all folders | PORT (synchronization) | `retention.messages` (limit), `folders.patterns`, `deletion.propagation` | 10000, `*`, both |
+| A4 | isync/foreign_code/account.isyncrc:19-27 | channel: create both, expunge both, remove none, `MaxMessages 10000`, unread retained, all folders | PORT (synchronization) | `retention.messages` (limit), `folders.patterns`, `deletion.propagation` | 10000, `*`, both |
 | A5 | isync/default.nix:133 | push notifications watch only `Inbox` | PORT (synchronization) | `notification.folders` | `["Inbox"]` |
 | A6 | isync/default.nix:127 | notification text `===> 📬 <===` / `Mail received` | PORT (synchronization) | `notification.{presence,summary,body}` | on, today's text |
 | A7 | isync/default.nix:146-156,284-287 | push (goimapnotify) service always runs per account beside the interval | PORT (synchronization) | `push.presence` | on |
@@ -807,7 +807,7 @@ forwardings.remote;}`; openssh nothing.
 | # | File:line | Hardwired value | Level | Proposed setting | Default |
 |---|---|---|---|---|---|
 | O1 | remote/shell/default.nix:30-37 | a host has no port number | PORT | `hosts.(host).port` | null (22) |
-| O2 | remote/shell/openssh/default.nix:116-125 | no agent forwarding, keep alive, connection sharing, compression, local forwards, proxy jump per host | PORT | `hosts.(host).{forwardings.{agent,local},keep_alive.interval,connection_sharing,jump}` | unset |
+| O2 | remote/shell/openssh/default.nix:116-125 | no agent forwarding, keepalive, connection sharing, compression, local forwards, proxy jump per host | PORT | `hosts.(host).{forwardings.{agent,local},connection_probes.interval,connection_sharing,jump}` | unset |
 | O3 | remote/shell/openssh/default.nix (no `Host *`) | no defaults for every host | PORT | `defaults` (same structure as a host) | `{}` |
 | O4 | remote/shell/openssh/default.nix:73-88,165-170 | ssh-agent always started at login, keys never expire (`-t` absent), socket `ssh-agent` | PORT | `agent = {presence; key_lifetime;}` | on, unlimited |
 | O5 | remote/shell/openssh/default.nix:135 | adapter has no `package` setting | ADAPTER | `openssh.package` | `openssh` |
@@ -869,7 +869,7 @@ Already declared: anti_cheat port `players`; easy_anti_cheat `start_flavor`, `ac
 | # | File:line | Hardwired value | Level | Proposed setting | Default |
 |---|---|---|---|---|---|
 | GA1 | games/launchers/epic_games_launcher/default.nix:11 | package not a setting (version 0.133.0 pinned in package/default.nix:99) | ADAPTER | `epic_games_launcher.package` | today's |
-| GA2 | games/launchers/default.nix | port has no settings: no library directory (from `directories.places.games`), no default launcher | PORT | `library.place`, `default_launcher` | `games`, null |
+| GA2 | games/launchers/default.nix | port has no settings: no library directory (from `directories.locations.games`), no default launcher | PORT | `library.location`, `default_launcher` | `games`, null |
 | GA3 | games/anti_cheat/easy_anti_cheat/default.nix:27-28,57-62 | `/usr/local/bin/easyanticheat_eos`, `/var/lib/easyanticheat_eos` | ADAPTER | plumbing fixed by EAC | - |
 | GA4 | games/anti_cheat/easy_anti_cheat/default.nix:85-90 | desktop entry text `Restart into <flavor>`, icon `system-reboot` | ADAPTER | plumbing | - |
 
@@ -913,16 +913,16 @@ Already declared: `defaults`.
 ## Inventory of hardwired behaviour in src/adapter/flavors
 
 Scope: every directory of `src/adapter/flavors` except session, applications, startup, base,
-hardware and tests. Each row: place, hardwired value, PORT or ADAPTER settings, proposed path
+hardware and tests. Each row: write, hardwired value, PORT or ADAPTER settings, proposed path
 (relative to the node of the port; adapter settings as `adapters.<name>.<path>`), default that
-keeps today's behaviour. "absent" means the tool default applies silently and no key exists.
+retains today's behaviour. "absent" means the tool default applies silently and no key exists.
 Paths below are relative to `src/adapter/flavors/` unless they start with `src/`.
 
 ### network
 
 #### flavors.network.connection
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | connection/udhcpc/default.nix:103 | `sleep 5` between scans for new interfaces | ADAPTER | `adapters.udhcpc.discovery.interval.seconds` | 5 |
 | connection/udhcpc/default.nix:91-93 | every interface but `lo` and wireless ones; ignores the port setting `managed_device_kinds` | PORT | honour `managed_device_kinds`, plus `interfaces.exclusions` | `["lo"]` |
@@ -947,7 +947,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.network.names.resolution
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | names/resolution/openresolv/default.nix:41 | `resolv_conf_options='edns0'` | PORT | `options = {extension_mechanism; timeout.seconds; attempts; rotation;}` | true, 5, 2, false |
 | names/resolution/openresolv/default.nix:40 | `interface_order='lo lo[0-9]*'` | ADAPTER | `adapters.openresolv.interface_order` | `["lo" "lo[0-9]*"]` |
@@ -956,13 +956,13 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.network.names.block_lists
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | names/block_lists/stevenblack/default.nix:40,51 | upstream host tables taken whole, no exceptions or additions | PORT | `exceptions` (host names), `additions` (host to address) | `[]`, `{}` |
 
 #### flavors.network.names.discovery
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | names/discovery/avahi/default.nix:140-142 | `publish-domain`, `publish-hinfo`, `publish-workstation` = no | PORT | extend `publications` with `domain`, `hardware_information`, `workstation` | not listed |
 | names/discovery/avahi/default.nix:144 | `enable-reflector = no` | PORT | `reflection` | false |
@@ -974,7 +974,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.network.protection.firewall
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | protection/firewall/nftables/foreign_code/nftables.conf:6 | strict reverse path filter, `policy drop` | PORT | `reverse_path.filter` (strictness/looseness/absence) | "strictness" |
 | protection/firewall/nftables/foreign_code/nftables.conf:10-11 | input `policy drop`, no reject | PORT | `input.policy` (drop/rejection) | "drop" |
@@ -989,7 +989,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.network.remote.shell
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | remote/shell/openssh/foreign_code/sshd_config:20 | `AuthorizedKeysFile %h/.ssh/authorized_keys ...`: undeclared keys in a home are honoured | PORT | `authorized_keys.home_files` (acceptance/refusal) | "acceptance" |
 | remote/shell/openssh/foreign_code/sshd_config:10 | `PermitRootLogin no` | PORT | `login.root` (refusal/key/acceptance) | "refusal" |
@@ -1007,7 +1007,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.network.remote.desktop
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | remote/desktop/sunshine/default.nix:222-236 | TCP 47984/47989/47990/48010, UDP 47998-48010 | ADAPTER | `adapters.sunshine.port.base` (sunshine derives the rest) | 47989 |
 | remote/desktop/sunshine/default.nix:238-240,291-293 | openings on every interface | PORT | `interfaces` | `[]` (all) |
@@ -1016,7 +1016,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.network.time.synchronization
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | time/synchronization/chrony/default.nix:31 | every server written as `pool ... iburst` | PORT | `servers.(server) = {kind; burst;}` (pool/server, initial) | "pool", "initial" |
 | time/synchronization/chrony/default.nix:67 | `ntsdumpdir` but no `nts` on any source | PORT | `servers.(server).authentication` (network_time_security/absence) | "absence" |
@@ -1026,7 +1026,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.network.tunnels.(tunnel)
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | tunnels/wg_quick/default.nix:126-134 | no `MTU` | PORT | `transmission_unit.maximum` | null (wg-quick: 1420 by route) |
 | tunnels/wg_quick/default.nix:126-134 | no `DNS` | PORT | `name_servers` | `[]` |
@@ -1036,14 +1036,14 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.network.virtual_private_network
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | virtual_private_network/mullvad/default.nix:185 | `mullvad auto-connect set on` | PORT | `connection.start` (automatic/manual) | "automatic" |
 | virtual_private_network/mullvad/default.nix:190-192 | `disconnect; sleep 0.1; connect` on every configuration | ADAPTER | `adapters.mullvad.reconnection = {presence; pause.milliseconds;}` | true, 100 |
-| virtual_private_network/mullvad/default.nix:175-193 | relay never set (location, provider, ownership): state set by hand survives | ADAPTER | `adapters.mullvad.relay = {location = {country; city; host;}; providers; ownership;}` | null (keep daemon state) |
+| virtual_private_network/mullvad/default.nix:175-193 | relay never set (location, provider, ownership): state set by hand survives | ADAPTER | `adapters.mullvad.relay = {location = {country; city; host;}; providers; ownership;}` | null (retain daemon state) |
 | virtual_private_network/mullvad/default.nix:175-193 | no obfuscation, multihop, quantum resistance, DAITA | ADAPTER | `adapters.mullvad.tunnel = {obfuscation; multihop.entry; quantum_resistance; daita;}` | null (daemon state) |
 | virtual_private_network/mullvad/default.nix:189 | `dns set default` only, no custom servers | PORT | `name_servers` | `[]` (provider servers) |
-| virtual_private_network/mullvad/default.nix:182 | key rotated only after a device placement, no rotation interval | ADAPTER | `adapters.mullvad.key.rotation.interval.hours` | null (daemon default) |
+| virtual_private_network/mullvad/default.nix:182 | key rotated only after a device publication, no rotation interval | ADAPTER | `adapters.mullvad.key.rotation.interval.hours` | null (daemon default) |
 | virtual_private_network/mullvad/default.nix:127 | `configuration_retry.seconds = 5` (a let binding, not a setting) | ADAPTER | `adapters.mullvad.configuration.retry.interval.seconds` | 5 |
 | virtual_private_network/mullvad/default.nix:115-117 | `sleep 0.5` while no default route | ADAPTER | `adapters.mullvad.route.polling.interval.milliseconds` | 500 |
 | virtual_private_network/mullvad/default.nix:121 | `-v` verbosity | ADAPTER | `adapters.mullvad.logging.level` | "debug" (-v) |
@@ -1053,7 +1053,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.authentication.stack
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | security/authentication/stack/linux_pam/default.nix:96 | base services `other` (refusal), `su`, `runuser`, `runuser-l`, `passwd`, `chsh`, `chfn` | PORT | `services` | the 7 entries |
 | security/authentication/stack/linux_pam/default.nix:228 | `uid >= 1000` is an ordinary account | PORT | `ordinary_account.identifier.minimum` | 1000 |
@@ -1068,7 +1068,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.authentication.methods
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | security/authentication/stack/linux_pam/default.nix:52 | u2f `cue` always on | ADAPTER | `adapters.u2f.cue` | "display" |
 | security/authentication/stack/linux_pam/default.nix:50 | (absent) u2f `pinverification`, `userverification` | ADAPTER | `adapters.u2f.verification = {pin; user;}` | null (device default) |
@@ -1080,9 +1080,9 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.authorization
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
-| security/authorization/polkit/rules/default.nix:38 | `AUTH_SELF`, never `_KEEP` | PORT | `confirmation.retention.minutes` | 0 |
+| security/authorization/polkit/rules/default.nix:38 | `AUTH_SELF`, never `_RETAIN` | PORT | `confirmation.retention.minutes` | 0 |
 | security/authorization/polkit/rules/default.nix:38 | confirmation always by self, never admin | PORT | `confirmation.identity` | "self" |
 | security/authorization/polkit/rules/default.nix:61-64 | governed actions refused, only `root` exempt | PORT | `refusal.exemption.accounts` | `["root"]` |
 | security/authorization/polkit/actions/default.nix:14-58 | table from resource and action to polkit action ids | ADAPTER | `adapters.polkit.actions` | today's table |
@@ -1094,7 +1094,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.privilege_elevation
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | security/privilege_elevation/sudo/default.nix:7-11 | groups `wheel`, `sudo_conjunction`, `sudo_passage` | ADAPTER | `adapters.sudo.groups = {confirmation; conjunction; passage;}` | as today |
 | security/privilege_elevation/sudo/default.nix:12 | PAM service `sudo-conjunction` | ADAPTER | `adapters.sudo.conjunction.service` | "sudo-conjunction" |
@@ -1112,7 +1112,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.keyring
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | security/keyring/gnome_keyring/default.nix:17-21 | phases authentication, credential change, session | PORT | `phases` | all three |
 | security/authentication/stack/linux_pam/default.nix:76 | `auto_start` of the daemon | PORT | `daemon.start` | "automatic" |
@@ -1122,7 +1122,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.certificate_authorities
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | security/certificate_authorities/cacert/default.nix:5-9 | bundle paths (3) | PORT | `bundle.paths` | the 3 paths |
 | security/certificate_authorities/cacert/default.nix:18 | (absent) no additional authorities | PORT | `additions` (certificate files) | `[]` |
@@ -1130,7 +1130,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.realtime_priority
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | security/realtime_priority/rtkit/default.nix:62 | (absent) `--scheduling-policy` | PORT | `scheduling_policy` | "round_robin" |
 | security/realtime_priority/rtkit/default.nix:62 | (absent) `--min-nice-level` | PORT | `niceness.minimum` | -15 |
@@ -1140,7 +1140,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.secrets
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | security/secrets/sops/default.nix:29 | directory `/run/secrets` | PORT | `directory` | "/run/secrets" |
 | security/secrets/sops/default.nix:70 | machine secrets owned `0:0` | PORT | `machine_owner` | "0:0" |
@@ -1152,7 +1152,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.tokens.hardware_token
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | security/tokens/hardware_token/yubikey/default.nix:34 | touch notification through libnotify | PORT | `touch.notification` | "desktop" |
 | security/tokens/hardware_token/yubikey/default.nix:36 | SSH touch detection off (`NOSSH=1`) | ADAPTER | `adapters.yubikey.touch_detection.sources` | `["gpg" "u2f"]` |
@@ -1163,7 +1163,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.tokens.smart_card
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | security/tokens/smart_card/pcscd/default.nix:11 | only the `ccid` driver | PORT | `drivers` | `["ccid"]` |
 | security/tokens/smart_card/pcscd/default.nix:16 | scdaemon `disable-ccid` | ADAPTER | `adapters.pcscd.card_daemon.reader_access` | "pcsc" |
@@ -1173,7 +1173,7 @@ Paths below are relative to `src/adapter/flavors/` unless they start with `src/`
 
 #### flavors.security.trusted_platform_module
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | security/trusted_platform_module/tpm2_tss/default.nix:9, foreign_code/fapi-config.json:6 | TCTI `device:/dev/tpmrm0` | PORT | `device.path` | "/dev/tpmrm0" |
 | security/trusted_platform_module/tpm2_tss/foreign_code/fapi-config.json:2 | profile `P_ECCP256SHA256` | ADAPTER | `adapters.tpm2_tss.profile` | "P_ECCP256SHA256" |
@@ -1190,7 +1190,7 @@ already exposed.
 
 #### flavors.display.fonts
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | display/fonts/fontconfig/default.nix:60 | every `conf.d` file of fontconfig linked: 10-hinting-slight | PORT | `rendering.hinting.style` | "slight" |
 | display/fonts/fontconfig/default.nix:60 | 10-yes-antialias | PORT | `rendering.antialiasing` | true |
@@ -1201,7 +1201,7 @@ already exposed.
 
 #### flavors.display.manager
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | display/manager/greetd/default.nix:36 | `tuigreet --time` | ADAPTER | `adapters.greetd.greeter.clock` | true |
 | display/manager/greetd/default.nix:37 | `--remember` | PORT | `memory.account` | true |
@@ -1216,7 +1216,7 @@ already exposed.
 
 #### flavors.display.sessions
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | display/sessions/hyprland/default.nix:70 | `cap_sys_nice+ep` | ADAPTER | `adapters.hyprland.capabilities` | `["cap_sys_nice"]` |
 | display/sessions/hyprland/default.nix:79 | xwayland always installed | ADAPTER | `adapters.hyprland.xwayland` (option of a derivation) | xwayland |
@@ -1224,13 +1224,13 @@ already exposed.
 
 #### flavors.display.settings
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | display/settings/dconf/default.nix:38 | `user-db:user`: accounts override, nothing locked | ADAPTER | `adapters.dconf.user_database` | "user" |
 
 #### flavors.appearance.fonts
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | appearance/fonts/fontconfig/default.nix:24-31 | text fills sans-serif and serif, monospace fills monospace, symbols fill emoji | PORT | `generic_families = {text; monospace; symbols;}` | as today |
 | appearance/fonts/text/iosevka_nerd_font/default.nix:8 | family "Iosevka Nerd Font" | ADAPTER | `adapters.iosevka_nerd_font.family` | as today |
@@ -1239,7 +1239,7 @@ already exposed.
 
 #### flavors.appearance.theme
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | appearance/theme/catppuccin/default.nix:173-180 | palette roles from fixed Catppuccin colors | ADAPTER | `adapters.catppuccin.palette.{background,foreground,selection,border,shadow,subtext,highlight}` | base, text, surface0, surface1, crust, subtext1, rosewater |
 | appearance/theme/catppuccin/default.nix:181-185 | states | ADAPTER | `adapters.catppuccin.palette.states.{error,success,warning}` | red, green, yellow |
@@ -1250,7 +1250,7 @@ already exposed.
 
 #### flavors.appearance.toolkits
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | appearance/toolkits/gtk/default.nix:174 | `dark_mode` without a theme | PORT | `fallback_mode` | "dark_mode" |
 | appearance/toolkits/gtk, qt (absent) | text scaling factor | PORT | `scaling.text` | 1.0 |
@@ -1267,7 +1267,7 @@ already exposed.
 
 #### flavors.input.keyboard
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | input/keyboard/xkb/default.nix:26-30 | `XKB_DEFAULT_MODEL` never set | PORT | `model` | null (pc105) |
 
@@ -1276,7 +1276,7 @@ already exposed.
 Today only `acceleration` and `scrolling`; every other libinput behaviour is the tool default, for
 every device alike (a `touchpad`/`mouse` level would let them differ).
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | input/pointer/default.nix:26 | tap to click off | PORT | `tapping` | false |
 | input/pointer/default.nix:27 | speed 0 | PORT | `acceleration = {profile; speed;}` | 0.0 |
@@ -1288,7 +1288,7 @@ every device alike (a `touchpad`/`mouse` level would let them differ).
 
 #### flavors.region
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | region/glibc/default.nix:28-37 | `LC_COLLATE` = language | PORT | `formats.collation` | null (language) |
 | region/glibc/default.nix:28-37 | `LC_ADDRESS` = language | PORT | `formats.address` | null |
@@ -1305,13 +1305,13 @@ service is not declarable: the only value is `startup/init/runit/default.nix:88`
 
 #### flavors.audio.server
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | audio/server/pipewire/default.nix:4 | package fixed (siblings expose `package`) | ADAPTER | `adapters.pipewire.package` | pipewire |
 
 #### flavors.audio.speech_synthesizer
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | audio/speech_synthesizer/speech_dispatcher/default.nix:31-33 | `--timeout 0` | ADAPTER | `adapters.speech_dispatcher.inactivity.seconds` | 0 |
 | audio/speech_synthesizer/speech_dispatcher/default.nix:45-48 | `/etc/speech-dispatcher` copied from the package | PORT | `voice = {language; rate; pitch; volume;}` | null (package config) |
@@ -1319,7 +1319,7 @@ service is not declarable: the only value is `startup/init/runit/default.nix:88`
 
 #### flavors.identity.console
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | identity/console/kbd/xkb_keymap/default.nix:12 | `-model pc104` | PORT | `keyboard.model` | "pc104" |
 | identity/console/kbd/xkb_keymap/default.nix:13 | `-variant ""` | PORT | `keyboard.variant` | "" |
@@ -1328,21 +1328,21 @@ service is not declarable: the only value is `startup/init/runit/default.nix:88`
 
 #### flavors.identity.host_name
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | identity/host_name/linux/default.nix:23 | `127.0.0.2 <name>` | PORT | `address` | "127.0.0.2" |
 | identity/host_name/linux/default.nix:20-24 | no domain, no fully qualified name | PORT | `domain` | null |
 
 #### flavors.identity.locale
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | identity/locale/glibc/default.nix:6-19,33-37 | every `LC_*` forced to `language_tag` | PORT | `categories = {address; collation; ...; time;}` | each null (language) |
 | identity/locale/glibc/default.nix:48 | full `glibcLocales` always installed | ADAPTER | `adapters.glibc.locales` | null (all) |
 
 #### flavors.package_store
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | package_store/nix/default.nix:119-120,189-190 | `cache.nixos.org` and its key always prepended | PORT | defaults of the existing `substituters`, `public_keys` | the cache and key |
 | package_store/nix/default.nix:179 | `cores = 0` | PORT | `build.cores` | 0 |
@@ -1359,14 +1359,14 @@ service is not declarable: the only value is `startup/init/runit/default.nix:88`
 
 #### flavors.services.message_bus
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | services/message_bus/dbus/default.nix:26 | `dbus` package fixed | ADAPTER | `adapters.dbus.package` | dbus |
 | services/message_bus/dbus/foreign_code/system.conf:4-27 | (absent) no `<limit>` | PORT | `limits = {connections; replies;}` | null |
 
 #### flavors.services.task_scheduler
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | services/task_scheduler/default.nix:13-17 | time is hour and minute only | PORT | `tasks.(task).time = {weekdays; days; months;}` | `[]` (every) |
 | services/task_scheduler/snooze/default.nix:16 | period `1h` or `1d` | PORT | `tasks.(task).time.period.minutes` | null (60 or 1440) |
@@ -1374,7 +1374,7 @@ service is not declarable: the only value is `startup/init/runit/default.nix:88`
 
 #### flavors.virtualization.android
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | virtualization/android/waydroid/container_start.sh:13 | image needs a manual `waydroid init` | PORT | `image.variant` (vanilla/google_applications) | null (manual) |
 | virtualization/android/waydroid/container_start.sh:15-17 | `persist.waydroid.multi_windows` not settable | PORT | `display.windows` | "single" |
@@ -1383,7 +1383,7 @@ service is not declarable: the only value is `startup/init/runit/default.nix:88`
 
 #### flavors.virtualization.containers
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | virtualization/containers/default.nix:69-73 | `system prune --force`, never `--all` | PORT | `pruning.images` (dangling/all) | "dangling" |
 | virtualization/containers/default.nix:69-73 | never `--volumes` | PORT | `pruning.volumes` | "retention" |
@@ -1403,14 +1403,14 @@ service is not declarable: the only value is `startup/init/runit/default.nix:88`
 
 #### flavors.virtualization.hardware
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | virtualization/hardware/qemu/default.nix:28-32 | initramfs modules `virtio_pci`, `virtio_blk`, `ata_piix` | ADAPTER | `adapters.qemu.modules = {start; demand;}` | as today |
 | virtualization/hardware/qemu/default.nix:26-37 | no guest agent | ADAPTER | `adapters.qemu.agent` | false |
 
 #### flavors.virtualization.hypervisor
 
-| Place | Hardwired | Kind | Proposed setting | Default |
+| Location | Hardwired | Kind | Proposed setting | Default |
 |---|---|---|---|---|
 | virtualization/hypervisor/libvirt/default.nix:177, definitions.sh:3-10 | `virbr0`; package default network copied once, never updated, autostart link not copied | PORT | `networks.(network) = {bridge; subnet; start;}` | default/virbr0/192.168.122.0/24 |
 | virtualization/hypervisor/default.nix:29-33 | guests cannot be declared | PORT | `guests.definitions` | `[]` |
@@ -1430,7 +1430,7 @@ service is not declarable: the only value is `startup/init/runit/default.nix:88`
   `flavors.input.keyboard` and `flavors.input.pointer`.
 - `dropbear` ignores `login.password`, `udhcpc` ignores `managed_device_kinds`: settings exist
   but an adapter does not honour them.
-- Confirmation retention differs silently: sudo keeps 5 min, polkit keeps none.
+- Confirmation retention differs silently: sudo retains 5 min, polkit retains none.
 
 ### Counts
 
@@ -1449,7 +1449,7 @@ behaviour (grub_menu, grub_core_image, memory_start, file_system_declarations, v
 boot_menu; emulation excluded), `src/adapter/flavors/{startup,base,hardware}/**`. One item in
 `src/core/storage` is listed because every storage adapter consumes it.
 
-Columns: place, hardwired value, PORT or ADAPTER, proposed path, default that keeps today.
+Columns: write, hardwired value, PORT or ADAPTER, proposed path, default that retains today.
 Paths follow docs/STYLE.md: nouns, nested by concept, durations as `{ seconds }` or
 `{ milliseconds }` structures as `retry` already does. A port below `flavors` is written with
 `flavors.(flavor).`. Adapter settings live below `<port>.adapters.<adapter>`.
@@ -1457,7 +1457,7 @@ Priority: H high, M medium, L low.
 
 ### system.storage.unlocking.endpoint (port) / dropbear (adapter)
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 1 | H | unlocking/endpoint/dropbear/default.nix:135-143 | network on every wired interface, DHCP only, wireless skipped | PORT | `system.storage.unlocking.endpoint.network.interfaces` (list of hardware addresses, empty = every wired one) | `[ ]` |
 | 2 | H | dropbear:142 | address only by DHCP lease | PORT | `system.storage.unlocking.endpoint.network.address` (option of `{ address; prefix; gateway; }`, null = DHCP) | `null` |
@@ -1473,7 +1473,7 @@ Priority: H high, M medium, L low.
 
 ### system.storage.unlocking (port) / cryptsetup (adapter)
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 12 | H | cryptsetup/default.nix:125-139, 164, 380, 417 | key derivation of luksFormat and reencrypt: argon2 memory 32 KiB, 1 thread, 4 iterations; pbkdf2 1000 iterations | ADAPTER | `system.storage.unlocking.adapters.cryptsetup.format.key.derivation = { algorithm; memory.kibibytes; threads; iterations; }` (today `derivation` is the algorithm alone) | `argon2id`, `32`, `1`, `4` (`1000` for pbkdf2) |
 | 13 | M | cryptsetup:166-169, 177-181 | passphrase slots take cryptsetup's benchmark cost, no stated cost | ADAPTER | `...adapters.cryptsetup.passphrase.derivation = { memory.kibibytes; threads; time.milliseconds; }` (null = benchmark) | `null` |
@@ -1490,7 +1490,7 @@ Style fixes in the same port: `cipher_modules` and `discard_requests` are flat; 
 
 ### system.storage (port) and its subpools, file systems, volumes
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 21 | H | src/core/storage/default.nix:294-297, used by lvm:317/343, zfs:297, squashfs:21, iso9660:21, cryptsetup:98 | wait for a block device: every 250 ms, at most 15 s | PORT | `system.storage.devices.retry = { interval.milliseconds; time_bound.milliseconds; }` | `250`, `15000` |
 | 22 | H | subpool/zfs/default.nix:153-155 | pool created with `ashift=12`, `compression=zstd`, `acltype=posixacl`, `xattr=sa`, `atime=off`, `mountpoint=none`, `canmount=off` | ADAPTER | `system.storage.pools.(pool).partitions.(partition).subpool.adapters.zfs.properties = { pool = { ashift = "12"; }; file_system = { compression = "zstd"; acltype = "posixacl"; xattr = "sa"; atime = "off"; }; }` (maps of the tool's own keys) | today's values |
@@ -1513,7 +1513,7 @@ Style fixes in the same port: `cipher_modules` and `discard_requests` are flat; 
 The GRUB adapters share `grub_menu.settings_fields`, so each GRUB item is one adapter setting
 in all three adapters.
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 36 | H | platform/linux/grub_core_image/default.nix:42, 52-55 | no menu found: restart after 30 s, Escape opens the shell | ADAPTER | `system.startup.bootloader.adapters.grub_efi.core_image.restart.delay.seconds` (null = shell, no restart) | `30` |
 | 37 | M | grub_core_image:86-121 | fixed module list of the core image | ADAPTER | `...adapters.grub_efi.core_image.modules` (additions to the required ones) | `[ ]` |
@@ -1523,11 +1523,11 @@ in all three adapters.
 | 41 | M | platform/linux/boot_menu/default.nix:76-77 | entry title `cymenixos <generation> <flavor>`, identifier `<flavor>-<generation>` | PORT | `system.startup.bootloader.menu.entries.title` (template with `@generation@`, `@flavor@`) | `"cymenixos @generation@ @flavor@"` |
 | 42 | M | boot_menu:36-44 | default flavor first, others in name order | PORT | `system.startup.bootloader.menu.entries.order` (list of flavors, empty = today) | `[ ]` |
 | 43 | M | grub_menu/appearance/default.nix:52-56 | colours white/black, black/white, cyan/blue, white/blue | ADAPTER | `...adapters.grub_efi.appearance.colors = { normal; highlight; menu = { normal; highlight; }; }` | today's colours |
-| 44 | L | grub_menu:416; appearance:41 | `set gfxpayload=keep` | ADAPTER | `...adapters.grub_efi.appearance.graphics_payload` | `"keep"` |
+| 44 | L | grub_menu:416; appearance:41 | `set gfxpayload=keep` | ADAPTER | `...adapters.grub_efi.appearance.graphics_payload` | `"retain"` |
 | 45 | L | grub_menu:500-501, 595 | grubenv block 1024 bytes | ADAPTER | `...adapters.grub_efi.menu.environment.size` (the transition already reads it from the interface) | `1024` |
 | 46 | M | grub_menu:172-173 | Boot#### numbers of firmware entries: block start 0xC0, 48 blocks, chosen by a hash of the flavor | ADAPTER | `...adapters.grub_efi.firmware.entries.blocks = { start; count; }` | `192`, `48` |
 | 47 | L | grub_menu/firmware_entry/default.nix:16, 120 | label "CymenixOS <flavor> <ordinal>" | ADAPTER | `...adapters.grub_efi.firmware.entries.label` | `"CymenixOS"` |
-| 48 | M | firmware_entry:19, 110 | 4 MiB kept free on the EFI system partition | ADAPTER | `...adapters.grub_efi.firmware.entries.reserve` | `"4MiB"` |
+| 48 | M | firmware_entry:19, 110 | 4 MiB retained free on the EFI system partition | ADAPTER | `...adapters.grub_efi.firmware.entries.reserve` | `"4MiB"` |
 | 49 | L | grub_menu/firmware_driver/default.nix:14-15 | Driver#### label "CymenixOS driver", variables from 0xC000 | ADAPTER | `...adapters.grub_efi.firmware.drivers = { label; variable_base; }` | `"CymenixOS driver"`, `"0xC000"` |
 | 50 | L | grub_menu/enrollment/default.nix:28 | signature owner GUID of db, KEK, PK | ADAPTER | `system.startup.signature.adapters.uefi_image.owner` | `"6f1c3b8e-2d4a-4e5b-9c7d-0a8e1f2b3c4d"` |
 | 51 | L | platform/linux/memory_start/default.nix:14-15 | BootNext entry 0xBF00, label "CymenixOS memory" | ADAPTER | `...adapters.grub_efi.memory_start.entry = { variable; label; }` | `"BF00"`, `"CymenixOS memory"` |
@@ -1536,7 +1536,7 @@ in all three adapters.
 
 ### system.hardware.firmware.flash (port) / coreboot (adapter)
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 54 | M | flash/coreboot/default.nix:82-84 | flash menu `timeout=2`, `default=0`, `fallback=1` | PORT | `system.hardware.firmware.flash.menu.timeout.seconds`; `...menu.entries.order` | `2`; `[ "cymenixos" "rescue" ]` |
 | 55 | M | coreboot:77-79, 97 | serial unit 0 at 115200 baud, rescue console `ttyS0,115200 tty0` | PORT | `system.hardware.firmware.flash.serial = { unit; speed; }`; `...flash.rescue.parameters` | `0`, `115200`; `[ "console=ttyS0,115200" "console=tty0" ]` |
@@ -1549,7 +1549,7 @@ Style fix: `payload_name` is flat; nest as `payload.name`.
 
 ### system.hardware.processor (port, no settings today) / amd, intel
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 60 | H | hardware/processor/intel/default.nix:20-22 | kernel parameter `i915.enable_gvt=1` on every Intel machine | ADAPTER | `system.hardware.processor.adapters.intel.graphics.virtualization` enum `activation`, `omission` | `"activation"` |
 | 61 | H | intel:13-14; amd:12-13 | microcode archive always prepended | PORT | `system.hardware.processor.microcode` enum `update`, `omission` | `"update"` |
@@ -1558,7 +1558,7 @@ Style fix: `payload_name` is flat; nest as `payload.name`.
 
 ### system.users (port) / account_database (adapter)
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 64 | H | users/account_database/default.nix:31 | every account has no supplementary groups | PORT | `system.users.accounts.(account).groups` | `[ ]` |
 | 65 | H | account_database:33; platform/linux/default.nix:115-117 | home `/root` or `/home/<name>` | PORT | `system.users.accounts.(account).home` (null = today) | `null` |
@@ -1567,7 +1567,7 @@ Style fix: `payload_name` is flat; nest as `payload.name`.
 
 ### flavors.(flavor).startup.kernel (port) / linux, cachyos_eac
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 68 | H | startup/kernel/cachyos_eac/default.nix:39-47 | parameters `printk.devkmsg=on loglevel=7 lockdown=integrity iommu.passthrough=0 lsm=landlock,lockdown,yama,integrity,bpf module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1` prepended, the owner can only append | ADAPTER | `flavors.(flavor).startup.kernel.adapters.cachyos_eac.parameters` (removable list, separate from the port's `parameters`) | the seven parameters |
 | 69 | M | startup/kernel/linux/default.nix:83-85 | `printk.devkmsg=on` always | ADAPTER | `flavors.(flavor).startup.kernel.adapters.linux.parameters` | `[ "printk.devkmsg=on" ]` |
@@ -1575,14 +1575,14 @@ Style fix: `payload_name` is flat; nest as `payload.name`.
 
 ### flavors.(flavor).startup.initramfs (port) / cpio
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 71 | M | initramfs/cpio/default.nix:170 | an early error always opens the rescue shell on the console | PORT | `flavors.(flavor).startup.initramfs.rescue` enum `shell`, `restart` | `"shell"` |
 | 72 | L | cpio:205 | archive compressed with zstd | ADAPTER | `...initramfs.adapters.cpio.compression` | `"zstd"` |
 
 ### flavors.(flavor).startup.init (port, no settings today) / runit
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 73 | H | startup/init/runit/default.nix:88-98 | a service that exits with an error restarts after 5 s | PORT | `flavors.(flavor).startup.init.services.restart.delay.seconds` | `5` |
 | 74 | H | runit:101-104 | a dependency must be ready within 15 s, checked every 100 ms | PORT | `flavors.(flavor).startup.init.services.readiness.retry = { interval.milliseconds; time_bound.milliseconds; }` | `100`, `15000` |
@@ -1591,15 +1591,15 @@ Style fix: `payload_name` is flat; nest as `payload.name`.
 
 ### flavors.(flavor).base.logging (port, no settings today) / svlogd
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
-| 77 | H | base/logging/svlogd/default.nix:12-13 | no svlogd `config`: rotation at svlogd's 1 MB, 10 files kept | PORT | `flavors.(flavor).base.logging.rotation = { size; count; }` (svlogd writes it as `s`, `n` into `config`) | `"1M"`, `10` |
+| 77 | H | base/logging/svlogd/default.nix:12-13 | no svlogd `config`: rotation at svlogd's 1 MB, 10 files retained | PORT | `flavors.(flavor).base.logging.rotation = { size; count; }` (svlogd writes it as `s`, `n` into `config`) | `"1M"`, `10` |
 | 78 | M | svlogd:13 | log directory `/var/log` | PORT | `flavors.(flavor).base.logging.directory` | `"/var/log"` |
 | 79 | L | svlogd:12 | `-tt` timestamps (UTC, human readable) | ADAPTER | `...logging.adapters.svlogd.timestamps` enum `human`, `tai64n`, `omission` | `"human"` |
 
 ### flavors.(flavor).base.hierarchy (port) / linux; userland; userspace_file_systems; shells
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 80 | M | base/hierarchy/linux/default.nix:360-362 | `/run` and `/tmp` are tmpfs with no size limit | ADAPTER | `flavors.(flavor).base.hierarchy.adapters.linux.memory_file_systems = { runtime.size; temporary_files.size; }` (null = kernel default) | `null` |
 | 81 | L | hierarchy/linux:92 | devpts `mode=0620,ptmxmode=0666` | ADAPTER | `...hierarchy.adapters.linux.pseudo_terminals = { mode; multiplexer_mode; }` | `"0620"`, `"0666"` |
@@ -1608,7 +1608,7 @@ Style fix: `payload_name` is flat; nest as `payload.name`.
 
 ### flavors.(flavor).hardware.*
 
-| # | P | place | hardwired | kind | proposed path | default |
+| # | P | write | hardwired | kind | proposed path | default |
 |---|---|---|---|---|---|---|
 | 84 | M | hardware/firmware/updates/fwupd/default.nix:96-101 | catalog refresh hourly at minute 0, spread up to 3600 s | PORT | `flavors.(flavor).hardware.firmware.updates.catalog.refresh = { minute; delay_bound.seconds; }` | `0`, `3600` |
 | 85 | M | hardware/devices/eudev/default.nix:61, 110 | `udevadm settle` with its default bound (120 s) | PORT | `flavors.(flavor).hardware.devices.settlement.time_bound.seconds` | `120` |
@@ -1625,7 +1625,7 @@ Style fix: `payload_name` is flat; nest as `payload.name`.
 
 Style fix in this group: `remapping.timeout_milliseconds` is flat; nest as `timeout.milliseconds`.
 
-### Kept as plumbing, not proposed
+### Retained as plumbing, not proposed
 
 - grub_core_image `--prefix=/boot/grub`, memdisk, `search --no-floppy`, `--disable-shim-lock`;
   the GRUB format list (grub_menu:607); environment paths (grub_menu:490-499); the "refused"

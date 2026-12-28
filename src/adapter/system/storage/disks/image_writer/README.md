@@ -1,7 +1,7 @@
 # Image writer
 
 What the adapters of `system.storage.disks` that write an image of the first generation share,
-`image`, `optical_image` and `memory_image`, so each keeps only its format: the family
+`image`, `optical_image` and `memory_image`, so each retains only its format: the family
 `image_writer` beside them, which each reads from
 `cymenixos.tree.families."system/storage/disks/image_writer"`.
 
@@ -19,21 +19,21 @@ What the adapters of `system.storage.disks` that write an image of the first gen
 - `disk` yields the record of the first disk of the pool of the root with its file and its medium.
 - `text` yields the start of the writer: it takes the generation as its first argument and a file
   of paths of the store as its optional third, and it creates the root with the mount points of the
-  system. Unless `store_copy` is false, as for an image in memory, which keeps nothing below
+  system. Unless `store_copy` is false, as for an image in memory, which retains nothing below
   `/nix`, it copies every path of that file into its store unless the variable
-  `STORE_PLACEMENT` is `image`, as for a gate that reads its store from an image of its own.
+  `STORE_SUPPLY` is `image`, as for a gate that reads its store from an image of its own.
   Where a file `registration` is beside it, as `closureInfo` of nixpkgs writes it, it registers
-  those paths in the database of Nix of the root with `nix-store --load-db`, so the placement
+  those paths in the database of Nix of the root with `nix-store --load-db`, so the creation
   below finds the closure of the generation and a machine with a store knows it and no collection
   of garbage deletes a path of it; an image without a copy of the store removes that database once
-  the packages are placed. It then places every package of the
+  the packages are written. It then writes every package of the
   generation below `/usr/lib` of the root and the tree of every flavor by running
   `cymenixos hierarchy --contents` of the generation inside the root, which copies alone and leaves
   owners and modes to the deploy, in a namespace of its own with the store of the build bound into
-  the root where the root keeps no copy of it, so the first start of the machine finds the
-  hierarchy written, and reads the place of the generation with `cymenixos hierarchy --place`. It
+  the root where the root retains no copy of it, so the first start of the machine finds the
+  hierarchy written, and reads the location of the generation with `cymenixos hierarchy --location`. It
   copies the kernel and the initramfs of every flavor below the boot directory, writes the menu of
-  `platform.boot_menu` with the name of the generation and its place, so every entry starts the
+  `platform.boot_menu` with the name of the generation and its location, so every entry starts the
   activation below `/usr/lib`, and links the generation as the first generation of the profile
   `/nix/var/nix/profiles/cymenixos`. The adapter names where the boot files go, `boot_root`, how a
   path of the system becomes a path there, `boot_location`, and the text of its format, which

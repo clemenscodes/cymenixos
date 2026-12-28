@@ -9,7 +9,7 @@ let
     type
     ;
   inherit (structure) field;
-  flavor_place = flavor_port: type.map (type.adapter flavor_port);
+  flavor_location = flavor_port: type.map (type.adapter flavor_port);
 in
 port {
   adapters = cardinality.required;
@@ -18,11 +18,11 @@ port {
   dependencies = {
     flavors = type.collection ports.flavors;
     users = type.option (type.adapter ports.system.users);
-    kernels = flavor_place ports.flavors.startup.kernel;
-    initramfs = flavor_place ports.flavors.startup.initramfs;
-    inits = flavor_place ports.flavors.startup.init;
-    authorizations = flavor_place ports.flavors.security.authorization;
-    account_services = flavor_place ports.flavors.session.account_services;
+    kernels = flavor_location ports.flavors.startup.kernel;
+    initramfs = flavor_location ports.flavors.startup.initramfs;
+    inits = flavor_location ports.flavors.startup.init;
+    authorizations = flavor_location ports.flavors.security.authorization;
+    account_services = flavor_location ports.flavors.session.account_services;
     disks = type.option (type.adapter ports.system.storage.disks);
   };
   interface = structure "platform interface" {

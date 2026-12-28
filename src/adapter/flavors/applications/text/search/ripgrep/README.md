@@ -29,7 +29,7 @@ output with its palette: `--colors=path:fg:` with the accent for the paths, `--c
 with the subtext for the line numbers and `--colors=match:fg:` with the highlight for the
 matches, each colour of the palette turned from `#rrggbb` into the `0xrr,0xgg,0xbb` of ripgrep.
 The exception `appearance.theme` of the node replaces a colour for the search alone, and
-`appearance.theme = null`, or a flavor without a theme, keeps the colours of
+`appearance.theme = null`, or a flavor without a theme, retains the colours of
 ripgrep.
 
 Its interface offers `rg` of its package as its `program`, and `rg-lines`, `line_listing.sh`

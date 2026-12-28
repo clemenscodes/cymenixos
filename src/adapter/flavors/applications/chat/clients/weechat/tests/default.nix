@@ -127,7 +127,7 @@ in
     expectation = [ "/set weechat.look.buffer_time_format %I:%M %p" ];
   }
   {
-    name = "an absence of the region in its exception keeps the time of weechat";
+    name = "an absence of the region in its exception retains the time of weechat";
     outcome = launcher_commands (regional_client {
       region = null;
     });
@@ -167,7 +167,7 @@ in
     };
   }
   {
-    name = "weechat keeps its configuration and its data";
+    name = "weechat retains its configuration and its data";
     outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"

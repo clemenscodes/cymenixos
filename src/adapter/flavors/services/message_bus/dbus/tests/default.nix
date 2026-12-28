@@ -275,7 +275,7 @@ in
     expectation = 0;
   }
   {
-    name = "D-Bus keeps the account messagebus with its runtime directory";
+    name = "D-Bus retains the account messagebus with its runtime directory";
     outcome = root_work.service_accounts;
     expectation = [
       {
@@ -349,7 +349,7 @@ in
   {
     name =
       "D-Bus creates its directory and reloads its configuration before every other phase,"
-      + " then places its identifier";
+      + " then writes its identifier";
     outcome = {
       preparation = map invocation_program root_work.phases.preparation;
       transition = map invocation_program root_work.phases.transition;
@@ -435,7 +435,7 @@ in
     expectation = [ "--ensure=/etc/machine-id" ];
   }
   {
-    name = "a declared machine identifier is placed by every activation and outlasts every start";
+    name = "a declared machine identifier is written by every activation and outlasts every start";
     outcome =
       let
         identifier_invocation = identified_invocation identifier;

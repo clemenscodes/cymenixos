@@ -11,7 +11,7 @@ Every concept belongs to exactly one layer, and the layer of a file follows from
 |---|---|---|
 | domain | `src/core`, and the declaration of every port of the tree of ports | the model: its values, its rules and its ports, without IO and without state |
 | application | `src/application` | the use cases, each driving the domain through its ports and owning the order of its work |
-| infrastructure | `src/adapter`: the tree of ports with every adapter beneath its port, among them the port of the platform, `system.platform`, whose adapter `linux` keeps its parts and the library of the flake beneath its directory | the adapters that fill the ports, among them the platform, which wires the selected adapters into a running system |
+| infrastructure | `src/adapter`: the tree of ports with every adapter beneath its port, among them the port of the platform, `system.platform`, whose adapter `linux` retains its parts and the library of the flake beneath its directory | the adapters that fill the ports, among them the platform, which wires the selected adapters into a running system |
 | presentation | the outputs of the flake and the programs below `crates` | what an account or a program reaches |
 
 `src` contains the layers and nothing else: `core`, `application` and `adapter`. The crates of
@@ -25,7 +25,7 @@ adapter `grub_libreboot` is the directory `src/adapter/system/startup/bootloader
 A directory names the directories beneath it, ports and adapters alike. The declaration of a port
 is a record of the domain, whatever the directory around it, and it names its concept and nothing
 of any tool. Every path of this page that starts with `system` or `flavors` is a path
-below `src/adapter`, and a consumer keeps its own ports and adapters below the `src/adapter` of
+below `src/adapter`, and a consumer retains its own ports and adapters below the `src/adapter` of
 its own repository.
 
 An inner layer never names an outer one: the core and a port name no use case, no adapter and no
@@ -75,7 +75,7 @@ in
 | `markers` | the markers the port states, as a trait of Carte names its supertraits |
 
 The general domain declares two markers, `authority.machine_marker` and
-`authority.account_marker`, and a port states the one its places belong to; every port of the
+`authority.account_marker`, and a port states the one its locations belong to; every port of the
 tree belongs to the machine.
 
 ### An adapter
@@ -112,8 +112,8 @@ adapter {
 
 The settings of an adapter are its own, apart from those of its port. A configuration states the
 settings of the port in the node and the settings of every adapter under its name in the key
-`adapters` of the node, so a node keeps the settings of an adapter it does not select, and a
-switch of the adapter keeps them. Its implementation receives the settings of its node, its own
+`adapters` of the node, so a node retains the settings of an adapter it does not select, and a
+switch of the adapter retains them. Its implementation receives the settings of its node, its own
 settings, the settings of the collection, the names of the entries on the path of its node, such
 as `{flavor = "gaming";}`, the interfaces of its dependencies, the realizations it reads, the
 manifest of its assembly and its reference, the description of every node the machine uses, its
@@ -141,7 +141,7 @@ service of the init or a file in the root of its flavor, it offers in a channel 
 of its system, never in a port. Its implementation yields the values in
 `interface.realization.<channel>`: one value or a list of values, or `{ entries.<entry> = value; }`
 where an adapter outside an entry offers each entry another value, such as an invocation for the flavor
-`gaming` alone. The assembly keeps `realization` out of the interface every reader of the port
+`gaming` alone. The assembly retains `realization` out of the interface every reader of the port
 receives.
 
 An adapter that reads a channel states the dependency `type.realizations "<channel>" <structure>`.
@@ -170,13 +170,13 @@ such as `channels.services` and `channels.home`, and only an adapter that states
 | `authorization` | the providers, needs and realizations of the authorization | the authorization `polkit` |
 | `authentication` | the services, factors and participants of the authentication | the stack `linux_pam` |
 | `firewall` | the openings and the bridges of the firewall | the firewall `nftables` |
-| `persistence` | the directories and the files the persistence keeps | the persistence `bind_mount` |
+| `persistence` | the directories and the files the persistence retains | the persistence `bind_mount` |
 | `home` | the programs, files, links, directories, session, activation, persistence and secrets of an account | the platform, the persistence, the services of the accounts and the secrets |
-| `boot` | what the bootloader places beside every entry | the bootloaders |
-| `unlocking` | the encrypted places the unlocking opens | the unlocking `cryptsetup` |
+| `boot` | what the bootloader writes beside every entry | the bootloaders |
+| `unlocking` | the encrypted locations the unlocking opens | the unlocking `cryptsetup` |
 | `tasks` | the timed tasks | the task scheduler `snooze` |
 | `portals` | the backends of the portals | the portals `xdg_desktop_portal` |
-| `shells` | the variables of the terminals every shell keeps | the shells `zsh` |
+| `shells` | the variables of the terminals every shell retains | the shells `zsh` |
 | `name_service` | the modules of the cache of the name service | `nsncd` |
 | `account_services` | the services of every account | the services of the accounts `runit` |
 | `hypervisor` | the hooks of the guests | the hypervisor `libvirt` |
@@ -185,12 +185,12 @@ such as `channels.services` and `channels.home`, and only an adapter that states
 | `desktop` | the control protocols, the sockets of the compositor its roles require, and the terminals with the class of their windows | the desktop `hyprland` |
 | `login` | the device marker of the active session and whether the login creates the runtime directories | the authorization `polkit` and the account services `runit` |
 | `audio` | the socket of the sound server of an account and the protocols its clients speak to it | the remote desktop `sunshine` and the panel `quickshell` |
-| `logging` | the directory below which the logging keeps the log of every service | the init `runit` |
+| `logging` | the directory below which the logging retains the log of every service | the init `runit` |
 | `kernel` | the tree of the modules of the kernel of a flavor | the initramfs `cpio` |
-| `initramfs` | the directory of the modules the initramfs contains | the platform, which keeps it in the generation |
+| `initramfs` | the directory of the modules the initramfs contains | the platform, which retains it in the generation |
 | `userland` | the shell, the tools, the privileged programs, the configuration files and the commands of the userland of a flavor | the inits `runit` and `shell`, the display manager `sddm` and the account database |
 | `bootloader` | the phases, the menu, the boot files, the installation, the early archive and the payload of the bootloader | the inits, the disks, the flash `coreboot` and the platform |
-| `boot_partitions` | the EFI system partition and the place of the BIOS boot that the bootloader names | the pools `gpt` and `mbr`, which type exactly those partitions, and `entire_disk`, which admits none |
+| `boot_partitions` | the EFI system partition and the location of the BIOS boot that the bootloader names | the pools `gpt` and `mbr`, which type exactly those partitions, and `entire_disk`, which admits none |
 | `applications` | the command, the desktop entry and the class of the window of an application | the associations `xdg_mime`, the desktop `hyprland` and the display manager `sddm` |
 | `keyring` | the protocol through which a program reaches the keyring | the version control `git` and the editor `vscode` |
 | `locale` | the variables of a session through which a service speaks the language of the flavor | the display manager `sddm` |
@@ -210,7 +210,7 @@ in such a channel, which no selected adapter in the scope of its provider reads,
 of the bootloader, the kernel, the initramfs and the init, which a minimal system without a
 userland runs, so a flavor loses no
 file of its root, no access to the bus, no service of the authentication, no grant and no
-encrypted place: a machine with Sunshine and without an authorization is an error at
+encrypted location: a machine with Sunshine and without an authorization is an error at
 `flavors.<flavor>.network.remote.desktop.realization.authorization`.
 
 `kernel_interfaces` binds an adapter to the system its program is built for. The interface of the
@@ -266,7 +266,7 @@ An adapter that no configuration selects is never evaluated. There is no global 
 A machine states its configuration in a directory whose tree is the tree of the keys. Every
 directory has a `default.nix`, every file is a function of the flake of CymenixOS `cymenixos`, the
 `system` of the platform and `self`, the flake of the machine, of which it names only what it uses,
-such as `{ cymenixos, system, ... }`, and it yields the value of the one constructor of its place,
+such as `{ cymenixos, system, ... }`, and it yields the value of the one constructor of its location,
 `cymenixos.lib.${system}.ports.<key>`, with its settings and its children, each a path to its
 directory:
 
@@ -282,7 +282,7 @@ The key of a constructor is the key of its node without its placeholders, such a
 `cymenixos.lib.${system}.ports.flavors.startup.kernel` for `flavors.(flavor).startup.kernel`,
 and the keys of an entry of `preferences` are those of the roles it states, such as
 `cymenixos.lib.${system}.ports.preferences.applications.terminal`. A port below a placeholder
-and its entries share the key, and the place of the file tells them apart:
+and its entries share the key, and the location of the file tells them apart:
 
 ```nix
 { cymenixos, system, ... }:
@@ -312,7 +312,7 @@ cymenixos.lib.${system}.ports.flavors.startup.kernel {
 A file reaches the packages of the platform as `cymenixos.legacyPackages.<system>` and the concepts
 of the core as `cymenixos.lib.<system>.core`, such as `authentication`.
 
-A file that states `inclusion = false` keeps its settings and leaves its node out of the
+A file that states `inclusion = false` retains its settings and leaves its node out of the
 configuration, with every node below it, as if the file named no such node, so a machine
 switches an application off without deleting what it states for it. Where the port of that node is
 `required`, the check of the configuration reports the node as absent.
@@ -328,8 +328,8 @@ cymenixos.lib.${system}.ports.flavors {
 }
 ```
 
-The resolution starts from the resolved base entry and lays the nodes of the entry over it place by
-place. A node the entry states replaces the settings of the node of the base at its place as a
+The resolution starts from the resolved base entry and lays the nodes of the entry over it location by
+location. A node the entry states replaces the settings of the node of the base at its location as a
 whole, never field by field, a child it does not state stays as the base states it, and a child that
 states `inclusion = false` leaves the node of the base out. A base entry may build on another, and
 `base_entry` never reaches the configuration. A base entry that names no entry of the file, or an
@@ -340,7 +340,7 @@ entry on it.
 the root and every child that is a path, the files of the source alone and never an output of a
 build, and calls each with `cymenixos`, `system` and `self`, so a file names a file of its machine, such as the
 encrypted file of its secrets, by a path relative to itself, and a file whose constructor is not
-the one of its place, or a child that no constructor made, is an error that names the place, the
+the one of its location, or a child that no constructor made, is an error that names the location, the
 constructor that belongs there and the file. `cymenixos.lib.<system>.load` resolves the directory of
 `directory` with `self` and assembles the
 machine; with `extensions`, the directories of the ports and adapters of a consumer, it assembles
@@ -394,7 +394,7 @@ applications.browsers = {
 };
 ```
 
-A node of a port of `list` selects its adapters by their names in `adapter` and keeps the settings
+A node of a port of `list` selects its adapters by their names in `adapter` and retains the settings
 of each under `adapters.<name>`. Every adapter it selects is an instance of its own at
 `<port>.adapters.<name>`, with the settings of the node, and a dependent that reads the port as a
 `map` receives the interface of every adapter by its name. Where something can only be one of
@@ -423,7 +423,7 @@ The use case `assembly` runs in five phases.
    channel, and its adapter translates them: `runit` turns a service into a service directory.
    A realization orders nothing: the assembly pulls the realizations once every interface exists,
    so a provider may depend on the interface of a reader of its channel, as every consumer of a
-   secret depends on the placement of the adapters of the secrets that pull its offer, and only
+   secret depends on the publication of the adapters of the secrets that pull its offer, and only
    the dependencies on interfaces form a cycle. The assembly yields the `realizations` of every instance by
    its path, and the `filled_realizations`, every value filled against the structure of its
    channel, which a reader states or the platform hands it as `channel_structures`, and it checks
@@ -456,7 +456,7 @@ default flavor that is not among the flavors.
 ### The module system
 
 The module system knows no machine. It is the port, the adapter, the cardinality, the structure, the
-field, the types of settings and of places, the realizations, the cost, the tree of ports, the
+field, the types of settings and of locations, the realizations, the cost, the tree of ports, the
 check of a configuration against that tree, the assembly and the manifest, as Carte knows no
 domain.
 
@@ -644,7 +644,7 @@ flavors.(flavor)                     port    default_flavor in its collection, a
       factors.(factor)               Option  the factors a grant names, no adapter
     authorization                    Option  (polkit)
     privilege_elevation              List    (sudo)
-    secrets                          List    (sops, age) no settings; the placement of a secret and its claim
+    secrets                          List    (sops, age) no settings; the publication of a secret and its claim
     tokens
       smart_card                     Option  (pcscd)
       hardware_token                 List    (yubikey)
@@ -788,7 +788,7 @@ flash, as Libreboot with its payload `unlocker`. A bootloader that does not fit 
 error of the evaluation.
 
 A machine whose whole disk is encrypted has no plaintext bootloader on its disk: `linux_unlocker`
-states a kernel and an initramfs as the `payload` it offers in the channel `bootloader`, the flash puts them in place of
+states a kernel and an initramfs as the `payload` it offers in the channel `bootloader`, the flash puts them instead of
 GRUB, and that unlocker asks the passphrase and the cards of the policy, mixes in the digest of the
 flash where the policy names the factor `firmware`, opens the disk, reads the menu the transition
 wrote onto the volume of the boot files and starts the chosen entry through kexec with the key
@@ -802,7 +802,7 @@ and, for the EFI system partition, its file system and mount point, and no parti
 role, as the owner decided on 2026-12-14. The bootloader names the pool and the partition it fills: `grub_efi` its EFI system partition
 and, for a disk that also starts through a BIOS, its BIOS boot partition, `grub_bios` its BIOS boot
 partition, or its pool alone where its code lives in the gap of a disk of MBR, and `limine` either.
-It offers those places in the channel `boot_partitions`, and the adapter of the pool, `gpt` or
+It offers those locations in the channel `boot_partitions`, and the adapter of the pool, `gpt` or
 `mbr`, reads them and writes the type of its table for the EFI system partition and the BIOS boot
 partition it names and the type of data for every other partition; reading a channel orders no
 instances, so the pull is no cycle. A bootloader offers that channel whatever its errors, so the
@@ -812,7 +812,7 @@ system partition it names on every disk of its pool, and a tree of its own below
 where it needs one; every consumer of the EFI system partition, from the entries of the firmware to
 the start of the system in memory, takes its mount point from that declaration. A partition the
 bootloader names that the machine does not declare, one its table cannot type, such as a BIOS boot
-partition on a disk of MBR or any partition of an entire disk, a place of the BIOS boot without a
+partition on a disk of MBR or any partition of an entire disk, a location of the BIOS boot without a
 partition on a table without a gap, and boot files on a format the bootloader cannot read are
 errors of the evaluation.
 
@@ -845,13 +845,13 @@ invocation is a program with its arguments, its environment and, where it waits 
 its retry, so the knowledge of every tool stays in its adapter in Nix. A phase is a list of
 invocations that runs in the order of the list, and no invocation has a name or names the work
 of another adapter: the order of the phases is the only order between adapters. The work of
-the block devices states its place in the storage and its stage, the presence of a device, its
-opening or the assembly of what it contains, so the work of an enclosing place comes first at any
+the block devices states its location in the storage and its stage, the presence of a device, its
+opening or the assembly of what it contains, so the work of an enclosing location comes first at any
 depth.
 
 The adapter `cpio` writes its `/init` as a program of the shell from these phases with
 `invocation_program` of the platform. It runs the invocations in their order, checks every
-result, keeps their time bounds, offers a shell on the console when an invocation fails, and at
+result, retains their time bounds, offers a shell on the console when an invocation fails, and at
 its end runs `switch_root` into the generation and `exec` of the init that the port
 `startup.init` of its flavor names in its `interface`.
 
@@ -860,7 +860,7 @@ its end runs `switch_root` into the generation and `exec` of the init that the p
 The init of a flavor composes the root of its flavor from what the adapters offer in the channel
 `root` and writes its activation, its switch, its boot and its signature as programs of the shell
 in the same way: the activation mounts the memory of the runtime, runs the phase `preparation`,
-lets `cymenixos activate` place `/etc`, the account database, the programs with setuid and
+lets `cymenixos activate` write `/etc`, the account database, the programs with setuid and
 capabilities and the hierarchy of the FHS, mounts the file systems of the start, enclosing mount
 points first, runs the phases `start`, `transition`, `home_activation` and `completion`, and hands off to process
 one, `/etc/runit/1` and the rest for runit. No path of NixOS exists on the machine; a package of
@@ -882,7 +882,7 @@ the layers that "The layers" states. There is no other command: every family is 
 
 | Request | What it does |
 |---|---|
-| `cymenixos activate`, `boot`, `switch`, `roll-back`, `place`, `home` and `rights` | compare the manifests, check the cost of every change and place the generations of a machine and of a home |
+| `cymenixos activate`, `boot`, `switch`, `roll-back`, `location`, `home` and `rights` | compare the manifests, check the cost of every change and write the generations of a machine and of a home |
 | `cymenixos install`, `migrate` and `table` | install and migrate the storage |
 | `cymenixos lighting` | the client of the lighting |
 
@@ -901,7 +901,7 @@ port depends on the flavors and the accounts of the machine, on the kernel, the 
 init, the authorization and the account services of every flavor and on the disks, and its
 interface is the composed machine: the generation, the default flavor, the boot entry and the
 manifest of every flavor, the order of the flavors, the homes of every account, what the bootloader
-places and the command. Its adapter `linux` composes them from those interfaces and from the
+writes and the command. Its adapter `linux` composes them from those interfaces and from the
 channels `home`, `root`, `initramfs` and `bootloader` of the interface `linux`, and an adapter for
 Windows or macOS would compose a running Windows or macOS from the same ports. A configuration
 selects it like every adapter, `system.platform.adapter = "linux"`, and a machine without a node of
@@ -964,10 +964,10 @@ findutils, shadow and kmod. `/usr/lib/modules` contains the modules of the kerne
 generation. `/usr/lib/locale/locale-archive` contains the locales.
 
 `/lib64/ld-linux-x86-64.so.2` and `/usr/lib/libc.so.6` come from one glibc of their own, built
-without the patch of nixpkgs that keeps the loader from reading `/etc/ld.so.cache`. The
+without the patch of nixpkgs that prevents the loader from reading `/etc/ld.so.cache`. The
 activation runs its `ldconfig` over `/etc/ld.so.conf`, which names `/usr/lib` and
 `/usr/local/lib`, so a binary built elsewhere finds its libraries as on Debian. The programs of
-nixpkgs keep the loader in the store that their own path names.
+nixpkgs retain the loader in the store that their own path names.
 
 ### Managed entries
 
@@ -997,7 +997,7 @@ needs the bit.
 
 A package of nixpkgs that has a path of NixOS compiled in is built for the platform Linux with
 an override that names the path of the FHS. The platform hands the patched packages to its
-adapters in place of the packages of nixpkgs, so an adapter never knows the difference.
+adapters instead of the packages of nixpkgs, so an adapter never knows the difference.
 
 | Package | Path of NixOS | Path of the FHS |
 |---|---|---|
@@ -1038,7 +1038,7 @@ makes of a concept names the structure of the platform:
 | `boot` | the directory and the mount point of the boot files that every adapter of the bootloader for Linux states in its setting `files` |
 | `channels` | every channel of the interface `linux` with its structure, as "Realizations" states |
 
-The platform also hands its declarations `platform.session_environment`, the one place that merges
+The platform also hands its declarations `platform.session_environment`, the one location that merges
 the variables of the sessions for the root of every flavor and for every home: two different values of a
 single valued variable are an `offer_collision` that names both
 providers, and a variable whose providers state a `separator`, such as `:`, is a list they
@@ -1046,7 +1046,7 @@ join.
 
 ### The parts of the platform
 
-The platform keeps its parts in levels beneath its adapter, `src/adapter/system/platform/linux`,
+The platform retains its parts in levels beneath its adapter, `src/adapter/system/platform/linux`,
 by the system they belong to. `command` makes the command
 `cymenixos`: its `wrapper`, which wraps the program of the transition with its programs and
 variables, its `composition` from the offers of the channel `root` of the default flavor, and its
@@ -1092,17 +1092,17 @@ order of the positions for `gpt`, and for `mbr` the numbers 1 to 4 of the primar
 for more than four partitions, the numbers 1 to 3 and the logical numbers from 5 on. A size is an amount in powers of 1024,
 such as `256M` or `4G`, or a share of the space the partitions before it leave, such as `50%`, and
 `100%`, the default, takes the rest, after which no partition follows. The
-command line `cymenixos` places every partition at a boundary of 1 MiB and refuses a disk too small for
+command line `cymenixos` arranges every partition at a boundary of 1 MiB and refuses a disk too small for
 its partitions, with the numbers. Every copy of a partition has an identifier of its own, from the
 serial of its disk and the names of its pool and of the partition, so two disks never share one.
 
-The adapter `entire_disk` writes no partition table at all, for a disk that keeps nothing in
+The adapter `entire_disk` writes no partition table at all, for a disk that retains nothing in
 plaintext, not even the table that names its partitions. Its single partition, of any name, is
 the entire disk at the position 1, with the size `100%` and no type, and a second partition is
 an error. The initramfs finds every disk of the pool by its serial and links it below
 `/dev/disk/by-serial`, `cymenixos` writes nothing for its table and hands the whole disk to the
 layer of the partition, and so LUKS rests directly on the disk, LVM inside it and ZFS inside the
-volumes of LVM. The firmware reads no such disk, so the bootloader keeps its files on another
+volumes of LVM. The firmware reads no such disk, so the bootloader retains its files on another
 pool.
 
 ```nix
@@ -1128,7 +1128,7 @@ system.storage.pools.vault = {
 ```
 
 A partition of another system on a disk of the pool, such as Windows beside CymenixOS, states its
-`preservation`, its identifier on the disk and its kind: the pool keeps its place, its size and
+`preservation`, its identifier on the disk and its kind: the pool retains its location, its size and
 its content and puts its own partitions into the free space around it.
 
 A partition with `encryption = true` is a volume of LUKS on its copy on every disk of its
@@ -1234,14 +1234,14 @@ volume of `/boot`, can in principle grow to the whole disk, and a volume of ZFS,
 shrinks, takes from its siblings no room it does not use. A volume
 without a size grows only alone in its group.
 
-Every place of the storage, a partition or a volume, is named by the path of its names, such as
+Every location of the storage, a partition or a volume, is named by the path of its names, such as
 `system.disk.vault`, and the core decides what follows from it: the opened device of an encrypted
-place, `/dev/mapper/system-disk-vault`. The early work of every place states that place and its
+write, `/dev/mapper/system-disk-vault`. The early work of every location states that location and its
 stage, the presence of a device, its opening or the assembly of what it contains, and the
-initramfs runs the work of an enclosing place first. The pool hands its encrypted
+initramfs runs the work of an enclosing location first. The pool hands its encrypted
 partitions to the unlocking and a subpool its encrypted volumes, each with its device, so the
-unlocking opens a place of any depth by the same policy. A subpool depends on no unlocking: its
-assembly follows the opening of its place by the order of the stages. The root and the location of the
+unlocking opens a location of any depth by the same policy. A subpool depends on no unlocking: its
+assembly follows the opening of its location by the order of the stages. The root and the location of the
 persistence name a volume of any depth by its innermost name, and a name that several volumes below
 the partition share is an error. A dataset is no block device, so a volume of ZFS takes no
 encryption, no subpool and no rule of growth. A dataset
@@ -1258,7 +1258,7 @@ reads on LVM.
 2. Before a transition writes boot files, it computes the space they need. Boot files are named
    by their digest, so a kernel is on the volume once, however many generations use it. Where
    the space is short, the transition grows the volume by its rule `growth`, then removes the
-   oldest generations that its rule `retention` does not keep, but never the generation before
+   oldest generations that its rule `retention` does not retain, but never the generation before
    the new one, which still starts the machine where the write of the new one fails, and refuses
    before it writes anything where the space is still short.
 3. Every layer states its growth: the volume `lvextend` within its group, the opening
@@ -1364,7 +1364,7 @@ through `cymenixos card` on that machine over SSH, each asking for its PIN on th
 card. For a decryption and an unlock the first card that answers wins, since any one card opens
 them. The enrollment of `deploy`, `enroll` and `admit` waits for every card on every machine,
 asking the cards of one machine all at once, and takes the key of each, so every card that answers
-opens the disks; a card that already keeps the credential of the relying party keeps it, so a
+opens the disks; a card that already retains the credential of the relying party retains it, so a
 deployment that runs again derives the same keys. The enrollment compares the cards that answer with
 the cards the factor `fido2` names by their fingerprints, the first 16 hexadecimal digits of the
 SHA-256 of the hmac-secret of a card in base64: a named card that does not answer is named and
@@ -1379,7 +1379,7 @@ account, which the deployment forwards. The derived keys live in the memory of t
 system in memory alone. The work tree of the flake on the client, with its `.git`, is copied to its
 path on the machine through the persistence, and belongs to the account whose home contains it.
 `cymenixos admit <host> --flake <flake>#<machine>` adds a card to an installed machine: it makes
-the credential on every plugged card that keeps none, and `cymenixos accept` on the machine gives
+the credential on every plugged card that retains none, and `cymenixos accept` on the machine gives
 every open volume a slot for each key that does not open it yet, once a key of an enrolled card
 opens it.
 
@@ -1393,7 +1393,7 @@ with the volumes and their file systems, or its file system with its mount point
 with its key source, the layers below the root such as the swap, and the code of the bootloader.
 Every layer names the programs its adapter of the module system writes for it: the `probe`, which
 ends with one of five states, the same for every layer, present, absent, contradicting the
-configuration, incomplete, or waiting for a migration its adapter can perform in place, and the
+configuration, incomplete, or waiting for a migration its adapter can perform in situ, and the
 `creation`, the `growth`, the `migration`, the `shrinkage`, the `mount`, the `opening` and the
 `closing`, each where the format has one.
 
@@ -1409,13 +1409,13 @@ MiB, with amounts, shares, foreign partitions and the limits of MBR.
 | Request | What it does |
 |---|---|
 | `cymenixos install --report <generation>` | reports every layer as present, missing, incomplete, waiting for a migration, contradicting or locked, and changes nothing; it ends with 0 where every layer is there, 4 where one is missing, 7 where one waits for a migration and 5 where one contradicts |
-| `cymenixos install <generation>` | creates every missing layer, completes every incomplete one, opens every layer and mounts every file system below `/mnt`, supplies every path of the closure that `/mnt/nix/store` lacks from one source, the store of the running system by default, the socket of a deployment with `--closure-socket <path>`, or the network with `--closure-network <derivation>`, which copies the derivation of the generation and its derivations into that store and builds it there, substituting what a cache offers, so a stick needs to contain only a minimal closure and the derivations, registers the closure there, and lays the store of the root over its own until the installation is placed where the paths did not come from its own store, places the key of the unlocking at the source of its factor `key_file`, writes the boot files and the menu below `/mnt` and runs the phase `boot` of the activation inside that root, fills the boot partitions of every disk of the pool of the root, and unmounts and closes everything; a pending migration refuses it with 7 before anything changes |
+| `cymenixos install <generation>` | creates every missing layer, completes every incomplete one, opens every layer and mounts every file system below `/mnt`, supplies every path of the closure that `/mnt/nix/store` lacks from one source, the store of the running system by default, the socket of a deployment with `--closure-socket <path>`, or the network with `--closure-network <derivation>`, which copies the derivation of the generation and its derivations into that store and builds it there, substituting what a cache offers, so a stick needs to contain only a minimal closure and the derivations, registers the closure there, and lays the store of the root over its own until the installation is written where the paths did not come from its own store, writes the key of the unlocking at the source of its factor `key_file`, writes the boot files and the menu below `/mnt` and runs the phase `boot` of the activation inside that root, fills the boot partitions of every disk of the pool of the root, and unmounts and closes everything; a pending migration refuses it with 7 before anything changes |
 | `cymenixos migrate <generation>` | where a layer waits for a migration, such as a partition that grows into the free space after it with the LUKS, the physical volume of LVM and the file system inside it, an ext4 that becomes btrfs through `btrfs-convert`, or a plaintext partition that becomes encrypted through `cryptsetup reencrypt`, shows the report, asks the account at the terminal to type `yes`, or takes `--confirmation`, and performs every migration; without a terminal and without `--confirmation` it ends with 2 and changes nothing |
 | `cymenixos migrate --report <generation>` | the report of `install --report` |
 | `cymenixos table <description> <disk>` | writes the partition table of a description onto an empty disk or the file of an image, which the writer of an image runs, and refuses a disk that has any signature |
 
 Every difference between the configuration and a disk has a class: a layer that is missing grows
-the storage and `install` creates it, a layer that keeps its content while it changes is a
+the storage and `install` creates it, a layer that retains its content while it changes is a
 migration that only `migrate` performs, so no migration happens as a side effect, and a layer that
 contradicts the configuration is destructive. **No adapter ever destroys data as a side effect.**
 A contradiction stops `install` before anything changes, and the command line then names
@@ -1454,7 +1454,7 @@ Tasks at fixed times go through the port `services.task_scheduler`.
 
 ## Accounts
 
-A service brings its service account in the channel `root`. A uid is allocated once and kept in the state
+A service brings its service account in the channel `root`. A uid is allocated once and retained in the state
 of the machine, so it never changes. A password the configuration does not declare is state:
 alice changes hers with `passwd`, and the next switch leaves it as it is.
 
@@ -1475,7 +1475,7 @@ alone, such as `sddm` for its halt and its reboot. `agetty` offers the logins at
 states no actions. `elogind` offers them as well, through agetty as a tool of its own, and knows
 which account is active and local at which seat; it enforces `presence`, responds to polkit, udisks
 and NetworkManager, and states the actions, each handing over to `loginctl`. CymenixOS uses it
-while it stays free of systemd. It keeps its state below `/run/elogind`, and no `/run/systemd`
+while it stays free of systemd. It retains its state below `/run/elogind`, and no `/run/systemd`
 exists, so every program that reads that state links the `libelogind` of the platform: polkit,
 `linux-pam`, `libseat` of `seatd` with the compositors built against it, `wireplumber` and
 NetworkManager, as the README of the packages of the platform states with every program that does
@@ -1619,13 +1619,13 @@ removes the managed paths the new generation no longer states, as "Managed entri
 
 The environment of an account, the successor of home-manager, is declared by the machine alone,
 through the entry of the account in `preferences.(user)` and the roles of its flavor. There is no
-home of its own: the owner stated on 2026-12-15 "es gibt kein home placement. wir haben keinen home
+home of its own: the owner stated on 2026-12-15 "es gibt kein home publication. wir haben keinen home
 manager. es gibt nur ein system". Every file, link and directory a role offers below the home of
 an account is an entry of the system, in the `configuration.json` of the generation and in the
-record of the managed entries, and a switch places and removes it like every entry of `/etc`. The
-activation places the entries below a home after it realized the accounts, with the rights of
+record of the managed entries, and a switch writes and removes it like every entry of `/etc`. The
+activation writes the entries below a home after it realized the accounts, with the rights of
 the account, in a thread that has taken the identity of the account, so root never follows a
-link an account placed; before that it hands the home and every directory on the way to an entry
+link an account written; before that it hands the home and every directory on the way to an entry
 to the account without following a link.
 
 The programs the roles of a home offer are programs of the machine in `/usr/bin` and

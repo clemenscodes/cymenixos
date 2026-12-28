@@ -9,7 +9,7 @@ resource `removable_storage` for the authorization by the actions of udisks: `mo
 `filesystem-unmount-others` and `eject-media`, and `format` by `modify-device`, so the adapter of
 the authorization knows no action of udisks itself. Its tools, such as
 `udisksctl`, appear below `/usr/bin`. The adapter creates the state directories of the daemon
-while the machine activates and places the configuration of its package at
+while the machine activates and writes the configuration of its package at
 `/etc/udisks2/udisks2.conf`, where the daemon looks for it.
 
 It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and

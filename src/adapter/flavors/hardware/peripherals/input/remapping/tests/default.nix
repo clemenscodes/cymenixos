@@ -9,7 +9,7 @@ let
     modifier.key = "CONTROL_L";
     tap.key = "ESC";
   };
-  error_places =
+  error_locations =
     value:
     map
       (settings_error: {
@@ -49,12 +49,12 @@ in
   }
   {
     name = "a modifier map with all its keys conforms";
-    outcome = error_places { modifier_maps = [ modifier_map ]; };
+    outcome = error_locations { modifier_maps = [ modifier_map ]; };
     expectation = [ ];
   }
   {
     name = "a modifier map without its tap misses a field";
-    outcome = error_places {
+    outcome = error_locations {
       modifier_maps = [ (removeAttrs modifier_map [ "tap" ]) ];
     };
     expectation = [
@@ -70,7 +70,7 @@ in
   }
   {
     name = "a timeout of a tap that is a text is refused";
-    outcome = error_places {
+    outcome = error_locations {
       modifier_maps = [
         (
           modifier_map
@@ -96,7 +96,7 @@ in
   }
   {
     name = "a modifier map that is no list is refused";
-    outcome = error_places { modifier_maps = modifier_map; };
+    outcome = error_locations { modifier_maps = modifier_map; };
     expectation = [
       {
         variant = "type_mismatch";

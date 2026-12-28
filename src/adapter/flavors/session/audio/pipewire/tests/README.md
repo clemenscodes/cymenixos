@@ -11,13 +11,13 @@ cases read its interface: no mixer and no switch without them, the command of th
 names, the switch where outputs are stated, which responds with the title of its output and sends
 no notification of its own, and the actions of the volume through wpctl, by five
 percent by default and with the step and the limit alice states. A package of its own settings
-runs the services and names the plugins and devices of ALSA in place of the pipewire of
+runs the services and names the plugins and devices of ALSA instead of the pipewire of
 nixpkgs.
 
 The evaluation builds nothing. The clock and the configuration of ALSA are files the adapter
 writes from text, so a case states the text it expects and compares its store path with the source
-the adapter places: the rate, the allowed rates and the period of the clock as the quantum of pipewire, the period
-and its bounds alice prefers in her clock while bob keeps those of the flavor, the rates she prefers, and the plugins of
+the adapter writes: the rate, the allowed rates and the period of the clock as the quantum of pipewire, the period
+and its bounds alice prefers in her clock while bob retains those of the flavor, the rates she prefers, and the plugins of
 ALSA, which name the libraries of a package of compatibility only where one is stated. A flavor without the audio of the machine refuses the sound
 server of every user with an error at its path.
 

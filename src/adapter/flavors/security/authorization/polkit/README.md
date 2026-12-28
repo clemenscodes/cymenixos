@@ -27,7 +27,7 @@ condition and its mechanisms:
   an `authentication` requests that the subject authenticate itself, through the service `polkit-1` of
   the stack, before polkit allows the action, every time unless the setting
   `confirmation.retention` of the adapter is `true`, `false` by default, which lets polkit
-  keep the authentication for a short while. Where the policy of an `authentication` of a rule
+  retain the authentication for a short while. Where the policy of an `authentication` of a rule
   requires two factors or more, the service `polkit-1` requires every factor that applies to it
   beside the password, for every rule, and otherwise either suffices. polkit tests `presence` and both origins only where
   the login of the flavor states that it knows the active local session; an `authentication`
@@ -48,7 +48,7 @@ condition and its mechanisms:
   offers, makes its account a member of the group `confirmation` of that elevation where its
   condition names an `authentication`, of its group `conjunction` where the policy of that
   `authentication` requires two factors or more, and of its group `passage` where it names none,
-  beside its rule of polkit, which the machine authority keeps whatever realizes it, and every
+  beside its rule of polkit, which the machine authority retains whatever realizes it, and every
   condition the mechanism of the elevation cannot enforce is an enforcement absence that names it.
 
 - `group`: an action of a resource that a realization the adapter of an endpoint offers
@@ -64,7 +64,7 @@ condition and its mechanisms:
 
 - `file_access_control_list`: a grant of a tree of files, a resource of `file_tree` with its path,
   becomes an access of the account of its principal to that tree, `rX` for `read`, `w` for
-  `write` and `x` for `execute`, which the program `file-tree-access` in the phase `transition` of every activation places as
+  `write` and `x` for `execute`, which the program `file-tree-access` in the phase `transition` of every activation writes as
   POSIX ACLs through the script of `trees` with the rights of the owner of the tree, the account
   that owns it or root for a tree of the machine; every condition of such a grant is an enforcement
   absence that names this mechanism.

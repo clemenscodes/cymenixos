@@ -418,7 +418,7 @@ adapter {
               phases = {
                 block_device = [
                   {
-                    place = [ ];
+                    location = [ ];
                     stage = "opening";
                     invocations = [
                       network_invocation

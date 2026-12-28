@@ -23,7 +23,7 @@ flavor, `flavors.(flavor).region`, whose language it gives its own interface.
 
 `region` is the exception of the concern of the region, the structure of `src/core/region`: a
 stated field replaces that field of the region, such as `language.code`, and `null`
-declines the region, so Sunshine keeps the language it has by default.
+declines the region, so Sunshine retains the language it has by default.
 
 `pairing`, none by default, states three secrets, which the adapter offers
 as the secrets `sunshine/state`, `sunshine/certificate` and `sunshine/key` in the channel `secrets` of
@@ -31,16 +31,16 @@ the interface `linux`: `state`, the state of
 Sunshine with its account of the web interface and the clients it has paired, `certificate`,
 its certificate, and `key`, the key of that certificate, such as
 `pairing = { state = ./state.age; certificate = ./certificate.age; key = ./key.age; };`. Where it is stated, an invocation of
-every transition places them in the configuration of the service account, so a machine installed anew
-keeps its pairings and no client pairs again. Without it, Sunshine creates its own on the first
+every transition writes them in the configuration of the service account, so a machine installed anew
+retains its pairings and no client pairs again. Without it, Sunshine creates its own on the first
 start, and every client pairs anew.
 
 `web_interface`, none by default, names the `account` of the web interface of Sunshine and its
 `password`, the secret of the password, such as
 `web_interface = { account = "alice"; password = ./password.age; };`. The adapter offers the
 password as the secret `sunshine/web_interface_password` of the machine in the channel `secrets`,
-and an invocation of every transition, after the state is placed, reads it from
-where the adapter of the secrets places it and runs `sunshine (configuration) --creds` with the account and
+and an invocation of every transition, after the state is written, reads it from
+where the adapter of the secrets writes it and runs `sunshine (configuration) --creds` with the account and
 the password as the service account `sunshine`, with its home as `HOME` and the same
 configuration file as the service, so Sunshine writes the credentials into its state.
 
@@ -105,7 +105,7 @@ flavors.desktop = {
   the directory of the socket and the use of the socket through POSIX ACLs, and names the socket
   in `PULSE_SERVER`, so Sunshine streams the sound of that account. It sets each ACL through
   `setpriv` with the rights of that account, which owns all three, and with `setfacl --physical`,
-  which follows no link, so a link the account places in its runtime directory reaches nothing but
+  which follows no link, so a link the account writes in its runtime directory reaches nothing but
   what the account may change itself, and root never acts on a path the account controls. The
   adapter reads the
   `protocol` of every socket, and a socket of a protocol other than `pulseaudio`, which
@@ -139,9 +139,9 @@ since libgbm of nixpkgs looks for its backends below `/run/opengl-driver` alone.
 
 The web interface of Sunshine speaks the language of the region of its users,
 `flavors.(flavor).region`: where every user of the flavor states the same `language.code`, the
-`sunshine.conf` that an invocation of every transition places in the configuration of the service
+`sunshine.conf` that an invocation of every transition writes in the configuration of the service
 account, before the files of its state, states that `locale`. Where the users disagree, or its
-setting `region` declines the region with `null`, the file states no `locale`, and Sunshine keeps
+setting `region` declines the region with `null`, the file states no `locale`, and Sunshine retains
 its own language, English. The service and `sunshine --creds` both name that file as the first
 argument of `sunshine`. A stated `language.code` in that setting replaces the one of the
 region.
@@ -152,14 +152,14 @@ The home of `sunshine` is `/var/lib/sunshine`, which every transition creates, t
 `.config`, `.config/sunshine` and `.config/sunshine/credentials` below it, with the mode 0700 and
 the service account as its owner, and then makes every file below it writable for its owner with
 `chmod --recursive u+w`. Sunshine copies its default `apps.json` from its read only assets in the
-store where the file is missing, so a copy can never stay read only and block Sunshine later. Sunshine keeps its configuration, its credentials, its
+store where the file is missing, so a copy can never stay read only and block Sunshine later. Sunshine retains its configuration, its credentials, its
 certificate and the clients it paired below `.config/sunshine` there. An account sets them through
 its web interface on the port 47990, where the first visit chooses the name and the password of
 its administration.
 
 It depends on the adapters of the secrets of its flavor, `flavors.(flavor).security.secrets`,
 as a `required_map`, so a flavor without one is an error at the adapter, whether or not it
-states a secret, and it reads the path of a secret from the placement of the adapter of the
+states a secret, and it reads the path of a secret from the publication of the adapter of the
 secrets that claims it.
 
-Where it places a pairing, it offers the probe `sunshine_pairing` in the channel `probes`, which expects every file of the pairing to belong to `sunshine` with the mode 0600 and its certificate to contain a certificate.
+Where it writes a pairing, it offers the probe `sunshine_pairing` in the channel `probes`, which expects every file of the pairing to belong to `sunshine` with the mode 0600 and its certificate to contain a certificate.

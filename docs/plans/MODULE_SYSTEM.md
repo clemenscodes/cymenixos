@@ -139,7 +139,7 @@ no noun fits, the name in the code is wrong, the code is renamed, and the word i
   no shortened form. An acronym is spelled out, as `virtual_private_network`. A proper name that
   is only ever spelled as letters, such as the name of a tool, stays as it is.
 - Every identifier is written in snake case: every attribute, binding, argument and key of a
-  configuration, as Carte and Rust write them, so the move to Carte keeps every name.
+  configuration, as Carte and Rust write them, so the move to Carte retains every name.
 - A value is named for what it is, never for what an act left behind. The sentence "this value is
   a ..." completes with the name alone.
 - A binding whose value is a function is named for the value it yields, such as `description`,
@@ -162,10 +162,10 @@ check returns its errors as a list and never throws, and only a presentation tur
 failure. A script never destroys an error: no `2>/dev/null`, no `|| true` and no status left
 unchecked.
 
-## Nothing is kept for later
+## Nothing remains for later
 
 The code states what is, now. No shim for an older caller, no alias of a name that moved and no
-code kept in case it is needed again. Code that nothing reaches is removed, and git keeps what it
+code retained in case it is needed again. Code that nothing reaches is removed, and git retains what it
 was.
 
 ## The core and the application
@@ -798,7 +798,7 @@ Create `core/module_system/README.md`:
 # The module system
 
 The module system knows no machine. It is the port, the adapter, the structure, the field, the
-types of places, the contribution, the cost, the record of a value and its filling with defaults,
+types of locations, the contribution, the cost, the record of a value and its filling with defaults,
 as `docs/ARCHITECTURE.md` states. Every concept is a directory of its own, and `default.nix`
 gathers them into one value. Its code reaches `builtins` alone.
 ```
@@ -838,7 +838,7 @@ let
     structure_closure = error: "the structure ${error.structure_name} is closed, so no extension adds the field ${error.field_name}";
     default_absence = error: "the extension of the structure ${error.structure_name} adds the field ${error.field_name} without a default";
     port_mismatch = error: "${path_text error.path}: expected an adapter of the port ${error.expectation}, found an adapter of the port ${error.finding}";
-    dependency_shape = error: "the dependency ${error.dependency_name} of the adapter ${error.adapter_name} of the port ${error.port_name} is no place of adapters";
+    dependency_shape = error: "the dependency ${error.dependency_name} of the adapter ${error.adapter_name} of the port ${error.port_name} is no location of adapters";
     dependency_absence = error: "${path_text error.path}: the dependency ${error.dependency_name} needs an adapter of the port ${error.port_name}, and the configuration selects none";
     dependency_excess = error: "${path_text error.path}: the dependency ${error.dependency_name} takes no more than a single adapter of the port ${error.port_name}, and the configuration selects ${toString error.count}";
     receiver_absence = error: "${path_text error.path}: the adapter contributes to the port ${error.port_name}, which is not among its receivers";
@@ -1024,7 +1024,7 @@ git commit --message "feat(module_system): errors as values and the costs of a c
 
 - [ ] **Step 1: Write the cases first**
 
-The cases of the places of adapters follow in Task 5, once ports and adapters exist.
+The cases of the locations of adapters follow in Task 5, once ports and adapters exist.
 
 Create `core/module_system/type/tests/README.md`:
 
@@ -1203,7 +1203,7 @@ in [
     expectation = "activation";
   }
   {
-    name = "a field keeps its stated cost and default";
+    name = "a field retains its stated cost and default";
     outcome = let
       field = structure.field type.integer {
         default = 5;
@@ -1324,8 +1324,8 @@ Create `core/module_system/type/README.md`:
 ```markdown
 # Type
 
-The types of values and places: `text`, `integer`, `boolean`, `derivation`, `list`, `map`,
-`option`, `enumeration`, a structure from `structure`, and `adapter`, the place of exactly one
+The types of values and locations: `text`, `integer`, `boolean`, `derivation`, `list`, `map`,
+`option`, `enumeration`, a structure from `structure`, and `adapter`, the location of exactly one
 adapter of a port. `errors` checks a value against a type and returns every error with its path.
 `items` and `children` walk a value along its type with `builtins.genericClosure`, so no function
 recurses; the record and the filling compose their results from the same walk.
@@ -1640,8 +1640,8 @@ git commit --message "feat(module_system): types, structures and extensions, che
 **Interfaces:**
 - Consumes: `module_system.error`, `module_system.structure`, `module_system.type`.
 - Produces:
-  - `module_system.port declaration`: `{ module_system_variant = "port"; name; adapter_cost; settings; interface; dependencies; reception; }`. `name` and `adapter_cost` are required; `settings` and `interface` default to empty closed structures, `dependencies` to `{}`, and `reception`, the structure of the contributions the port receives, to `null`. A dependency is a place type: `type.adapter port`, `type.option (type.adapter port)` or `type.list (type.adapter port)`.
-  - `module_system.adapter declaration`: `{ module_system_variant = "adapter"; port; name; dependencies; implementation; receivers; settings; declaration_errors; }`, callable with its settings. `port`, `name` and `implementation` are required; `settings` defaults to an empty closed structure, `dependencies` to `{}` and `receivers`, the ports it contributes to, to `[]`. Its `settings` is the closed structure `<port name>/<adapter name>` of the fields of its port and its own; its `dependencies` are those of its port and its own. `declaration_errors` names every setting and dependency it declares twice and every dependency that is no place of adapters. A call yields the selection `{ module_system_variant = "selection"; adapter; settings; }`. `implementation { settings, dependencies, contributions }` yields `{ interface ? {}; contributions ? []; }`.
+  - `module_system.port declaration`: `{ module_system_variant = "port"; name; adapter_cost; settings; interface; dependencies; reception; }`. `name` and `adapter_cost` are required; `settings` and `interface` default to empty closed structures, `dependencies` to `{}`, and `reception`, the structure of the contributions the port receives, to `null`. A dependency is a location type: `type.adapter port`, `type.option (type.adapter port)` or `type.list (type.adapter port)`.
+  - `module_system.adapter declaration`: `{ module_system_variant = "adapter"; port; name; dependencies; implementation; receivers; settings; declaration_errors; }`, callable with its settings. `port`, `name` and `implementation` are required; `settings` defaults to an empty closed structure, `dependencies` to `{}` and `receivers`, the ports it contributes to, to `[]`. Its `settings` is the closed structure `<port name>/<adapter name>` of the fields of its port and its own; its `dependencies` are those of its port and its own. `declaration_errors` names every setting and dependency it declares twice and every dependency that is no location of adapters. A call yields the selection `{ module_system_variant = "selection"; adapter; settings; }`. `implementation { settings, dependencies, contributions }` yields `{ interface ? {}; contributions ? []; }`.
   - `module_system.contribution receiver value`: `{ module_system_variant = "contribution"; receiver; value; }`.
 
 - [ ] **Step 1: Write the cases first**
@@ -1714,7 +1714,7 @@ in [
     ];
   }
   {
-    name = "a dependency that is no place of adapters is a dependency shape";
+    name = "a dependency that is no location of adapters is a dependency shape";
     outcome =
       (adapter {
         port = bootloader_port;
@@ -1909,7 +1909,7 @@ in [
     ];
   }
   {
-    name = "a place of a bootloader refuses an adapter of the kernel";
+    name = "a location of a bootloader refuses an adapter of the kernel";
     outcome = type.errors {
       type = machine;
       value = {bootloader = linux {};};
@@ -1924,7 +1924,7 @@ in [
     ];
   }
   {
-    name = "a place of a single bootloader refuses a list of bootloaders";
+    name = "a location of a single bootloader refuses a list of bootloaders";
     outcome = type.errors {
       type = machine;
       value = {bootloader = [(grub {}) (grub {})];};
@@ -2043,7 +2043,7 @@ Create `core/module_system/adapter/README.md`:
 An adapter implements a port. It takes the settings of its port and its own in one structure,
 adds its own dependencies to those of its port, names the ports it contributes to as its
 `receivers`, and has an `implementation` that yields its interface and its contributions. A call
-of an adapter with its settings is a selection, the value a configuration states in a place.
+of an adapter with its settings is a selection, the value a configuration states in a location.
 ```
 
 Create `core/module_system/adapter/default.nix`:
@@ -2113,7 +2113,7 @@ Run: `alejandra --quiet core nix && alejandra --check core nix`
 Expected: `Congratulations! Your code complies with the Alejandra style.` A first pass may leave a file that the check still refuses; then run `alejandra --quiet` once more.
 
 Run: `git add core nix && nix flake check --print-build-logs`
-Expected: exit code 0, and `evaluation> [EVALUATION] 29 cases agree with their expectation.` Among them: a place of a single bootloader refuses a list of bootloaders, which is how two bootloaders cannot be written down.
+Expected: exit code 0, and `evaluation> [EVALUATION] 29 cases agree with their expectation.` Among them: a location of a single bootloader refuses a list of bootloaders, which is how two bootloaders cannot be written down.
 
 - [ ] **Step 6: Commit**
 
@@ -3046,7 +3046,7 @@ git commit --message "feat(assembly): assemble a configuration into interfaces, 
 ### Task 8: The architecture as built
 
 **Files:**
-- Modify: `docs/ARCHITECTURE.md`, the sections "A port", "An adapter", "How many adapters a place takes" and the step "Collect" of "The assembly"
+- Modify: `docs/ARCHITECTURE.md`, the sections "A port", "An adapter", "How many adapters a location takes" and the step "Collect" of "The assembly"
 
 **Interfaces:**
 - Consumes: the module system of Tasks 3 to 7.
@@ -3129,7 +3129,7 @@ in
 |---|---|
 | `name` | the concept |
 | `adapter_cost` | the cost of replacing one adapter of the port by another |
-| `dependencies` | the ports whose interface an adapter of this port receives, each as a place: `type.adapter`, `type.option` or `type.list` of a port |
+| `dependencies` | the ports whose interface an adapter of this port receives, each as a location: `type.adapter`, `type.option` or `type.list` of a port |
 | `settings` | the settings every adapter of the port shares, each with the cost of a change of its value |
 | `interface` | what the port offers to the ports that depend on it |
 | `reception` | the structure of the contributions the port receives, or `null` |
@@ -3171,7 +3171,7 @@ implementation receives its filled settings, the interfaces of its dependencies 
 contributions its port receives.
 ````
 
-- [ ] **Step 2: State the types of places as built**
+- [ ] **Step 2: State the types of locations as built**
 
 In `docs/ARCHITECTURE.md`, replace this text:
 

@@ -39,7 +39,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_value_keeps_its_count() {
+    fn the_value_retains_its_count() {
         let count: u64 = 7;
 
         let value = PartitionIndex::from(count);

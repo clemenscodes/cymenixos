@@ -83,14 +83,14 @@ impl PivStanza {
         &self,
         shared_secret: &[u8],
         recipient: &[u8],
-        place: &str,
+        location: &str,
     ) -> Result<FileKey, Error> {
         let salt = [self.ephemeral_point.as_slice(), recipient].concat();
         let wrapping_key = hkdf(&salt, KEY_LABEL, shared_secret);
         let file_key =
             aead_decrypt(&wrapping_key, FILE_KEY_BYTES, &self.wrapped_key).map_err(|_| {
                 Error::KeyUnwrapping {
-                    place: place.to_owned(),
+                    location: location.to_owned(),
                 }
             })?;
         Ok(FileKey::init_with_mut(|key| key.copy_from_slice(&file_key)))

@@ -31,8 +31,8 @@ in
 [
   {
     name =
-      "the start places the system in memory on the EFI system partition the bootloader of the"
-      + " machine declares, and searches no other place";
+      "the start writes the system in memory on the EFI system partition the bootloader of the"
+      + " machine declares, and searches no other location";
     outcome = {
       declared = presence "system_directory=\"/efi\"" signed;
       undeclared = presence "system_directory=\"\"" undeclared;

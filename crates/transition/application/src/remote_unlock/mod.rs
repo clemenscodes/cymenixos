@@ -428,7 +428,7 @@ mod tests {
     }
 
     #[test]
-    fn an_enrollment_asks_every_card_and_makes_a_credential_only_where_a_card_keeps_none() {
+    fn an_enrollment_asks_every_card_and_makes_a_credential_only_where_a_card_retains_none() {
         let unlock = unlock_factory("", &["first"]);
         let challenge = CardChallenge {
             relying_party: "cymenixos".to_owned(),

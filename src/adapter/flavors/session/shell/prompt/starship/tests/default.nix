@@ -111,7 +111,7 @@ in
     expectation = [ ];
   }
   {
-    name = "starship places its configuration in the home";
+    name = "starship writes its configuration in the home";
     outcome = entry_paths "files" realization_values;
     expectation = [ configuration_path ];
   }

@@ -95,7 +95,7 @@ in
   }
   {
     name =
-      "a dataset of a pool on a volume of LVM keeps the name GRUB gives that volume, so GRUB"
+      "a dataset of a pool on a volume of LVM retains the name GRUB gives that volume, so GRUB"
       + " searches its menu there first";
     outcome = {
       volume =
@@ -125,7 +125,7 @@ in
   {
     name =
       "a pool of the compatibility grub is created with the features the readers of GRUB read, "
-      + "whose file every machine of the pool keeps";
+      + "whose file every machine of the pool retains";
     outcome = {
       inherit (grub.interface) compatibility;
       creation = presence ".*zpool create .*-o compatibility=grub .*" grub_creation;
@@ -164,7 +164,7 @@ in
     };
   }
   {
-    name = "a pool without a compatibility names none and keeps no file of features";
+    name = "a pool without a compatibility names none and retains no file of features";
     outcome = {
       inherit (plain.interface) compatibility;
       creation = presence ".*compatibility.*" plain.interface.installation.creation;
@@ -247,19 +247,19 @@ in
     };
   }
   {
-    name = "the import of a pool is the assembly at the place of its partition, retried";
+    name = "the import of a pool is the assembly at the location of its partition, retried";
     outcome =
       let
         work = head (head plain.interface.realization.early).phases.block_device;
         invocation = head work.invocations;
       in
       {
-        inherit (work) place stage;
+        inherit (work) location stage;
         inherit (invocation) retry;
         arguments = map (argument: argument.text) invocation.arguments;
       };
     expectation = {
-      place = [
+      location = [
         "system"
         "vault"
       ];
@@ -276,7 +276,7 @@ in
   {
     name =
       "the closing waits a bounded time for a pool that a program which just ended "
-      + "still keeps open, and names the pool that stays busy";
+      + "still retains open, and names the pool that stays busy";
     outcome =
       let
         inherit (plain.interface.installation) closing;

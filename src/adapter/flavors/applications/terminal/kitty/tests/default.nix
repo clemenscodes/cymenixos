@@ -324,7 +324,7 @@ in
       };
   }
   {
-    name = "kitty places its configuration in the home of alice as her file";
+    name = "kitty writes its configuration in the home of alice as her file";
     outcome = home_files;
     expectation = [
       {
@@ -517,7 +517,7 @@ in
     '';
   }
   {
-    name = "kitty keeps the pictographs of its font where the node declines the symbols font";
+    name = "kitty retains the pictographs of its font where the node declines the symbols font";
     outcome = symbols_source { appearance.fonts.symbols = null; };
     expectation = symbols_file "";
   }

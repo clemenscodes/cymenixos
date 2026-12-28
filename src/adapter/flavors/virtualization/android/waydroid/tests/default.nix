@@ -163,7 +163,7 @@ in
     ];
   }
   {
-    name = "an exception that declines the locale and the time zone keeps them to android";
+    name = "an exception that declines the locale and the time zone retains them to android";
     outcome = container_arguments (
       regional_arguments
       // {

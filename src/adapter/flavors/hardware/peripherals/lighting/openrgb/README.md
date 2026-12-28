@@ -35,16 +35,16 @@ that states no `colors` takes a color of that theme, as its six hexadecimal digi
 `illumination` takes the `accent` of the palette and the `darkness` takes its `shadow`. Its setting
 `appearance` is the exception of the lighting, a structure of the core `appearance`: its `theme`
 replaces the values of the theme it states. The colors a look states always win, and without a
-theme, or with `appearance.theme = null` in its settings, every look keeps its colors
+theme, or with `appearance.theme = null` in its settings, every look retains its colors
 as the configuration states them. An exception of the theme without a theme is
-an error of the concern. The client keeps its
+an error of the concern. The client retains its
 state below the state directory of the account that runs it. The interface of the adapter offers the
 client as the commands of the port: `lighting status`, `lighting toggle` and `lighting brightness`,
 each by its path in the store. The server listens without
 authentication, so every account of the machine reaches it.
 
 The devices of `virtual_machines` are the bus addresses of the devices a guest of the hypervisor may
-take, such as a graphics card whose buses the server keeps open, which would keep the card from
+take, such as a graphics card whose buses the server retains open, which would retain the card from
 leaving the machine for the guest. Its realization in the channel `hypervisor` contains a hook for
 them: before a guest takes one,
 the program of `pause.sh` marks the guest below `/run/lighting/pauses` and ends the server, and once

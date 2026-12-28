@@ -11,4 +11,4 @@ keyboard, and the desktop entry and the default of its interface.
 The evaluation builds nothing. The configuration and the theme of btop are files the adapter
 writes from text, so a case fills the same templates itself, the configuration with the name of
 its theme and the theme with the palette of Catppuccin, alone or with the background alice
-states, and compares the store path of that text with the source the adapter places.
+states, and compares the store path of that text with the source the adapter writes.

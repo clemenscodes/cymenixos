@@ -18,7 +18,7 @@ let
       shift
       setpriv --reuid "$owner" --regid "$owner" --init-groups -- "$@"
     }
-    place_tree() {
+    location_tree() {
       owner="$1"
       tree="$2"
       entries="$3"
@@ -65,7 +65,7 @@ in
             entries
           ];
         in
-        "place_tree ${concatStringsSep " " arguments}\n";
+        "location_tree ${concatStringsSep " " arguments}\n";
     in
     preamble + concatMapStrings tree_line (attrNames tree_accesses) + conclusion;
 }

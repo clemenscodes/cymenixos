@@ -81,7 +81,7 @@ let
     ''
     + opening_text
     + ''
-      until open_places /tmp/handover; do
+      until open_locations /tmp/handover; do
         sleep 10
       done
     ''
@@ -120,7 +120,7 @@ let
         padding=$(((4 - size % 4) % 4))
         head -c "$padding" /dev/zero >> /tmp/initramfs
         if ! (cd /tmp/handover && find . | cpio -o -H newc) >> /tmp/initramfs; then
-          printf 'error: linux-unlocker: no archive of the opened places for %s\n' "$identifier"
+          printf 'error: linux-unlocker: no archive of the opened locations for %s\n' "$identifier"
           return 1
         fi
         if ! kexec --load "$kernel" --initrd=/tmp/initramfs --command-line="$parameters"; then

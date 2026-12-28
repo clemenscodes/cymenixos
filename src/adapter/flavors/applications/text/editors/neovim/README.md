@@ -6,8 +6,8 @@ from `nvim.desktop`. Where its setting `configuration_directory` names a directo
 of the home is a link to it, so a checkout of the configuration stays writable and a change takes
 effect at the next start, with no new generation. Where its setting `configuration_source` names a
 tree of the store as well, the invocation `linux.checkout` of the platform, in the activation of the home, copies that tree to the
-directory as a writable tree of the account once the home is placed, only while nothing exists there,
-so a freshly installed machine has the configuration of neovim, and a checkout the account keeps
+directory as a writable tree of the account once the home is written, only while nothing exists there,
+so a freshly installed machine has the configuration of neovim, and a checkout the account retains
 stays as it is. Its setting `shell` states what the shell of the account receives, nothing by
 default: every name of `shell.aliases`, such as `vim` and `vi`, is an alias that runs the `nvim` of
 its package, and every key of `shell.bindings` types its command and runs it in every zsh of the
@@ -37,7 +37,7 @@ of the editor states in `appearance.theme`, the program of the account is the pa
 groups of the text, the selection, the diagnostics and the differences, and the sixteen colors of
 its terminal. Its plugin, `foreign_code/activation.lua`, applies that colorscheme when neovim has
 started only where the configuration of the account has named none, so a configuration with a
-colorscheme of its own keeps it, and the colorscheme `palette` stays at hand for `:colorscheme`.
+colorscheme of its own retains it, and the colorscheme `palette` stays at hand for `:colorscheme`.
 The palette lives in neither `.local/share/nvim` nor `.config/nvim`. Without a theme, or with an
 exception that is `null`, neovim runs its package unchanged.
 

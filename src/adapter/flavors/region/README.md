@@ -24,7 +24,7 @@ both optional, so a region that states no language or no zone reads that of the 
 - `clock` states how a program shows the time and the date: its `hour_cycle`,
   `twelve_hour_cycle` or `twenty_four_hour_cycle`, and its `patterns` of the `date` and the
   `time`, as patterns of strftime, such as `%d.%m.%Y` and `%H:%M`. Every field is left out by
-  default, so every program keeps its own clock.
+  default, so every program retains its own clock.
 
 Its interface offers the language by its `locale`, such as `de_DE.UTF-8`, by its `tag` of BCP
 47, such as `de-DE`, which browsers and other programs of the web read, and by its `code` of ISO

@@ -23,7 +23,7 @@ const PROFILE_DIRECTORY: &str = "/nix/var/nix/profiles/cymenixos";
 
 impl From<MachineRoot> for ProfileStore {
     fn from(root: MachineRoot) -> Self {
-        let directory_path = root.place_path(PROFILE_DIRECTORY);
+        let directory_path = root.location_path(PROFILE_DIRECTORY);
         let directory = PathBuf::from(directory_path);
         Self { directory }
     }
@@ -194,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn a_profile_below_a_root_keeps_its_links_below_that_root() -> Result<(), Error> {
+    fn a_profile_below_a_root_retains_its_links_below_that_root() -> Result<(), Error> {
         let process_identifier = std::process::id();
         let directory_name = format!("cymenixos_profile_store_{process_identifier}_root");
         let temporary_directory = std::env::temp_dir();
@@ -300,7 +300,7 @@ mod tests {
     }
 
     #[test]
-    fn a_generation_linked_twice_is_listed_at_its_newest_link_and_a_release_before_it_keeps_that_link()
+    fn a_generation_linked_twice_is_listed_at_its_newest_link_and_a_release_before_it_retains_that_link()
     -> Result<(), Error> {
         let store = try_create_store("copy")?;
         fs::create_dir_all(&store.directory).map_err(|source| store.directory_error(&source))?;

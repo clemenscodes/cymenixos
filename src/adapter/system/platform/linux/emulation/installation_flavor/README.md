@@ -6,7 +6,7 @@ the installation. The probe reads what the machine chooses, never what it names:
 unlocking of the machine enrolls cards, it waits for the emulated card, lets `cymenixos enroll`
 derive the key of the card from the `passphrase` for the relying party and the salt of the first
 card of the enrollment, with the image of the firmware of the enrollment or the `firmware_image`
-the check names in its place, and installs with that key; where the machine unlocks with a
+the check names instead of it, and installs with that key; where the machine unlocks with a
 passphrase alone, it installs with the passphrase; and where the machine encrypts nothing, it
 installs without a key. It reports `probe: installer ready` and `probe: installed`, so a machine
 that leaves the cards, the unlocking or both unchosen installs through the same check.

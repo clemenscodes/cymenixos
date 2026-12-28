@@ -11,7 +11,7 @@ use crate::port::storage::mount_table::MountTable;
 use crate::port::storage::partition_table::PartitionTable;
 use crate::port::storage::report_sink::ReportSink;
 use crate::port::storage::signature_eraser::SignatureEraser;
-use crate::port::storage::tree_placement::TreePlacement;
+use crate::port::storage::tree_copy::TreeCopy;
 
 pub trait StorageComposition: Composition {
     type DeclarationSource: DeclarationSource;
@@ -25,6 +25,6 @@ pub trait StorageComposition: Composition {
     type ClosureStore: ClosureStore;
     type ClosureSupply: ClosureSupply;
     type MountTable: MountTable;
-    type TreePlacement: TreePlacement;
+    type TreeCopy: TreeCopy;
     type ReportSink: ReportSink;
 }

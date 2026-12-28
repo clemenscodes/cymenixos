@@ -4,11 +4,11 @@
 flavor. The init reads the values the selected adapters of its flavor offer in the channel `root`
 of the interface `linux` and hands them to `root` as `offers`, with its own work as `init_offer`,
 none by default, which the composition fills against the structure of the channel `root` and
-places after every offer, the `userland` of the flavor, the program of the init as `init_program`
+writes after every offer, the `userland` of the flavor, the program of the init as `init_program`
 and the offers of the bootloader in the channel `bootloader` as `bootloader_offers`, none where the
 machine has no bootloader. `root`
 yields the `entries` of the generation and the `errors` of its session variables, and the platform
-places the entries beside the kernel, the initramfs, the manifest and the homes of the flavor.
+writes the entries beside the kernel, the initramfs, the manifest and the homes of the flavor.
 
 ## The entries
 
@@ -52,7 +52,7 @@ shell to `/usr/local/bin` and `/usr/bin` and reads no home, `/etc/shells`, which
 userland and the shell of every account, and `/etc/environment` with every session variable it
 receives, one line for each name: where several offers state the same name, such as
 `LD_LIBRARY_PATH` from the scanner, the sound server and the graphics, the line joins their values
-with a colon in the order the offers arrive, since `pam_env` keeps only the last line of a name.
+with a colon in the order the offers arrive, since `pam_env` retains only the last line of a name.
 The line `hosts` of `/etc/nsswitch.conf` queries `files` first, so `/etc/hosts` always wins, then
 every host name source it receives, then `dns`, and every other database of the C library, such as
 `rpc`, reads its files; it names no database of another tool, such as sudo. `/etc/hosts` begins
@@ -82,10 +82,10 @@ the pseudo terminals of `devpts` there, with the mode `0620` for every terminal 
 `/dev/ptmx`, so a terminal, `ssh` and every program that opens a pseudo terminal works, mounts the
 control groups of the second version at `/sys/fs/cgroup`, which the registry of sessions and every
 engine of containers read, mounts `pstore` at `/sys/fs/pstore`, so the last lines of the kernel
-before a crash, which the firmware keeps, are readable after the next start, and mounts
+before a crash, which the firmware retains, are readable after the next start, and mounts
 `securityfs` at `/sys/kernel/security`, so the state of the lockdown of the kernel, which an
 anti-cheat such as EAC reads, and the event log of the TPM are readable. Then it runs the phase
-`preparation`, lets `cymenixos activate` place every entry, realize the accounts and mark the
+`preparation`, lets `cymenixos activate` write every entry, realize the accounts and mark the
 generation as the current one, runs the invocations of every mount, each after every mount point
 above it, so `/boot/efi` waits for `/boot`, and runs the phase `start`. It creates `/run/lock`,
 raises the loopback interface `lo`, which the kernel creates down, writes the cache of the loader
@@ -99,7 +99,7 @@ phases `transition`, `home_activation` and `completion`, so the services of the 
 transition is done.
 
 With a bootloader, the program `boot` runs the phase `provisioning` and then the phase `boot`, so
-an invocation of the boot finds every key a provisioning places, such as the host key of the
+an invocation of the boot finds every key a provisioning writes, such as the host key of the
 endpoint of the unlocking in the archive of the early files; `cymenixos boot` runs it once it has
 installed the boot files, before it writes the menu. The program `signature` runs the phase
 `signature`, once `cymenixos boot` has written the menu and removed the boot files no generation

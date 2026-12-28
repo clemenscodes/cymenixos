@@ -97,8 +97,8 @@ let
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
   argument_text = argument: argument.text;
   invocation_arguments = invocation: map argument_text invocation.arguments;
-  placement = head root_work.phases.preparation;
-  account_placement = head with_account.phases.preparation;
+  publication = head root_work.phases.preparation;
+  account_position = head with_account.phases.preparation;
   account_ownership = head with_account.phases.transition;
   invalid_outcome =
     files:
@@ -131,7 +131,7 @@ let
       }).interface.realization.root
     );
   sealed_offer.value.keyring_prefix = "cymenixos:sealed:";
-  placement_prefix =
+  publication_prefix =
     sealed_keys:
     let
       root_work =
@@ -153,17 +153,17 @@ let
   ownership_invocation = head (provisioned_root_work null).phases.transition;
   test_invocation = head (provisioned_root_work "/run/test_identity.txt")
     .phases.provisioning;
-  test_placement = head (provisioned_root_work "/run/test_identity.txt")
+  test_publication = head (provisioned_root_work "/run/test_identity.txt")
     .phases.preparation;
 in
 [
   {
     name =
-      "the placement takes sealed keys under the prefix an unlocking offers, "
+      "the publication takes sealed keys under the prefix an unlocking offers, "
       + "and none without an unlocking that offers one";
     outcome = {
-      unlocking = placement_prefix [ sealed_offer ];
-      absence = placement_prefix [ ];
+      unlocking = publication_prefix [ sealed_offer ];
+      absence = publication_prefix [ ];
     };
     expectation = {
       unlocking = "cymenixos:sealed:";
@@ -171,7 +171,7 @@ in
     };
   }
   {
-    name = "sops places no provision and names no file of identities by default";
+    name = "sops writes no provision and names no file of identities by default";
     outcome = {
       identity_file = filled.decryption.identity_file;
       provisioning = root_work.phases.provisioning;
@@ -205,16 +205,16 @@ in
     ];
   }
   {
-    name = "a provision and a placement decrypt through the program of the decryption alone";
+    name = "a provision and a publication decrypt through the program of the decryption alone";
     outcome = {
       card = attrNames card_invocation.environment;
       test = attrNames test_invocation.environment;
-      placement = attrNames test_placement.environment;
+      publication = attrNames test_publication.environment;
     };
     expectation = {
       card = [ "DECRYPTION_PROGRAM" ];
       test = [ "DECRYPTION_PROGRAM" ];
-      placement = [
+      publication = [
         "DECRYPTION_PROGRAM"
         "KEYRING_PREFIX"
       ];
@@ -247,15 +247,15 @@ in
     ];
   }
   {
-    name = "one invocation of the preparation unseals every file and places every secret";
+    name = "one invocation of the preparation unseals every file and writes every secret";
     outcome = {
-      arguments = invocation_arguments placement;
-      program = program_name placement.program;
+      arguments = invocation_arguments publication;
+      program = program_name publication.program;
     };
     expectation = {
       arguments = [
         "--sealing"
-        (elemAt (invocation_arguments placement) 1)
+        (elemAt (invocation_arguments publication) 1)
         machine_sealing
         "--secret"
         machine_sealing
@@ -270,7 +270,7 @@ in
         "--private"
         "home/alice"
       ];
-      program = "place_secrets/bin/place_secrets";
+      program = "secret_opening/bin/secret_opening";
     };
   }
   {
@@ -290,10 +290,10 @@ in
       + " ";
     outcome = {
       sealings = filter (argument: match "secrets_.*" argument != null) (
-        invocation_arguments account_placement
+        invocation_arguments account_position
       );
-      private = elemAt (invocation_arguments account_placement) (
-        length (invocation_arguments account_placement) - 1
+      private = elemAt (invocation_arguments account_position) (
+        length (invocation_arguments account_position) - 1
       );
       ownership = invocation_arguments account_ownership;
     };

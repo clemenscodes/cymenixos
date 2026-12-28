@@ -215,7 +215,7 @@ in
     ];
   }
   {
-    name = "the stable releases keep the testing remote of the package";
+    name = "the stable releases retain the testing remote of the package";
     outcome = testing_summary false;
     expectation = {
       path = testing_path;
@@ -281,7 +281,7 @@ in
     };
   }
   {
-    name = "the root keeps the state and the cache of fwupd";
+    name = "the root retains the state and the cache of fwupd";
     outcome = (stable_value "root").directories;
     expectation = [
       { path = "/var/lib/fwupd"; }

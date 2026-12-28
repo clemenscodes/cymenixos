@@ -10,7 +10,7 @@ of the partitions and of the volumes, each under the names of its pool, its part
 volume, to find the mount point of its location.
 
 Its adapter also reads the home of every user in every flavor from the channel `home` of the
-interface `linux`, and keeps the paths of every home that the roles of
+interface `linux`, and retains the paths of every home that the roles of
 its user name in `persistence.directories` and `persistence.files` on the same location, each a
 path below the home that belongs to its user.
 
@@ -20,6 +20,6 @@ connection of the network, in the same form as its settings.
 
 Its interface states its `directories`, the path of every directory it persists, and its
 `installation`: the `probe` and the `creation` of every directory the
-persistence keeps on its location, below the root they receive, such as `/mnt` during an
-installation, and its `mount`, none by default, which binds every kept directory below that root
-as a start does, so an installation writes into the location what it writes at a kept path.
+persistence retains on its location, below the root they receive, such as `/mnt` during an
+installation, and its `mount`, none by default, which binds every retained directory below that root
+as a start does, so an installation writes into the location what it writes at a retained path.

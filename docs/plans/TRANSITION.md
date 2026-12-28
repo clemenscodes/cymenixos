@@ -30,9 +30,9 @@
 **Interfaces:**
 - Consumes: the workspace and the gates of M3.
 - Produces:
-  - The family `transition`: `transition_core_link` (links, presences, operations and the synchronization that refuses a manual change and a foreign entry), `transition_core_account` (accounts, sources of identifiers and passwords, and the allocation that keeps every identifier and gives a new account the lowest free one from 1000 on), `transition_core_menu` (boot entries and the menu from a template), `transition_core_generation` (costs, manifest entries and the cost of the change from one manifest to the next), `transition_application` (the use cases `try_activate`, `try_boot`, `try_switch` and `try_roll_back` of `transition::Transition`, and the driven ports `file_system`, `record_reader`, `state_store`, `account_database`, `profile_store` and `plan_runner`), six adapters, and the program `cymenixos` with the requests `activate <entry>`, `boot <generation>`, `switch <generation>` and `roll-back`.
+  - The family `transition`: `transition_core_link` (links, presences, operations and the synchronization that refuses a manual change and a foreign entry), `transition_core_account` (accounts, sources of identifiers and passwords, and the allocation that retains every identifier and gives a new account the lowest free one from 1000 on), `transition_core_menu` (boot entries and the menu from a template), `transition_core_generation` (costs, manifest entries and the cost of the change from one manifest to the next), `transition_application` (the use cases `try_activate`, `try_boot`, `try_switch` and `try_roll_back` of `transition::Transition`, and the driven ports `file_system`, `record_reader`, `state_store`, `account_database`, `profile_store` and `plan_runner`), six adapters, and the program `cymenixos` with the requests `activate <entry>`, `boot <generation>`, `switch <generation>` and `roll-back`.
   - The records of a generation that `cymenixos` reads: `configuration.json` `[{ path; target; }]`, `accounts.json` `[{ name; home; shell; identifier ?; password_file ?; }]`, `boot.json` `{ kernel; initramfs; parameters; menu_path; menu_header; entry_template; boot_directory; boot_mount_point; }` and `manifest.json`, the manifest of the assembly; and its plan `switch`.
-  - The state it keeps: `/var/lib/cymenixos/configuration.json`, `/var/lib/cymenixos/allocation.json`, `/run/cymenixos/generation` and the profile `/nix/var/nix/profiles/cymenixos`.
+  - The state it retains: `/var/lib/cymenixos/configuration.json`, `/var/lib/cymenixos/allocation.json`, `/run/cymenixos/generation` and the profile `/nix/var/nix/profiles/cymenixos`.
   - `packages.x86_64-linux.transition`, the program `cymenixos`.
 
 - [ ] **Step 1: Write the cases first**
@@ -736,7 +736,7 @@ Create `crates/transition/adapter/file_system/standard/README.md`:
 # transition_adapter_file_system_standard
 
 The adapter of the port `file_system` over the standard library: it reads what is at a path,
-places a link through a temporary link renamed onto its path, so a link is replaced at once,
+writes a link through a temporary link renamed onto its path, so a link is replaced at once,
 removes an entry, reads a text, copies a file once, and writes a text through a temporary file
 renamed onto its path.
 ```
@@ -827,7 +827,7 @@ impl file_system::FileSystem for FileSystem {
         Ok(Presence::Link { target })
     }
 
-    fn try_place_link(&self, link: &Link) -> Result<(), Self::Error> {
+    fn try_create_link(&self, link: &Link) -> Result<(), Self::Error> {
         let path = link.path();
         let target = link.target();
         let temporary_path = format!("{path}.cymenixos-link");
@@ -974,7 +974,7 @@ Create `crates/transition/adapter/profile_store/nix_profile/README.md`:
 # transition_adapter_profile_store_nix_profile
 
 The adapter of the port `profile_store` over a profile of Nix in
-`/nix/var/nix/profiles/cymenixos`: every generation is a link `machine-<number>-link`, which keeps
+`/nix/var/nix/profiles/cymenixos`: every generation is a link `machine-<number>-link`, which retains
 it from the collection of garbage, and `machine` names the newest. A generation equal to the
 newest adds no link.
 ```
@@ -1809,7 +1809,7 @@ impl fmt::Display for Error {
             Self::State { description } => {
                 write!(
                     formatter,
-                    "the state of the machine cannot be kept: {description}"
+                    "the state of the machine cannot be retained: {description}"
                 )
             }
             Self::Drift { descriptions } => {
@@ -1892,7 +1892,7 @@ pub trait FileSystem {
 
     fn try_read_presence(&self, path: &str) -> Result<Presence, Self::Error>;
 
-    fn try_place_link(&self, link: &Link) -> Result<(), Self::Error>;
+    fn try_create_link(&self, link: &Link) -> Result<(), Self::Error>;
 
     fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error>;
 
@@ -2351,7 +2351,7 @@ impl<C: Composition> Transition<C> {
         match operation {
             Operation::Creation { link } | Operation::Replacement { link } => self
                 .file_system
-                .try_place_link(link)
+                .try_create_link(link)
                 .map_err(|error| file_system_error(link.path(), &error)),
             Operation::Removal { path } => self
                 .file_system
@@ -2497,7 +2497,7 @@ mod tests {
                 Ok(presence)
             }
 
-            fn try_place_link(&self, link: &Link) -> Result<(), Self::Error> {
+            fn try_create_link(&self, link: &Link) -> Result<(), Self::Error> {
                 let mut links = self.links.lock().map_err(|_| absence_error(link.path()))?;
                 links.insert(link.path().to_owned(), link.target().to_owned());
                 Ok(())
@@ -2964,8 +2964,8 @@ Create `crates/transition/core/account/README.md`:
 # transition_core_account
 
 The domain of the accounts of a machine: every account with its name, its home and the source of
-its password, and the allocation of their identifiers. An identifier is allocated once and kept,
-so a new allocation keeps the identifier of every account the previous one knows and gives every
+its password, and the allocation of their identifiers. An identifier is allocated once and retained,
+so a new allocation retains the identifier of every account the previous one knows and gives every
 new account the lowest free identifier from 1000 on.
 ```
 
@@ -3126,7 +3126,7 @@ mod tests {
     }
 
     #[test]
-    fn an_identifier_is_kept_once_it_is_allocated() {
+    fn an_identifier_is_retained_once_it_is_allocated() {
         let previous_identifiers = BTreeMap::from([("clemens".to_owned(), 1000)]);
         let previous_allocation = Allocation::from(previous_identifiers);
         let parts = AllocationParts {
@@ -3144,7 +3144,7 @@ mod tests {
     }
 
     #[test]
-    fn an_account_that_leaves_keeps_its_identifier_from_reuse() {
+    fn an_account_that_leaves_retains_its_identifier_from_reuse() {
         let previous_identifiers = BTreeMap::from([("bob".to_owned(), 1000)]);
         let previous_allocation = Allocation::from(previous_identifiers);
         let parts = AllocationParts {
@@ -3819,7 +3819,7 @@ mod tests {
     }
 
     #[test]
-    fn a_link_already_in_place_needs_no_operation() {
+    fn a_link_already_present_needs_no_operation() {
         let desired = fixture::link_factory("/etc/hostname", "/nix/store/b-hostname");
         let presence = fixture::link_presence_factory("/nix/store/b-hostname");
         let parts = SynchronizationParts {
@@ -4280,7 +4280,7 @@ git commit --message "feat(transition): the program cymenixos that activates, bo
   - `composition` takes `account_extensions` beside the extensions of the machine and of the environment, and the structure `account` is open.
   - `login`: the structure `login` with its `password_file`, and its extension of the account.
   - The bootloader states `boot_directory`, `/boot/cymenixos` by default, and `boot_mount_point`, `/` by default, as settings and in its interface; the adapter `grub_libreboot` offers both.
-  - `services.program_service`, whose settings are `name`, `steps`, `handoff` and `rescue`, and the place `program_services` of the services.
+  - `services.program_service`, whose settings are `name`, `steps`, `handoff` and `rescue`, and the location `program_services` of the services.
   - The generation depends on an option of the bootloader, and its activation work gains `transition_steps`, which run on every activation.
 
 - [ ] **Step 1: Write the cases first**
@@ -4392,11 +4392,11 @@ Replace the whole content of `core/composition/README.md` with:
 
 Composes the general domain from the packages of concepts. Every extension states its `fields`
 and its `specifications`. The fields of `environment_extensions` extend the open structure
-`environment`, and their places take ports with the marker of an account; the fields of
+`environment`, and their locations take ports with the marker of an account; the fields of
 `machine_extensions` extend the open structure `machine`, beside its `accounts` and its
-`authorization`, and their places take ports with the marker of the machine. The fields of
-`account_extensions` extend the open structure `account`, such as its login. A place of the other
-authority is an `authority_mismatch`, a place without a marker an `authority_absence`, and both
+`authorization`, and their locations take ports with the marker of the machine. The fields of
+`account_extensions` extend the open structure `account`, such as its login. A location of the other
+authority is an `authority_mismatch`, a location without a marker an `authority_absence`, and both
 land in `declaration_errors`, beside the errors of every extension.
 ```
 
@@ -4429,7 +4429,7 @@ Replace the whole content of `core/composition/default.nix` with:
     if field_type.variant == "structure"
     then "structure:${field_type.name}"
     else parent;
-  place_ports = field_key: field_type:
+  location_ports = field_key: field_type:
     map (entry: entry.type.port) (builtins.filter (entry: entry.type.variant == "adapter") (builtins.genericClosure {
       startSet = [(type_item (structure_key field_key field_type) field_type)];
       operator = parent: map (child: child // {key = structure_key child.key child.type;}) (type_children parent);
@@ -4459,7 +4459,7 @@ Replace the whole content of `core/composition/default.nix` with:
             port_name = port.name;
           })
         ])
-      (place_ports "field:${structure_name}.${field_name}" fields.${field_name}.type))
+      (location_ports "field:${structure_name}.${field_name}" fields.${field_name}.type))
     (builtins.attrNames fields);
   extended_structure = base: extensions:
     builtins.foldl' (current: extension: builtins.foldl' structure.specification (structure.extension current extension.fields) (extension.specifications or [])) base extensions;
@@ -4615,7 +4615,7 @@ Replace the whole content of `core/services/README.md` with:
 The services of a machine. The port `services.service_manager` receives the work of the system,
 its `services` and the `start_steps` that run once while the system starts, and offers the
 program that becomes the first process. `services.terminal_login` offers a login on every
-terminal it names, `services.device_manager` keeps the devices of the machine, and `services.program_service` is a
+terminal it names, `services.device_manager` retains the devices of the machine, and `services.program_service` is a
 service of its own, a plan of `steps` with its `handoff` and its `rescue`, for every program a machine runs beside
 the services of its adapters. The extension
 adds `services`, an option.
@@ -4788,7 +4788,7 @@ Replace the whole content of `adapter/bootloader/grub_libreboot/README.md` with:
 
 The adapter `grub_libreboot` of the port `startup.bootloader`. GRUB already lives in the flash of
 the machine as the payload of Libreboot and reads `/boot/grub/grub.cfg`, so the adapter installs
-no code and writes the menu alone. Every entry keeps the graphics mode of the payload.
+no code and writes the menu alone. Every entry retains the graphics mode of the payload.
 ```
 
 Replace the whole content of `adapter/bootloader/grub_libreboot/default.nix` with:
@@ -4843,9 +4843,9 @@ git commit --message "feat(core): logins of accounts, program services, transiti
 - Produces:
   - Every adapter receives `transition_program` beside `core`, `packages` and `plan_file`.
   - The generation `linux` has the settings `accounts` and `manifest`, two texts of JSON, writes the records of Task 1, and follows in its plan `activation` the steps `runtime` and `activation`, which runs `cymenixos activate` with the kernel parameter `init`; its plan `switch` follows the transition steps after two steps of no effect named `runtime` and `activation`.
-  - `runit` keeps every service as a managed link below `/run/runit/service`, and its stage 2 hands off to `runsvdir` over that directory.
+  - `runit` retains every service as a managed link below `/run/runit/service`, and its stage 2 hands off to `runsvdir` over that directory.
   - The platform assembles twice, states the manifest of the first assembly without the generation in the second, and states root with the identifier 0 and every account of the configuration with its home and the file of its password.
-  - `disk_image` takes `extra_paths`, places the boot files in the boot directory of the bootloader and makes the generation the first of the profile.
+  - `disk_image` takes `extra_paths`, writes the boot files in the boot directory of the bootloader and makes the generation the first of the profile.
 
 - [ ] **Step 1: Write the cases first**
 
@@ -4890,7 +4890,7 @@ in [
     expectation = ["conso" "init="];
   }
   {
-    name = "the menu of the GRUB of Libreboot keeps the graphics mode of the payload";
+    name = "the menu of the GRUB of Libreboot retains the graphics mode of the payload";
     outcome = builtins.match ".*set gfxpayload=keep.*" machine.bootloader.entry_template != null;
     expectation = true;
   }
@@ -4928,7 +4928,7 @@ in [
     ];
   }
   {
-    name = "a place of the kernel refuses a bootloader";
+    name = "a location of the kernel refuses a bootloader";
     outcome = map (entry: entry.variant) (platform.machine (configuration // {startup = configuration.startup // {kernel = adapters.bootloader.grub_libreboot {};};})).errors;
     expectation = ["port_mismatch"];
   }

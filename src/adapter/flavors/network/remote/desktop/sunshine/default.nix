@@ -216,7 +216,7 @@ let
     certificate = structure.field cymenixos.secrets.structures.secret { };
     key = structure.field cymenixos.secrets.structures.secret { };
   };
-  placement_invocation =
+  publication_invocation =
     source: target:
     process.invocation install_program [
       "-D"
@@ -227,7 +227,7 @@ let
       "${configuration_directory}/${target}"
     ];
   configuration_invocation =
-    configuration: placement_invocation "${configuration}" "sunshine.conf";
+    configuration: publication_invocation "${configuration}" "sunshine.conf";
   pairing_secrets = [
     {
       field = "state";
@@ -385,7 +385,7 @@ adapter {
       secret_reading =
         path: name: source:
         cymenixos.secrets.reading {
-          placements = dependencies.secrets;
+          publications = dependencies.secrets;
           path = [
             "adapters"
             "sunshine"
@@ -414,8 +414,9 @@ adapter {
         map (entry: entry.reading) pairing_readings ++ password_readings;
       secret_offers = map (reading: reading.offer) secret_readings;
       secret_errors = concatMap (reading: reading.errors) secret_readings;
-      pairing_placement = entry: placement_invocation entry.reading.path entry.target;
-      placement_invocations = map pairing_placement pairing_readings;
+      pairing_publication =
+        entry: publication_invocation entry.reading.path entry.target;
+      copy_invocations = map pairing_publication pairing_readings;
       credential_invocations = map (
         reading: credential_invocation settings.web_interface reading.path
       ) password_readings;
@@ -442,7 +443,7 @@ adapter {
       };
       pairing_probe = cymenixos.linux.probe {
         name = "sunshine_pairing";
-        expectation = "pairings of sunshine placed";
+        expectation = "pairings of sunshine written";
         text = ''
           for target in ${
             concatStringsSep " " (map (entry: entry.target) pairing_readings)
@@ -529,7 +530,7 @@ adapter {
             phases.transition =
               state_invocations
               ++ [ (configuration_invocation configuration) ]
-              ++ placement_invocations
+              ++ copy_invocations
               ++ credential_invocations;
           }
         ];

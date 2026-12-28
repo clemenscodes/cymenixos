@@ -53,7 +53,7 @@ in
     };
   }
   {
-    name = "the copy is writable for the account and keeps no mode of the store read only";
+    name = "the copy is writable for the account and retains no mode of the store read only";
     outcome = text_presence "chmod --recursive u[+]w \"[$]temporary_tree\"\n";
     expectation = true;
   }

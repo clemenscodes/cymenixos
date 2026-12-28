@@ -37,7 +37,7 @@ trap 'rm --recursive --force "$signature_directory"' EXIT
 card_release() {
   if [ -S "$1" ] && ! setpriv --reuid="${SUDO_UID-0}" --regid="${SUDO_GID-0}" --clear-groups \
     gpg-connect-agent --no-autostart --raw-socket "$1" "SCD KILLSCD" /bye > /dev/null; then
-    echo "yubikey: the agent at $1 kept its card" >&2
+    echo "yubikey: the agent at $1 retained its card" >&2
   fi
 }
 card_presence() {

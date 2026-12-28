@@ -3,7 +3,7 @@
 The port `flavors.(flavor).applications.development.version_control.clients`, an `Option`: the
 programs that show the repositories of an account and change them through the version control, a list
 of adapters side by side: its node selects them by their names in `adapter`, such as `adapter = [
-"lazygit" ];`, and keeps the settings of each under `adapters.<name>`, and every adapter it selects
+"lazygit" ];`, and retains the settings of each under `adapters.<name>`, and every adapter it selects
 is an instance of its own at `adapters.<name>`. A client depends on the version control of its
 flavor, so a client without one is an error, and it reads the theme, the region and the monospace
 font of its user, `flavors.(flavor).appearance.theme`, `flavors.(flavor).region` and
@@ -21,4 +21,4 @@ exception of the appearance for the clients: every field of the theme, the curso
 states replaces that of the flavor for them alone, and none is stated by default. The setting
 `region` is the exception of the region for the clients in the same way, such as
 `region.clock.hour_cycle = "twenty_four_hour_cycle"`, or `region = null`, with which
-every client keeps its own clock.
+every client retains its own clock.

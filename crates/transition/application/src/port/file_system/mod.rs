@@ -18,13 +18,13 @@ pub trait FileSystem {
 
     fn try_read_presence(&self, path: &str) -> Result<Presence, Self::Error>;
 
-    fn try_place_entry(&self, entry: &Entry) -> Result<(), Self::Error>;
+    fn try_write_entry(&self, entry: &Entry) -> Result<(), Self::Error>;
 
     fn try_read_canonical_path(&self, path: &str) -> Result<Option<String>, Self::Error>;
 
     fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error>;
 
-    fn try_place_hard_link(&self, target: &str, path: &str) -> Result<bool, Self::Error>;
+    fn try_create_hard_link(&self, target: &str, path: &str) -> Result<bool, Self::Error>;
 
     fn try_conduct_owned_operations(
         &self,

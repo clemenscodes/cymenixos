@@ -148,12 +148,12 @@ in
     expectation = [ ];
   }
   {
-    name = "a browser of the family places its extensions below its configuration";
+    name = "a browser of the family writes its extensions below its configuration";
     outcome = map (file: file.path) (values [ "files" ] default_outcome);
     expectation = [ ".config/stub/External Extensions/extension.json" ];
   }
   {
-    name = "a browser of the family keeps the directories of its distribution";
+    name = "a browser of the family retains the directories of its distribution";
     outcome = values [
       "persistence"
       "directories"

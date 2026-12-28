@@ -194,7 +194,9 @@ in
     let
       inherit (node) mount_point options;
       label = file_system_label (
-        cymenixos.linux.place_devices.file_system_label { inherit entries entry_path; }
+        cymenixos.linux.location_devices.file_system_label {
+          inherit entries entry_path;
+        }
       );
       inherit (settings) volume_identifier;
       identity_presence = volume_identifier != null;

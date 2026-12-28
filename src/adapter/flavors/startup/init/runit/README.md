@@ -30,19 +30,19 @@ The services of a generation are one directory of the store with a directory for
 and the last invocation of the phase `completion` of every activation publishes them with the
 program `service-publication` below `/run/runit/service`, a directory of the runtime, never of the
 store: every service there is a directory of its own whose `run`, `finish`, `check` and `log/run`
-link into the store, whose `supervise` links to its supervision, and whose file `revision` keeps
+link into the store, whose `supervise` links to its supervision, and whose file `revision` retains
 the digest of its programs without the line of their interpreter and of its `finish`. A new service
-is prepared in a hidden directory and renamed into place, so `runsvdir` starts it whole; a service
+is prepared in a hidden directory and renamed to its path, so `runsvdir` starts it whole; a service
 the generation no longer names is renamed to a hidden directory, which `runsvdir` neither starts nor
 restarts, receives `sv exit` for its log and for itself, and goes only once its `runsv` has ended,
 within ten seconds, so a service that returns at once, as at a roll-back, never meets the `runsv`
-of its predecessor, which keeps the lock of their shared supervision;
+of its predecessor, which retains the lock of their shared supervision;
 a service whose `revision` changed restarts with `sv -w 30 force-restart`, which kills it where it
 still runs after thirty seconds, its log as well. A service that reports no run within those
 thirty seconds, as a display manager or a daemon that starts slowly, is a warning that names it and
-its status, never the end of the switch, since its supervisor keeps starting it and every other
+its status, never the end of the switch, since its supervisor goes on starting it and every other
 service still receives its new revision. A service whose programs change only in their
-interpreter, as a new shell changes every program, keeps its directory and runs on, since a
+interpreter, as a new shell changes every program, retains its directory and runs on, since a
 program hands off to the service and never runs beside it, so a switch restarts exactly the
 services it changes. Where `/run/runit/service` is still the link of an older generation into the
 store, the program prepares the whole directory at `/run/runit/service.successor` and exchanges
@@ -56,9 +56,9 @@ recorder of the logging with the directory of the log of the service appended, t
 logging offers in the channel `logging` of the interface `linux` followed by the name of the log,
 and `runsv` pipes the output of the service into it.
 The `run` of the service hands off through `fdmove` of execline, which joins its standard error to
-its standard output, so the log keeps both. Runit offers the directory of every log as a
+its standard output, so the log retains both. Runit offers the directory of every log as a
 directory of the generation, which a switch never removes, and an invocation for the supervision
-of every log. A service that states no log keeps none, and a service that states a log in a flavor
+of every log. A service that states no log retains none, and a service that states a log in a flavor
 without a logging, or with a logging that offers no directory, runs unlogged, so a flavor leaves its
 logging empty without an error.
 

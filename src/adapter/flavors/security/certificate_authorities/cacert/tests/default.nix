@@ -48,7 +48,7 @@ in
     expectation = [ "root" ];
   }
   {
-    name = "cacert places the bundle at the three paths of the tools and the trust source";
+    name = "cacert writes the bundle at the three paths of the tools and the trust source";
     outcome = map entry_path root_work.configuration_files;
     expectation = [
       "/etc/ssl/certs/ca-certificates.crt"
@@ -67,7 +67,7 @@ in
     ];
   }
   {
-    name = "cacert places no more than four files";
+    name = "cacert writes no more than four files";
     outcome = length root_work.configuration_files;
     expectation = 4;
   }

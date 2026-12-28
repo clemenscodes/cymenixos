@@ -1,7 +1,7 @@
 use core::cell::Cell;
 
 use crate::race_decision::RaceDecision;
-use crate::token_place::TokenPlace;
+use crate::token_location::TokenLocation;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TouchAnnouncement {
@@ -29,8 +29,8 @@ impl TouchAnnouncement {
 }
 
 #[must_use]
-pub fn touch_line(place: &TokenPlace, subject: &str) -> String {
-    format!("cymenixos: PIV of {place}: touch for {subject}")
+pub fn touch_line(location: &TokenLocation, subject: &str) -> String {
+    format!("cymenixos: PIV of {location}: touch for {subject}")
 }
 
 #[cfg(test)]
@@ -39,7 +39,7 @@ mod tests {
 
     #[test]
     fn a_card_asks_for_its_touch_once_however_many_files_it_opens() {
-        let line = touch_line(&TokenPlace::Here, "the reseal of 27 files");
+        let line = touch_line(&TokenLocation::Here, "the reseal of 27 files");
         let announcement = TouchAnnouncement::from(line.as_str());
 
         let lines: Vec<Option<String>> = (0..27).map(|_| announcement.maybe_line()).collect();
@@ -53,9 +53,9 @@ mod tests {
 
     #[test]
     fn the_request_for_a_touch_names_the_card_and_the_purpose_alone() {
-        let place = TokenPlace::Here;
+        let location = TokenLocation::Here;
 
-        let line = touch_line(&place, "the passphrase of the disks of oro");
+        let line = touch_line(&location, "the passphrase of the disks of oro");
 
         assert_eq!(
             line,

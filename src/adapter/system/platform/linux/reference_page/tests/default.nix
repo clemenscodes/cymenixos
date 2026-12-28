@@ -27,7 +27,7 @@ in
     expectation = true;
   }
   {
-    name = "the page keeps no placeholder of its record";
+    name = "the page retains no placeholder of its record";
     outcome = hasInfix "@reference@" page.text;
     expectation = false;
   }

@@ -7,7 +7,7 @@ filling alone.
 
 `type_text` reads a type as text, a nested type from the outside in, such as `list of option of
 integer`: a list, a map and an option read as their variant and `of`, an enumeration as `one of`
-and its names, a structure as its name, a place of adapters, a collection or an enclosing node as its
+and its names, a structure as its name, a location of adapters, a collection or an enclosing node as its
 variant and the key of its port, and every other type as its variant. The chain of nested types is
 walked with `builtins.genericClosure`, so no function recurses.
 

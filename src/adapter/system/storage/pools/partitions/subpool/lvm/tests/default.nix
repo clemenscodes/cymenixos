@@ -105,7 +105,7 @@ let
     arguments = map (argument: argument.text) invocation.arguments;
   };
   work_record = work: {
-    inherit (work) place stage;
+    inherit (work) location stage;
     invocations = map invocation_record work.invocations;
   };
   plain = outcome { };
@@ -117,7 +117,7 @@ let
   block_device_works =
     result: (head result.interface.realization.early).phases.block_device;
   activation_work = result: head (block_device_works result);
-  work_place = work: { inherit (work) place stage; };
+  work_location = work: { inherit (work) location stage; };
 in
 [
   {
@@ -145,7 +145,7 @@ in
     };
   }
   {
-    name = "the writer of a subpool names its group and keeps a megabyte and an extent";
+    name = "the writer of a subpool names its group and retains a megabyte and an extent";
     outcome = {
       group =
         match "/lvm-writer\ngroup_name=.vault.\n.*" plain.interface.writer.program
@@ -207,10 +207,10 @@ in
     expectation = "/dev/mapper/big--vault-root";
   }
   {
-    name = "the activation of a subpool is the assembly at the place of its partition";
+    name = "the activation of a subpool is the assembly at the location of its partition";
     outcome = work_record (activation_work plain);
     expectation = {
-      place = [
+      location = [
         "system"
         "vault"
       ];
@@ -232,14 +232,14 @@ in
     };
   }
   {
-    name = "a subpool below a volume is the assembly at the place of that volume";
-    outcome = work_place (
+    name = "a subpool below a volume is the assembly at the location of that volume";
+    outcome = work_location (
       activation_work (outcome {
         containers = [ "outer" ];
       })
     );
     expectation = {
-      place = [
+      location = [
         "system"
         "vault"
         "outer"
@@ -249,7 +249,7 @@ in
   }
   {
     name =
-      "every volume is the presence of its device at its place, "
+      "every volume is the presence of its device at its location, "
       + "which the opening of a ciphertext volume follows";
     outcome = map work_record (
       builtins.tail (
@@ -263,7 +263,7 @@ in
     );
     expectation = [
       {
-        place = [
+        location = [
           "system"
           "vault"
           "home"
@@ -280,7 +280,7 @@ in
         ];
       }
       {
-        place = [
+        location = [
           "system"
           "vault"
           "root"
@@ -299,7 +299,7 @@ in
     ];
   }
   {
-    name = "a ciphertext volume reaches the unlocking by its place and its device";
+    name = "a ciphertext volume reaches the unlocking by its location and its device";
     outcome =
       let
         result = outcome {
@@ -311,18 +311,18 @@ in
         unlocking_value = head result.interface.realization.unlocking;
       in
       {
-        places = map (
-          place:
-          place
+        locations = map (
+          location:
+          location
           // {
-            copies = map (copy: { device = device_record copy.device; }) place.copies;
+            copies = map (copy: { device = device_record copy.device; }) location.copies;
           }
-        ) unlocking_value.places;
+        ) unlocking_value.locations;
       };
     expectation = {
-      places = [
+      locations = [
         {
-          place = [
+          location = [
             "system"
             "vault"
             "root"

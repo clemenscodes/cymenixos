@@ -15,7 +15,7 @@ name, from three programs:
   volume grew, the chain writes the record `/run/cymenixos/volume_growth/<name>` and removes it
   only once every layer above the volume grew as well. Where the record exists, a layer above
   the volume failed after the last extension, so the chain extends the volume no further and runs
-  only the layers above it again, so a layer that keeps failing, such as an opening that cannot
+  only the layers above it again, so a layer that goes on failing, such as an opening that cannot
   resize, never fills the group step by step. The record lives in the memory of the running
   system, so a start of the machine tries the extension again once.
 - `volume-growth-<name>` receives a mount point and runs the chain where the source of that mount

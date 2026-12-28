@@ -28,7 +28,7 @@ in
     expectation = [ "qbittorrent" ];
   }
   {
-    name = "qbittorrent keeps its settings and the state of its torrents";
+    name = "qbittorrent retains its settings and the state of its torrents";
     outcome = persistent_paths;
     expectation = [
       ".config/qBittorrent"

@@ -40,11 +40,11 @@ let
   installation_expectation =
     kind: "a ${kind} whose adapter installs it on a device";
   layer_absence =
-    kind: place: interface:
+    kind: location: interface:
     optional (interface.installation == null) (
-      installation_error (installation_expectation kind) "the ${kind} ${place}"
+      installation_error (installation_expectation kind) "the ${kind} ${location}"
     );
-  partition_place = pool_name: record: "${pool_name}.${record.name}";
+  partition_location = pool_name: record: "${pool_name}.${record.name}";
   tool_names = [
     "probe"
     "creation"
@@ -98,9 +98,9 @@ let
         device = opened_device.path;
       };
       opening_documents =
-        place:
+        location:
         if unlocking_presence then
-          map opening_document (unlocking.devices.${place} or [ ])
+          map opening_document (unlocking.devices.${location} or [ ])
         else
           [ ];
       shrinkage_tool =
@@ -110,17 +110,17 @@ let
         else
           null;
       volume_document =
-        place: subpool: name:
+        location: subpool: name:
         let
-          volume_place = "${place}.${name}";
-          file_system = volume_file_systems.${volume_place} or null;
+          volume_location = "${location}.${name}";
+          file_system = volume_file_systems.${volume_location} or null;
         in
         {
           inherit name;
           device = subpool.devices.${name}.path;
           tools = tools (subpool.installation.volumes.${name} or { });
-          openings = opening_documents volume_place;
-          subpool = subpool_documents.${volume_place} or null;
+          openings = opening_documents volume_location;
+          subpool = subpool_documents.${volume_location} or null;
           file_system =
             if installed_file_system file_system then
               file_system_document "first" file_system
@@ -128,16 +128,16 @@ let
               null;
           shrinkage = shrinkage_tool file_system;
         };
-      subpool_document = place: subpool: {
+      subpool_document = location: subpool: {
         tools = tools subpool.installation;
-        volumes = map (volume_document place subpool) (attrNames subpool.devices);
+        volumes = map (volume_document location subpool) (attrNames subpool.devices);
       };
       subpool_documents = mapAttrs subpool_document subpools;
       partition_document =
         pool_name: pool: record:
         let
-          place = partition_place pool_name record;
-          owner_file_system = partition_file_systems.${place} or null;
+          location = partition_location pool_name record;
+          owner_file_system = partition_file_systems.${location} or null;
           replication = if length pool.disks > 1 then "every" else "first";
           file_system =
             if installed_file_system owner_file_system then
@@ -147,8 +147,8 @@ let
         in
         {
           inherit (record) name index;
-          openings = opening_documents place;
-          subpool = subpool_documents.${place} or null;
+          openings = opening_documents location;
+          subpool = subpool_documents.${location} or null;
           inherit file_system;
           shrinkage = shrinkage_tool owner_file_system;
         };
@@ -223,10 +223,10 @@ let
         file_systems:
         let
           file_system_error =
-            place: layer_absence "file system" place file_systems.${place};
+            location: layer_absence "file system" location file_systems.${location};
         in
         concatMap file_system_error (attrNames file_systems);
-      subpool_error = place: layer_absence "subpool" place subpools.${place};
+      subpool_error = location: layer_absence "subpool" location subpools.${location};
       unlocking_requirement = unlocking_presence && unlocking.devices != { };
       unlocking_errors = optionals unlocking_requirement (
         layer_absence "unlocking" "of the machine" unlocking
@@ -252,27 +252,27 @@ let
         || any (subvolume: subvolume.mount_point == boot_mount) (
           attrValues (file_system.subvolumes or { })
         );
-      boot_places =
-        filter (place: mount_member partition_file_systems.${place}) (
+      boot_locations =
+        filter (location: mount_member partition_file_systems.${location}) (
           attrNames partition_file_systems
         )
-        ++ filter (place: mount_member volume_file_systems.${place}) (
+        ++ filter (location: mount_member volume_file_systems.${location}) (
           attrNames volume_file_systems
         );
-      place_parts = place: filter isString (split "[.]" place);
+      location_parts = location: filter isString (split "[.]" location);
       plaintext_presence =
-        place:
+        location:
         let
-          parts = place_parts place;
-          container_place = count: concatStringsSep "." (genList (elemAt parts) count);
-          container_places = genList (index: container_place (index + 2)) (
+          parts = location_parts location;
+          container_location = count: concatStringsSep "." (genList (elemAt parts) count);
+          container_locations = genList (index: container_location (index + 2)) (
             length parts - 1
           );
           ciphertext_presence = container: hasAttr container unlocking.devices;
         in
-        !(unlocking_presence && any ciphertext_presence container_places);
-      plaintext_places = filter plaintext_presence boot_places;
-      plaintext_text = concatStringsSep ", " plaintext_places;
+        !(unlocking_presence && any ciphertext_presence container_locations);
+      plaintext_locations = filter plaintext_presence boot_locations;
+      plaintext_text = concatStringsSep ", " plaintext_locations;
       key_file_presence =
         unlocking_presence
         && unlocking.installation != null
@@ -284,7 +284,7 @@ let
       secret_presence =
         key_file_presence
         && bootloader.early_archive != null
-        && plaintext_places != [ ];
+        && plaintext_locations != [ ];
       secret_errors = optional secret_presence (
         installation_error secret_expectation secret_finding
       );

@@ -59,7 +59,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_settlement_keeps_its_action_its_state_and_its_report() {
+    fn a_settlement_retains_its_action_its_state_and_its_report() {
         let parts = SettlementParts {
             action: Action::Creation,
             state: LayerState::Fresh,

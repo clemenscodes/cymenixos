@@ -11,9 +11,9 @@ the start, `monochromaticIcon` from `icon.single_color` of the adapter, a boolea
 Where the node states no `notifications` and the flavor has no notification service, neither a
 notifications adapter nor a panel that serves them, `enableSystemNotifications` is `false`, since
 no service would show them. The exception `region` of the node replaces a value of the region for
-the program alone, and `region = null` keeps the language of the program. A setting
+the program alone, and `region = null` retains the language of the program. A setting
 left out sets no key, and without any the service leaves the file as it is. The program writes that file itself
-whenever the account changes a setting, so the service keeps every other key as it is. The
+whenever the account changes a setting, so the service retains every other key as it is. The
 directory `Mullvad VPN` persists, so the program finds its settings at every start of a machine
 whose root is renewed.
 

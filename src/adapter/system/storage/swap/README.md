@@ -9,4 +9,4 @@ Its interface states its `installation`, none where nothing is to create: the `p
 `creation` of the swap file below the root they receive, such as `/mnt` during an installation.
 
 It reads the file systems of the partitions and of the volumes, so its adapter finds the file
-system that keeps the swap file and the `swap_file` that file system states.
+system that retains the swap file and the `swap_file` that file system states.

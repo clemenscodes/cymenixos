@@ -183,8 +183,8 @@ let
           if isFunction value then value arguments else value
         else
           raw;
-      location = raw: if isPath raw then " (${toString raw})" else "";
-      child_place =
+      source_location = raw: if isPath raw then " (${toString raw})" else "";
+      child_location =
         name: collection_level: member:
         let
           setting_names = attrNames (real_node name).port.collection.fields;
@@ -273,7 +273,7 @@ let
           mismatch = error.mismatch.type {
             inherit path;
             expectation = constructor_text name;
-            finding = stated_text value + location raw;
+            finding = stated_text value + source_location raw;
           };
           resolution_keys = [
             "inclusion"
@@ -281,12 +281,12 @@ let
           ++ (if entry_level then [ "base_entry" ] else [ ]);
           stated = removeAttrs value.value resolution_keys;
           collection_level = name != "" && collection_presence name && !entry_level;
-          place = child_place name collection_level;
-          child_members = filter (member: place member != null) (attrNames stated);
+          location = child_location name collection_level;
+          child_members = filter (member: location member != null) (attrNames stated);
           child_node =
             member:
             let
-              child = place member;
+              child = location member;
             in
             resolved child.identifier child.entry_level (
               path ++ [ member ]

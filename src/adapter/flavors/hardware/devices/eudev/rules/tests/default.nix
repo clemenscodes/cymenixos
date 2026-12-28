@@ -84,7 +84,7 @@ in
     ];
   }
   {
-    name = "a rule file that is a root of the store keeps its name without the hash";
+    name = "a rule file that is a root of the store retains its name without the hash";
     outcome = elemAt (rule_directories root_sources) 2;
     expectation = "/farm/udev-offered-rules/99-sane.rules";
   }

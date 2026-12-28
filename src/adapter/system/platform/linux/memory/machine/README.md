@@ -28,7 +28,7 @@ lease gives it, and dropbear answers on IPv4 and IPv6 alike. Its kernel starts w
 them, probes the GPU, whose firmware the system in memory does not contain: amdgpu reads the table
 of the IP blocks from VRAM and requests the firmware of the PSP before it would reset a GPU that a
 kexec handed over, so a probe without that firmware would leave the GPU half touched. The screen
-keeps the framebuffer of the firmware.
+retains the framebuffer of the firmware.
 
 A machine states its `processor`, the adapter of its microcode such as `intel`, the `terminals` of
 its console, such as `tty1` for a machine without a serial port, and the `authorized_keys`, such as

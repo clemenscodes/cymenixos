@@ -24,7 +24,7 @@ pub enum Request {
         #[arg(long)]
         contents: bool,
         #[arg(long, conflicts_with = "contents")]
-        place: bool,
+        location: bool,
     },
     Boot {
         #[command(flatten)]

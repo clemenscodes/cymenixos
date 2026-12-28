@@ -11,8 +11,8 @@ shortcut that names no directory, the shortcut `ne` that opens a directory anoth
 the defaults of yazi for the listing and the preview and the declared listing, preview and glow
 style of the theme in the configuration, the declared bindings and the erasure in the keymap, the
 keys `z`, `Z` and `S` left out for an account without a tool of the selection, the navigation or the
-search of text and kept for an account with them, whose programs reach the path of the package of
-yazi in place of the ripgrep, fzf and zoxide yazi brings by itself, the
+search of text and retained for an account with them, whose programs reach the path of the package of
+yazi instead of the ripgrep, fzf and zoxide yazi brings by itself, the
 openers of videos, images and documents and the previewer of tables, which only the default player,
 viewer, viewer of documents and text viewer of the account fill, the editor opener, which blocks for
 an editor of a terminal, the absence of both openers that the settings state, the absence of every

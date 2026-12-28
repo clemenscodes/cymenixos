@@ -267,26 +267,26 @@ adapter {
       );
       conflict_errors = map conflict_error (conflict_paths (directories ++ files));
       partition_name = "${location.pool}.${location.partition}";
-      volume_places = storage.volume_places {
-        places = attrNames volume_file_systems;
-        place = partition_name;
+      volume_locations = storage.volume_locations {
+        locations = attrNames volume_file_systems;
+        location = partition_name;
         name = location.volume;
       };
-      volume_place_text = concatStringsSep ", " volume_places;
+      volume_location_text = concatStringsSep ", " volume_locations;
       volume_collision_error = error.mismatch.type {
         path = [
           "location"
           "volume"
         ];
-        expectation = "a volume that one place of the partition names";
-        finding = "the volume ${location.volume} at ${volume_place_text}";
+        expectation = "a volume that one location of the partition names";
+        finding = "the volume ${location.volume} at ${volume_location_text}";
       };
       volume_collision_errors = optional (
-        location.volume != null && length volume_places > 1
+        location.volume != null && length volume_locations > 1
       ) volume_collision_error;
       volume_file_system =
-        if length volume_places == 1 then
-          volume_file_systems.${head volume_places}
+        if length volume_locations == 1 then
+          volume_file_systems.${head volume_locations}
         else
           null;
       file_system =

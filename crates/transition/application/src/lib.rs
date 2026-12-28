@@ -22,7 +22,7 @@ pub mod storage;
 pub mod transition;
 pub mod window_heading;
 
-mod entry_placement;
+mod entry_creation;
 mod error;
 #[cfg(test)]
 mod fixture;

@@ -175,7 +175,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_dispatch_to_an_identity_the_repository_does_not_keep_is_an_error() {
+    fn a_dispatch_to_an_identity_the_repository_does_not_retain_is_an_error() {
         let identifier: u32 = 9;
         let identity = repository::tests::fixture::Identity::from(identifier);
         let repository = repository::tests::fixture::repository::Repository::default();

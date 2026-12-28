@@ -9,7 +9,7 @@ knows a key or a token. It takes the `signer` and the `certificates` of the adap
 files it receives as its arguments, a file that starts with `MZ`, so the firmware starts it under
 Secure Boot. It passes over every program that the certificate of the signer or one of the
 `certificates` already verifies with `sbverify`, so a kernel another authority signed, such as the
-kernel of CachyOS for EAC that the CachyOS EAC CA signed, keeps that signature alone and is never
+kernel of CachyOS for EAC that the CachyOS EAC CA signed, retains that signature alone and is never
 signed again. Without the hardware tokens it signs every pending program with `sbsign`, the key and
 the certificate of the signer and its engine. With them it hands every pending program and the key
 of the signer to the `image_program` of each hardware token in turn, until one signed them, and

@@ -259,7 +259,7 @@ in
     expectation = true;
   }
   {
-    name = "an absence of the theme at the node keeps the colours of slurp";
+    name = "an absence of the theme at the node retains the colours of slurp";
     outcome = bare_selection (themed_area_text theme_absence);
     expectation = true;
   }

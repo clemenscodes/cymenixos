@@ -23,9 +23,9 @@ let
   inherit (structure) field list_field;
   inherit (core.process.structures) invocation;
   inherit (core.storage.structures)
-    disk_place
-    encrypted_place
-    partition_place
+    disk_location
+    encrypted_location
+    partition_location
     ;
   inherit (desktop) control_protocols;
   inherit (storage) persisted_directory persisted_file;
@@ -99,24 +99,24 @@ let
     probes = list_field probe;
   };
   address_pattern = "[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}[.][0-7]";
-  placements =
+  publications =
     entries:
     let
-      placement = index: {
+      publication = index: {
         inherit index;
         entry = elemAt entries index;
       };
     in
-    genList placement (length entries);
+    genList publication (length entries);
   device_errors =
-    path: placement:
+    path: publication:
     let
-      address = placement.entry;
+      address = publication.entry;
       address_conformity = match address_pattern address != null;
       address_error = error.mismatch.type {
         path = path ++ [
           "devices"
-          placement.index
+          publication.index
         ];
         expectation = "the bus address of a device, such as 0000:03:00.0";
         finding = "the text ${address}";
@@ -124,26 +124,26 @@ let
     in
     if address_conformity then [ ] else [ address_error ];
   argument_errors =
-    path: moment: placement:
+    path: moment: publication:
     let
       argument_error = error.mismatch.type {
         path = path ++ [
           moment
           "arguments"
-          placement.index
+          publication.index
         ];
         expectation = "a text";
         finding = "a parameter of the kernel";
       };
     in
-    if placement.entry.variant == "text" then [ ] else [ argument_error ];
+    if publication.entry.variant == "text" then [ ] else [ argument_error ];
   moment_errors =
     path: value: moment:
     let
       moment_invocation = value.${moment} or null;
       arguments = moment_invocation.arguments or [ ];
     in
-    concatMap (argument_errors path moment) (placements arguments);
+    concatMap (argument_errors path moment) (publications arguments);
   hook_errors =
     { value, path, ... }:
     let
@@ -153,7 +153,7 @@ let
         "stop"
       ];
     in
-    concatMap (device_errors path) (placements devices)
+    concatMap (device_errors path) (publications devices)
     ++ concatMap (moment_errors path value) moments;
   hook = structure.specification (structure "hypervisor hook" {
     name = field type.text { };
@@ -266,7 +266,7 @@ in
   inherit home probes emulation;
   boot = core.startup.structures.work.boot;
   unlocking = structure "unlocking work" {
-    places = list_field encrypted_place;
+    locations = list_field encrypted_location;
   };
   tasks = structure "task scheduler work" {
     tasks = list_field core.services.structures.task;
@@ -320,8 +320,8 @@ in
     payload = field (type.option payload) { default = null; };
   };
   boot_partitions = structure "boot partitions work" {
-    efi_system = field (type.option partition_place) { default = null; };
-    bios_boot = field (type.option disk_place) { default = null; };
+    efi_system = field (type.option partition_location) { default = null; };
+    bios_boot = field (type.option disk_location) { default = null; };
   };
   userland = structure "userland work" {
     shell = field userland_shell { };

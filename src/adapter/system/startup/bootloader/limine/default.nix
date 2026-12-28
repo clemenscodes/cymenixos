@@ -22,7 +22,7 @@ let
     ;
   inherit (packages) callPackage limine;
   inherit (packages.lib) optional optionalString;
-  inherit (storage.structures) disk_place partition_place;
+  inherit (storage.structures) disk_location partition_location;
   archive = linux.early_archive { inherit packages process storage; };
   opaque_color = color: substring 1 6 color;
   opaque_colors = mapAttrs (_: opaque_color);
@@ -52,12 +52,12 @@ let
       finding = "a firmware that starts the ${start}";
     };
   mount_error =
-    place:
+    location:
     error.mismatch.type {
       path = [ "efi_system" ];
       expectation =
-        "a file system with a mount point on the partition ${place.partition} "
-        + "of the pool ${place.pool}";
+        "a file system with a mount point on the partition ${location.partition} "
+        + "of the pool ${location.pool}";
       finding = "none";
     };
   firmware_entry_error =
@@ -67,8 +67,8 @@ let
         "firmware_entries"
         flavor
       ];
-      expectation = "a bootloader that places an entry of the firmware";
-      finding = "limine, which places none";
+      expectation = "a bootloader that writes an entry of the firmware";
+      finding = "limine, which writes none";
     };
   volume_error =
     system_mount_point: files_mount_point:
@@ -112,8 +112,10 @@ adapter {
     files = structure.field cymenixos.linux.structures.boot.files {
       default = { };
     };
-    efi_system = structure.field (type.option partition_place) { default = null; };
-    bios_boot = structure.field (type.option disk_place) { default = null; };
+    efi_system = structure.field (type.option partition_location) {
+      default = null;
+    };
+    bios_boot = structure.field (type.option disk_location) { default = null; };
     appearance = structure.field cymenixos.appearance.structures.exception {
       default = { };
     };
@@ -149,13 +151,13 @@ adapter {
         )
       );
       firmware_entries = field_values [ "firmware_entries" ] receptions;
-      system_place = settings.efi_system;
+      system_location = settings.efi_system;
       stated_mount_point =
-        if system_place == null then
+        if system_location == null then
           null
         else
-          storage.place_mount_point {
-            place = system_place;
+          storage.location_mount_point {
+            location = system_location;
             file_systems = field_values [ "file_systems" ] receptions;
           };
       errors =
@@ -165,8 +167,8 @@ adapter {
         ++ optional (
           field_values [ "measured_programs" ] receptions != [ ]
         ) measurement_error
-        ++ optional (system_place != null && stated_mount_point == null) (
-          mount_error system_place
+        ++ optional (system_location != null && stated_mount_point == null) (
+          mount_error system_location
         )
         ++ optional (
           start == "efi_application"
@@ -224,12 +226,12 @@ adapter {
                   };
               optical_disc = null;
               efi_system =
-                if system_place == null then
+                if system_location == null then
                   null
                 else
                   {
                     tree = "${trees}/efi_system";
-                    inherit (system_place) pool partition;
+                    inherit (system_location) pool partition;
                     mount_point = stated_mount_point;
                   };
               boot_tree = "${trees}/boot";

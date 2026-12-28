@@ -11,7 +11,7 @@ Every declaration states its `firmware_driver`, the driver of EfiFs that reads i
 `ext2_x64.efi` for ext4, `btrfs_x64.efi` for btrfs, `zfs_x64.efi` for zfs, and none for vfat, which
 the firmware reads itself. Its part `boot_file_system` hands the bootloader every mount point of the
 file system with its root in the syntax of GRUB, that driver after the drivers of the device
-below it, and the `entries` of its place, its pool, its partition and its volume, so a bootloader
+below it, and the `entries` of its location, its pool, its partition and its volume, so a bootloader
 finds the file system of the partition it names, such as its EFI system partition. The declaration of zfs states as well the compatibility of its pool, which the check of
 the boot files reads. Its interface states its `mount_stage`: `initramfs` for btrfs and zfs and
 for the root of ext4, whose mounts are invocations of the initramfs, and `start` for every other

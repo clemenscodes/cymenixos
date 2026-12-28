@@ -17,7 +17,7 @@ let
       error:
       "${directory_text error.directory}: port ${error.key} "
       + "belongs to ${error.finding}, "
-      + "place admits only ${error.expectation}";
+      + "the location admits only ${error.expectation}";
     account_mismatch =
       error:
       "${path_text error.path}: account ${error.account_name} "
@@ -103,7 +103,7 @@ let
     volume_collision =
       error:
       "${path_text error.path}: partition ${error.partition_name} "
-      + "has several volumes ${error.volume_name}, at ${name_listing error.places}";
+      + "has several volumes ${error.volume_name}, at ${name_listing error.locations}";
     file_system_absence =
       error:
       "${path_text error.path}: root partition ${error.partition_name} "
@@ -281,7 +281,7 @@ system_error
       "path"
       "partition_name"
       "volume_name"
-      "places"
+      "locations"
     ];
   };
   descriptions = all_descriptions;

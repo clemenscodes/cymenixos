@@ -66,7 +66,7 @@ in
     expectation = [ ];
   }
   {
-    name = "nsncd keeps the directory of its socket";
+    name = "nsncd retains the directory of its socket";
     outcome = (channel_value [ ] "root").directories;
     expectation = [ { path = "/run/nscd"; } ];
   }

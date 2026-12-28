@@ -15,19 +15,19 @@ login reports a `repetition` as an error.
 
 Its setting `memory` states whether the greeter selects the last `account` and its last `session`
 again at the next greeting, each true or false, and none by default, so every manager
-keeps the memory it has by itself.
+retains the memory it has by itself.
 
 The manager reads the appearance of the flavor: its `theme`, `flavors.(flavor).appearance.theme`,
 its `cursor`, `flavors.(flavor).appearance.cursor`, and its font of text,
 `flavors.(flavor).appearance.fonts.text`, each where the flavor has one, and its setting
 `appearance` is the exception of the appearance of `core.appearance` for the greeter alone, which
-an adapter lays over each through `core.concern`, so a greeter keeps its own look where the
+an adapter lays over each through `core.concern`, so a greeter retains its own look where the
 exception declines a concern. It reads the region of the flavor, `flavors.(flavor).region`, where
 the flavor has one, in the same way, with its setting `region`, the exception of the region of
 `core.region`, so a greeter shows the clock of the region unless the exception declines it. Its
 setting `input` is the exception of the input of `core.input`, its `keyboard` and its `pointer`,
 which an adapter that reads the input of the flavor lays over it in the same way, so a greeter
-types with another model or other options than the desktop, or keeps its own keyboard and pointer
+types with another model or other options than the desktop, or retains its own keyboard and pointer
 where the exception declines them. Each
 of these roles belongs to an account, so the manager reads them for every user and an adapter takes
 the value every user shares through `core.appearance.shared_interface`, and none where the users

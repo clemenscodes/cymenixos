@@ -114,11 +114,11 @@ impl FileSystem for FileSystemFixture {
         Ok(presence)
     }
 
-    fn try_place_entry(&self, entry: &Entry) -> Result<(), Self::Error> {
+    fn try_write_entry(&self, entry: &Entry) -> Result<(), Self::Error> {
         let path = entry.path();
-        let placed_entry = entry.clone();
-        self.insert_entry(placed_entry);
-        let operation = format!("place {path}");
+        let created_entry = entry.clone();
+        self.insert_entry(created_entry);
+        let operation = format!("write {path}");
         self.operations.borrow_mut().push(operation);
         Ok(())
     }
@@ -127,7 +127,7 @@ impl FileSystem for FileSystemFixture {
         Ok(Some(path.to_owned()))
     }
 
-    fn try_place_hard_link(&self, target: &str, path: &str) -> Result<bool, Self::Error> {
+    fn try_create_hard_link(&self, target: &str, path: &str) -> Result<bool, Self::Error> {
         let is_file = self
             .package_files
             .borrow()
@@ -159,9 +159,9 @@ impl FileSystem for FileSystemFixture {
     ) -> Result<(), Self::Error> {
         for operation in operations {
             let line = match operation {
-                Operation::Placement { entry } => {
+                Operation::Creation { entry } => {
                     self.insert_entry(entry.clone());
-                    format!("place as {} {}", owner.user_identifier(), entry.path())
+                    format!("location as {} {}", owner.user_identifier(), entry.path())
                 }
                 Operation::Removal { path } => {
                     self.entries.borrow_mut().remove(path);
@@ -277,12 +277,12 @@ impl FileSystem for FileSystemFixture {
     }
 
     fn try_read_copy_currency(&self, _: &str, path: &str) -> Result<CopyCurrency, Self::Error> {
-        let is_placed = self
+        let is_present = self
             .package_files
             .borrow()
             .iter()
             .any(|package_file| package_file.path() == path);
-        Ok(if is_placed {
+        Ok(if is_present {
             CopyCurrency::Current
         } else {
             CopyCurrency::Stale

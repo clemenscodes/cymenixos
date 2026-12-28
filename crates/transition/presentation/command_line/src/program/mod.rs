@@ -113,7 +113,7 @@ use transition_adapter_secret_decryption_pkcs11::SecretDecryption;
 use transition_adapter_secret_decryption_pkcs11::decryption_reach::DecryptionReach;
 use transition_adapter_secret_decryption_pkcs11::parts::SecretDecryptionParts;
 use transition_adapter_secret_decryption_pkcs11::recipient_lines;
-use transition_adapter_secret_decryption_pkcs11::token_place::TokenPlace;
+use transition_adapter_secret_decryption_pkcs11::token_location::TokenLocation;
 use transition_adapter_secret_decryption_pkcs11::worker_text;
 use transition_adapter_source_passphrase_pinentry::PassphraseSource;
 use transition_application::port::secret::decryption::card_recipient::CardRecipient;
@@ -402,11 +402,14 @@ fn decryption_reach(request: &Request) -> DecryptionReach {
         Request::Card {
             request:
                 CardRequest::Decryption {
-                    place: Some(place), ..
+                    location: Some(location),
+                    ..
                 }
-                | CardRequest::Recipients { place: Some(place) },
-        } => DecryptionReach::Place {
-            place: TokenPlace::from(place.as_str()),
+                | CardRequest::Recipients {
+                    location: Some(location),
+                },
+        } => DecryptionReach::Location {
+            location: TokenLocation::from(location.as_str()),
         },
         Request::Card { .. }
         | Request::Activate { .. }
@@ -539,7 +542,7 @@ fn storage_service(closure_source: &ClosureSource) -> StorageService<Composition
         closure_store: ().into(),
         closure_supply: closure_source.into(),
         mount_table: ().into(),
-        tree_placement: ().into(),
+        tree_copy: ().into(),
         report_sink: ().into(),
         transition,
     };
@@ -583,7 +586,7 @@ fn error_code(error: &Error) -> ExitCode {
         | Error::EnvironmentSize { .. }
         | Error::PackageStore { .. }
         | Error::PackageClosure { .. }
-        | Error::PackagePlace { .. }
+        | Error::PackageLocation { .. }
         | Error::StoreProtection { .. }
         | Error::CurrentGenerationAbsence
         | Error::DefaultFlavorAbsence { .. }
@@ -683,8 +686,8 @@ impl Program {
             Request::Hierarchy {
                 generation,
                 contents,
-                place,
-            } => return self.hierarchy_exit_code(generation, *contents, *place),
+                location,
+            } => return self.hierarchy_exit_code(generation, *contents, *location),
             Request::Boot { source, root } => {
                 let root_directory = root.as_deref();
                 return self.boot_exit_code(source, root_directory);
@@ -776,13 +779,13 @@ impl Program {
         outcome_exit_code(outcome)
     }
 
-    fn hierarchy_exit_code(&self, generation: &str, contents: bool, place: bool) -> ExitCode {
-        if !place {
+    fn hierarchy_exit_code(&self, generation: &str, contents: bool, location: bool) -> ExitCode {
+        if !location {
             return outcome_exit_code(self.try_write_hierarchy(generation, contents));
         }
-        match self.transition.try_read_hierarchy_place(generation) {
-            Ok(place_path) => {
-                writeln!(std::io::stdout(), "{place_path}").ok();
+        match self.transition.try_read_hierarchy_location(generation) {
+            Ok(location_path) => {
+                writeln!(std::io::stdout(), "{location_path}").ok();
                 ExitCode::SUCCESS
             }
             Err(error) => error_exit_code(&error),
@@ -860,9 +863,9 @@ impl Program {
     fn package_lines(&self) -> Vec<String> {
         self.transition
             .maybe_package_summary()
-            .filter(|summary| summary.placements() > 0 || summary.removals() > 0)
+            .filter(|summary| summary.creations() > 0 || summary.removals() > 0)
             .map(|summary| {
-                package_line(summary.packages(), summary.placements(), summary.removals())
+                package_line(summary.packages(), summary.creations(), summary.removals())
             })
             .into_iter()
             .collect()
@@ -1203,12 +1206,12 @@ impl Program {
             }
             CardRequest::Decryption {
                 encrypted_files,
-                place,
+                location,
                 output,
                 purpose,
                 ..
             } => match try_compose_decryption_request(encrypted_files, purpose.as_deref()) {
-                Ok(request) => self.decryption_exit_code(&request, place.is_some(), output),
+                Ok(request) => self.decryption_exit_code(&request, location.is_some(), output),
                 Err(error) => error_exit_code(&error),
             },
             CardRequest::Split {
@@ -1217,7 +1220,7 @@ impl Program {
                 kinds,
                 recipients,
             } => outcome_exit_code(self.try_divide(document, directory, kinds, recipients)),
-            CardRequest::Recipients { place } => self.recipients_exit_code(place.is_some()),
+            CardRequest::Recipients { location } => self.recipients_exit_code(location.is_some()),
             CardRequest::Sealing {
                 relying_party,
                 passphrase_source,
@@ -1748,7 +1751,7 @@ mod tests {
         let request = Request::Card {
             request: CardRequest::Decryption {
                 encrypted_files: vec!["/nix/store/a-passphrase.age".to_owned()],
-                place: None,
+                location: None,
                 identity: None,
                 output: Vec::new(),
                 purpose: None,

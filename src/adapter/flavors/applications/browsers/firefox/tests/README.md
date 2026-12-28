@@ -21,7 +21,7 @@ of the region, and that an exception of the region without a region is an error.
 
 The evaluation builds nothing. The preferences of the profile, its file of bookmarks, its search,
 its style and the list of the profiles are files the adapter writes from text, so a case states
-every line it expects and compares the store path of that text with the source the adapter places.
+every line it expects and compares the store path of that text with the source the adapter writes.
 The policies of the browser live inside its wrapper, so a case of the language packs compares the
 derivation of the browser with the browser of another case whose language packs it replaces with
 those it expects, a case of the policies finds the store path of the file of the policies it

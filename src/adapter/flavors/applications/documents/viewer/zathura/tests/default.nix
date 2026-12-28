@@ -133,7 +133,7 @@ in
     expectation = [ ];
   }
   {
-    name = "zathura places its configuration in the home";
+    name = "zathura writes its configuration in the home";
     outcome = entry_paths "files" homes;
     expectation = [ configuration_path ];
   }

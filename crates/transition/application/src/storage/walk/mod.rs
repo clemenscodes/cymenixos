@@ -1,7 +1,7 @@
 pub(crate) mod closing;
 pub(crate) mod container_owner;
 pub(crate) mod container_settling;
-pub(crate) mod disk_place;
+pub(crate) mod disk_location;
 pub(crate) mod encryption_creation;
 pub(crate) mod file_system_mount;
 pub(crate) mod layer_kind;
@@ -14,6 +14,12 @@ pub(crate) mod unlocked;
 use std::collections::BTreeMap;
 
 use domain_driven_design_core::factory::Factory;
+use transition_core_storage_arrangement::comparison::Comparison;
+use transition_core_storage_arrangement::layout::parts::LayoutParts;
+use transition_core_storage_arrangement::layout_factory::LayoutFactory;
+use transition_core_storage_arrangement::observation::Observation;
+use transition_core_storage_arrangement::state::State;
+use transition_core_storage_arrangement::verdict::Verdict;
 use transition_core_storage_declaration::boot_code::disk_code::DiskCode;
 use transition_core_storage_declaration::container::Container;
 use transition_core_storage_declaration::declaration::Declaration;
@@ -49,12 +55,6 @@ use transition_core_storage_layer::settlement_rule::SettlementRule;
 use transition_core_storage_layer::settlement_rule::approach::Approach;
 use transition_core_storage_layer::settlement_rule::finding_parts::FindingParts;
 use transition_core_storage_partition::name::Name;
-use transition_core_storage_placement::comparison::Comparison;
-use transition_core_storage_placement::layout::parts::LayoutParts;
-use transition_core_storage_placement::layout_factory::LayoutFactory;
-use transition_core_storage_placement::observation::Observation;
-use transition_core_storage_placement::state::State;
-use transition_core_storage_placement::verdict::Verdict;
 use transition_core_storage_report::report_entry::ReportEntry;
 use transition_core_storage_report::report_entry::parts::ReportEntryParts;
 use transition_core_storage_report::storage_report::StorageReport;
@@ -73,7 +73,7 @@ use crate::port::storage::mount_table::MountTable;
 use crate::port::storage::partition_table::PartitionTable;
 use crate::port::storage::report_sink::ReportSink;
 use crate::port::storage::signature_eraser::SignatureEraser;
-use crate::port::storage::tree_placement::TreePlacement;
+use crate::port::storage::tree_copy::TreeCopy;
 use crate::storage::composition::StorageComposition;
 use crate::storage::device_presence::DevicePresence;
 use crate::storage::key_choice::KeyChoice;
@@ -85,7 +85,7 @@ use crate::storage::storage_service::StorageService;
 use closing::Closing;
 use container_owner::ContainerOwner;
 use container_settling::ContainerSettling;
-use disk_place::DiskPlace;
+use disk_location::DiskLocation;
 use encryption_creation::EncryptionCreation;
 use file_system_mount::FileSystemMount;
 use layer_kind::LayerKind;
@@ -106,8 +106,8 @@ pub(crate) struct Walk<'service, C: StorageComposition> {
     report_mode: ReportMode,
     entries: Vec<ReportEntry>,
     closings: Vec<Closing>,
-    disks: BTreeMap<DiskPlace, DevicePath>,
-    table_states: BTreeMap<DiskPlace, LayerState>,
+    disks: BTreeMap<DiskLocation, DevicePath>,
+    table_states: BTreeMap<DiskLocation, LayerState>,
     partition_sizes: BTreeMap<DevicePath, u64>,
     mounts: Vec<FileSystemMount>,
     encryption_creation: EncryptionCreation,
@@ -360,13 +360,13 @@ impl<C: StorageComposition> Walk<'_, C> {
             .map_err(|error| storage_error("disk finder", &error))?;
         let serial = disk.serial().clone();
         let table = Self::try_role_table(pool, role)?;
-        let place = DiskPlace {
+        let location = DiskLocation {
             pool: pool.name().clone(),
             role: role.clone(),
         };
         if table.scheme().carrier() == Carrier::Disk {
-            self.disks.insert(place.clone(), device);
-            self.table_states.insert(place, LayerState::Present);
+            self.disks.insert(location.clone(), device);
+            self.table_states.insert(location, LayerState::Present);
             return Ok(());
         }
         let inspection = self.try_inspect_table(pool, role, &device, table)?;
@@ -384,8 +384,8 @@ impl<C: StorageComposition> Walk<'_, C> {
             let subject = format!("pool {} disk {role}", pool.name());
             self.record(&subject, &serial, report);
         }
-        self.disks.insert(place.clone(), device);
-        self.table_states.insert(place, settlement.state());
+        self.disks.insert(location.clone(), device);
+        self.table_states.insert(location, settlement.state());
         Ok(())
     }
 
@@ -624,22 +624,22 @@ impl<C: StorageComposition> Walk<'_, C> {
         let states: Vec<LayerState> = roles
             .iter()
             .map(|role| {
-                let place = DiskPlace {
+                let location = DiskLocation {
                     pool: pool.name().clone(),
                     role: role.clone(),
                 };
                 self.table_states
-                    .get(&place)
+                    .get(&location)
                     .copied()
                     .unwrap_or(LayerState::Unknown)
             })
             .collect();
         let mut state = Combination.combine_states(&states);
-        let first_place = DiskPlace {
+        let first_location = DiskLocation {
             pool: pool.name().clone(),
             role: first_role.clone(),
         };
-        let first_disk = self.disks.get(&first_place).cloned();
+        let first_disk = self.disks.get(&first_location).cloned();
         let index = partition.index();
         if let (LayerState::Incomplete, Some(disk)) = (state, &first_disk) {
             let presence = self
@@ -654,11 +654,11 @@ impl<C: StorageComposition> Walk<'_, C> {
         let mut devices = Vec::new();
         if state.reachability() == Reachability::Reachable {
             for role in roles {
-                let place = DiskPlace {
+                let location = DiskLocation {
                     pool: pool.name().clone(),
                     role: role.clone(),
                 };
-                let Some(disk) = self.disks.get(&place) else {
+                let Some(disk) = self.disks.get(&location) else {
                     continue;
                 };
                 let partition_device = self.try_find_partition_device(pool, role, disk, index)?;
@@ -669,11 +669,11 @@ impl<C: StorageComposition> Walk<'_, C> {
             state = self.try_refine_growth(&devices)?;
         }
         let serial = self.try_disk_serial(first_role)?;
-        let place = format!("{}.{}", pool.name(), partition.name());
+        let location = format!("{}.{}", pool.name(), partition.name());
         let settling = ContainerSettling {
             pool,
             owner: ContainerOwner::Partition,
-            place,
+            location,
             serial,
             parent: state,
             devices,
@@ -693,13 +693,13 @@ impl<C: StorageComposition> Walk<'_, C> {
                 }
                 SettlementTask::Volume {
                     pool,
-                    place,
+                    location,
                     serial,
                     parent,
                     volume,
                 } => {
                     let volume_settling =
-                        self.try_settle_volume(pool, place, serial, parent, volume)?;
+                        self.try_settle_volume(pool, location, serial, parent, volume)?;
                     tasks.push(SettlementTask::Container {
                         settling: volume_settling,
                     });
@@ -707,7 +707,7 @@ impl<C: StorageComposition> Walk<'_, C> {
                 SettlementTask::FileSystem {
                     pool,
                     owner,
-                    place,
+                    location,
                     parent,
                     devices,
                     file_system,
@@ -719,7 +719,7 @@ impl<C: StorageComposition> Walk<'_, C> {
                     self.try_settle_container_file_system(
                         pool,
                         replication,
-                        &place,
+                        &location,
                         parent,
                         &devices,
                         file_system,
@@ -738,13 +738,14 @@ impl<C: StorageComposition> Walk<'_, C> {
         let ContainerSettling {
             pool,
             owner,
-            place,
+            location,
             serial,
             parent,
             devices,
             container,
         } = settling;
-        let unlocked = self.try_open_container(pool, owner, &place, parent, devices, container)?;
+        let unlocked =
+            self.try_open_container(pool, owner, &location, parent, devices, container)?;
         let Unlocked {
             state,
             devices: opened_devices,
@@ -753,7 +754,7 @@ impl<C: StorageComposition> Walk<'_, C> {
             tasks.push(SettlementTask::FileSystem {
                 pool,
                 owner,
-                place: place.clone(),
+                location: location.clone(),
                 parent: state,
                 devices: opened_devices.clone(),
                 file_system,
@@ -761,11 +762,11 @@ impl<C: StorageComposition> Walk<'_, C> {
         }
         if let Some(subpool) = container.maybe_subpool() {
             let subpool_state =
-                self.try_settle_subpool(&place, &serial, state, &opened_devices, subpool)?;
+                self.try_settle_subpool(&location, &serial, state, &opened_devices, subpool)?;
             for volume in subpool.volumes().iter().rev() {
                 tasks.push(SettlementTask::Volume {
                     pool,
-                    place: format!("{place}.{}", volume.name()),
+                    location: format!("{location}.{}", volume.name()),
                     serial: serial.clone(),
                     parent: subpool_state,
                     volume,
@@ -779,7 +780,7 @@ impl<C: StorageComposition> Walk<'_, C> {
         &mut self,
         pool: &Pool,
         owner: ContainerOwner,
-        place: &str,
+        location: &str,
         parent: LayerState,
         devices: Vec<DevicePath>,
         container: &Container,
@@ -809,14 +810,14 @@ impl<C: StorageComposition> Walk<'_, C> {
             };
             let copy_devices: Vec<DevicePath> =
                 devices.iter().skip(index).take(1).cloned().collect();
-            let copy_place = if openings.len() > 1 {
-                format!("{place} {role}")
+            let copy_location = if openings.len() > 1 {
+                format!("{location} {role}")
             } else {
-                place.to_owned()
+                location.to_owned()
             };
             let copy_serial = self.try_disk_serial(role)?;
             let unlocked = self.try_settle_unlocking(
-                &copy_place,
+                &copy_location,
                 &copy_serial,
                 parent,
                 copy_devices,
@@ -835,14 +836,14 @@ impl<C: StorageComposition> Walk<'_, C> {
     fn try_settle_volume<'declaration>(
         &mut self,
         pool: &'declaration Pool,
-        place: String,
+        location: String,
         serial: Serial,
         parent: LayerState,
         volume: &'declaration Volume,
     ) -> Result<ContainerSettling<'declaration>, Error> {
         let devices = vec![volume.device().clone()];
         let settling = LayerSettling {
-            subject: format!("volume {place}"),
+            subject: format!("volume {location}"),
             serial: serial.clone(),
             parent,
             tools: volume.tools(),
@@ -854,7 +855,7 @@ impl<C: StorageComposition> Walk<'_, C> {
         Ok(ContainerSettling {
             pool,
             owner: ContainerOwner::Volume,
-            place,
+            location,
             serial,
             parent: state,
             devices,
@@ -880,7 +881,7 @@ impl<C: StorageComposition> Walk<'_, C> {
 
     fn try_settle_unlocking(
         &mut self,
-        place: &str,
+        location: &str,
         serial: &Serial,
         parent: LayerState,
         devices: Vec<DevicePath>,
@@ -889,10 +890,10 @@ impl<C: StorageComposition> Walk<'_, C> {
     ) -> Result<Unlocked, Error> {
         let declaration = self.declaration;
         let unlocking = declaration.maybe_unlocking().ok_or_else(|| {
-            let description = format!("{place} is encrypted, no unlocking states how");
+            let description = format!("{location} is encrypted, no unlocking states how");
             Error::StorageDeclaration { description }
         })?;
-        let subject = format!("unlocking {place}");
+        let subject = format!("unlocking {location}");
         let first_devices: Vec<DevicePath> = devices.iter().take(1).cloned().collect();
         let settling = LayerSettling {
             subject: subject.clone(),
@@ -999,7 +1000,7 @@ impl<C: StorageComposition> Walk<'_, C> {
 
     fn try_settle_subpool(
         &mut self,
-        place: &str,
+        location: &str,
         serial: &Serial,
         parent: LayerState,
         devices: &[DevicePath],
@@ -1011,7 +1012,7 @@ impl<C: StorageComposition> Walk<'_, C> {
             None => GrowthMode::Absence,
         };
         let settling = LayerSettling {
-            subject: format!("subpool {place}"),
+            subject: format!("subpool {location}"),
             serial: serial.clone(),
             parent,
             tools,
@@ -1060,14 +1061,14 @@ impl<C: StorageComposition> Walk<'_, C> {
         &mut self,
         pool: &Pool,
         replication: Replication,
-        place: &str,
+        location: &str,
         parent: LayerState,
         devices: &[DevicePath],
         file_system: &FileSystem,
     ) -> Result<(), Error> {
         match replication {
             Replication::First => {
-                let subject = format!("file system {place}");
+                let subject = format!("file system {location}");
                 let first_devices: Vec<DevicePath> = devices.iter().take(1).cloned().collect();
                 let Some(first_role) = pool.roles().first() else {
                     return Ok(());
@@ -1077,7 +1078,7 @@ impl<C: StorageComposition> Walk<'_, C> {
             }
             Replication::Every => {
                 for (index, role) in pool.roles().iter().enumerate() {
-                    let subject = format!("file system {place} {role}");
+                    let subject = format!("file system {location} {role}");
                     let serial = self.try_disk_serial(role)?;
                     let copy_devices: Vec<DevicePath> =
                         devices.iter().skip(index).take(1).cloned().collect();
@@ -1434,11 +1435,11 @@ impl<C: StorageComposition> Walk<'_, C> {
                     .disk_finder()
                     .try_find_disk(disk)
                     .map_err(|error| storage_error("disk finder", &error))?;
-                let place = DiskPlace {
+                let location = DiskLocation {
                     pool: pool.name().clone(),
                     role: role.clone(),
                 };
-                self.disks.insert(place, device);
+                self.disks.insert(location, device);
             }
         }
         Ok(())
@@ -1449,11 +1450,11 @@ impl<C: StorageComposition> Walk<'_, C> {
         if let Some(disk_code) = boot_code.maybe_disk() {
             let pool = Self::try_boot_pool(self.declaration, disk_code.pool())?;
             for role in pool.roles() {
-                let place = DiskPlace {
+                let location = DiskLocation {
                     pool: pool.name().clone(),
                     role: role.clone(),
                 };
-                let Some(disk) = self.disks.get(&place) else {
+                let Some(disk) = self.disks.get(&location) else {
                     continue;
                 };
                 let table = Self::try_role_table(pool, role)?;
@@ -1464,11 +1465,11 @@ impl<C: StorageComposition> Walk<'_, C> {
             let pool = Self::try_boot_pool(self.declaration, system_code.pool())?;
             let index = Self::try_boot_partition_index(pool, system_code.partition())?;
             for role in pool.roles() {
-                let place = DiskPlace {
+                let location = DiskLocation {
                     pool: pool.name().clone(),
                     role: role.clone(),
                 };
-                let Some(disk) = self.disks.get(&place) else {
+                let Some(disk) = self.disks.get(&location) else {
                     continue;
                 };
                 let device = self.try_find_partition_device(pool, role, disk, index)?;
@@ -1478,9 +1479,9 @@ impl<C: StorageComposition> Walk<'_, C> {
         if let Some(tree) = boot_code.maybe_boot_tree() {
             let target = format!("{root}{}", boot_code.boot_mount_point());
             self.service
-                .tree_placement()
-                .try_place_tree(tree.text(), &target)
-                .map_err(|error| storage_error("tree placement", &error))?;
+                .tree_copy()
+                .try_write_tree(tree.text(), &target)
+                .map_err(|error| storage_error("tree copy", &error))?;
         }
         Ok(())
     }
@@ -1531,15 +1532,15 @@ impl<C: StorageComposition> Walk<'_, C> {
         mount_table
             .try_mount_system_partition(device, SYSTEM_PARTITION_DIRECTORY)
             .map_err(|error| storage_error("mount table", &error))?;
-        let placement = self
+        let arrangement = self
             .service
-            .tree_placement()
-            .try_place_tree(tree, SYSTEM_PARTITION_DIRECTORY)
-            .map_err(|error| storage_error("tree placement", &error));
+            .tree_copy()
+            .try_write_tree(tree, SYSTEM_PARTITION_DIRECTORY)
+            .map_err(|error| storage_error("tree copy", &error));
         mount_table
             .try_unmount(SYSTEM_PARTITION_DIRECTORY)
             .map_err(|error| storage_error("mount table", &error))?;
-        placement?;
+        arrangement?;
         let line = format!("filled {device}");
         self.service.report_sink().record_line(&line);
         Ok(())

@@ -19,7 +19,7 @@ the em dash appear in no text at all.
 
 The rules bind the code of the tree. Foreign code is not ours: a text in the format of another
 tool, such as the configuration an adapter hands to it, or a file an account owns, such as a script
-an account keeps as it is. It follows its own format and its owner, whatever words and
+an account retains as it is. It follows its own format and its owner, whatever words and
 comments they demand. It lives in the directory `foreign_code` beside the adapter that uses it,
 such as the file `policy.conf` in
 `src/adapter/flavors/hardware/peripherals/printing/cups/foreign_code`, and no gate of this tree
@@ -73,7 +73,7 @@ API of the old tree, such as `modules.io.printing`, `modules.display.lockscreen.
   no shortened form. An acronym is spelled out, as `virtual_private_network`. A proper name that
   is only ever spelled as letters, such as the name of a tool, stays as it is.
 - Every identifier is written in snake case: every attribute, binding, argument and key of a
-  configuration, as Carte and Rust write them, so the move to Carte keeps every name.
+  configuration, as Carte and Rust write them, so the move to Carte retains every name.
 - A value is named for what it is, never for what an act left behind. The sentence "this value is
   a ..." completes with the name alone.
 - A binding whose value is a function is named for the value it yields, such as `description`,
@@ -115,12 +115,12 @@ An error starts with `error:`, then the name and the cause. A line never explain
 what the reader already knows, and states no cost, no subject such as "the machine" or "the
 program", and no clause such as "after the start of QEMU" or "which cost an activation". A program
 prints nothing for a step that changed nothing. The description of an error of the module system
-follows the same form: the place, then what is wrong in a few words.
+follows the same form: the location, then what is wrong in a few words.
 
-## Nothing is kept for later
+## Nothing remains for later
 
 The code states what is, now. No shim for an older caller, no alias of a name that moved and no
-code kept in case it is needed again. Code that nothing reaches is removed, and git keeps what it
+code retained in case it is needed again. Code that nothing reaches is removed, and git retains what it
 was.
 
 ## The core and the application
@@ -152,7 +152,7 @@ was.
 - Every step has a name in a `let ... in`: a lambda that is more than a projection, a list built
   from a condition, and a value a later step reads. `lib.optional` and `lib.optionals` build a list
   from a condition outside `src/core` and `src/application`, and no helper exists twice.
-- No line of a Nix file is longer than 100 characters, and a line keeps to 80 where the code
+- No line of a Nix file is longer than 100 characters, and a line stays within 80 where the code
   allows it. The formatter of the flake, nixfmt through treefmt with a width of 80, formats every
   Nix file of the new tree: `nix fmt` applies it, and the gate `format` refuses what it would
   change.

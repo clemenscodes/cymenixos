@@ -105,7 +105,7 @@ let
   volume_directory = "/run/cymenixos/volume";
   sealing_directory = "/run/cymenixos/sealing";
   volume_key = "/run/cymenixos/volume.key";
-  key_keeping = ''
+  key_retention = ''
     (umask 0277; printf '%s' "$phrase" > ${unlocking_key})
   '';
   keyctl = "${keyutils}/bin/keyctl";
@@ -258,7 +258,7 @@ let
             ;;
           esac
         }
-        open_places() {
+        open_locations() {
           attempt=0
           while [ "$attempt" -lt 3 ]; do
             attempt=$((attempt + 1))
@@ -846,15 +846,15 @@ adapter {
         in
         map card_error card_alternatives;
       identifier_errors =
-        optional (settings.format.identifier != null && length places > 1)
+        optional (settings.format.identifier != null && length locations > 1)
           (
             error.mismatch.type {
               path = [
                 "format"
                 "identifier"
               ];
-              expectation = "one encrypted place, since the identifier names one header";
-              finding = "${toString (length places)} encrypted places";
+              expectation = "one encrypted location, since the identifier names one header";
+              finding = "${toString (length locations)} encrypted locations";
             }
           );
       errors =
@@ -920,13 +920,13 @@ adapter {
         "--disable-keyring"
       ]
       ++ optional settings.discard_requests "--allow-discards";
-      places = field_values [ "places" ] receptions;
-      place_unlocking =
-        encrypted_place:
+      locations = field_values [ "locations" ] receptions;
+      location_unlocking =
+        encrypted_location:
         let
-          inherit (encrypted_place) place;
-          base_name = cymenixos.linux.place_devices.mapper_name place;
-          stated_copies = encrypted_place.copies;
+          inherit (encrypted_location) location;
+          base_name = cymenixos.linux.location_devices.mapper_name location;
+          stated_copies = encrypted_location.copies;
           copy_count = length stated_copies;
           copy_record =
             index: copy:
@@ -935,7 +935,7 @@ adapter {
                 if index == 0 then
                   base_name
                 else
-                  cymenixos.linux.place_devices.copy_mapper_name place copy.role;
+                  cymenixos.linux.location_devices.copy_mapper_name location copy.role;
             in
             {
               inherit name;
@@ -1024,9 +1024,9 @@ adapter {
                     phrase=''${candidate%%:*}
                     if open_copies; then
                       case "$candidate" in
-                      *:*) keep_sealing_key "''${candidate#*:}" ;;
+                      *:*) sealing_key_retention "''${candidate#*:}" ;;
                       esac
-                      ${key_keeping}
+                      ${key_retention}
                       exec 3>&-
                       rm -f "$pipe" ${unlocking_challenge}
                       exit 0
@@ -1068,7 +1068,7 @@ adapter {
             in
             ''
               export PATH=${busybox}/bin
-              keep_sealing_key() {
+              sealing_key_retention() {
                 key_identifier=$(printf '%s' "''${1#*:}" |
                   ${keyctl} padd user "${keyring_prefix}''${1%%:*}" @u)
                 ${keyctl} setperm "$key_identifier" 0x3f3f0000
@@ -1096,7 +1096,7 @@ adapter {
                 rm -rf ${volume_directory}
                 for sealing_file in ${sealing_directory}/*; do
                   if [ -f "$sealing_file" ]; then
-                    keep_sealing_key "''${sealing_file##*/}:$(cat "$sealing_file")"
+                    sealing_key_retention "''${sealing_file##*/}:$(cat "$sealing_file")"
                   fi
                 done
                 rm -rf ${sealing_directory}
@@ -1156,7 +1156,7 @@ adapter {
                 case "$phrase" in
                 sealed:*)
                   for word in ''${phrase#sealed:}; do
-                    keep_sealing_key "$word"
+                    sealing_key_retention "$word"
                   done
                   continue
                   ;;
@@ -1166,7 +1166,7 @@ adapter {
             + key_choice
             + ''
                 if open_copies; then
-                  ${key_keeping}
+                  ${key_retention}
                   exec 3>&-
                   rm -f "$pipe" ${unlocking_challenge}
                   exit 0
@@ -1232,15 +1232,15 @@ adapter {
           };
         in
         {
-          name = cymenixos.storage.place_key place;
+          name = cymenixos.storage.location_key location;
           work = {
-            inherit place;
+            inherit location;
             stage = "opening";
             invocations = map device_invocation copies ++ [ unlock_invocation ];
           };
           devices = map copy_device copies;
         };
-      unlockings = map place_unlocking places;
+      unlockings = map location_unlocking locations;
       unlocking_work = unlocking: unlocking.work;
       key_removal_invocation = process.invocation "${busybox}/bin/busybox" [
         "rm"
@@ -1286,7 +1286,7 @@ adapter {
                   invocation = process.invocation "${format_probe}/bin/cryptsetup-probe" (
                     concatMap unlocking_paths unlockings
                   );
-                  expectation = "every encrypted place opened as LUKS2";
+                  expectation = "every encrypted location opened as LUKS2";
                 }
               ];
             };

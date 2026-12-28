@@ -4,7 +4,7 @@ The port `system.storage.pools.(pool).partitions.(partition).subpool.volumes.(vo
 the file system of a volume at any depth, with the same settings and the same interface as the file
 system of a partition. It reads the block device of its volume from the interface of its subpool
 and the encryption of its volume from the collection of the volumes of its subpool, so it lives on
-the device the unlocking opens for its place where the volume is encrypted, and the root of the
+the device the unlocking opens for its location where the volume is encrypted, and the root of the
 storage, so the file system of the volume the root names is the root, as the file system of a
 partition is.
 

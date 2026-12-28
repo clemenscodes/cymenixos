@@ -30,7 +30,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_encryption_migrates_in_place_only_where_its_content_shrinks() {
+    fn an_encryption_migrates_in_situ_only_where_its_content_shrinks() {
         let kinds = [
             LayerKind::Encryption { shrinkage: None },
             LayerKind::Encryption {

@@ -5,7 +5,7 @@ kernel of the flavor realizes the same way, whichever adapter builds it: its `pa
 `tunables`, each a name and its value, and its `firmware_entry`, false by default, which states that the firmware starts the
 kernel of the flavor itself, through an entry of its own, beside the menu of the bootloader, so no
 program but the kernel authenticates the start: every adapter hands the name of its flavor to the
-bootloader as one of its `firmware_entries` then. A switch of the adapter keeps them. The modules of a
+bootloader as one of its `firmware_entries` then. A switch of the adapter retains them. The modules of a
 kernel are knowledge of its system, so the port states none: every adapter of Linux states them in
 its own setting `modules`, the structure `modules` of `cymenixos.linux.structures.kernel`, and
 offers the tree of its modules in the channel `kernel` of the interface `linux`, which the

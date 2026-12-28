@@ -10,5 +10,5 @@ port {
   adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.machine_marker ];
-  interface = cymenixos.secrets.structures.placement;
+  interface = cymenixos.secrets.structures.publication;
 }

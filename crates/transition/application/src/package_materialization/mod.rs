@@ -10,10 +10,10 @@ use transition_core_entry::entry::parts::EntryParts;
 use transition_core_entry::mode::Mode;
 use transition_core_entry::presence::Presence;
 use transition_core_package::digest::PackageDigest;
+use transition_core_package::location::PackageLocation;
+use transition_core_package::location::PackageLocationParts;
+use transition_core_package::locations::PackageLocations;
 use transition_core_package::package::Package;
-use transition_core_package::place::PackagePlace;
-use transition_core_package::place::PackagePlaceParts;
-use transition_core_package::places::PackagePlaces;
 use transition_core_package::record::PackageRecord;
 use transition_core_package::record::PackageRecordParts;
 use transition_core_package::rewriting::REWRITING_REVISION;
@@ -84,20 +84,20 @@ fn node_path(root: &str, relative_path: &str) -> String {
     }
 }
 
-fn place_error(error: &transition_core_package::Error) -> Error {
-    Error::PackagePlace {
+fn location_error(error: &transition_core_package::Error) -> Error {
+    Error::PackageLocation {
         description: format!("package: {error}"),
     }
 }
 
-pub(crate) fn relocate_entry(entry: &Entry, places: &PackagePlaces) -> Entry {
+pub(crate) fn relocate_entry(entry: &Entry, locations: &PackageLocations) -> Entry {
     let relocated_path = |path: &str| {
-        places
+        locations
             .maybe_hierarchy_path(path)
             .or_else(|| {
-                places
+                locations
                     .maybe_store_path(path)
-                    .and_then(|store_path| places.maybe_hierarchy_path(&store_path))
+                    .and_then(|store_path| locations.maybe_hierarchy_path(&store_path))
             })
             .unwrap_or_else(|| path.to_owned())
     };
@@ -137,12 +137,12 @@ pub(crate) fn entry_sources(entries: &[Entry]) -> Vec<String> {
 }
 
 impl<C: Composition> PackageMaterialization<'_, C> {
-    pub(crate) fn try_place_packages(
+    pub(crate) fn try_write_packages(
         &self,
         paths: &[String],
-        previous_places: &PackagePlaces,
+        previous_locations: &PackageLocations,
         occasion: ActivationOccasion,
-    ) -> Result<PackagePlaces, Error> {
+    ) -> Result<PackageLocations, Error> {
         let store_directory = self.package_store.store_directory();
         let package_sources: BTreeSet<String> = paths
             .iter()
@@ -153,7 +153,7 @@ impl<C: Composition> PackageMaterialization<'_, C> {
             })
             .collect();
         if package_sources.is_empty() {
-            return Ok(PackagePlaces::default());
+            return Ok(PackageLocations::default());
         }
         let source_list: Vec<String> = package_sources.into_iter().collect();
         let closure = self
@@ -162,57 +162,57 @@ impl<C: Composition> PackageMaterialization<'_, C> {
             .map_err(|error| Error::PackageClosure {
                 description: format!("package closure: {error}"),
             })?;
-        let mut places = BTreeMap::new();
+        let mut locations = BTreeMap::new();
         let ordered_packages = closure.ordered_packages();
         let package_total = ordered_packages.len();
         self.activity_log.record(&format!(
             "cymenixos: {package_total} packages in the closure of the generation"
         ));
-        let is_previous_revision = previous_places.revision() == REWRITING_REVISION;
+        let is_previous_revision = previous_locations.revision() == REWRITING_REVISION;
         for (index, package) in ordered_packages.iter().enumerate() {
-            let maybe_previous_place = previous_places
-                .maybe_place(package.source())
+            let maybe_previous_location = previous_locations
+                .maybe_location(package.source())
                 .filter(|_| is_previous_revision);
-            let place = match maybe_previous_place {
-                Some(previous_place) => previous_place.clone(),
-                None => self.try_compute_place(package, &places)?,
+            let location = match maybe_previous_location {
+                Some(previous_location) => previous_location.clone(),
+                None => self.try_compute_location(package, &locations)?,
             };
-            let is_kept_place = match (occasion, maybe_previous_place) {
-                (ActivationOccasion::Start, Some(previous_place)) => {
-                    self.try_read_place_presence(previous_place)?
+            let is_retained_location = match (occasion, maybe_previous_location) {
+                (ActivationOccasion::Start, Some(previous_location)) => {
+                    self.try_read_location_presence(previous_location)?
                 }
                 _ => false,
             };
-            places.insert(package.source().to_owned(), place);
-            if !is_kept_place {
-                self.try_place_package(package, &places)?;
+            locations.insert(package.source().to_owned(), location);
+            if !is_retained_location {
+                self.try_write_package(package, &locations)?;
             }
-            if maybe_previous_place.is_none() {
+            if maybe_previous_location.is_none() {
                 let position = index + 1;
                 let line = format!(
-                    "cymenixos: package {position} of {package_total} placed: {}",
+                    "cymenixos: package {position} of {package_total} copied: {}",
                     package.name()
                 );
                 self.activity_log.record(&line);
             }
         }
-        Ok(PackagePlaces::from(places))
+        Ok(PackageLocations::from(locations))
     }
 
     pub(crate) fn try_remove_packages(
         &self,
-        previous_places: &PackagePlaces,
-        current_places: &PackagePlaces,
+        previous_locations: &PackageLocations,
+        current_locations: &PackageLocations,
     ) -> Result<usize, Error> {
-        let current_paths: BTreeSet<String> = current_places
-            .places()
+        let current_paths: BTreeSet<String> = current_locations
+            .locations()
             .values()
-            .map(PackagePlace::path)
+            .map(PackageLocation::path)
             .collect();
-        let previous_paths: BTreeSet<String> = previous_places
-            .places()
+        let previous_paths: BTreeSet<String> = previous_locations
+            .locations()
             .values()
-            .map(PackagePlace::path)
+            .map(PackageLocation::path)
             .collect();
         let mut removals = 0;
         for path in previous_paths.difference(&current_paths) {
@@ -227,7 +227,7 @@ impl<C: Composition> PackageMaterialization<'_, C> {
     pub(crate) fn try_remove_undeclared_paths(
         &self,
         desired_entries: &[Entry],
-        place_paths: &BTreeSet<String>,
+        location_paths: &BTreeSet<String>,
     ) -> Result<usize, Error> {
         let presence = self
             .file_system
@@ -263,7 +263,7 @@ impl<C: Composition> PackageMaterialization<'_, C> {
             for name in names {
                 let path = node_path(&directory, &name);
                 let is_declared =
-                    place_paths.contains(&path) || entry_paths.contains(path.as_str());
+                    location_paths.contains(&path) || entry_paths.contains(path.as_str());
                 if is_declared {
                     continue;
                 }
@@ -280,19 +280,19 @@ impl<C: Composition> PackageMaterialization<'_, C> {
         Ok(removals)
     }
 
-    fn try_compute_place(
+    fn try_compute_location(
         &self,
         package: &Package,
-        places: &BTreeMap<String, PackagePlace>,
-    ) -> Result<PackagePlace, Error> {
-        let placeholder = PackagePlace::from(PackagePlaceParts {
+        locations: &BTreeMap<String, PackageLocation>,
+    ) -> Result<PackageLocation, Error> {
+        let placeholder = PackageLocation::from(PackageLocationParts {
             digest: PackageDigest::from(&PLACEHOLDER_HASH),
             name: package.name().to_owned(),
         });
-        let mut hashing_places = places.clone();
-        hashing_places.insert(package.source().to_owned(), placeholder);
-        let rewriting = self.try_compose_rewriting(package, &hashing_places)?;
-        let link_places = PackagePlaces::from(hashing_places);
+        let mut hashing_locations = locations.clone();
+        hashing_locations.insert(package.source().to_owned(), placeholder);
+        let rewriting = self.try_compose_rewriting(package, &hashing_locations)?;
+        let link_locations = PackageLocations::from(hashing_locations);
         let source_nodes = self.try_read_source_nodes(package.source())?;
         let mut tree_nodes = Vec::with_capacity(source_nodes.len());
         for source_node in source_nodes {
@@ -306,7 +306,7 @@ impl<C: Composition> PackageMaterialization<'_, C> {
                     digest: self.try_hash_file(&source_path, &rewriting)?,
                 },
                 SourceKind::Link { target } => NodeKind::Link {
-                    target: link_target(target, &link_places),
+                    target: link_target(target, &link_locations),
                 },
             };
             tree_nodes.push(TreeNode::from(TreeNodeParts {
@@ -320,35 +320,35 @@ impl<C: Composition> PackageMaterialization<'_, C> {
         let record = PackageRecord::from(PackageRecordParts { package, tree_hash });
         let record_bytes = record.encoded_bytes();
         let record_hash = self.hash_function.hash(&record_bytes);
-        Ok(PackagePlace::from(PackagePlaceParts {
+        Ok(PackageLocation::from(PackageLocationParts {
             digest: PackageDigest::from(&record_hash),
             name: package.name().to_owned(),
         }))
     }
 
-    fn try_read_place_presence(&self, place: &PackagePlace) -> Result<bool, Error> {
-        let place_path = place.path();
+    fn try_read_location_presence(&self, location: &PackageLocation) -> Result<bool, Error> {
+        let location_path = location.path();
         let presence = self
             .file_system
-            .try_read_presence(&place_path)
-            .map_err(|error| file_system_error(&place_path, &error))?;
+            .try_read_presence(&location_path)
+            .map_err(|error| file_system_error(&location_path, &error))?;
         Ok(presence == Presence::Entry)
     }
 
-    fn try_place_package(
+    fn try_write_package(
         &self,
         package: &Package,
-        places: &BTreeMap<String, PackagePlace>,
+        locations: &BTreeMap<String, PackageLocation>,
     ) -> Result<(), Error> {
-        let Some(place) = places.get(package.source()) else {
+        let Some(location) = locations.get(package.source()) else {
             return Ok(());
         };
-        let place_path = place.path();
-        let rewriting = self.try_compose_rewriting(package, places)?;
-        let link_places = PackagePlaces::from(places.clone());
+        let location_path = location.path();
+        let rewriting = self.try_compose_rewriting(package, locations)?;
+        let link_locations = PackageLocations::from(locations.clone());
         for source_node in self.try_read_source_nodes(package.source())? {
             let source_path = node_path(package.source(), source_node.path());
-            let path = node_path(&place_path, source_node.path());
+            let path = node_path(&location_path, source_node.path());
             match source_node.kind() {
                 SourceKind::Directory => {
                     let entry = Entry::from(EntryParts {
@@ -357,16 +357,16 @@ impl<C: Composition> PackageMaterialization<'_, C> {
                             mode: Mode::from(DIRECTORY_MODE),
                         },
                     });
-                    self.try_place_entry(&entry)?;
+                    self.try_write_entry(&entry)?;
                 }
                 SourceKind::Link { target } => {
-                    let relocated_target = link_target(target, &link_places);
+                    let relocated_target = link_target(target, &link_locations);
                     let is_tree = self.tree_sources.contains(package.source());
                     let is_hierarchy_target =
                         relocated_target.starts_with(&format!("{PACKAGE_DIRECTORY}{SEPARATOR}"));
                     if is_tree
                         && is_hierarchy_target
-                        && self.try_place_hard_link(&relocated_target, &path)?
+                        && self.try_create_hard_link(&relocated_target, &path)?
                     {
                         continue;
                     }
@@ -376,17 +376,17 @@ impl<C: Composition> PackageMaterialization<'_, C> {
                             target: relocated_target,
                         },
                     });
-                    self.try_place_entry(&entry)?;
+                    self.try_write_entry(&entry)?;
                 }
                 SourceKind::PlainFile | SourceKind::ExecutableFile => {
-                    self.try_place_file(&source_path, &path, &rewriting)?;
+                    self.try_write_file(&source_path, &path, &rewriting)?;
                 }
             }
         }
         Ok(())
     }
 
-    fn try_place_file(
+    fn try_write_file(
         &self,
         source_path: &str,
         path: &str,
@@ -411,15 +411,15 @@ impl<C: Composition> PackageMaterialization<'_, C> {
         }
     }
 
-    fn try_place_hard_link(&self, target: &str, path: &str) -> Result<bool, Error> {
+    fn try_create_hard_link(&self, target: &str, path: &str) -> Result<bool, Error> {
         self.file_system
-            .try_place_hard_link(target, path)
+            .try_create_hard_link(target, path)
             .map_err(|error| file_system_error(path, &error))
     }
 
-    fn try_place_entry(&self, entry: &Entry) -> Result<(), Error> {
+    fn try_write_entry(&self, entry: &Entry) -> Result<(), Error> {
         self.file_system
-            .try_place_entry(entry)
+            .try_write_entry(entry)
             .map_err(|error| file_system_error(entry.path(), &error))
     }
 
@@ -447,7 +447,7 @@ impl<C: Composition> PackageMaterialization<'_, C> {
     fn try_compose_rewriting(
         &self,
         package: &Package,
-        places: &BTreeMap<String, PackagePlace>,
+        locations: &BTreeMap<String, PackageLocation>,
     ) -> Result<ReferenceRewriting, Error> {
         let mut replacements = BTreeMap::new();
         let store_directory = self.package_store.store_directory();
@@ -458,10 +458,10 @@ impl<C: Composition> PackageMaterialization<'_, C> {
             .cloned()
             .collect::<BTreeSet<String>>();
         for reference in references {
-            if let Some(place) = places.get(&reference) {
-                let padded_path = place
+            if let Some(location) = locations.get(&reference) {
+                let padded_path = location
                     .try_padded_path(reference.len())
-                    .map_err(|error| place_error(&error))?;
+                    .map_err(|error| location_error(&error))?;
                 let (source, target) = hash_replacement(&reference, &padded_path, store_directory);
                 replacements.insert(source, target);
             }
@@ -498,8 +498,8 @@ fn hash_replacement(reference: &str, padded_path: &str, store_directory: &str) -
     }
 }
 
-fn link_target(target: &str, places: &PackagePlaces) -> String {
-    places
+fn link_target(target: &str, locations: &PackageLocations) -> String {
+    locations
         .maybe_hierarchy_path(target)
         .unwrap_or_else(|| target.to_owned())
 }
@@ -589,7 +589,7 @@ mod tests {
     }
 
     #[test]
-    fn every_reference_of_a_placed_file_names_a_place_below_usr_lib_of_the_same_length()
+    fn every_reference_of_a_written_file_names_a_location_below_usr_lib_of_the_same_length()
     -> Result<(), Error> {
         let file_system = file_system_factory();
         let package_store = package_store_factory();
@@ -597,14 +597,14 @@ mod tests {
         let materialization = materialization_factory(&file_system, &package_store, &activity_log);
         let paths = vec![format!("{TOOL}/bin/tool")];
 
-        let places = materialization.try_place_packages(
+        let locations = materialization.try_write_packages(
             &paths,
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
 
-        let tool_path = places.maybe_hierarchy_path(TOOL).unwrap_or_default();
-        let library_path = places.maybe_hierarchy_path(LIBRARY).unwrap_or_default();
+        let tool_path = locations.maybe_hierarchy_path(TOOL).unwrap_or_default();
+        let library_path = locations.maybe_hierarchy_path(LIBRARY).unwrap_or_default();
         let tool_file = file_system
             .package_data(&format!("{tool_path}/bin/tool"))
             .map(|data| String::from_utf8_lossy(&data).into_owned());
@@ -620,7 +620,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reference_with_a_changed_name_after_its_hash_names_the_place_of_that_hash()
+    fn a_reference_with_a_changed_name_after_its_hash_names_the_location_of_that_hash()
     -> Result<(), Error> {
         let mut file_system = file_system_factory();
         let changed_reference = LIBRARY.replacen("-library-", "-librarary-", 1);
@@ -630,14 +630,14 @@ mod tests {
         let activity_log = ActivityLogFixture::default();
         let materialization = materialization_factory(&file_system, &package_store, &activity_log);
 
-        let places = materialization.try_place_packages(
+        let locations = materialization.try_write_packages(
             &[TOOL.to_owned()],
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
 
-        let tool_path = places.maybe_hierarchy_path(TOOL).unwrap_or_default();
-        let library_path = places.maybe_hierarchy_path(LIBRARY).unwrap_or_default();
+        let tool_path = locations.maybe_hierarchy_path(TOOL).unwrap_or_default();
+        let library_path = locations.maybe_hierarchy_path(LIBRARY).unwrap_or_default();
         let padded_library = library_path.replacen("/usr/lib/", "/usr/lib///", 1);
         let hash_length = LIBRARY.find("-library").unwrap_or_default();
         let tool_file = file_system
@@ -669,14 +669,14 @@ mod tests {
                 tree_sources: &tree_sources,
             });
 
-        let places = materialization.try_place_packages(
+        let locations = materialization.try_write_packages(
             &[TOOL.to_owned()],
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
 
-        let tool_path = places.maybe_hierarchy_path(TOOL).unwrap_or_default();
-        let library_path = places.maybe_hierarchy_path(LIBRARY).unwrap_or_default();
+        let tool_path = locations.maybe_hierarchy_path(TOOL).unwrap_or_default();
+        let library_path = locations.maybe_hierarchy_path(LIBRARY).unwrap_or_default();
         let hard_link = format!("hard link {library_path}/lib/library.so {tool_path}/bin/library");
         assert!(file_system.operations().contains(&hard_link));
         assert!(
@@ -688,20 +688,20 @@ mod tests {
     }
 
     #[test]
-    fn a_start_reads_no_file_of_a_package_whose_place_exists() -> Result<(), Error> {
+    fn a_start_reads_no_file_of_a_package_whose_location_exists() -> Result<(), Error> {
         let file_system = file_system_factory();
         let package_store = package_store_factory();
         let activity_log = ActivityLogFixture::default();
         let materialization = materialization_factory(&file_system, &package_store, &activity_log);
-        let places = materialization.try_place_packages(
+        let locations = materialization.try_write_packages(
             &[TOOL.to_owned()],
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
         let start_file_system = FileSystemFixture::default();
-        for place in places.places().values() {
+        for location in locations.locations().values() {
             start_file_system.insert_entry(Entry::from(EntryParts {
-                path: place.path(),
+                path: location.path(),
                 content: Content::Directory {
                     mode: Mode::from(DIRECTORY_MODE),
                 },
@@ -710,35 +710,35 @@ mod tests {
         let start_materialization =
             materialization_factory(&start_file_system, &package_store, &activity_log);
 
-        let start_places = start_materialization.try_place_packages(
+        let start_locations = start_materialization.try_write_packages(
             &[TOOL.to_owned()],
-            &places,
+            &locations,
             ActivationOccasion::Start,
         )?;
 
-        assert_eq!(start_places, places);
+        assert_eq!(start_locations, locations);
         assert_eq!(start_file_system.package_files(), Vec::new());
         Ok(())
     }
 
     #[test]
-    fn a_start_places_a_package_whose_place_is_absent_anew() -> Result<(), Error> {
+    fn a_start_writes_a_package_whose_location_is_absent_anew() -> Result<(), Error> {
         let file_system = file_system_factory();
         let package_store = package_store_factory();
         let activity_log = ActivityLogFixture::default();
         let materialization = materialization_factory(&file_system, &package_store, &activity_log);
-        let places = materialization.try_place_packages(
+        let locations = materialization.try_write_packages(
             &[TOOL.to_owned()],
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
         let start_file_system = file_system_factory();
         let start_materialization =
             materialization_factory(&start_file_system, &package_store, &activity_log);
 
-        start_materialization.try_place_packages(
+        start_materialization.try_write_packages(
             &[TOOL.to_owned()],
-            &places,
+            &locations,
             ActivationOccasion::Start,
         )?;
 
@@ -750,20 +750,20 @@ mod tests {
     }
 
     #[test]
-    fn every_package_placed_anew_is_a_line_of_the_activity_log() -> Result<(), Error> {
+    fn every_package_written_anew_is_a_line_of_the_activity_log() -> Result<(), Error> {
         let file_system = file_system_factory();
         let package_store = package_store_factory();
         let activity_log = ActivityLogFixture::default();
         let materialization = materialization_factory(&file_system, &package_store, &activity_log);
-        let places = materialization.try_place_packages(
+        let locations = materialization.try_write_packages(
             &[TOOL.to_owned()],
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
 
-        materialization.try_place_packages(
+        materialization.try_write_packages(
             &[TOOL.to_owned()],
-            &places,
+            &locations,
             ActivationOccasion::Switch,
         )?;
 
@@ -771,8 +771,8 @@ mod tests {
             activity_log.lines(),
             [
                 "cymenixos: 2 packages in the closure of the generation",
-                "cymenixos: package 1 of 2 placed: library-1.0",
-                "cymenixos: package 2 of 2 placed: tool-2.0",
+                "cymenixos: package 1 of 2 copied: library-1.0",
+                "cymenixos: package 2 of 2 copied: tool-2.0",
                 "cymenixos: 2 packages in the closure of the generation",
             ]
         );
@@ -787,14 +787,14 @@ mod tests {
         let materialization = materialization_factory(&file_system, &package_store, &activity_log);
         let paths = vec![TOOL.to_owned()];
 
-        let places = materialization.try_place_packages(
+        let locations = materialization.try_write_packages(
             &paths,
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
 
-        let tool_path = places.maybe_hierarchy_path(TOOL).unwrap_or_default();
-        let library_path = places.maybe_hierarchy_path(LIBRARY).unwrap_or_default();
+        let tool_path = locations.maybe_hierarchy_path(TOOL).unwrap_or_default();
+        let library_path = locations.maybe_hierarchy_path(LIBRARY).unwrap_or_default();
         let link = file_system
             .entries()
             .get(&format!("{tool_path}/bin/library"))
@@ -809,7 +809,7 @@ mod tests {
     }
 
     #[test]
-    fn the_place_of_a_package_follows_its_content() -> Result<(), Error> {
+    fn the_location_of_a_package_follows_its_content() -> Result<(), Error> {
         let file_system = file_system_factory();
         let mut changed_file_system = file_system_factory();
         changed_file_system.insert_source_bytes(&format!("{LIBRARY}/lib/library.so"), b"patched");
@@ -820,24 +820,24 @@ mod tests {
             materialization_factory(&changed_file_system, &package_store, &activity_log);
         let paths = vec![TOOL.to_owned()];
 
-        let places = materialization.try_place_packages(
+        let locations = materialization.try_write_packages(
             &paths,
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
-        let changed_places = changed_materialization.try_place_packages(
+        let changed_locations = changed_materialization.try_write_packages(
             &paths,
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
 
         assert_ne!(
-            places.maybe_hierarchy_path(LIBRARY),
-            changed_places.maybe_hierarchy_path(LIBRARY)
+            locations.maybe_hierarchy_path(LIBRARY),
+            changed_locations.maybe_hierarchy_path(LIBRARY)
         );
         assert_ne!(
-            places.maybe_hierarchy_path(TOOL),
-            changed_places.maybe_hierarchy_path(TOOL)
+            locations.maybe_hierarchy_path(TOOL),
+            changed_locations.maybe_hierarchy_path(TOOL)
         );
         Ok(())
     }
@@ -849,9 +849,9 @@ mod tests {
         let activity_log = ActivityLogFixture::default();
         let materialization = materialization_factory(&file_system, &package_store, &activity_log);
         let paths = vec![TOOL.to_owned()];
-        let places = materialization.try_place_packages(
+        let locations = materialization.try_write_packages(
             &paths,
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
         let entry = Entry::from(EntryParts {
@@ -861,9 +861,9 @@ mod tests {
             },
         });
 
-        let relocated_entry = relocate_entry(&entry, &places);
+        let relocated_entry = relocate_entry(&entry, &locations);
 
-        let tool_path = places.maybe_hierarchy_path(TOOL).unwrap_or_default();
+        let tool_path = locations.maybe_hierarchy_path(TOOL).unwrap_or_default();
         assert_eq!(
             relocated_entry.content(),
             &Content::Link {
@@ -880,14 +880,14 @@ mod tests {
         let package_store = package_store_factory();
         let activity_log = ActivityLogFixture::default();
         let materialization = materialization_factory(&file_system, &package_store, &activity_log);
-        let places = materialization.try_place_packages(
+        let locations = materialization.try_write_packages(
             &[TOOL.to_owned()],
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
-        let tool_name = places
-            .maybe_place(TOOL)
-            .map(PackagePlace::directory_name)
+        let tool_name = locations
+            .maybe_location(TOOL)
+            .map(PackageLocation::directory_name)
             .unwrap_or_default();
         file_system.insert_entry(Entry::from(EntryParts {
             path: "/usr/lib".to_owned(),
@@ -921,11 +921,14 @@ mod tests {
             }),
         ];
 
-        let place_paths: BTreeSet<String> =
-            places.places().values().map(PackagePlace::path).collect();
+        let location_paths: BTreeSet<String> = locations
+            .locations()
+            .values()
+            .map(PackageLocation::path)
+            .collect();
 
         let removals =
-            materialization.try_remove_undeclared_paths(&declared_entries, &place_paths)?;
+            materialization.try_remove_undeclared_paths(&declared_entries, &location_paths)?;
 
         let removed_paths: Vec<String> = file_system
             .operations()
@@ -952,23 +955,24 @@ mod tests {
         let materialization = materialization_factory(&file_system, &package_store, &activity_log);
         let library_paths = [LIBRARY.to_owned()];
         let tool_paths = vec![TOOL.to_owned()];
-        let previous_places = materialization.try_place_packages(
+        let previous_locations = materialization.try_write_packages(
             &tool_paths,
-            &PackagePlaces::default(),
+            &PackageLocations::default(),
             ActivationOccasion::Switch,
         )?;
-        let current_places = PackagePlaces::from(
-            previous_places
-                .places()
+        let current_locations = PackageLocations::from(
+            previous_locations
+                .locations()
                 .iter()
                 .filter(|(source, _)| library_paths.contains(source))
-                .map(|(source, place)| (source.clone(), place.clone()))
-                .collect::<BTreeMap<String, PackagePlace>>(),
+                .map(|(source, location)| (source.clone(), location.clone()))
+                .collect::<BTreeMap<String, PackageLocation>>(),
         );
 
-        let removals = materialization.try_remove_packages(&previous_places, &current_places)?;
+        let removals =
+            materialization.try_remove_packages(&previous_locations, &current_locations)?;
 
-        let tool_path = previous_places
+        let tool_path = previous_locations
             .maybe_hierarchy_path(TOOL)
             .unwrap_or_default();
         assert_eq!(removals, 1);

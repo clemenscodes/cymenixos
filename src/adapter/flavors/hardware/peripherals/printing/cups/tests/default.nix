@@ -161,7 +161,7 @@ in
     ];
   }
   {
-    name = "cups keeps the firewall closed and the drivers of HP by default";
+    name = "cups retains the firewall closed and the drivers of HP by default";
     outcome = {
       inherit (default_settings.firewall) opening;
       drivers = map package_name default_settings.drivers;
@@ -451,7 +451,7 @@ in
     expectation = true;
   }
   {
-    name = "an exception that declines the locale keeps the configuration without it";
+    name = "an exception that declines the locale retains the configuration without it";
     outcome =
       locale_source german_locale { locale = null; } == configuration_source { };
     expectation = true;
@@ -464,7 +464,7 @@ in
     expectation = [ "concern_absence" ];
   }
   {
-    name = "cups keeps the loopback and browses where the port states neither";
+    name = "cups retains the loopback and browses where the port states neither";
     outcome =
       configuration_source { } == configuration_source {
         printing = {

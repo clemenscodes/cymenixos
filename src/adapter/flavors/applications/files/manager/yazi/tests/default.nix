@@ -474,7 +474,7 @@ in
     ];
   }
   {
-    name = "yazi places its files in the home";
+    name = "yazi writes its files in the home";
     outcome = plain_files;
     expectation = [
       ".config/yazi/yazi.toml"
@@ -583,7 +583,7 @@ in
     expectation = text_source "keymap.toml" plain_keymap_text;
   }
   {
-    name = "yazi keeps the plugins and the search whose tools the account has";
+    name = "yazi retains the plugins and the search whose tools the account has";
     outcome = file_source keymap_path tool_homes;
     expectation = text_source "keymap.toml" "";
   }

@@ -22,7 +22,7 @@ use crate::card_key::TAG_BYTES;
 use crate::card_key::parts::CardKeyParts;
 use crate::error::Error;
 use crate::key_agreement::KeyAgreement;
-use crate::token_place::TokenPlace;
+use crate::token_location::TokenLocation;
 use crate::touch_announcement::TouchAnnouncement;
 use crate::touch_announcement::touch_line;
 use parts::TokenAgreementParts;
@@ -35,7 +35,7 @@ pub struct TokenAgreement {
     context: Pkcs11,
     slot: Slot,
     token: usize,
-    place: TokenPlace,
+    location: TokenLocation,
 
     session: RefCell<Option<Session>>,
     announcement: TouchAnnouncement,
@@ -47,16 +47,16 @@ impl From<TokenAgreementParts> for TokenAgreement {
             context,
             slot,
             token,
-            place,
+            location,
             subject,
         } = parts;
-        let line = touch_line(&place, &subject);
+        let line = touch_line(&location, &subject);
         let announcement = TouchAnnouncement::from(line.as_str());
         Self {
             context,
             slot,
             token,
-            place,
+            location,
             session: RefCell::new(None),
             announcement,
         }
@@ -71,9 +71,9 @@ pub const fn touch_absence(error: &TokenError) -> bool {
     )
 }
 
-pub fn token_error(place: &TokenPlace, description: &impl ToString) -> Error {
+pub fn token_error(location: &TokenLocation, description: &impl ToString) -> Error {
     Error::Token {
-        place: place.to_string(),
+        location: location.to_string(),
         description: description.to_string(),
     }
 }
@@ -81,7 +81,7 @@ pub fn token_error(place: &TokenPlace, description: &impl ToString) -> Error {
 pub fn try_read_token_keys(
     session: &Session,
     token: usize,
-    place: &TokenPlace,
+    location: &TokenLocation,
 ) -> Result<Vec<CardKey>, Error> {
     let template = [
         Attribute::Class(ObjectClass::PUBLIC_KEY),
@@ -89,13 +89,13 @@ pub fn try_read_token_keys(
     ];
     let handles = session
         .find_objects(&template)
-        .map_err(|error| token_error(place, &error))?;
+        .map_err(|error| token_error(location, &error))?;
     let mut card_keys = Vec::new();
     for handle in handles {
         let attribute_types = [AttributeType::Id, AttributeType::EcPoint];
         let attributes = session
             .get_attributes(handle, &attribute_types)
-            .map_err(|error| token_error(place, &error))?;
+            .map_err(|error| token_error(location, &error))?;
         let mut identifier = Vec::new();
         let mut point = Vec::new();
         for attribute in attributes {
@@ -122,7 +122,7 @@ pub fn try_read_token_keys(
 fn try_find_private_key(
     session: &Session,
     card_key: &CardKey,
-    place: &TokenPlace,
+    location: &TokenLocation,
 ) -> Result<ObjectHandle, Error> {
     let identifier = card_key.identifier().to_vec();
     let template = [
@@ -131,11 +131,11 @@ fn try_find_private_key(
     ];
     let handles = session
         .find_objects(&template)
-        .map_err(|error| token_error(place, &error))?;
+        .map_err(|error| token_error(location, &error))?;
     handles
         .first()
         .copied()
-        .ok_or_else(|| token_error(place, &"no private key beside its public key"))
+        .ok_or_else(|| token_error(location, &"no private key beside its public key"))
 }
 
 impl TokenAgreement {
@@ -148,12 +148,12 @@ impl TokenAgreement {
             let session = self
                 .context
                 .open_ro_session(self.slot)
-                .map_err(|error| token_error(&self.place, &error))?;
+                .map_err(|error| token_error(&self.location, &error))?;
             *maybe_session = Some(session);
         }
         match maybe_session.as_ref() {
             Some(session) => action(session),
-            None => Err(token_error(&self.place, &"no session")),
+            None => Err(token_error(&self.location, &"no session")),
         }
     }
 
@@ -165,19 +165,19 @@ impl TokenAgreement {
 }
 
 impl KeyAgreement for TokenAgreement {
-    fn place(&self) -> String {
-        self.place.to_string()
+    fn location(&self) -> String {
+        self.location.to_string()
     }
 
     fn try_find_card_key(&self, tag: [u8; TAG_BYTES]) -> Result<Option<CardKey>, Error> {
-        let card_keys =
-            self.try_with_session(|session| try_read_token_keys(session, self.token, &self.place))?;
+        let card_keys = self
+            .try_with_session(|session| try_read_token_keys(session, self.token, &self.location))?;
         Ok(card_keys.into_iter().find(|key| key.tag() == tag))
     }
 
     fn try_agree(&self, card_key: &CardKey, ephemeral_point: &[u8]) -> Result<Vec<u8>, Error> {
         self.try_with_session(|session| {
-            let private_key = try_find_private_key(session, card_key, &self.place)?;
+            let private_key = try_find_private_key(session, card_key, &self.location)?;
             let parameters = Ecdh1DeriveParams::new(EcKdf::null(), ephemeral_point);
             let mechanism = Mechanism::Ecdh1Derive(parameters);
             let mut retry_count = 0;
@@ -190,22 +190,22 @@ impl KeyAgreement for TokenAgreement {
                         eprintln!(
                             "cymenixos: PIV of {}: no touch in time, asks again, {retry_count} of \
                              {TOUCH_RETRIES}",
-                            self.place
+                            self.location
                         );
                     }
-                    Err(error) => return Err(token_error(&self.place, &error)),
+                    Err(error) => return Err(token_error(&self.location, &error)),
                 }
             };
             let attribute_types = [AttributeType::Value];
             let attributes = session
                 .get_attributes(secret, &attribute_types)
-                .map_err(|error| token_error(&self.place, &error))?;
+                .map_err(|error| token_error(&self.location, &error))?;
             for attribute in attributes {
                 if let Attribute::Value(bytes) = attribute {
                     return Ok(bytes);
                 }
             }
-            Err(token_error(&self.place, &"derived secret without value"))
+            Err(token_error(&self.location, &"derived secret without value"))
         })
     }
 }

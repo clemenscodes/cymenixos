@@ -177,9 +177,9 @@ let
     ++ [ (host_block keys name host) ];
   inherit (cymenixos.linux) private_directory;
   key_secret =
-    placements: user: path: name: connection:
+    publications: user: path: name: connection:
     cymenixos.secrets.reading {
-      inherit placements name;
+      inherit publications name;
       path = path ++ [
         "identity"
         "key"
@@ -188,12 +188,12 @@ let
       owner = user;
     };
   key_presence = connection: connection.identity.key != null;
-  placed_connection =
-    placements: user: path: name: connection:
+  published_connection =
+    publications: user: path: name: connection:
     let
       key_path =
         if key_presence connection then
-          (key_secret placements user path name connection).path
+          (key_secret publications user path name connection).path
         else
           null;
     in
@@ -229,23 +229,25 @@ adapter {
       inherit (settings) package;
       inherit (dependencies) keys;
       inherit (entries) user;
-      placements = dependencies.secrets;
+      publications = dependencies.secrets;
       host_path = host: [
         "hosts"
         host
       ];
       hosts = mapAttrs (
         host:
-        placed_connection placements user (host_path host) (host_identity_name host)
+        published_connection publications user (host_path host) (
+          host_identity_name host
+        )
       ) node.hosts;
-      defaults = placed_connection placements user [
+      defaults = published_connection publications user [
         "defaults"
       ] defaults_identity_name node.defaults;
       host_readings = mapAttrsToList (
-        host: key_secret placements user (host_path host) (host_identity_name host)
+        host: key_secret publications user (host_path host) (host_identity_name host)
       ) (filterAttrs (_: key_presence) node.hosts);
       defaults_readings = optional (key_presence node.defaults) (
-        key_secret placements user [ "defaults" ] defaults_identity_name node.defaults
+        key_secret publications user [ "defaults" ] defaults_identity_name node.defaults
       );
       key_readings = host_readings ++ defaults_readings;
       key_offers = map (reading: reading.offer) key_readings;

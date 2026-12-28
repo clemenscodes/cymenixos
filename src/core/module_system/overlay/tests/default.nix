@@ -71,7 +71,7 @@ in
     expectation.shell.program = "fish";
   }
   {
-    name = "an empty value keeps the base";
+    name = "an empty value retains the base";
     outcome = overlay {
       base = terminal;
       value = { };

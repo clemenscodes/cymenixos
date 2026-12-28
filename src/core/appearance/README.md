@@ -12,7 +12,7 @@ the eight `regular_colors` and the eight `bright_colors`, `black`, `red`, `green
 `blue`, `magenta`, `cyan` and `white`, the `borders` of its windows and its `tabs`, each the
 `focus` of the window that has the focus and the `rest` of every window beside it, and its
 `marks`, a list of the colors that mark text. `structures.shape` is the shape of the surfaces of a
-theme, its `corner_radius` in pixels or none, which a program then keeps as its own.
+theme, its `corner_radius` in pixels or none, which a program then retains as its own.
 `structures.font` is the interface of the font of a use, its `family`, its `size`, the `package` of
 its files, the `file` of its regular outline in that package, which a program that renders its own
 glyphs, such as a bootloader, converts, and its `features`: its `ligatures` and its `icons`, the
@@ -27,7 +27,7 @@ marks, and its `shape`, the `cursor` by its `name` and its `size`, the
 `icons` by their `name`, and the `fonts` of every use, `text`, `monospace`, `symbols` and `serif`, each by
 its `family` and its `size`. The `theme`, the `cursor`, the `icons` and every font are options, an
 empty exception by default: `null`, such as `fonts.monospace = null`, declines the concern for the
-role, so its program keeps its native look while the flavor states the concern, and `concern`
+role, so its program retains its native look while the flavor states the concern, and `concern`
 yields no value for it. A role port that reads the appearance states it as
 its setting `appearance`, and its adapter binds it with the interface it reads through
 `concern`.
@@ -43,7 +43,7 @@ the format of its program from the palette through it, so no role repeats the pl
 `shared_interface` takes the interfaces of a role by the name of every user, as a port of the
 machine reads a role through `type.map`, and yields the interface every user shares, or `null`
 where the users differ or no user has one, so a program of the machine, such as a greeter or the
-fonts of the machine, follows the users where they agree and keeps its own where they do not.
+fonts of the machine, follows the users where they agree and retains its own where they do not.
 
 `font_adapter` is the one constructor of an adapter of a font: it takes the `port` of a use, the
 `name` of the adapter, the `family` of the font, the `package` that is the default of its setting
@@ -55,5 +55,5 @@ settings, the file inside that package and the features.
 and yields the name of the color whose red, green and blue come closest to those of the color, by
 the sum of the squares of their differences, the first name in order where two are as close. Every
 adapter that offers a fixed set of named colors, such as the folders of an icon theme or the accents
-of a toolkit, picks its name from a color of the palette through it, so no adapter keeps a copy of
+of a toolkit, picks its name from a color of the palette through it, so no adapter retains a copy of
 its own.

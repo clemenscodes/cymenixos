@@ -35,7 +35,7 @@ machine, take the interfaces it hands to the desktop of alice, and call the impl
 hyprland directly with them, with the interfaces of its roles, whose key bindings and agent of the authentication it reads, and
 with the offers of its roles in the channel `desktop`, among them the
 terminals of a case, and with a `writeText` that hands back its text instead of a file. One
-case shows, for every configuration the cases read, that the machine places exactly that text:
+case shows, for every configuration the cases read, that the machine writes exactly that text:
 the path of its `hyprland.lua` is the path of a `writeText` of the text of the implementation.
 
 One case reads the dependency of the adapter on the directories of the account, an option.

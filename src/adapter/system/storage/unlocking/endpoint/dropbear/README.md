@@ -3,11 +3,11 @@
 The adapter `dropbear` of the port `system.storage.unlocking.endpoint`: an early remote shell of
 dropbear in the initramfs of every flavor. It offers its realization in the channels `early`,
 `root` and `boot` of the interface linux. Its early work is the work of the phase `block_device`
-at the stage `opening` of the empty place `[]`, which is the storage as a whole, before any place
+at the stage `opening` of the empty location `[]`, which is the storage as a whole, before any location
 opens, so it runs once the device manager has settled every device and before the unlock of any
-place waits for a key. Its first invocation,
+location waits for a key. Its first invocation,
 the network of the endpoint, brings every wired interface up and asks for a
-lease with `udhcpc` of busybox in the background, so the start never waits for it, and it keeps
+lease with `udhcpc` of busybox in the background, so the start never waits for it, and it retains
 asking until a server answers, so a
 router that comes up after the machine still gives the endpoint its address, and the end of the
 endpoint stops it, leaving out every wireless interface, since the key of a wireless
@@ -39,7 +39,7 @@ its interface alone, so it knows no tool of the module; a store in the module wi
 states one is an error at `host_key_store`. It offers the bootloader a measured program in the
 channel `boot`: its
 `sealing`, the program `endpoint-sealing`, which the bootloader runs with the program of its starts
-once it has written its menu, at every boot, switch and installation, after the provisioning placed
+once it has written its menu, at every boot, switch and installation, after the provisioning written
 the host key, and the `verification` of the sealing of the module. The sealing converts the key
 into the format of dropbear in a directory below `/run` it removes again and hands that file and
 its `sealing_index` to the `program` of the sealing of the module, which seals it to every start
@@ -60,13 +60,13 @@ The unlock opens what the first key that arrives opens. Where an invocation of t
 session stays open and its shell is the shell of rescue beside the console.
 
 Its invocation of the phase `completion` ends `tcpsvd` at the completion of the initramfs, right before the switch
-to the root, so no process of the initramfs keeps the port of SSH from the SSH server of the system,
+to the root, so no process of the initramfs retains the port of SSH from the SSH server of the system,
 and ends a dropbear only where a session is still open. A dropbear that runs as a daemon writes
 `Early exit: Terminated by signal` to the log of the kernel at every such end, while `tcpsvd` ends
 without an error and every dropbear of a session ends with its session. The network stays up, so
 the machine stays reachable while the activation runs and its rescue shell answers at once where
 the activation fails. The endpoint never takes an address away: NetworkManager starts with
-`keep-configuration=no` and activates the profile the machine states on the interface the
+`retain-configuration=no` and activates the profile the machine states on the interface the
 initramfs raised, instead of assuming its address as an external connection.
 
 Where the unlocking waits for a passphrase together with a card, `/bin/unlock` first prints every
@@ -76,7 +76,7 @@ client also reads every key of a file of secrets the initramfs contains as seale
 below `/etc/cymenixos/sealings`, unseals it with the card of the owner and sends it in the same
 line, so the system that starts opens its secrets without a card of its own.
 
-Where the port keeps the host key in the TPM, the adapter seals it into the indexes of NV from its
+Where the port retains the host key in the TPM, the adapter seals it into the indexes of NV from its
 setting `sealing_index` on, 0x13C0000 by default in the range of the owner.
 
 It offers in the channel `probes` of the interface `linux` the probe `endpoint_host_key`, the

@@ -54,7 +54,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_boot_files_keep_their_directory_and_the_mount_point_of_their_volume() {
+    fn the_boot_files_retain_their_directory_and_the_mount_point_of_their_volume() {
         let parts = FilesParts {
             directory: "/boot/cymenixos".to_owned(),
             mount_point: "/boot".to_owned(),

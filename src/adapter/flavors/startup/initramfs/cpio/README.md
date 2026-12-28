@@ -3,12 +3,12 @@
 The adapter `cpio` of the port `flavors.(flavor).startup.initramfs`: an archive of cpio,
 compressed with zstd, whose `/init` is a program of invocations of the platform, behind every
 prepended archive
-a provider of the channel `early` names, which the image keeps uncompressed at its start, as the kernel expects for
+a provider of the channel `early` names, which the image retains uncompressed at its start, as the kernel expects for
 the update of the microcode. Its own invocations create the mount points, mount `devtmpfs`, `proc` and
 `sysfs`, and load `overlay` and every module its setting `modules` or a provider name in `modules.start`, once,
 from the closure of the modules of the kernel. That closure contains, from the packages of `firmware` a
 provider names, every file of firmware a module of the image names, which `firmware_directory`
-beside it copies and the image keeps at
+beside it copies and the image retains at
 `/lib/firmware`, where the kernel looks for it, so a driver of the initramfs finds its firmware as
 the driver of the machine does, and nothing else of those packages enters the image. It knows no device manager: the device manager of the
 flavor offers its invocations in `phases.devices`, such as the daemon of eudev with its rules, the
@@ -28,8 +28,8 @@ work of `phases.block_device`, `phases.resumption`, `phases.root`, which mounts 
 durable state onto them, the creation of `dev`, `proc`, `sys` and `run` below `/sysroot`, since
 `switch_root` moves its mounts there and a root that every start renews begins empty,
 `flavor-overlay`, which mounts the tree of the flavor that starts as the root where the packages
-are a mount of their own, as `flavor_overlay/README.md` states, and `phases.completion`. It orders the work of `phases.block_device` by its place: the work of a place
-with fewer names comes first, and at one place the `presence` of a device before its `opening`
+are a mount of their own, as `flavor_overlay/README.md` states, and `phases.completion`. It orders the work of `phases.block_device` by its location: the work of a location
+with fewer names comes first, and at one location the `presence` of a device before its `opening`
 and its opening before the `assembly` of what it contains, each in the order it arrives, so a
 volume group on an encrypted partition is assembled after the unlock, and an encrypted volume of
 that group is unlocked after the assembly. The image contains the program of every invocation
@@ -42,6 +42,6 @@ ends the first process of the machine.
 It reads the early work that the selected adapters offer in the channel `early` of the interface
 `linux`, and the tree of the modules of the kernel of its flavor from the channel `kernel`, and
 offers the directory of the modules of its image in the channel `initramfs`, which the platform
-keeps as `initramfs_modules` in the generation. Its
+retains as `initramfs_modules` in the generation. Its
 setting `modules` states the modules of Linux of the image: `modules.start`, those it loads at its
 start, and `modules.demand`, those it contains for a later request, none by default.

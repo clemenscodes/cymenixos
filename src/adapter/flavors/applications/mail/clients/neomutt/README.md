@@ -4,7 +4,7 @@ The adapter `neomutt` of the port `flavors.(flavor).applications.mail.clients`: 
 the home of its user, with abook for the queries of addresses and lynx for mail in HTML, over every
 account of the mail of its user, which it reads from the maildirs of the default synchronizer of the
 mail, `flavors.(flavor).applications.mail.synchronization`, and submits through the program of the
-default submitter of the mail, `flavors.(flavor).applications.mail.submission`. `.config/neomutt/neomuttrc` keeps the caches of headers and
+default submitter of the mail, `flavors.(flavor).applications.mail.submission`. `.config/neomutt/neomuttrc` retains the caches of headers and
 messages below `.cache/neomutt`, binds the keys of vi to the index, the pager, the browser and the
 sidebar, binds `i1`, `i2` and onward to the inbox of each account in the order of their names, and
 `g`, `M` and `C` with `i`, `d`, `j`, `t`, `s` and `a` to changing to, moving to and copying to the
@@ -50,7 +50,7 @@ its user has a region, `flavors.(flavor).region`, with the exception `region` of
 client laid over it, NeoMutt shows the date and the time of the `clock` of the region, the
 locale's own date, `%x`, and its own time, `%X`, where the clock names no pattern and no cycle of
 the hours, in the locale of the formats of time of the region. Without a format and a region,
-NeoMutt keeps its own format of dates.
+NeoMutt retains its own format of dates.
 
 Its interface offers its application, `neomutt` in the `terminal_command` its settings name or in
 the command of the default terminal of its user, and offers Linux no desktop entry, and states in `default_selection` that it is the default

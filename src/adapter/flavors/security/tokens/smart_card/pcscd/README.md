@@ -7,7 +7,7 @@ built with polkit, runs as root and responds on the socket below `/run/pcscd`, a
 activation creates; it queries polkit for every account that reaches a reader or a card, and the
 authorization, which receives the actions of pcsclite, admits exactly the accounts with a grant
 of `smart_card.use`. Its package and the driver are programs of the generation. Its interface
-states the `access` `shared_daemon`, since the daemon keeps every reader and shares every card.
+states the `access` `shared_daemon`, since the daemon retains every reader and shares every card.
 
 Its interface also states `card-server` as its `standalone_server`: a script that ends at once
 where the socket `/run/pcscd/pcscd.comm` already exists, and otherwise creates `/run/pcscd` and

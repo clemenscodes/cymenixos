@@ -10,7 +10,7 @@ off, its `command`, its `desktop_entry`, its `window_class` and its `directories
 `configuration` of the browser and the paths that persist. It yields the `kernel_interfaces`, the
 `realizations`, the `dependencies`, the `settings` and the `implementation` of the adapter.
 
-The settings are the `package`, which takes the place of that of the distribution, the
+The settings are the `package`, which replaces that of the distribution, the
 `command_line` with its `arguments` and its `features`, whose `activations` and `deactivations`
 are by default those of the distribution, so a declaration replaces them, the `extensions`, the
 identifiers of the extensions of its extension store, none by default, the `extension_store`,

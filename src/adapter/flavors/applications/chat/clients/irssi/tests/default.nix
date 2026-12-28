@@ -187,7 +187,7 @@ in
     expectation = [ "weechat-bin-env" ];
   }
   {
-    name = "irssi places its configuration in the home";
+    name = "irssi writes its configuration in the home";
     outcome = entry_paths "files" homes;
     expectation = [ configuration_path ];
   }
@@ -237,7 +237,7 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "irssi keeps no directory";
+    name = "irssi retains no directory";
     outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
@@ -288,7 +288,7 @@ in
     expectation = false;
   }
   {
-    name = "an absence of the theme in its exception keeps the colors of irssi";
+    name = "an absence of the theme in its exception retains the colors of irssi";
     outcome =
       entry_paths "files"
         (themed_client { appearance.theme = null; }).realization.home;
@@ -312,7 +312,7 @@ in
     };
   }
   {
-    name = "an absence of the region in its exception keeps the timestamps of irssi";
+    name = "an absence of the region in its exception retains the timestamps of irssi";
     outcome = concern_text {
       value = {
         nick = "alice";

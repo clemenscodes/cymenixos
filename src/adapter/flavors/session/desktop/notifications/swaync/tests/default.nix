@@ -210,7 +210,7 @@ let
 in
 [
   {
-    name = "swaync places its configuration and its style in the home";
+    name = "swaync writes its configuration and its style in the home";
     outcome = map entry_path (values [ "files" ]);
     expectation = [
       ".config/swaync/config.json"
@@ -248,7 +248,7 @@ in
     expectation = [ "SwayNotificationCenter" ];
   }
   {
-    name = "the configuration of swaync keeps the defaults of swaync, whatever the theme";
+    name = "the configuration of swaync retains the defaults of swaync, whatever the theme";
     outcome = map configuration_source [
       { }
       { extension = theme; }
@@ -348,7 +348,7 @@ in
     expectation = theme_radius_style;
   }
   {
-    name = "swaync keeps its own radii and colors where its exception declines the theme";
+    name = "swaync retains its own radii and colors where its exception declines the theme";
     outcome = style_source {
       notifications = theme_declination;
       extension = rounded_theme 3;

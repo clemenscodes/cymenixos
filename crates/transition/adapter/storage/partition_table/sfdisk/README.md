@@ -6,7 +6,7 @@ The size of a block device comes from `blockdev --getsize64` and its sector size
 sectors of 512 bytes.
 
 The inventory of a disk is the output of `sfdisk --json`. A disk without a recognized partition
-table, and an empty output, are the absence of a table. The label `gpt` keeps its designation and
+table, and an empty output, are the absence of a table. The label `gpt` retains its designation and
 every partition its `uuid` and `name`; the label `dos` becomes the designation `mbr`, and every
 partition is identified as Linux identifies it, the disk signature without `0x` in lower case, a
 hyphen, and its position as two hexadecimal digits, such as `8f3c0d2e-05`. The position of a
@@ -23,7 +23,7 @@ partition, in quotes where the name contains anything but letters, digits, `_`, 
 extension is a line with its type alone, and the logical partitions follow it. The program never
 erases a signature, since erasing is the job of the port `signature_eraser`. On a block device the
 write ends with `blockdev --rereadpt`, repeated every 100 milliseconds for up to five seconds while
-the device is busy, since `sfdisk` ends with 0 even where the kernel keeps the old table, such as
+the device is busy, since `sfdisk` ends with 0 even where the kernel retains the old table, such as
 while the device manager still probes the disk after an earlier step, and a step after it would
 find no device of the new partitions.
 

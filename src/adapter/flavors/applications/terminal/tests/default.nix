@@ -46,7 +46,7 @@ in
     expectation = cymenixos.applications.structures.tool_interface;
   }
   {
-    name = "the terminals keep the bell, the confirmation and the scrollback of the program";
+    name = "the terminals retain the bell, the confirmation and the scrollback of the program";
     outcome =
       let
         settings = filling {

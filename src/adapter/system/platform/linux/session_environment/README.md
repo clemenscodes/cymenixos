@@ -1,6 +1,6 @@
 # Session environment
 
-The variables of the sessions, the one place that merges what the adapters offer, for the root of
+The variables of the sessions, the one location that merges what the adapters offer, for the root of
 a flavor and for the home of every user alike. It takes a record for every
 provider, the `path` of the provider and the `variables` it states, and yields `variables`,
 the value of every variable by its name, and `errors`. A variable that several providers state is

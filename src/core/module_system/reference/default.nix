@@ -143,9 +143,9 @@ let
         startSet = map (dependency_item [ ] dependencies) (attrNames dependencies);
         operator = dependency_children;
       };
-      port_place_presence =
+      port_location_presence =
         item: type_presence item && elem (last_type item.value).variant port_variants;
-      leaves = sort key_order (filter port_place_presence items);
+      leaves = sort key_order (filter port_location_presence items);
       leaf_key = item: dependency_key item.value;
     in
     map leaf_key leaves;

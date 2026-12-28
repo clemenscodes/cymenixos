@@ -4,8 +4,8 @@ The library of the platform Linux, which the flake offers as `lib.<system>` and 
 offers as `legacyPackages.<system>`, beneath the adapter `linux` of the port `system.platform`,
 whose parts it imports from the directory of that adapter. It walks the tree of ports through `core.module_system.tree.walk`, the roots `system`, `flavors` and `preferences` of
 `src/adapter` of CymenixOS and of the `src/adapter` of every consumer in `sources`, and hands every
-declaration the core, the tree as `ports`, the packages of nixpkgs with those of `packages` in their
-place, the packages patched to the Filesystem Hierarchy Standard, the writer of programs of
+declaration the core, the tree as `ports`, the packages of nixpkgs where those of `packages` replace
+them, the packages patched to the Filesystem Hierarchy Standard, the writer of programs of
 invocations, the transition program, the families of the crates as `crate_families`, the wrapper of capabilities,
 and `account_home`, the home of an account by its name, `/root` for root and `/home/<name>` for
 every other.
@@ -19,10 +19,10 @@ of the root of a flavor that a graphical session runs once it has started,
 `paths.runtime_directory`, `/run/user`, the directory below which every account has its runtime
 directory by its identifier, and `paths.secrets`, the `directory` `/run/secrets` where the secrets of the
 machine land and the `account_directory` `home` below it where those of every account land, by
-its name, which the adapters of the secrets place and offer in their placement, so no consumer reads
+its name, which the adapters of the secrets location and offer in their publication, so no consumer reads
 these paths. Two parts are what adapters of several ports share. The first,
-`boot_menu`, needs no argument: the menu of the first generation that the writers of the disks place beside the boot
-files, and the one place of the order of the flavors, of the activation parameter of a flavor and
+`boot_menu`, needs no argument: the menu of the first generation that the writers of the disks location beside the boot
+files, and the one location of the order of the flavors, of the activation parameter of a flavor and
 of the location of a boot file below the mount point of the boot files, which the platform, the
 menu of GRUB and the writers of the disks read. The second, `signature_probe`, is a function of
 the core and the packages of the adapter that calls it: the program that finds what a device
@@ -40,9 +40,9 @@ systems below `system/storage/pools/partitions/filesystem/declarations` and the 
 of ZFS below `system/storage/pools/partitions/zfs_presence`, the family of Chromium below
 `flavors/applications/browsers/chromium_family` and that of fontconfig below
 `flavors/display/fonts/fontconfig_family`, each read through
-`cymenixos.tree.families`. `place_devices`, a
-function of the core, is what Linux names below the places of the storage: the name of the device
-mapper of a place, the device the unlocking opens for it, the label of a file system and the
+`cymenixos.tree.families`. `location_devices`, a
+function of the core, is what Linux names below the locations of the storage: the name of the device
+mapper of a location, the device the unlocking opens for it, the label of a file system and the
 implementations of the pools, the subpools and the file systems that hand each its device.
 `offer_values` yields the values of the offers of a channel, which every reader of a channel takes
 through it, and `field_values` joins the values of one field of them. `early_program` is the
@@ -53,7 +53,7 @@ applications of an account share, each a function of the packages of the adapter
 name its caller passes, and `argument_package`, a package whose program starts with the arguments it
 receives. `checkout` is the invocation of the activation of a home that copies
 a tree of the store to a path of the home as a writable tree of the account, only while nothing
-exists at that path, for every role whose configuration an account keeps as a checkout of its own,
+exists at that path, for every role whose configuration an account retains as a checkout of its own,
 such as the flake of the machine and the configuration of an editor. `i686_layout` lays out drivers
 of 32 bits as one package of the programs of the root, their libraries below `/usr/lib32` and their vendor
 files below `/usr/share` under names of their own, for every adapter of graphics. The platform yields
@@ -66,7 +66,7 @@ package the machine runs.
 preferences of its users, and yields its errors, or its outcome and what the adapter of its port
 `system.platform` composes, as `src/adapter/system/platform/linux/README.md` states: the
 generation, the default flavor, the boot entry of every flavor in `flavors`, the order of the
-flavors, `homes`, `manifests`, what the bootloader places as `bootloader`, and `command`. A
+flavors, `homes`, `manifests`, what the bootloader writes as `bootloader`, and `command`. A
 machine whose configuration selects no platform yields the error at `system.platform`. It adds
 `reference`, the reference of the machine, `module_system.reference.machine` of the tree and the
 instances of the check of its configuration, which the generation contains as `reference.json`,

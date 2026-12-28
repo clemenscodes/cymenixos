@@ -263,7 +263,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the language alice prefers wins, and bob keeps that of the flavor";
+    name = "the language alice prefers wins, and bob retains that of the flavor";
     outcome = {
       alice = alice_language "alice";
       bob = alice_language "bob";

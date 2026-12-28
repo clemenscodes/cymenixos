@@ -5,7 +5,7 @@
 CymenixOS describes whole systems through ports and adapters, without NixOS. A port is a concept
 of a machine, such as the kernel, the bootloader or the service manager. An adapter is one
 implementation of a port, such as `linux`, `grub` or `runit`. A machine names the adapters of
-every place it declares, and a place that takes exactly one, such as the bootloader, takes no
+every location it declares, and a location that takes exactly one, such as the bootloader, takes no
 second, so two bootloaders at once cannot be written down. Several adapters of one port may be
 configured in full at the same time; only those a machine names are used. Only what a machine
 declares is evaluated.
@@ -13,9 +13,9 @@ declares is evaluated.
 The design follows Carte, the language of Sous, so that the move to Sous later is mechanical:
 a port is a `trait`, an adapter is a structure with its settings and an `impl` of that trait, and
 a configuration selects an adapter by stating a value of its structure where `dyn` of the trait
-is expected. How many adapters a port takes is the type of the place that expects it, as in Carte:
+is expected. How many adapters a port takes is the type of the location that expects it, as in Carte:
 
-| Place | Adapters | Example |
+| Location | Adapters | Example |
 |---|---|---|
 | `dyn Port` | exactly one | the bootloader of a machine, its service manager |
 | `Option<dyn Port>` | none or one | the display manager of a server |
@@ -23,7 +23,7 @@ is expected. How many adapters a port takes is the type of the place that expect
 | `{name: dyn Port}` | any number, each under its name, the same adapter more than once | the WireGuard tunnels of a machine |
 
 Where several adapters of one port live side by side and something can only be one, such as the
-editor in `EDITOR` or the program that opens a type of file, that one is a place of its own that
+editor in `EDITOR` or the program that opens a type of file, that one is a location of its own that
 names one of them.
 
 ## The domain
@@ -189,7 +189,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   the start, binds the tree of ports. A port is a directory at its key, and its adapters are the
   directories directly beneath it, in one tree. Ports nest below ports, and a placeholder takes the
   entries a configuration names, as `system.storage.pools.(pool).partitions.(partition)`. A node
-  states the settings of its port, selects one adapter with `adapter`, and keeps the settings of
+  states the settings of its port, selects one adapter with `adapter`, and retains the settings of
   every adapter under its name in `adapters`. An adapter names its port by its value, never by its
   key. A disk is named by its role and its serial number, never by the path of a device.
 - (owner, 2026-11-29) A machine has two roots, `system` and `flavors.(flavor)`. `system` contains
@@ -202,14 +202,14 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-11-29) The directory is `src`, and new code is written there alone.
 - (owner, 2026-11-29) CymenixOS builds Brave itself, since nixpkgs removed it. Its derivation is
   the part `brave` of the adapter `chromium`, and the setting `distribution` of that adapter,
-  `chromium` or `brave`, chooses the package in place of a guess at the name of the package.
+  `chromium` or `brave`, chooses the package instead of a guess at the name of the package.
 - (owner, 2026-11-30) The port of direnv is `environment.shell.project_variables`.
 - (owner, 2026-11-30) The general domain and the packages of concepts stay directly in
   `src/core`.
 - (owner, 2026-11-30) The port `system.hardware.firmware.platform` exists now with the adapter
   `libreboot`; `grub_libreboot` depends on it and requires Libreboot, and the gates state it.
 - (owner, 2026-11-30) `core.authority.machine` and `core.authority.account` stay.
-- (owner, 2026-11-30) The recommendations to keep the suspension of `hypridle` through
+- (owner, 2026-11-30) The recommendations to retain the suspension of `hypridle` through
   `loginctl` until an environment receives interfaces of its machine, and to postpone the rest of
   the format of PAM in `core.security` until a design of the stack of authentication, are not
   accepted.
@@ -228,7 +228,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-12-02) A file of a configuration fills one port, and the tree of its files is the
   tree of the ports. Every file states which API it fills, and every level of the tree has its own
   `default.nix`; a file that is a bare set of settings, whose meaning only its path tells, is no
-  configuration. A port keeps the settings of every adapter under `adapters.<name>`. The scattered
+  configuration. A port retains the settings of every adapter under `adapters.<name>`. The scattered
   arguments `platform`, `core`, `configuration_tree` and a loader that hands each file what its
   signature names are no API: a configuration and every module of the tree take one argument,
   `cymenixos`, and a consumer writes its own ports and adapters in the same form as CymenixOS.
@@ -240,15 +240,15 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   hyphen: the executor is `cymenixos plan`, the client of the lighting `cymenixos lighting`, and
   the wrapper of capabilities a copy of `cymenixos`.
 - (owner, 2026-12-03) The storage follows `docs/design/storage.md` of igris: the firmware of a pool
-  adds its boot partitions, sizes are amounts or shares, foreign partitions are kept, MBR is a
-  pool, and every difference has its class, with migrations in place.
+  adds its boot partitions, sizes are amounts or shares, foreign partitions are retained, MBR is a
+  pool, and every difference has its class, with migrations in situ.
 - (owner, 2026-12-03) Every adapter, each one, protects against the loss of data. Overwriting is
   something a person wants and says, never a side effect.
 - (owner, 2026-12-03) There is one command line, `cymenixos`.
 - (owner, 2026-12-03) The storage is rebuilt with domain driven design and hexagonal
   architecture, after the model of `rust-harness-template`.
 - (owner, 2026-12-04) A switch overwrites what it finds at the paths it declares; whoever wants
-  something kept across a switch declares it. NixOS beside CymenixOS is only the fallback of a
+  something retained across a switch declares it. NixOS beside CymenixOS is only the fallback of a
   failed deployment.
 - (owner, 2026-12-04) amaru moves to CymenixOS with the storage of the issues #253 and #254 of the
   earlier igris, and nani is the real machine it is tested on; the code serves one disk as well
@@ -288,7 +288,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   in a check, belongs to CymenixOS, and every file of a machine flake takes the input `cymenixos`
   alone.
 - (owner, 2026-12-05) A file of a configuration takes the flake `cymenixos` alone and uses the one
-  constructor of its place, `cymenixos.lib.<system>.ports.<key>`. There are no collections. Every
+  constructor of its location, `cymenixos.lib.<system>.ports.<key>`. There are no collections. Every
   directory has a `default.nix`, which names its children and entries as paths; the resolution
   follows those paths alone, reads no directory and builds nothing to evaluate.
 - (owner, 2026-12-05) A port declares how many adapters it takes: a required port exactly one, an
@@ -306,7 +306,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   declaration. The keys of a machine, the key of age that decrypts its secrets and its host keys,
   are stored as files of age in its repository, encrypted for the keys of age in the slots of PIV
   of the cards, so every card yields the same keys; the install decrypts them with the inserted
-  card, its PIN and a touch, and places them.
+  card, its PIN and a touch, and writes them.
 - (owner, 2026-12-07) The nixpkgs that the flake of CymenixOS locks is the revision the machines
   lock and hand to it through `follows`, so the gates test the kernel and the packages the
   machines run, Linux 6.18.58 as of this date.
@@ -346,7 +346,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   mir darum dass man einfach schreint schedulers.adapters.(adapter) statt (scheduleradapter)". A
   placeholder such as `(flavor)` is no choice of adapters: "(<name>) bedeutet dass der eintrag
   mehrere gleichwertige dinge mit dem selben typ erlaubt. das sind doch keine adapter?". A port
-  whose tool can only run once on a system keeps one adapter: "scheduler kann doch nir sinnvoll
+  whose tool can only run once on a system retains one adapter: "scheduler kann doch nir sinnvoll
   einzeln aufm system sein", and so do the network of a virtual private network, the
   host of a remote desktop and the certificate authorities.
 - (owner, 2026-12-10) Brave is an adapter of its own beside `chromium`: "ich hätte brave als
@@ -419,7 +419,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   weder plan noch sonst was approved. auch diese steps nicht."
 - (owner, 2026-12-13) The platform is a port like every other, and its adapter `linux` wires the
   selected adapters into a running Linux: "das macht der linux adapter". Replacing it with an
-  adapter for Windows or macOS keeps everything else working, and that adapter wires the adapters
+  adapter for Windows or macOS retains everything else working, and that adapter wires the adapters
   for Windows into a running Windows: "wenn man den adapter linux mit dem windows oder mac adapter
   ersetzt muss das alles weiter funktionieren. der verdrahtet dann die windows adapter zu nem
   laufenden windows". So no port builds a hierarchy and no port knows the FHS or Linux: "ports
@@ -431,7 +431,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   for the platform adapter `linux` works with every adapter of the platform port: "wenn man nicht
   direkt für einen linux adapter baut, muss der adapter für jeden beliebigen plattform port
   funktionieren".
-- (owner, 2026-12-13) The platform, its place in the tree and the way the machine is composed
+- (owner, 2026-12-13) The platform, its location in the tree and the way the machine is composed
   follow igris: "so wie igris das regelt". The port of the kernel states the interface of the
   system every program is built for as a value, such as `Linux`, an adapter whose program depends
   on the kernel states the interfaces it supports, and a kernel whose interface a selected adapter
@@ -449,7 +449,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   directory of secrets, of identities or of the unlocking that every user reaches with a relative
   path deep back: the setting that needs a secret states its encrypted file, such as
   `password = ./password.age`, and the adapter of that setting offers the secret to the adapter of
-  the secrets, which places it.
+  the secrets, which writes it.
 - (owner, 2026-12-14) There is no person in the domain, only accounts: "person is garkein
   etablierter begriff. ich kenne nur accounts." A human logs in with an account, a service runs
   as a service account, and a card belongs to the owner of the machine.
@@ -464,7 +464,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-12-14) Everything a machine needs at run time is in the FHS, and what is in the
   store is irrelevant: "es is scheiß egal was im store liegt weil alles was zur laufzeit relevant
   ist im FHS liegen muss", and "wenn man zur laufzeit den [store] aushängt muss das system davon
-  nichts mitbekommen weil alles im fhs liegt". A message names a thing by its place in the FHS or
+  nichts mitbekommen weil alles im fhs liegt". A message names a thing by its location in the FHS or
   by its name, never by a path of the store. "arch oder ubuntu nennen auch nichts im store."
 - (owner, 2026-12-14) Everything in the FHS is writable, and the system behaves like every normal
   Linux of the FHS: "alles was im fhs liegt ist auch schreibbar. das system verhält sich wie jedes
@@ -500,7 +500,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   link inside the hierarchy is allowed only where it points to a real, writable file: "innerhalb
   von FHS dürfen links liegen, zb. /bin nach /usr/bin oder andersrum. aber nur wenn der link auf
   die schreibbare datei zeigt".
-- (owner, 2026-12-15) The hierarchy is a normal FHS: "einfach normales FHS". Every package keeps a
+- (owner, 2026-12-15) The hierarchy is a normal FHS: "einfach normales FHS". Every package retains a
   directory of its own below `/usr/lib`, named by a digest, its name and its version, since the
   digest tells patched builds apart: "der hash is wichtig für patches. es sollte aber ein content
   addressed hash sein, in den lizenz, name, version und inhalt einfließen". The digest is SHA-256
@@ -511,12 +511,12 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   the activation.
 - (owner, 2026-12-15) The switch of the machine is the switch of every home, and an account
   switches no home of its own: "was für home? cymenixos switch is automatisch home". No profile of
-  Nix keeps a generation: "wir nutzen keine profiles. das is verbotener verbannter nixos garbage".
+  Nix retains a generation: "wir nutzen keine profiles. das is verbotener verbannter nixos garbage".
 - (owner, 2026-12-19) Nothing depends on `/nix`: "nichts darf an /nix hängen."
 - (owner, 2026-12-19) A generation is the whole declared state of one flavor: "eine generation ist
   der vollständig deklarative zustand eines flavors." Every flavor has generations of its own,
   "jeder flavor hat generations", and nothing else exists: "es gibt flavors. und generationen.
-  sonst nichts." No profile keeps a generation: "es gibt keine profile".
+  sonst nichts." No profile retains a generation: "es gibt keine profile".
 
 ## Open
 

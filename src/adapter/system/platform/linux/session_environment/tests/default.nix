@@ -8,7 +8,7 @@ let
 in
 [
   {
-    name = "a variable a single provider states keeps its value";
+    name = "a variable a single provider states retains its value";
     outcome =
       (session_environment [ (record [ "kitty" ] "TERMINAL" "kitty") ]).variables;
     expectation.TERMINAL = "kitty";

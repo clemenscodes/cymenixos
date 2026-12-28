@@ -3,22 +3,22 @@
 The adapter `sops` of the port `flavors.(flavor).security.secrets`: it decrypts every secret whose
 source is a document of `sops`, which its `claim` recognizes by the metadata `sops` of the document,
 in YAML or in JSON, offered in the channel `secrets` of the interface `linux` or in the field
-`secrets` of the channel `home`, its key in the document being the path where it is placed below the
-place of the secrets, such as `home/alice/gh/token`, from the documents the settings state, sealed
+`secrets` of the channel `home`, its key in the document being the path where it is written below the
+location of the secrets, such as `home/alice/gh/token`, from the documents the settings state, sealed
 for the hardware tokens of the owner or a file of identities. No key of the machine or of an
 account decrypts a secret, as the owner decided on 2026-12-13: the decryption unseals the key
 of every file, the 32 bytes that `sops` seals for every recipient in `sops.age`, once at every
 start and every switch, and `cymenixos extract` opens every secret with that key, as the README
 of the adapter `sops` of the port `SecretExtraction` of `crates/transition` states. The file
-is in the store as JSON, which `yq` turns from the file of `sops` in `sealing_document` beside it, so its keys keep their order.
+is in the store as JSON, which `yq` turns from the file of `sops` in `sealing_document` beside it, so its keys retain their order.
 
 One invocation of the phase `preparation`, after the system mounts and before the activation,
-runs `place_secrets`, the script `placement.sh`, with the sealing of every file and every secret as its arguments. The sealing of a file is `secrets_` and the first 16
+runs `secret_opening`, the script `publication.sh`, with the sealing of every file and every secret as its arguments. The sealing of a file is `secrets_` and the first 16
 hexadecimal digits of the SHA-256 of its path. The invocation first takes the key of every file into
 `/run/cymenixos/secrets/<sealing>.key`, readable by root alone, from the first of these that has
 it:
 
-- the keyring of root in the kernel, where the unlock of this start from afar placed it under
+- the keyring of root in the kernel, where the unlock of this start from afar written it under
   the `keyring_prefix` an unlocking offers in the channel `sealed_keys` of the interface `linux` and
   `<sealing>`, which it removes from there; where no adapter offers a prefix, this source is absent;
 - the decryption its settings state in `decryption`, through the family `decryption`, for every
@@ -44,7 +44,7 @@ two secrets at one path, are errors of the evaluation. A secret of an account is
 `/run/secrets/home/<user>/<name>`.
 
 The accounts do not exist before the activation, so every account that owns a secret, of the node
-or of an account, has an invocation of the phase `transition`, after the activation and the placement of the
+or of an account, has an invocation of the phase `transition`, after the activation and the publication of the
 secrets, which gives that account its secrets and its directory. The adapter offers its program
 and its invocations in the channel `root` of the interface `linux`.
 
@@ -58,17 +58,17 @@ invocation of the phase `boot`, `provision_secret`, the script `provisioning.sh`
 `cymenixos install` follows inside the root it installs, in the terminal of the owner who
 installs, and which every later boot and switch follows as well: where its `provision_path`
 exists, it does nothing; otherwise it names on standard error the file it decrypts, decrypts it
-through the same decryption, and places the file at its `provision_path` with the owner `0:0` and
+through the same decryption, and writes the file at its `provision_path` with the owner `0:0` and
 its `mode`, by default `0400`. The install creates no account, so where it names an `owner`, an
 invocation of the phase `transition`, after the activation has realized the accounts, gives the
 file to that owner.
 
 Where its setting `replacement`, none by default, states a check, every secret reads its `document`
-in place of its source,
+instead of its source,
 and the `identity_file` of the replacement decrypts it, so a check of a machine replaces every
 secret of the machine with one of its own. Its `claim` then recognizes that `document` by its path
 and claims no other file beside it, and it reads neither, since the test values are built and an
-evaluation builds nothing. An adapter that has no secret to place offers no work and needs no
+evaluation builds nothing. An adapter that has no secret to write offers no work and needs no
 decryption.
 
 `sops` is a program of the generation, for the owner who edits a file of secrets.

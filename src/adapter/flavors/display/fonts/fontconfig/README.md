@@ -7,7 +7,7 @@ interface linux, so the fonts appear below
 `/usr/share/fonts`, the directory of the fonts of its packages and of every other program of the
 generation, finds their cache at the `cache_directory` of the family `fontconfig_family`, `/usr/lib/fontconfig/cache`,
 which its program `cache_program` builds into the programs of the root as one of the
-`program_caches` it offers, so no start of the machine scans a font, keeps any
+`program_caches` it offers, so no start of the machine scans a font, retains any
 further cache of the machine below `/var/cache/fontconfig` and the cache of an account below its
 `.cache/fontconfig`, so `fc-cache` of an account writes its own, and every file of `conf.d`, the
 rules of fontconfig itself, each a link to the rule in the package, since the package links its
@@ -22,13 +22,13 @@ for `monospace` and the font of symbols for `emoji`, and the package of every bo
 replacement without a family and without a font of text is an error at `replacement.family`. The
 rules that assign the `family` of its `replacement` to every one of the `families` of its
 `replacement` are `/etc/fonts/local.conf`, which the rule `51-local.conf` of fontconfig reads in
-its place, ahead of the preferred families.
+its location, ahead of the preferred families.
 
 Every value of the `rendering` the port states replaces the rule of fontconfig for it in `conf.d`
 with the rule of the package that states that value: the hinting replaces `10-hinting-slight.conf`,
 the antialiasing `10-yes-antialias.conf`, the order of the subpixels `10-sub-pixel-none.conf`, the
 filter `11-lcdfilter-default.conf` and the bitmaps `70-no-bitmaps-except-emoji.conf`, each with
-its sibling below `share/fontconfig/conf.avail` of the package. A value the port leaves out keeps
+its sibling below `share/fontconfig/conf.avail` of the package. A value the port leaves out retains
 the rule of fontconfig.
 
 The font directory of X11 of all its font packages, `x11_font_directory`, is a program of the

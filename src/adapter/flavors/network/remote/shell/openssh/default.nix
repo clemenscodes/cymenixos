@@ -150,7 +150,7 @@ adapter {
           host_key.file;
       host_key_readings = optional (settings.private_host_key != null) (
         cymenixos.secrets.reading {
-          placements = dependencies.secrets;
+          publications = dependencies.secrets;
           path = [
             "adapters"
             "openssh"

@@ -17,7 +17,7 @@ flavor offer in the channel `root`:
   unless it states another, which the machine receives as a real file that root can edit;
 - `links`, each a path and its target;
 - `directories`, each a `managed_directory`: a path and its mode, `0755` unless it states another,
-  directories of state the machine keeps;
+  directories of state the machine retains;
 - `groups`, the groups the machine has even without a member;
 - `session_variables`, each a name and its value, the variables of every session;
 - `host_names`: `host_names.sources`, the sources the name service switch queries for the address
@@ -35,6 +35,6 @@ flavor offer in the channel `root`:
   grant;
 - `phases`, the `activation_phases` of the core, each a list of invocations;
 - `mounts`, each an `activation_mount`: a `mount_point` and the `invocations` that mount a file
-  system there once the activation has placed the entries, which the activation runs before the
+  system there once the activation has written the entries, which the activation runs before the
   phase `start`, every mount after the mount of every mount point above it, so `/boot/efi` is
   mounted after `/boot` and never hidden by it.
