@@ -127,7 +127,7 @@ let
     (record emulation.login_service_wait "login service on the bus" 15000)
     (record elogind_probe texts.elogind 0)
     (record state_probe texts.state 0)
-    (record authorization_probe texts.authorization 0)
+    (record authorization_probe texts.authorization 90000)
     (record action_probe texts.actions 0)
     (record grant_probe texts.grant 0)
     (record rights_probe texts.rights 0)
