@@ -22,7 +22,6 @@ let
     iproute2
     kmod
     lib
-    mullvad
     writeShellApplication
     ;
   inherit (lib) optional optionals;
@@ -58,7 +57,6 @@ let
     directory_invocation
     module_invocation
   ];
-  daemon_program = "${mullvad}/bin/mullvad-daemon";
   device_marker = "/run/mullvad-vpn-device-present";
   device_publication_text =
     device_path:
@@ -78,7 +76,7 @@ let
         fi
       '';
   daemon_start =
-    device_path:
+    daemon_program: device_path:
     writeShellApplication {
       name = "mullvad-daemon-start";
       runtimeInputs = [
@@ -97,8 +95,10 @@ let
       '';
     };
   daemon_invocation =
-    device_path:
-    process.invocation "${daemon_start device_path}/bin/mullvad-daemon-start" [ ];
+    daemon_program: device_path:
+    process.invocation
+      "${daemon_start daemon_program device_path}/bin/mullvad-daemon-start"
+      [ ];
   configuration_retry.seconds = 5;
   reconnection_error = cymenixos.error.mismatch.type {
     path = [
@@ -233,6 +233,7 @@ adapter {
   ];
   required_realizations = [ "root" ];
   settings = structure "mullvad" {
+    package = field type.derivation { default = cymenixos.packages.mullvad; };
     account_identifier = field cymenixos.secrets.structures.secret { };
     blocked_content = list_field content_kind;
     lockdown = field type.boolean { default = false; };
@@ -251,6 +252,8 @@ adapter {
       ...
     }:
     let
+      inherit (settings) package;
+      daemon_program = "${package}/bin/mullvad-daemon";
       secret_reading =
         setting: name: source:
         cymenixos.secrets.reading {
@@ -283,12 +286,14 @@ adapter {
       lockdown_state = switch_state settings.lockdown;
       automatic_start = node.connection.automation;
       setting_lines = concatStringsSep "\n" (
-        relay_lines settings.relay
-        ++ tunnel_lines settings.tunnel
-        ++ [
+        [
+          "mullvad lockdown-mode set ${lockdown_state}"
           stated_local_network_line
+          "mullvad auto-connect set ${switch_state automatic_start}"
           "mullvad dns set default ${blocking_options}"
         ]
+        ++ relay_lines settings.relay
+        ++ tunnel_lines settings.tunnel
         ++ connection_lines node.connection.automation settings.reconnection
       );
       early_firewall_invocation = invocation daemon_program [
@@ -304,8 +309,13 @@ adapter {
       );
       configuration_script = writeShellApplication {
         name = "mullvad-configuration";
+        runtimeInputs = [ package ];
+        text = setting_lines;
+      };
+      login_script = writeShellApplication {
+        name = "mullvad-login";
         runtimeInputs = [
-          mullvad
+          package
           coreutils
           gnused
         ];
@@ -319,25 +329,22 @@ adapter {
             mullvad tunnel set rotate-key
             rm ${device_marker}
           fi
-          mullvad auto-connect set ${switch_state automatic_start}
-          mullvad lockdown-mode set ${lockdown_state}
-          ${setting_lines}
         '';
       };
       configuration_program = "${configuration_script}/bin/mullvad-configuration";
+      login_program = "${login_script}/bin/mullvad-login";
       setup_program = "${setup_script}/bin/mullvad-setup";
       setup_script = writeShellApplication {
         name = "mullvad-setup";
-        runtimeInputs = [
-          mullvad
-          coreutils
-        ];
+        runtimeInputs = [ coreutils ];
         text = ''
           until [ -S ${socket_path} ]; do
             sleep 0.1
           done
-          while ! "${configuration_program}"; do
-            sleep ${toString configuration_retry.seconds}
+          for program in "${configuration_program}" "${login_program}"; do
+            while ! "$program"; do
+              sleep ${toString configuration_retry.seconds}
+            done
           done
           exec sleep infinity
         '';
@@ -357,7 +364,7 @@ adapter {
               {
                 name = "mullvad_daemon";
                 log.name = "mullvad_daemon";
-                invocation = daemon_invocation device_path // {
+                invocation = daemon_invocation daemon_program device_path // {
                   environment.PATH = daemon_path;
                 };
               }
@@ -371,11 +378,11 @@ adapter {
         ];
         root = [
           {
-            programs = [ mullvad ];
+            programs = [ package ];
             privileged_programs = [
               {
                 path = "/usr/bin/mullvad-exclude";
-                source = "${mullvad}/bin/mullvad-exclude";
+                source = "${package}/bin/mullvad-exclude";
               }
             ];
             phases = {

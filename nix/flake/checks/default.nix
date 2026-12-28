@@ -123,6 +123,16 @@ let
     inherit emulation platform;
   };
   minimal = callPackage ./minimal { inherit emulation platform; };
+  hotel_login =
+    course:
+    callPackage ./hotel_login {
+      inherit
+        course
+        emulation
+        packages
+        platform
+        ;
+    };
   deploy_rehearsal = callPackage ./deploy_rehearsal {
     inherit core emulation packages;
   };
@@ -140,7 +150,13 @@ in
     directories = map directory_record case_directories;
   };
   deployment_wait = callPackage ./deployment_wait { inherit cymenixos; };
-  inherit deploy_rehearsal machine minimal;
+  inherit
+    deploy_rehearsal
+    machine
+    minimal
+    ;
+  hotel_login_disconnection = hotel_login "disconnection";
+  hotel_login_window = hotel_login "window";
   nixos_paths = callPackage ./nixos_paths { inherit (machine) generation; };
   systemd = callPackage ./systemd { inherit (machine) generation; };
   explanation = callPackage ./explanation {

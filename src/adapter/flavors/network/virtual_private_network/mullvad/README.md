@@ -29,11 +29,13 @@ Where `connection.automation` is `true`, the setup connects. Where its setting `
 states a `pause`, 100 milliseconds unless it states another, the setup disconnects first and
 connects again after that pause, since the daemon does not reconnect after a suspend by itself;
 it does not by default, and a reconnection beside a connection without automation is refused, since the setup
-never connects then. It then rests, so the service manager does not restart it. Every step after the wait is the program `mullvad-configuration`, and where it ends with an
-error, as when the daemon cannot reach the API of Mullvad without a network, the setup runs it
-again five seconds later and goes on running meanwhile, so the machine logs in with the account of
-the file as soon as its network comes up, and a setup without a network never restarts every
-second. A second login would register the machine as a further device of the account, so the setup
+never connects then. It then rests, so the service manager does not restart it. After the wait it runs two
+programs in turn, and where one ends with an error it runs that one again five seconds later.
+`mullvad-configuration` states every setting and connects, which needs no network, so lockdown mode
+is on before the machine reaches any network, also at the first start after an installation.
+`mullvad-login` logs in, which needs the API of Mullvad, so without a network it alone runs again
+until the network comes up, and the daemon connects by itself after the login. A setup without a
+network never restarts every second. A second login would register the machine as a further device of the account, so the setup
 compares the account number the daemon reports with the one of the file first. It hands the
 number to `mullvad account login` through its input, never as an argument, since every process can
 read the arguments of another.
@@ -52,7 +54,7 @@ the content of `/etc/mullvad-vpn/device.json` of a logged in machine, `mullvad-d
 it before the daemon starts, unless the daemon is already logged in, so the machine remains the same
 device across every installation. The key of WireGuard in the file is older than the one Mullvad
 knows once the daemon has rotated it, so the setup replaces the key once after such a publication,
-with `mullvad tunnel set rotate-key`, before it connects. The activation creates the directories of the daemon,
+with `mullvad tunnel set rotate-key`, right after the login. The activation creates the directories of the daemon,
 among them its cache of relays, loads the module `tun`, and installs `mullvad-exclude` as a privileged program. The graphical
 program of Mullvad belongs to an account: the role
 `flavors.(flavor).applications.network.virtual_private_network` starts it in the session of its
@@ -67,13 +69,16 @@ connection of the network comes up and until the daemon takes them over.
 A network with a login page, as in a hotel, shows that page only outside the tunnel, so `lockdown`
 blocks it. Stopping the daemon does not help, since the rules of the firewall outlive it. Two
 commands open the network, `mullvad lockdown-mode set off` and `mullvad disconnect`, and from then
-on every packet of the machine leaves outside the tunnel. A setup that has not finished yet, as on
-a machine that started without a network, restores the declared state by itself: it runs again
-every five seconds, and once the login lets it reach the API of Mullvad, it switches lockdown mode
-on and connects where `connection.automation` is `true`. If the network then refuses the tunnel,
-everything is blocked again. A setup that has already finished restores nothing before the next
-start of the machine, so `mullvad connect` and `mullvad lockdown-mode set on` close the network
-after the login.
+on every packet of the machine leaves outside the tunnel. The setup applies its settings once at
+every start and never undoes them later, so the network stays open until `mullvad connect` and
+`mullvad lockdown-mode set on`, or the next start of the machine. A network that refuses the tunnel
+stays blocked while Mullvad connects, so it needs the same two commands. A program that
+`mullvad-exclude` starts leaves outside the tunnel while everything else stays blocked, but it
+resolves names only where it asks the name server of the network itself, not the cache of the name
+service.
+
+Its setting `package` is the package of Mullvad, `mullvad` by default, with the daemon, the command
+and `mullvad-exclude`.
 
 The daemon starts once the machine has a default route, through `mullvad-daemon-start`, and logs
 what it does without its messages of debugging, so it never validates its device or asks for the

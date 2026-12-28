@@ -1,0 +1,20 @@
+table inet hotel {
+  set guests {
+    type ipv4_addr
+  }
+  chain redirection {
+    type nat hook prerouting priority dstnat
+    ip saddr 10.25.64.0/21 ip saddr != @guests ip daddr != 10.25.64.1 tcp dport 80 dnat ip to 10.25.64.1
+  }
+  chain admission {
+    type filter hook input priority filter
+    iifname "lo" accept
+    ct state established,related accept
+    udp dport 67 accept
+    ip saddr @guests accept
+    ip daddr 10.25.64.1 udp dport 53 accept
+    ip daddr 10.25.64.1 tcp dport { 53, 80 } accept
+    ip daddr 65.8.131.10 tcp dport 443 accept
+    drop
+  }
+}
