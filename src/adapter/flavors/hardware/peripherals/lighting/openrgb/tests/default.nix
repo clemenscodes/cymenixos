@@ -194,13 +194,14 @@ let
 in
 [
   {
-    name = "openrgb offers its realization in seven channels of the interface linux";
+    name = "openrgb offers its realization in eight channels of the interface linux";
     outcome = attrNames plain_outcome.interface.realization;
     expectation = [
       "authorization"
       "devices"
       "drivers"
       "hypervisor"
+      "probes"
       "root"
       "services"
       "tasks"
@@ -221,6 +222,28 @@ in
       name = "openrgb";
       program = "lighting-server";
     };
+  }
+  {
+    name =
+      "the server has its state directory as its home, since OpenRGB creates its default directory"
+      + " there before it reads its arguments and aborts where it may not";
+    outcome =
+      (head (received_value plain_outcome "services").services).invocation.environment
+        or { };
+    expectation.HOME = "/var/lib/OpenRGB";
+  }
+  {
+    name = "the check of a machine asks the server on its port, which an aborted start never opens";
+    outcome = map (probe: {
+      inherit (probe) name expectation repetition;
+    }) (received_value plain_outcome "probes").probes;
+    expectation = [
+      {
+        name = "openrgb";
+        expectation = "openrgb reachable on port 6742";
+        repetition = true;
+      }
+    ];
   }
   {
     name = "a flavor without access gives the server no device";

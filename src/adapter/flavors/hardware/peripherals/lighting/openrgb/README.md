@@ -8,7 +8,8 @@ of its `detectors` enabled and every other disabled, and then hands off to the s
 `setpriv` as the service account `openrgb`, without capabilities and without new privileges, on
 `127.0.0.1` at the `port` of its `server`, 6742 by default, with `/var/lib/OpenRGB` as the directory
 of its configuration, which an invocation of the phase `transition` of every activation creates
-for the account.
+for the account. That directory is its `HOME` as well: OpenRGB creates its default directory of
+configuration below `HOME` before it reads its arguments, and aborts where it may not.
 
 The server reaches the devices of its `access` and no other: every device of
 `universal_serial_bus_devices` by its `vendor` and its `product`, through its nodes of `hidraw` and
@@ -58,4 +59,6 @@ the scheduled switches below `/var/lib/lighting`.
 
 It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and
 offers its realization in the channels `services`, `devices`, `drivers`, `hypervisor`, `tasks`,
-`authorization` and `root` of that interface, each a list of values in the structure of its channel.
+`authorization`, `probes` and `root` of that interface, each a list of values in the structure of its
+channel. Its probe opens a connection to the port of the server, which a server that aborts at its
+start never opens, while a search for its process would find it for a moment at every restart.

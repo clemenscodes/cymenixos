@@ -173,6 +173,7 @@ adapter {
     "hypervisor"
     "tasks"
     "authorization"
+    "probes"
     "root"
   ];
   required_realizations = [
@@ -269,7 +270,16 @@ adapter {
       server_service = {
         name = "openrgb";
         log.name = "openrgb";
-        invocation = invocation server_program [ ];
+        invocation = invocation server_program [ ] // {
+          environment.HOME = state_directory;
+        };
+      };
+      server_probe = cymenixos.linux.probe {
+        name = "openrgb";
+        expectation = "openrgb reachable on port ${port_text}";
+        text = ''
+          : < /dev/tcp/${server_host}/${port_text}
+        '';
       };
       bus_devices = peripheral_component_interconnect_devices;
       serial_devices = universal_serial_bus_devices;
@@ -340,6 +350,7 @@ adapter {
           hypervisor = [ { hooks = optional passthrough_presence guest_hook; } ];
           tasks = [ { tasks = scheduled_tasks; } ];
           authorization = [ { inherit needs; } ];
+          probes = [ { probes = [ server_probe ]; } ];
           root = [
             {
               programs = [
