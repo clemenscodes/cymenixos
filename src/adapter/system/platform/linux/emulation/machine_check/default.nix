@@ -71,6 +71,10 @@ let
     nameValuePair name {
       virtualization.hardware.adapter = [ "qemu" ];
       services.programs.machine_probe = probe_service handoff invocations;
+      startup.init.services.readiness.retry = {
+        interval.milliseconds = 100;
+        time_bound.milliseconds = 300000;
+      };
     };
   form_configuration =
     stated_form:

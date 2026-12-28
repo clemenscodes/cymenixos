@@ -31,6 +31,8 @@ Every check changes only what QEMU cannot be, and names no adapter to do so:
 
 - every flavor receives the guest drivers of QEMU and the service `machine_probe`, which runs the
   probes the machine offers and powers the machine off;
+- every service waits up to 300 seconds for the services it depends on, instead of the bound its
+  init declares, since the host of a check may be under a load a machine never meets;
 - every menu of the bootloader waits no second;
 - every adapter lays over its node the form it offers for an emulated machine in the channel
   `emulation`, as `emulated_form` reads it, or leaves its node out, such as a battery that QEMU

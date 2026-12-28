@@ -28,7 +28,7 @@ let
     };
     bios_boot = null;
   };
-  storage_machine = storage: modules: _: {
+  storage_machine = storage: modules: machine_configuration: {
     outcome = {
       realizations."system.startup.bootloader" = { inherit boot_partitions; };
       interfaces = {
@@ -39,7 +39,10 @@ let
     };
     homes = { };
     flavor_order = [ "desktop" ];
-    generation = "/generation";
+    generation = {
+      outPath = "/generation";
+      configuration = machine_configuration;
+    };
   };
   driver_check =
     storage: modules:
@@ -221,6 +224,17 @@ in
       boot_report = "cymenixos: activated ";
       probe_bound_seconds = 1800;
       success_report = "probe: no systemd process";
+    };
+  }
+  {
+    name =
+      "a service of a checked machine waits up to 300 seconds for its dependencies, since the host"
+      + " of a check may be under a load a machine never meets";
+    outcome =
+      installation.generation.configuration.flavors.desktop.startup.init.services.readiness.retry;
+    expectation = {
+      interval.milliseconds = 100;
+      time_bound.milliseconds = 300000;
     };
   }
   {
