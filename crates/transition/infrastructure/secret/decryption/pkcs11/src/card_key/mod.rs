@@ -183,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    fn the_tag_is_the_start_of_the_digest_of_the_recipient() {
+    fn the_tag_of_the_base_point_of_the_curve_is_its_known_value() {
         let point = bytes(UNCOMPRESSED_POINT);
         let parts = CardKeyParts {
             token: 0,
@@ -193,11 +193,7 @@ mod tests {
 
         let card_key = CardKey::try_from(parts);
 
-        let digest = Sha256::digest(bytes(COMPRESSED_POINT));
-        assert_eq!(
-            card_key.map(|key| key.tag().to_vec()),
-            Ok(digest[..4].to_vec())
-        );
+        assert_eq!(card_key.map(|key| key.tag()), Ok([0x5b, 0xaf, 0xf8, 0x9d]));
     }
 
     #[test]

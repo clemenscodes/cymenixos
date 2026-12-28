@@ -1800,7 +1800,7 @@ dependencies = [
 name = "transition_infrastructure_hash_function_secure_hash_algorithm"
 version = "0.1.0"
 dependencies = [
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "transition_application",
 ]
 
@@ -1862,7 +1862,7 @@ dependencies = [
  "p256",
  "rustix",
  "serde_json",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "transition_application",
 ]
 
@@ -1876,7 +1876,7 @@ dependencies = [
  "bech32",
  "p256",
  "rand_core",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "transition_application",
 ]
 
@@ -1888,7 +1888,7 @@ dependencies = [
  "base64",
  "serde",
  "serde_json",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "transition_application",
 ]
 
