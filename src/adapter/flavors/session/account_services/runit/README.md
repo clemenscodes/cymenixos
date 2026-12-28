@@ -67,9 +67,11 @@ in that order:
 a link to the
 `run` of every service, a link to its `finish` where it has one, and a link `supervise` into the
 runtime directory, so the store stays read only. Every service of the machine and of the home has
-a `finish` that waits five seconds before runit restarts a service that exited with an error, so a
+a `finish` that waits five seconds before runit restarts a service that exited with an error or that
+a signal other than TERM ended, such as a crash, so a
 service that cannot start, such as a mount without the network, never restarts every second; a
-service that a signal ended, such as one that `sv force-restart` stops, starts again at once; a
+service that the signal TERM ended, such as one that `sv force-restart` stops, starts again at once,
+and one that `sv` stops for good waits for nothing; a
 switch restarts a changed service with `sv force-restart`, which kills a service that still runs
 after ten seconds; a service that is not running again by then is named on the standard error, and
 the switch goes on with every other service. Every service starts in the home of its account, as the database of accounts

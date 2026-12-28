@@ -94,6 +94,14 @@ let
       platform
       ;
   };
+  finish_program =
+    script:
+    packages.writeShellApplication {
+      name = "finish";
+      runtimeInputs = [ packages.coreutils ];
+      runtimeEnv.RESTART_DELAY = "600";
+      text = builtins.readFile (repository_path script);
+    };
   case_suffix = "/tests/default.nix";
   repository_text = toString repository;
   repository_name = file: removePrefix "${repository_text}/" (toString file);
@@ -149,6 +157,12 @@ in
   bios_installation_image = bios_installation_set.image;
   libreboot_installation = libreboot_installation_set.rehearsal;
   libreboot_installation_image = libreboot_installation_set.image;
+  restart_delay = callPackage ./restart_delay {
+    finish_programs = map finish_program [
+      "src/adapter/flavors/startup/init/runit/finish.sh"
+      "src/adapter/flavors/session/account_services/runit/finish.sh"
+    ];
+  };
   rust = cymenixos;
   rustfmt = callPackage ./rustfmt { inherit source; };
   format = callPackage ./format {

@@ -31,6 +31,7 @@ lives in it, and a build runs only in the sandbox of `nix build`.
 | `minimal` | the machine of a bootloader, a kernel, an initramfs and the init `shell` alone, without any other port, that does not start in QEMU to the shell of its console and answer a command typed there |
 | `nixos_paths` | nothing: it lists every package of the generation of `machine` that names `/run/current-system`, `/run/opengl-driver`, `/run/wrappers` or `/run/booted-system`, and their count |
 | `readme` | a directory with a `default.nix` or a `Cargo.toml` and no `README.md` |
+| `restart_delay` | a `finish` of a service of runit, of the init or of the account services, that, below a real `runsv`, restarts a service without the delay after an error or a crash, or delays one that ended with success, received the signal TERM or is stopped by `sv` |
 | `rust` | a test of a crate that fails, run by nextest while the program `cymenixos` builds |
 | `rustfmt` | a file of Rust that rustfmt would change |
 | `systemd` | a store path in the closure of the generation of `machine` whose name contains `systemd`, or a package of that closure that brings units of systemd, a `*.service` below its `lib/systemd` or `etc/systemd` |

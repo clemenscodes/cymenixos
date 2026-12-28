@@ -115,12 +115,8 @@ let
     writeShellApplication {
       name = "finish";
       runtimeInputs = [ coreutils ];
-      text = ''
-        exit_status="$1"
-        if [ "$exit_status" -gt 0 ]; then
-          sleep ${seconds_text restart_delay}
-        fi
-      '';
+      runtimeEnv.RESTART_DELAY = seconds_text restart_delay;
+      text = readFile ./finish.sh;
     };
   finish_files =
     restart_delay:

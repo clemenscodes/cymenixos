@@ -16,11 +16,14 @@ before that invocation.
 
 Where the init declares `services.restart.delay`, every service has a `finish` beside its `run`,
 which `runsv` runs once the service ends, with its exit status as the first argument, `-1` where a
-signal ended it. Where the service ended by itself with a status other than zero, `finish` waits
+signal ended it, and that signal as the second. Where the service ended with a status other than
+zero or by a signal other than TERM, as a crash or the kernel out of memory ends it, `finish` waits
 that delay before `runsv` starts it again, so a service that fails for good, such as one without
 its network or with a wrong secret, never floods the machine with processes. A service that ends
-with zero restarts at once, and a service that a signal ended, as `sv down`, `sv restart` and a
-switch end it, stops or restarts without delay. Without that setting a service has no `finish`,
+with zero restarts at once, a service that the signal TERM ended, as `sv restart` and a switch end
+it, restarts without delay, and a service that `sv` stops, whose `supervise/stat` names the state it
+wants, stops without delay, whatever ended it. A service that `sv force-restart` has to kill, since
+it still ran after its thirty seconds, starts after the delay. Without that setting a service has no `finish`,
 and `runsv` starts it again at its own pace, at most once a second.
 
 The supervision of a service is named for the service, such as `/run/runit/supervise.sshd`, and an

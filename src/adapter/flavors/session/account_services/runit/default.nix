@@ -80,12 +80,8 @@ let
   restart_delay = writeShellApplication {
     name = "account-service-restart-delay";
     runtimeInputs = [ coreutils ];
-    text = ''
-      exit_status="$1"
-      if [ "$exit_status" -gt 0 ]; then
-        sleep 5
-      fi
-    '';
+    runtimeEnv.RESTART_DELAY = "5";
+    text = readFile ./finish.sh;
   };
   finish_entry = {
     name = "finish";

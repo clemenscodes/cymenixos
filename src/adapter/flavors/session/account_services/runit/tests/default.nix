@@ -356,8 +356,7 @@ in
   {
     name =
       "the finish program delays the restart of a service by five seconds"
-      + " only after the service exited with an error, never after a signal"
-      + " ended it";
+      + " through the program that the gate `restart_delay` runs";
     outcome =
       let
         script_adapter = import ../. {
@@ -366,7 +365,9 @@ in
             packages = stub_packages // {
               writeShellApplication = attributes: {
                 inherit (attributes) name text;
-                outPath = "script:${attributes.text}";
+                outPath = "script:${
+                  attributes.runtimeEnv.RESTART_DELAY or ""
+                } ${attributes.text}";
               };
             };
           };
@@ -390,13 +391,7 @@ in
       in
       (listed_entry (farm_entries script_service.path) "finish").path;
     expectation =
-      "script:"
-      + ''
-        exit_status="$1"
-        if [ "$exit_status" -gt 0 ]; then
-          sleep 5
-        fi
-      ''
+      "script:5 ${builtins.readFile ../finish.sh}"
       + "/bin/account-service-restart-delay";
   }
   {

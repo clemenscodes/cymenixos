@@ -291,9 +291,7 @@ let
   finish_text =
     node: head (match "script:(.*)/bin/finish" (service_file node "dbus" "finish"));
   finish_pattern =
-    seconds:
-    ".*\nexit_status=\"\\$1\"\n"
-    + "if \\[ \"\\$exit_status\" -gt 0 ]; then\n  sleep ${seconds}\nfi\n+";
+    seconds: ".*RESTART_DELAY='?${seconds}'?\n.*exec sleep \"\\$RESTART_DELAY\"\n+";
   stage_document =
     node:
     let
