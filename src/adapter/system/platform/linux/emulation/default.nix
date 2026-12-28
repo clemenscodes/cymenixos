@@ -648,7 +648,7 @@ let
         probe_bound_seconds ? default_probe_bound_seconds,
         error_commands ? "",
         rescue_expectation ? false,
-        emulator ? qemu_kvm,
+        emulator ? machine_emulator,
         firmware_variables ? null,
         trusted_platform_module ? false,
       }:
@@ -1227,9 +1227,9 @@ let
             coreutils
             gawk
             gnugrep
+            machine_emulator
             nix
             openssh
-            qemu_kvm
             socat
           ];
           text = ''
@@ -1549,7 +1549,8 @@ let
       ./foreign_code/canokey-store-mount.patch
     ];
   });
-  card_emulator = qemu_kvm.override {
+  machine_emulator = qemu_kvm.override { uringSupport = false; };
+  card_emulator = machine_emulator.override {
     canokeySupport = true;
     canokey-qemu = card_store;
   };
@@ -1562,6 +1563,7 @@ emulation
     test_pinentry
     boot_signing
     flash_image
+    machine_emulator
     card_emulator
     installation_flavor
     console_error_reports

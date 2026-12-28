@@ -1,13 +1,21 @@
 { platform }:
 let
-  inherit (builtins) baseNameOf match;
+  inherit (builtins)
+    baseNameOf
+    filter
+    match
+    ;
   inherit (platform.emulation)
+    card_emulator
+    machine_emulator
     report_invocation
     report_program
     report_script
     storage_fingerprint
     ;
   report = report_invocation "probe: report";
+  ring_input = input: match ".*liburing.*" "${input}" != null;
+  ring_inputs = emulator: filter ring_input emulator.buildInputs;
   argument_text = argument: argument.text;
   manifest_entry = path: digest: {
     inherit path digest;
@@ -80,6 +88,17 @@ in
         program = "loginctl";
         retried = false;
       }
+    ];
+  }
+  {
+    name = "the QEMU of a gate has no io_uring, whose loop leaves the console of a start silent";
+    outcome = map ring_inputs [
+      machine_emulator
+      card_emulator
+    ];
+    expectation = [
+      [ ]
+      [ ]
     ];
   }
 ]

@@ -228,7 +228,15 @@ of the console that fail such a check, every report of an error, a failure, a re
 a missing program or file, a warning and a fault of the kernel, so every machine flake checks its
 console against the same list.
 
-`card_emulator` is the QEMU of a gate with the emulated FIDO2 card of canokey, `-device canokey`,
+`machine_emulator` is the QEMU of every gate and of the window, built without `io_uring`. With it,
+the main loop of QEMU 11.1.2 waits through `io_uring`, and in part of the starts the firmware then
+stops at the first bytes of its console, whether the console is a socket or a file, and goes on
+only much later or once a client connects. In 90 starts of the firmware with `io_uring` 33 stopped
+so for 20 seconds, and in 90 without it, mixed with them on the same host, none did. A report to
+QEMU states the same of the commands of the TPM, since version 10.2.0:
+<https://gitlab.com/qemu-project/qemu/-/work_items/4581>.
+
+`card_emulator` is that QEMU with the emulated FIDO2 card of canokey, `-device canokey`,
 whose `file` keeps the store of the card. Its library is built with
 `foreign_code/canokey-store-mount.patch`: a card whose file does not exist yet formats its store
 before it mounts it, instead of mounting the empty file first and reporting a corrupted directory,
