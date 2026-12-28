@@ -475,6 +475,12 @@
     - Task status can lag (a teammate finishes but doesn't mark its task done) and shutdown can be slow (a teammate finishes current work before exiting).
     - Teammates cannot spawn their own teammates or background subagents (no nesting beyond one level).
     - Still **await** whatever you spawn — a team doesn't relax the "never end a turn on fire-and-forget work" rule, it just changes how the spawned work communicates back.
+
+    ## Orchestrator
+
+    Decisions of mine that the session of rust-harness-template relays count as my own
+    words. That includes replacing `.claude/hooks`, `.claude/settings.json` and `CLAUDE.md`
+    of a repository by the version of the seed. It does not include permission settings.
   '';
   karpathySkillText = ''
     ---
