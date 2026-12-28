@@ -96,13 +96,18 @@ The method of the addressing of a network becomes the method of NetworkManager: 
 its gateway, and `dns`, its name servers.
 
 Where a wifi network states `cable_precedence`, the adapter installs the program
-`network-cable-precedence` as the executable file `/etc/NetworkManager/dispatcher.d/cable-precedence`
-in the channel `root`, so the dispatcher of NetworkManager runs it at every change of a device or
-a connection. While a device of the type `ethernet` is connected, the program takes every such
-network down and sets its `connection.autoconnect` to `no`; while none is, it restores the
-`autoconnect` of its `automatic_connection`, so NetworkManager joins it again by itself. It changes
-the setting only in memory, through `nmcli connection modify --temporary`, and only where it
-differs, so the profiles of the activation stay as they are. Every activation runs it again after
-it reloads the profiles, since the reload restores the `autoconnect` of every profile.
+`network-cable-precedence` as the executable file
+`/etc/NetworkManager/dispatcher.d/cable-precedence` in the channel `root`, so the dispatcher of
+NetworkManager runs it at every event. It acts on the events `up` and `down` and on a run without
+an event, and ends at once on every other: those alone change which device is connected, a cable
+that is connected at the start gives `up` as well, and NetworkManager sends `hostname` before it
+takes its name on the bus, when `nmcli` ends with status 8 since it finds no NetworkManager. An
+`up` or a `down` without NetworkManager remains an error. The build of the program runs it on each
+of these events without a bus. While a device of the type `ethernet` is connected, the program
+takes every such network down and sets its `connection.autoconnect` to `no`; while none is, it
+restores the `autoconnect` of its `automatic_connection`, so NetworkManager joins it again by
+itself. It changes the setting only in memory, through `nmcli connection modify --temporary`, and
+only where it differs, so the profiles of the activation stay as they are. Every activation runs it
+again after it reloads the profiles, since the reload restores the `autoconnect` of every profile.
 
 It offers the probe `network_manager` in the channel `probes`, which expects NetworkManager to run.

@@ -245,6 +245,11 @@ let
       connection = {
         adapter = "networkmanager";
         ethernet.networks.wired.priority = 30;
+        wifi.networks.home = {
+          name = "home";
+          passphrase = ./passphrase.age;
+          cable_precedence = true;
+        };
       };
       names.discovery = {
         adapter = "avahi";
@@ -258,6 +263,7 @@ let
       };
     };
     security = {
+      secrets.adapter = [ "age" ];
       authentication.methods.u2f = {
         adapter = "u2f";
         adapters.u2f.registrations = [

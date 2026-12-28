@@ -6,6 +6,8 @@ and a group of LVM with a pool of ZFS for the boot files and an encrypted volume
 ZFS for the store, the persistence and the root, and its data disk an encrypted partition with a
 pool of ZFS. Its unlocking needs the passphrase and a card, its endpoint is dropbear with its host
 key in the TPM, and its console flavor runs NetworkManager, avahi, OpenSSH, sudo, pcscd and Nix.
+NetworkManager has a wifi network with `cable_precedence` beside the wired one, so every start runs
+the dispatcher program of the adapter, whose build runs its case.
 
 The new generation contains `ballast`, 4 GiB in the store, so its closure exceeds the 3 GiB of
 memory of the target and an installation that brings the closure through memory fails. The old

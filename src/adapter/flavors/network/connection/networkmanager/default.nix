@@ -115,7 +115,25 @@ let
   precedence_line =
     profile_name: network:
     "arrange_profile \"${profile_name}\" \"${connection_value network}\"\n";
+  precedence_check = ''
+    for event in hostname dns-change connectivity-change; do
+      if ! "$target" none "$event"; then
+        echo "error: ${precedence_name}: event $event without NetworkManager failed"
+        exit 1
+      fi
+    done
+    for event in up down; do
+      if "$target" eth0 "$event"; then
+        echo "error: ${precedence_name}: event $event without NetworkManager passed"
+        exit 1
+      fi
+    done
+  '';
   precedence_text = ''
+    case "''${2:-up}" in
+      up | down) ;;
+      *) exit 0 ;;
+    esac
     device_states="$(nmcli --terse --fields TYPE,STATE device status)"
     active_profiles="$(nmcli --get-values NAME connection show --active)"
     connection_field="connection.autoconnect"
@@ -475,6 +493,7 @@ adapter {
           manager_package
         ];
         text = precedence_text + precedence_lines;
+        derivationArgs.postCheck = precedence_check;
       };
       precedence_program = "${precedence_script}/bin/${precedence_name}";
       precedence_requirement = precedence_networks != { };

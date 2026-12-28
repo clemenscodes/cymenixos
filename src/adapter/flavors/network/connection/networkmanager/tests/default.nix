@@ -819,10 +819,12 @@ in
   }
   {
     name =
-      "while an ethernet device is connected, the dispatcher program takes every yielding"
+      "at the events up and down alone, while an ethernet device is connected, the dispatcher"
+      + " program takes every yielding"
       + " network down and keeps it from connecting, and without a cable it restores its"
       + " automatic connection";
     outcome = {
+      event = dispatcher_pattern ".*up [|] down[)] ;;\n *[*][)] exit 0 ;;\n.*device_states=.*";
       cable = dispatcher_pattern ".*--line-regexp \"ethernet:connected\".*";
       home = dispatcher_pattern ".*\narrange_profile \"home\" \"yes\"\n.*";
       alt_home = dispatcher_pattern ".*\narrange_profile \"alt_home\" \"no\"\n.*";
@@ -834,6 +836,7 @@ in
       );
     };
     expectation = {
+      event = true;
       cable = true;
       home = true;
       alt_home = true;
