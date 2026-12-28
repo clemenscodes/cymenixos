@@ -454,9 +454,14 @@ in
     ];
   }
   {
-    name = "runit brings the commands that halt, power off and reboot";
+    name =
+      "runit brings the commands that halt, power off and reboot, and the command that controls"
+      + " a service";
     outcome = map (program: program.name) (flavor_root [ ]).programs;
-    expectation = [ "runit-power-commands" ];
+    expectation = [
+      "runit-power-commands"
+      "sv"
+    ];
   }
   {
     name = "runit writes its stages at the etc of the flavor";

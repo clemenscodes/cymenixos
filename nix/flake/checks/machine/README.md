@@ -42,7 +42,8 @@ the root of the flavor built with the generation, that Sunshine names a sound so
 every variable of `/etc/environment`,
 and that the secrets of sops are links into their generation, every directory of an account its
 own with the mode 0700 and no key in memory; then the probes of its scenario, which check what
-this configuration states rather than an adapter: once the session bus of bob runs, his session
+this configuration states rather than an adapter: `sv` states the service `machine_probe` by its
+name alone, as a person asks for it; once the session bus of bob runs, his session
 has none of the services of alice, none of her programs runs as him, and polkit refuses him the
 realtime scheduling of RealtimeKit, since he has no grant of it; `fc-list` of root lists
 `/usr/share/fonts/truetype/DejaVuSans.ttf`, which the userland of the flavor brings; a restart of the service

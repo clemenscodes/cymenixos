@@ -37,6 +37,7 @@ let
     ;
   inherit (lib)
     fixedWidthNumber
+    hiPrio
     last
     optional
     optionals
@@ -222,6 +223,13 @@ let
     (power_command "poweroff" "0")
     (power_command "reboot" "6")
   ];
+  service_control = writeShellApplication {
+    name = "sv";
+    text = ''
+      export SVDIR="''${SVDIR:-${service_path}}"
+      exec ${runit}/bin/sv "$@"
+    '';
+  };
   publication_program = writeShellApplication {
     name = "service-publication";
     runtimeInputs = [
@@ -417,7 +425,10 @@ adapter {
         path = log_directory logging service;
       };
       init_root = {
-        programs = [ power_commands ];
+        programs = [
+          power_commands
+          (hiPrio service_control)
+        ];
         configuration_files = [
           {
             path = "/etc/runit";

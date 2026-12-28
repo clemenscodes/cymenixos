@@ -64,6 +64,17 @@ while the daemon is not connected, and an invocation of the phase
 after its activation and before any service, so the rules of the firewall block the network before the
 connection of the network comes up and until the daemon takes them over.
 
+A network with a login page, as in a hotel, shows that page only outside the tunnel, so `lockdown`
+blocks it. Stopping the daemon does not help, since the rules of the firewall outlive it. Two
+commands open the network, `mullvad lockdown-mode set off` and `mullvad disconnect`, and from then
+on every packet of the machine leaves outside the tunnel. A setup that has not finished yet, as on
+a machine that started without a network, restores the declared state by itself: it runs again
+every five seconds, and once the login lets it reach the API of Mullvad, it switches lockdown mode
+on and connects where `connection.automation` is `true`. If the network then refuses the tunnel,
+everything is blocked again. A setup that has already finished restores nothing before the next
+start of the machine, so `mullvad connect` and `mullvad lockdown-mode set on` close the network
+after the login.
+
 The daemon starts once the machine has a default route, through `mullvad-daemon-start`, and logs
 what it does without its messages of debugging, so it never validates its device or asks for the
 account while no network exists; until then the early firewall of `lockdown` blocks the network, so

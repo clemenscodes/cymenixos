@@ -228,7 +228,21 @@ let
     readiness = false;
     invocation = program_invocation program;
   };
+  control_program = writeShellApplication {
+    name = "service-control-probe";
+    text = ''
+      service_status=$(/usr/bin/sv status machine_probe)
+      if [[ "$service_status" != run:* ]]; then
+        echo "probe: sv states $service_status"
+        exit 1
+      fi
+    '';
+  };
   scenario_probes = [
+    (scenario_probe "control" "sv states a service of the machine by its name"
+      control_program
+      false
+    )
     (scenario_probe "absence" "services of alice and realtime absent for bob"
       absence_program
       true

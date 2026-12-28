@@ -7,7 +7,13 @@ phase `shutdown` of every offer first, such as the wake of the network interface
 its part `shutdown`, which turn off the swap, unmount the file systems or remount them read only,
 remount the root read only and sync the disks. Every service is a directory whose `run` is a
 program that hands off to the invocation of the service. Its programs `halt`, `poweroff` and
-`reboot` hand off to `runit-init` with `0` and `6`.
+`reboot` hand off to `runit-init` with `0` and `6`. Its program `sv` controls the services of the
+machine by their names, since it reads them below `/run/runit/service` unless `SVDIR` names another
+directory: `sudo sv status mullvad_daemon` states one, `sudo sv down mullvad_daemon` stops it until
+`sudo sv up mullvad_daemon` or the next start of the machine, and `sudo sv restart mullvad_daemon`
+starts it again. A service that `pkill` ends starts again, since `runsv` supervises it.
+Where another adapter brings the package of runit as well, this `sv` precedes the one of the package,
+which names no directory of the machine.
 Its `program`, the first process of the flavor, is `runit`. Its `kernel_restart_probe` is the
 script `kernel-restart-probe`, which ends successfully where `/etc/runit/3` of the running machine
 names `kexec_loaded`, which the last invocation of its part `shutdown` reads, so its stage 3
