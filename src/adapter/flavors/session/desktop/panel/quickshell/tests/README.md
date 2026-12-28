@@ -9,9 +9,9 @@ which a sound server without it fails, and the rules of its settings, or reads t
 the adapter declares for its widgets.
 
 The evaluation builds nothing. The directory of the configuration `cymenix` is the part
-`panel_configuration` with a theme, a menu of power, its settings and its widgets the adapter
+`panel_configuration` with a theme, its commands, its settings and its widgets the adapter
 writes from text, so a case builds the same part from the theme it fills itself, with the default
-look or the palette of Catppuccin and the fonts of the appearance, from the menu of power it fills
+look or the palette of Catppuccin and the fonts of the appearance, from the commands it states
 with the actions of the login of the machine, and from the settings it expects, and compares the
 store path of that directory with the source the adapter places. So the cases show that the
 border and the corner radius of the theme, the fonts of text and of symbols, the cursor, the
@@ -27,3 +27,7 @@ A case reads the probes of its home: the panel, and the probes of the notificati
 serves them.
 A case reads that the pattern of the probe of the panel matches the command line of its service,
 which the wrapper of nixpkgs keeps.
+
+The cases of the files read the directory `foreign_code/cymenix` itself: the menu of power reads
+every command from the singleton `Commands`, only the theme and the settings contain a placeholder,
+and `qmldir` names every file of the panel, with the two singletons the adapter writes.

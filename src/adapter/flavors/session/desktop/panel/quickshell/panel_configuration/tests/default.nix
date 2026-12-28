@@ -5,7 +5,7 @@ let
     stdenvNoCC.mkDerivation = attributes: attributes;
     source = "/panel";
     theme_file = "/theme.qml";
-    power_menu_file = "/power_menu.qml";
+    commands_file = "/commands.qml";
     widgets_file = "/widgets.qml";
     settings_file = "/settings.qml";
   };
@@ -30,9 +30,9 @@ in
     expectation = true;
   }
   {
-    name = "the power menu of the flavor replaces the power menu of the source";
+    name = "the commands of the flavor join the files of the source";
     outcome =
-      match ".*cp \"/power_menu.qml\" \"[$]out/PowerMenu.qml\".*" configuration.installPhase
+      match ".*cp \"/commands.qml\" \"[$]out/Commands.qml\".*" configuration.installPhase
       != null;
     expectation = true;
   }
@@ -44,7 +44,7 @@ in
     expectation = true;
   }
   {
-    name = "the widgets of the flavor replace the widgets of the source";
+    name = "the widgets of the flavor join the files of the source";
     outcome =
       match ".*cp \"/widgets.qml\" \"[$]out/Widgets.qml\".*" configuration.installPhase
       != null;

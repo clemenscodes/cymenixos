@@ -2,7 +2,7 @@
   stdenvNoCC,
   source,
   theme_file,
-  power_menu_file,
+  commands_file,
   widgets_file,
   settings_file,
 }:
@@ -14,7 +14,7 @@ stdenvNoCC.mkDerivation {
     cp --recursive . "$out"
     chmod --recursive u+w "$out"
     cp "${theme_file}" "$out/Theme.qml"
-    cp "${power_menu_file}" "$out/PowerMenu.qml"
+    cp "${commands_file}" "$out/Commands.qml"
     cp "${widgets_file}" "$out/Widgets.qml"
     cp "${settings_file}" "$out/Settings.qml"
   '';

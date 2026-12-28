@@ -4,6 +4,7 @@ singleton Notifs 1.0 Notifs.qml
 singleton Brightness 1.0 Brightness.qml
 singleton NightLight 1.0 NightLight.qml
 singleton Rgb 1.0 Rgb.qml
+singleton Commands 1.0 Commands.qml
 singleton Widgets 1.0 Widgets.qml
 singleton Settings 1.0 Settings.qml
 Pill 1.0 Pill.qml

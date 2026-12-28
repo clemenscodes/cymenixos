@@ -5,13 +5,22 @@
 }:
 let
   inherit (builtins)
+    attrNames
+    concatMap
     concatStringsSep
+    elemAt
     filter
     fromJSON
     head
+    isList
+    length
+    lessThan
     match
+    readDir
     readFile
     replaceStrings
+    sort
+    split
     storeDir
     toJSON
     toString
@@ -342,19 +351,43 @@ let
     [ login_actions.restart ]
     [ login_actions.shutdown ]
   ];
-  power_menu_text =
+  commands_text =
+    commands:
+    let
+      command = position: toJSON (elemAt commands position);
+    in
+    ''
+      pragma Singleton
+      import QtQuick
+
+      QtObject {
+          readonly property var hibernation: ${command 3}
+          readonly property var lock: ${command 0}
+          readonly property var logout: ${command 1}
+          readonly property var restart: ${command 4}
+          readonly property var shutdown: ${command 5}
+          readonly property var suspension: ${command 2}
+      }
+    '';
+  commands_file =
     lock_command:
-    replaceStrings
-      [
-        "@lock@"
-        "@logout@"
-        "@suspension@"
-        "@hibernation@"
-        "@restart@"
-        "@shutdown@"
-      ]
-      (map toJSON (power_commands lock_command))
-      (readFile ../foreign_code/cymenix/PowerMenu.qml);
+    writeText "Commands.qml" (commands_text (power_commands lock_command));
+  widgets_file =
+    {
+      keyboard_switch ? "false",
+      lighting ? "false",
+    }:
+    writeText "Widgets.qml" ''
+      pragma Singleton
+      import QtQuick
+
+      QtObject {
+          readonly property bool graphicsLoad: false
+          readonly property bool keyboardSwitch: ${keyboard_switch}
+          readonly property bool lighting: ${lighting}
+          readonly property bool audio: true
+      }
+    '';
   default_theme = theme_text default_look.palette;
   owner_directory =
     settings_directory default_theme owner_settings
@@ -436,24 +469,9 @@ let
     callPackage ../panel_configuration {
       source = ../foreign_code/cymenix;
       theme_file = writeText "Theme.qml" theme;
-      power_menu_file = writeText "PowerMenu.qml" (power_menu_text lock_command);
+      commands_file = commands_file lock_command;
       settings_file = writeText "Settings.qml" (settings_text settings);
-      widgets_file = writeText "Widgets.qml" (
-        replaceStrings
-          [
-            "@graphics_load@"
-            "@keyboard_switch@"
-            "@lighting@"
-            "@audio@"
-          ]
-          [
-            "false"
-            "false"
-            "false"
-            "true"
-          ]
-          (readFile ../foreign_code/cymenix/Widgets.qml)
-      );
+      widgets_file = widgets_file { };
     };
   theme_adapter =
     cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
@@ -528,26 +546,11 @@ let
   lighting_directory = callPackage ../panel_configuration {
     source = ../foreign_code/cymenix;
     theme_file = writeText "Theme.qml" default_theme;
-    power_menu_file = writeText "PowerMenu.qml" (power_menu_text unlocked_command);
+    commands_file = commands_file unlocked_command;
     settings_file = writeText "Settings.qml" (
       settings_text (neutral_settings // { lighting = lighting_commands; })
     );
-    widgets_file = writeText "Widgets.qml" (
-      replaceStrings
-        [
-          "@graphics_load@"
-          "@keyboard_switch@"
-          "@lighting@"
-          "@audio@"
-        ]
-        [
-          "false"
-          "false"
-          "true"
-          "true"
-        ]
-        (readFile ../foreign_code/cymenix/Widgets.qml)
-    );
+    widgets_file = widgets_file { lighting = "true"; };
   };
   mail_presence = program: program.name == "qs-mail";
   program_mail_text = programs: (head (filter mail_presence programs)).text;
@@ -806,31 +809,26 @@ let
   keyboards_key = "flavors.console.hardware.peripherals.input.keyboards.adapters.wooting";
   keyboard_profiles =
     keyboards_assembly.outcome.interfaces.${keyboards_key}.commands.profiles;
-  switch_widgets_file = writeText "Widgets.qml" (
-    replaceStrings
-      [
-        "@graphics_load@"
-        "@keyboard_switch@"
-        "@lighting@"
-        "@audio@"
-      ]
-      [
-        "false"
-        "true"
-        "false"
-        "true"
-      ]
-      (readFile ../foreign_code/cymenix/Widgets.qml)
-  );
   keyboards_directory = callPackage ../panel_configuration {
     source = ../foreign_code/cymenix;
     theme_file = writeText "Theme.qml" default_theme;
-    power_menu_file = writeText "PowerMenu.qml" (power_menu_text unlocked_command);
+    commands_file = commands_file unlocked_command;
     settings_file = writeText "Settings.qml" (
       settings_text (neutral_settings // { keyboards.profiles = keyboard_profiles; })
     );
-    widgets_file = switch_widgets_file;
+    widgets_file = widgets_file { keyboard_switch = "true"; };
   };
+  configuration_source = ../foreign_code/cymenix;
+  configuration_files = attrNames (readDir configuration_source);
+  configuration_text = file: readFile (configuration_source + "/${file}");
+  command_reference = part: if isList part then part else [ ];
+  placeholder_presence =
+    file: length (split "@[a-z_]+@" (configuration_text file)) > 1;
+  panel_file_presence =
+    file: match ".*[.]qml" file != null && file != "shell.qml";
+  module_files = concatMap command_reference (
+    split "[^ ]+ 1[.]0 ([A-Za-z]+[.]qml)" (configuration_text "qmldir")
+  );
 in
 [
   {
@@ -1145,6 +1143,43 @@ in
       directory = "${panel_directory default_look.palette}";
       restart = true;
     };
+  }
+  {
+    name = "the menu of power reads its commands from the singleton the adapter writes";
+    outcome = concatMap command_reference (
+      split "cmd: Commands[.]([a-z]+)" (configuration_text "PowerMenu.qml")
+    );
+    expectation = [
+      "lock"
+      "logout"
+      "suspension"
+      "hibernation"
+      "restart"
+      "shutdown"
+    ];
+  }
+  {
+    name =
+      "the files of the configuration contain no placeholder but the theme and the settings,"
+      + " which the adapter replaces";
+    outcome = filter placeholder_presence configuration_files;
+    expectation = [
+      "Settings.qml"
+      "Theme.qml"
+    ];
+  }
+  {
+    name =
+      "the list of the module names every file of the panel, with the singletons of the commands"
+      + " and the widgets, which the adapter writes";
+    outcome = sort lessThan module_files;
+    expectation = sort lessThan (
+      filter panel_file_presence configuration_files
+      ++ [
+        "Commands.qml"
+        "Widgets.qml"
+      ]
+    );
   }
   {
     name = "a configuration that serves no notifications states no notification service";

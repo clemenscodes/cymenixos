@@ -8,6 +8,7 @@ let
     filter
     fromJSON
     head
+    mapAttrs
     readFile
     replaceStrings
     toJSON
@@ -55,24 +56,40 @@ let
     keyboard_switch = field type.boolean { default = false; };
     lighting = field type.boolean { default = false; };
   };
-  widgets_template = readFile ./foreign_code/cymenix/Widgets.qml;
-  boolean_text = value: if value then "true" else "false";
+  singleton_text =
+    properties:
+    let
+      property_line =
+        property:
+        "    readonly property ${property.type} ${property.name}: ${property.value}";
+      lines = [
+        "pragma Singleton"
+        "import QtQuick"
+        ""
+        "QtObject {"
+      ]
+      ++ map property_line properties
+      ++ [ "}" ];
+    in
+    concatStringsSep "\n" lines + "\n";
+  boolean_property = name: value: {
+    type = "bool";
+    inherit name;
+    value = toJSON value;
+  };
+  command_property = name: command: {
+    type = "var";
+    inherit name;
+    value = toJSON command;
+  };
   widgets_text =
     stated_widgets:
-    replaceStrings
-      [
-        "@graphics_load@"
-        "@keyboard_switch@"
-        "@lighting@"
-        "@audio@"
-      ]
-      [
-        (boolean_text stated_widgets.graphics_load)
-        (boolean_text stated_widgets.keyboard_switch)
-        (boolean_text stated_widgets.lighting)
-        (boolean_text stated_widgets.audio)
-      ]
-      widgets_template;
+    singleton_text [
+      (boolean_property "graphicsLoad" stated_widgets.graphics_load)
+      (boolean_property "keyboardSwitch" stated_widgets.keyboard_switch)
+      (boolean_property "lighting" stated_widgets.lighting)
+      (boolean_property "audio" stated_widgets.audio)
+    ];
   duration_field =
     milliseconds: field duration { default = { inherit milliseconds; }; };
   statistics_intervals = structure "quickshell statistics intervals" {
@@ -152,7 +169,6 @@ let
     twenty_four_hour_cycle = "HH:mm";
   };
   theme_template = readFile ./foreign_code/cymenix/Theme.qml;
-  power_menu_template = readFile ./foreign_code/cymenix/PowerMenu.qml;
   settings_template = readFile ./foreign_code/cymenix/Settings.qml;
   seconds_text =
     delay:
@@ -192,29 +208,12 @@ let
         restart = [ actions.restart ];
         shutdown = [ actions.shutdown ];
       };
-  power_menu_text =
+  commands_text =
     actions: lock:
     let
       commands = power_commands actions lock;
     in
-    replaceStrings
-      [
-        "@lock@"
-        "@logout@"
-        "@suspension@"
-        "@hibernation@"
-        "@restart@"
-        "@shutdown@"
-      ]
-      [
-        (toJSON commands.lock)
-        (toJSON commands.logout)
-        (toJSON commands.suspension)
-        (toJSON commands.hibernation)
-        (toJSON commands.restart)
-        (toJSON commands.shutdown)
-      ]
-      power_menu_template;
+    singleton_text (attrValues (mapAttrs command_property commands));
   chord_text =
     chord:
     if chord == null then
@@ -413,8 +412,8 @@ adapter {
       );
       login_actions =
         if dependencies.login == null then null else dependencies.login.actions;
-      power_menu_file = writeText "PowerMenu.qml" (
-        power_menu_text login_actions node.power_menu.lock
+      commands_file = writeText "Commands.qml" (
+        commands_text login_actions node.power_menu.lock
       );
       inherit (dependencies) audio;
       light = dependencies.night_light;
@@ -529,7 +528,7 @@ adapter {
         source = ./foreign_code/cymenix;
         inherit
           theme_file
-          power_menu_file
+          commands_file
           widgets_file
           settings_file
           ;

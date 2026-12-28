@@ -15,12 +15,12 @@ PanelWindow {
     // emoji variant on this font setup and looked broken next to the
     // colored padlock / door / ZZZ.
     readonly property var actions: [
-        { icon: "", label: "Lock",      cmd: @lock@ },
-        { icon: "", label: "Log out",   cmd: @logout@ },
-        { icon: "", label: "Suspend",   cmd: @suspension@ },
-        { icon: "", label: "Hibernate", cmd: @hibernation@ },
-        { icon: "", label: "Reboot",    cmd: @restart@ },
-        { icon: "", label: "Shut down", cmd: @shutdown@ }
+        { icon: "", label: "Lock",      cmd: Commands.lock },
+        { icon: "", label: "Log out",   cmd: Commands.logout },
+        { icon: "", label: "Suspend",   cmd: Commands.suspension },
+        { icon: "", label: "Hibernate", cmd: Commands.hibernation },
+        { icon: "", label: "Reboot",    cmd: Commands.restart },
+        { icon: "", label: "Shut down", cmd: Commands.shutdown }
     ].filter(action => action.cmd.length > 0)
 
     property int selectedIndex: 0

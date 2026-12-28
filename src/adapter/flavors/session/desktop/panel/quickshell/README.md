@@ -3,11 +3,13 @@
 The adapter `quickshell` of the role `flavors.(flavor).session.desktop.panel`: Quickshell with the
 `configuration` its settings name, `cymenix` by default, whose directory of QML is
 `foreign_code/cymenix` beside this file unless the settings name another, placed at
-`.config/quickshell/<name>` in the home of its user. Its part `panel_configuration` replaces the
-`PowerMenu.qml` of `cymenix` with the programs of the actions of the login, `lock`, `logout`,
-`suspension`, `hibernation`, `restart` and `shutdown`, and leaves out every entry where the flavor
-has no login with actions. Where the setting `power_menu.lock` of the port states a `delay`, the
-menu locks before it suspends or hibernates and waits that long. It replaces the `Theme.qml` of
+`.config/quickshell/<name>` in the home of its user. Its part `panel_configuration` adds the
+singleton `Commands.qml` to `cymenix`, which the adapter writes with the programs of the actions of
+the login, `lock`, `logout`, `suspension`, `hibernation`, `restart` and `shutdown`, each a list of
+arguments. The menu of power reads its commands there and hides every action with an empty list, so
+every entry where the flavor has no login with actions. Where the setting `power_menu.lock` of the
+port states a `delay`, the menu locks before it suspends or hibernates and waits that long. It
+replaces the `Theme.qml` of
 `cymenix` with that file filled with the palette of the theme, its background, foreground, accent,
 border, shadow, subtext and the states error, warning and success, so every frame of a menu or a
 popup takes the border and a charging battery the success, and with the family and the size of the
@@ -24,9 +26,10 @@ states them. Where the account has icons,
 `QS_ICON_THEME` in the session of its user names the theme of icons of the appearance, with the
 exception of the node laid over it, and Quickshell looks every icon up in it, since the
 configuration `cymenix` names no theme of icons of its own; a configuration of its own that does,
-through the pragma `IconTheme`, keeps its own. It replaces the `Widgets.qml` of `cymenix` with the
-`widgets` of the `configuration`, each off by default and on only where an adapter of the hardware
-of the flavor states its commands, so a widget polls its program only on a machine that has it:
+through the pragma `IconTheme`, keeps its own. It adds the singleton `Widgets.qml` to `cymenix` with
+the `widgets` of the `configuration`, each off by default and on only where an adapter of the
+hardware of the flavor states its commands, so a widget polls its program only on a machine that has
+it:
 `graphics_load` the command of the load of the first graphics that states one, `keyboard_switch` the
 commands of the profiles of the default keyboard and `lighting` the commands of the default
 lighting, and `audio`, on where the flavor has the sound server of
