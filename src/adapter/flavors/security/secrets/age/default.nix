@@ -212,7 +212,10 @@ adapter {
       };
       sealed_keys = dependencies.realizations.sealed_keys or [ ];
       keyring_prefix =
-        if sealed_keys == [ ] then "" else (head sealed_keys).value.keyring_prefix;
+        if replacement_presence || sealed_keys == [ ] then
+          ""
+        else
+          (head sealed_keys).value.keyring_prefix;
       decryption_environment.DECRYPTION_PROGRAM = "${decryption_program}/bin/secret_decryption";
       placement_environment = decryption_environment // {
         KEYRING_PREFIX = keyring_prefix;

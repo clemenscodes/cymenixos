@@ -385,7 +385,7 @@ in
   {
     name =
       "a replacement of a check in the settings gives every secret its file below the"
-      + " directory of the check";
+      + " directory of the check, and tries no key of the unlocking, which no test value names";
     outcome =
       let
         replaced = age.implementation {
@@ -403,23 +403,27 @@ in
             realizations = {
               home = home_offers { alice = [ account_home ]; };
               secrets = [ machine_offer ];
+              sealed_keys = [ sealed_offer ];
             };
             tokens.hardware_token = { };
           };
         };
-        arguments = map argument_text (head (head replaced.interface.realization.root)
-          .phases.preparation).arguments;
+        replaced_root = head replaced.interface.realization.root;
+        replaced_invocation = head replaced_root.phases.preparation;
+        arguments = map argument_text replaced_invocation.arguments;
         file_presence = file: builtins.elem file arguments;
       in
       {
         inherit (replaced) errors;
         machine = file_presence "/check/secrets/password.age";
         account = file_presence "/check/secrets/home/alice/mail/token.age";
+        keyring_prefix = replaced_invocation.environment.KEYRING_PREFIX;
       };
     expectation = {
       errors = [ ];
       machine = true;
       account = true;
+      keyring_prefix = "";
     };
   }
   {

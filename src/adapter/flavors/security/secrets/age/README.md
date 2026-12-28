@@ -51,13 +51,17 @@ adapter places it nowhere else and seals it for no unlock; where it names an `ow
 invocation of the phase `transition` gives the file to that owner.
 
 Where its setting `replacement`, none by default, states a check, every secret reads its file from
-`<directory>/<path>.age` of the replacement in place of its source, the path being where it is placed
-below the place of the secrets, such as `home/alice/gh/token`, and the `identity_file` of the
+`<directory>/<path>.age` of the replacement in place of its source, the path being where it is
+placed below the place of the secrets, such as `home/alice/gh/token`, and the `identity_file` of the
 replacement decrypts it, so a check of a machine replaces every secret of the machine with one of
-its own. Its `claim` then recognizes a file below that directory by its path and never reads it,
-since the test values are built and an evaluation builds nothing. An adapter that has no secret to place offers no work and needs no decryption. The `decryption`
-of its interface, which reads a secret of a setting such as the passphrase of the unlocking, then
-runs `cymenixos card decryption --identity` with that identity in place of the race of the cards.
+its own. The placement then tries no key of the unlocking: the emulated card of a check makes its
+credential during the installation, so no test value can name it, and age would refuse every one
+with an error. On a machine such a refusal stays on the console. Its `claim` then recognizes a file
+below that directory by its path and never reads it, since the test values are built and an
+evaluation builds nothing. An adapter that has no secret to place offers no work and needs no
+decryption. The `decryption` of its interface, which reads a secret of a setting such as the
+passphrase of the unlocking, then runs `cymenixos card decryption --identity` with that identity in
+place of the race of the cards.
 
 `age` is a program of the generation, for the owner who encrypts a secret.
 
