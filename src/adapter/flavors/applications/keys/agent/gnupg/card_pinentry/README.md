@@ -48,8 +48,11 @@ every agent as `GET_CONFIRMATION` with the description, so the window of a touch
 machine as a request for a PIN does, and it ends as that request ends: once its caller ends or
 stops it, and the window of every machine closes; an agent that answers at once, or the owner who
 closes the window at one machine, closes no other window. As the pinentry of an agent, where
-`CARD_LOCAL_PINENTRY` names a pinentry, it shows a window or a confirmation on its own machine
-alone, since no cache marks such a request and it would otherwise travel on from machine to machine.
+`CARD_LOCAL_PINENTRY` names a pinentry, it hands a window or a confirmation to the forwarded agents
+as well, so the confirmation of a commit reaches the owner at whatever machine the account works.
+Every request it hands on sets `PINENTRY_USER_DATA` to `cymenixos-card-race` through `OPTION
+putenv`, since no cache marks a confirmation, so the pinentry that receives it asks its own machine
+alone and no request travels on from machine to machine.
 `SETERROR` becomes the error of the next request for a PIN, the error of `GET_PASSPHRASE` of every
 agent and `SETERROR` of the pinentry of this machine, so a prompt after a wrong PIN says so, and the
 request after it starts without that error.

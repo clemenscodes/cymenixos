@@ -144,9 +144,6 @@ writeShellApplication {
       if [ -n "$race_request" ]; then
         fan_out=""
       fi
-      if [ "$request_kind" != GETPIN ] && [ -n "''${CARD_LOCAL_PINENTRY-}" ]; then
-        fan_out=""
-      fi
       if [ -n "$fan_out" ]; then
         agent_sockets+=("''${remote_sockets[@]}")
         if [ -n "''${CARD_AGENT_SOCKET-}" ]; then
@@ -211,11 +208,13 @@ writeShellApplication {
           reply_file="$reply_directory/reply.$reply_index"
           if [ "$request_kind" = GETPIN ]; then
             gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+              "OPTION putenv=PINENTRY_USER_DATA=$race_cache" \
               "CLEAR_PASSPHRASE $race_cache" \
               "GET_PASSPHRASE --data $race_cache $error_text $prompt $description" /bye \
               < /dev/null > "$reply_file" &
           else
             gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+              "OPTION putenv=PINENTRY_USER_DATA=$race_cache" \
               "GET_CONFIRMATION $description" /bye \
               < /dev/null > "$reply_file" &
           fi

@@ -8,9 +8,11 @@ let
     attrNames
     baseNameOf
     head
+    length
     match
     parseDrvName
     readFile
+    split
     ;
   inherit (cymenixos) filling type;
   inherit (cymenixos.packages.lib) hasInfix;
@@ -18,6 +20,9 @@ let
   reader_line = "printf 'disable-ccid\\npcsc-shared\\nreader-port %s\\n' \"$reader_index\"";
   image_text = readFile ../image_signature.sh;
   cancellation_line = "echo \"error: yubikey: the agent of $remote_name gave no PIN\"";
+  marked_window =
+    "\"OPTION putenv=PINENTRY_USER_DATA=cymenixos-card-race\" "
+    + "\\\\[[:space:]]+\"GET_CONFIRMATION";
   yubikey =
     cymenixos.tree.nodes."flavors/security/tokens/hardware_token".adapters.yubikey;
   served =
@@ -507,17 +512,18 @@ in
   {
     name =
       "every machine that signs shows a window that asks for one touch of one blinking card"
-      + " while its cards sign, and closes it once a card signed";
+      + " while its cards sign, with the mark of the race, so no other machine shows it as well,"
+      + " and closes it once a card signed";
     outcome = {
       text = hasInfix "%0A%0A}Touch a blinking card to $purpose_text." file_text;
       here = hasInfix "\"SETDESC $touch_text\" MESSAGE BYE" file_text;
-      there = hasInfix "\"GET_CONFIRMATION $(plus_text \"$touch_text\")\"" file_text;
+      windows = length (split marked_window file_text) / 2;
       closing = hasInfix "close_windows\n      return 0" file_text;
     };
     expectation = {
       text = true;
       here = true;
-      there = true;
+      windows = 2;
       closing = true;
     };
   }

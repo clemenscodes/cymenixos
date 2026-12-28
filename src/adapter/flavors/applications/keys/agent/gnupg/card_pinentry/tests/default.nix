@@ -108,21 +108,29 @@ in
   {
     name =
       "a window of a card, a message or a confirmation, asks every agent with GET_CONFIRMATION"
-      + " and the pinentry of an agent shows it on its own machine alone, so a window never"
-      + " travels on from machine to machine";
+      + " beside the pinentry of this machine, as a PIN does, and every request it hands on"
+      + " states the mark of the race in PINENTRY_USER_DATA, so the pinentry of the agent that"
+      + " receives it shows it on its own machine alone and a window never travels on";
     outcome = {
       requests = hasInfix "GETPIN | CONFIRM | MESSAGE)" pinentry_text;
-      confirmation = hasInfix "\"GET_CONFIRMATION $description\" /bye" pinentry_text;
-      local = hasInfix (
-        "if [ \"$request_kind\" != GETPIN ] && [ -n \"\${CARD_LOCAL_PINENTRY-}\" ]; then\n"
-        + "    fan_out=\"\""
+      confirmation = hasInfix (
+        "\"OPTION putenv=PINENTRY_USER_DATA=$race_cache\" \\\n"
+        + "          \"GET_CONFIRMATION $description\" /bye"
+      ) pinentry_text;
+      passphrase = hasInfix (
+        "\"OPTION putenv=PINENTRY_USER_DATA=$race_cache\" \\\n"
+        + "          \"CLEAR_PASSPHRASE $race_cache\""
+      ) pinentry_text;
+      exception = hasInfix (
+        "[ \"$request_kind\" != GETPIN ]" + " && [ -n \"\${CARD_LOCAL_PINENTRY-}\" ]"
       ) pinentry_text;
       silence = hasInfix request_ending pinentry_text;
     };
     expectation = {
       requests = true;
       confirmation = true;
-      local = true;
+      passphrase = true;
+      exception = false;
       silence = true;
     };
   }

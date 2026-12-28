@@ -140,7 +140,8 @@ signature answers `Bad PIN` asks its own machine again in the same way. While th
 machine sign, a window on that machine reads `Touch ONE blinking card for the boot files of
 <host>.` and that a single touch signs every file, the graphical pinentry of the session here, or
 `GET_CONFIRMATION` of its agent, and of every forwarded agent; it closes once a card signed or the
-worker ends.
+worker ends. Each of these requests sets `PINENTRY_USER_DATA` to `cymenixos-card-race`, so no agent
+hands the window of its machine on to the others.
 
 It reads the arrival programs and the prompts the selected adapters offer in the channel `tokens`
 of the interface `linux`.

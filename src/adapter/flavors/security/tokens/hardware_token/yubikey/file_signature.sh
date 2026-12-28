@@ -303,6 +303,7 @@ local_window() {
   if [ -S "$agent_socket" ]; then
     env -u DISPLAY -u WAYLAND_DISPLAY -u TERM \
       gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+      "OPTION putenv=PINENTRY_USER_DATA=cymenixos-card-race" \
       "GET_CONFIRMATION $(plus_text "$touch_text")" /bye < /dev/null > /dev/null 2>&1 &
     window_pids+=("$!")
   fi
@@ -399,6 +400,7 @@ sign_there() {
     fi
     env -u DISPLAY -u WAYLAND_DISPLAY -u TERM \
       GNUPGHOME="$remote_home" gpg-connect-agent --no-autostart \
+      "OPTION putenv=PINENTRY_USER_DATA=cymenixos-card-race" \
       "GET_CONFIRMATION $(plus_text "$touch_text")" /bye < /dev/null > /dev/null 2>&1 &
     window_pids+=("$!")
     signing_status=0
