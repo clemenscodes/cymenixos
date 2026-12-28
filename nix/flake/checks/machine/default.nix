@@ -467,6 +467,10 @@ let
         mode = "0755";
         path = "/usr/lib";
       }
+      {
+        mode = "0755";
+        path = "/var/lib/menu du café";
+      }
     ];
     files = [ { path = "/var/lib/cymenixos/packages.json"; } ];
     location = {

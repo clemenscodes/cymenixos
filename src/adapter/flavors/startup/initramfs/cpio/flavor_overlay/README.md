@@ -20,9 +20,12 @@ onto their file system. The lower layer comes through the first overlay, a file 
 since overlayfs refuses a layer within another layer of one file system, and the tree is a directory
 of the packages. The program then moves every other mount
 below `/sysroot` onto the same path of the overlay, a persisted file onto a file and every other
-mount onto a directory, moves the binding of the disk onto `/var/lib/cymenixos/overlay/disk` of the overlay, where the
-disk of the root stays to see, unmounts `/sysroot` and moves the overlay to `/sysroot`, so
-`switch_root` leaves no mount behind and starts the flavor on its tree, and writes the path of the tree to
+mount onto a directory. It reads the paths of the mounts from the raw output of `findmnt`, which
+writes a space, a backslash and every character beyond ASCII as `\x` with its code, and decodes each
+before it uses it, so a mount such as `.config/Mullvad VPN` moves as well. It moves the binding of
+the disk onto `/var/lib/cymenixos/overlay/disk` of the overlay, where the disk of the root stays to
+see, unmounts `/sysroot` and moves the overlay to `/sysroot`, so `switch_root` leaves no mount
+behind and starts the flavor on its tree, and writes the path of the tree to
 `/var/lib/cymenixos/tree` of the overlay, which tells the activation that this start runs on that
 tree. A write reaches the upper layer, which the next
 boot of an impermanent machine empties, and the tree and the packages stay as they are. Without

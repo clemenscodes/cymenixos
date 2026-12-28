@@ -25,7 +25,8 @@ package_source=$(findmnt --noheadings --nofsroot --output SOURCE --mountpoint /s
 package_directory=$(findmnt --noheadings --output FSROOT --mountpoint /sysroot/usr/lib)
 package_file_system=""
 file_system_mounts=$(findmnt --raw --noheadings --nofsroot --output TARGET,FSROOT --source "$package_source")
-while read -r target file_system_root; do
+while read -r encoded_target file_system_root; do
+  printf -v target %b "$encoded_target"
   if [ "$file_system_root" = / ] && [ "${target#/sysroot/}" != "$target" ]; then
     package_file_system="$target"
   fi
@@ -49,7 +50,8 @@ mount --types overlay overlay \
   --options "lowerdir=/mnt/flavor/usr/lib,upperdir=$package_upper,workdir=$package_work" \
   /mnt/flavor/usr/lib
 mount_targets=$(findmnt --raw --noheadings --output TARGET | sort --unique)
-while IFS= read -r target; do
+while IFS= read -r encoded_target; do
+  printf -v target %b "$encoded_target"
   case "$target" in
   /sysroot/usr/lib) continue ;;
   /sysroot/*) ;;

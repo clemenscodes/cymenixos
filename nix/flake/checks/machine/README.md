@@ -25,6 +25,8 @@ pipewire, and the desktop Hyprland with the panel quickshell, which serves her n
 states no center of the notifications beside it.
 Bob is a user without preferences, whom a program service logs in on `tty3` once elogind
 responds.
+One persisted directory, `/var/lib/menu du café`, has a space and an accent in its path, so a program
+that loses such a mount before the root starts fails the probe of the persistence.
 
 The gate is the check `machine` of `emulation.machine_check` for this configuration with the probes
 of its scenario: an installer installs the machine onto a blank disk with the serial
