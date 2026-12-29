@@ -19,11 +19,6 @@
     inherit system;
     config = {
       cudaSupport = true;
-      # CUDA splits and renames its components on every major bump (13.4 added
-      # libnvvm, renamed cuda_cccl to cccl, added cuda_crt, ...), so an explicit
-      # per-package allowlist breaks on each toolkit bump. This pkgs is built for
-      # the nvidia/cuda stack only, so allow its unfree bits wholesale, matching
-      # how the strata and vibevoice modules already handle their cuda pkgs.
       allowUnfree = true;
     };
   };

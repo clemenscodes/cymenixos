@@ -117,18 +117,11 @@ let
   '';
 
   preCommands = ''
-    # A place to store crypto things
-
-    # A ramfs is used here to ensure that the file used to update
-    # the key slot with cryptsetup will never get swapped out.
-    # Warning: Do NOT replace with tmpfs!
     mkdir -p /crypt-ramfs
     mount -t ramfs none /crypt-ramfs
 
-    # Cryptsetup locking directory
     mkdir -p /run/cryptsetup
 
-    # For YubiKey salt storage
     mkdir -p /crypt-storage
 
     ${optionalString luks.gpgSupport ''
@@ -138,9 +131,6 @@ let
       gpg-agent --daemon --scdaemon-program $out/bin/scdaemon > /dev/null 2> /dev/null
     ''}
 
-    # Disable all input echo for the whole stage. We could use read -s
-    # instead but that would occasionally leak characters between read
-    # invocations.
     stty -echo
   '';
 
@@ -166,8 +156,6 @@ let
         dev.fido2.credentials ++ optional (dev.fido2.credential != null) dev.fido2.credential;
     in
     ''
-      # Wait for luksRoot (and optionally keyFile and/or header) to appear, e.g.
-      # if on a USB drive.
       wait_target "device" ${dev.device} || die "${dev.device} is unavailable"
 
       ${optionalString (dev.header != null) ''
@@ -209,21 +197,17 @@ let
                       rm -f /crypt-ramfs/device
                       return
                   else
-                      # ask cryptsetup-askpass
                       echo -n "${dev.device}" > /crypt-ramfs/device
 
-                      # and try reading it from /dev/console with a timeout
                       IFS= read -t 1 -r passphrase
                       if [ $? = 0 ]; then
                          ${
                            if luks.reusePassphrases then
                              ''
-                               # remember it for the next device
                                echo -n "$passphrase" > /crypt-ramfs/passphrase
                              ''
                            else
                              ''
-                               # Don't save it to ramfs. We are very paranoid
                              ''
                          }
                          echo
@@ -238,7 +222,6 @@ let
                   ${
                     if luks.reusePassphrases then
                       ''
-                        # we don't rm here because we might reuse it for the next device
                       ''
                     else
                       ''
@@ -248,13 +231,11 @@ let
                   break
               else
                   echo " - failure"
-                  # ask for a different one
                   rm -f /crypt-ramfs/passphrase
               fi
           done
       }
 
-      # LUKS
       open_normally() {
           ${
             if (dev.keyFile != null) then
@@ -273,7 +254,6 @@ let
                       fi
                     fi
                 else
-                    # If the key file never shows up we should also try the empty passphrase
                     if ! try_empty_passphrase; then
                        ${if dev.fallbackToPassword then "echo" else "die"} "${dev.keyFile} is unavailable"
                        echo " - failing back to interactive password prompt"
@@ -291,7 +271,6 @@ let
       }
 
       ${optionalString (luks.yubikeySupport && (dev.yubikey != null)) ''
-        # YubiKey
         rbtohex() {
             ( od -An -vtx1 | tr -d ' \n' )
         }
@@ -301,8 +280,6 @@ let
         }
 
         do_open_yubikey() {
-            # Make all of these local to this function
-            # to prevent their values being leaked
             local salt
             local iterations
             local k_user
@@ -334,18 +311,15 @@ let
                           k_user=$(cat /crypt-ramfs/passphrase)
                           break
                       else
-                          # Try reading it from /dev/console with a timeout
                           IFS= read -t 1 -r k_user
                           if [ -n "$k_user" ]; then
                              ${
                                if luks.reusePassphrases then
                                  ''
-                                   # Remember it for the next device
                                    echo -n "$k_user" > /crypt-ramfs/passphrase
                                  ''
                                else
                                  ''
-                                   # Don't save it to ramfs. We are very paranoid
                                  ''
                              }
                              echo
@@ -368,7 +342,6 @@ let
                     ${
                       if luks.reusePassphrases then
                         ''
-                          # We don't rm here because we might reuse it for the next device
                         ''
                       else
                         ''
@@ -439,8 +412,6 @@ let
       ${optionalString (luks.gpgSupport && (dev.gpgCard != null)) ''
 
         do_open_gpg_card() {
-            # Make all of these local to this function
-            # to prevent their values being leaked
             local pin
             local opened
 
@@ -457,18 +428,15 @@ let
                         pin=$(cat /crypt-ramfs/passphrase)
                         break
                     else
-                        # and try reading it from /dev/console with a timeout
                         IFS= read -t 1 -r pin
                         if [ -n "$pin" ]; then
                            ${
                              if luks.reusePassphrases then
                                ''
-                                 # remember it for the next device
                                  echo -n "$pin" > /crypt-ramfs/passphrase
                                ''
                              else
                                ''
-                                 # Don't save it to ramfs. We are very paranoid
                                ''
                            }
                            echo
@@ -483,7 +451,6 @@ let
                     ${
                       if luks.reusePassphrases then
                         ''
-                          # we don't rm here because we might reuse it for the next device
                         ''
                       else
                         ''
@@ -493,7 +460,6 @@ let
                     break
                 else
                     echo " - failure"
-                    # ask for a different one
                     rm -f /crypt-ramfs/passphrase
                 fi
             done
@@ -540,7 +506,6 @@ let
         }
       ''}
 
-      # commands to run right before we mount our device
       ${dev.preOpenCommands}
 
       ${
@@ -558,7 +523,6 @@ let
           ''
       }
 
-      # commands to run right after we mounted our device
       ${dev.postOpenCommands}
     '';
 
@@ -658,7 +622,7 @@ in
         "af_alg"
         "algif_skcipher"
         "cryptd"
-        "input_leds" # for capslock LED on most keyboards in case decryption requires password
+        "input_leds"
       ];
       description = ''
         A list of cryptographic kernel modules needed to decrypt the root device(s).
@@ -792,7 +756,6 @@ in
                   '';
                 };
 
-                # FIXME: get rid of this option.
                 preLVM = mkOption {
                   default = true;
                   type = types.bool;
@@ -947,11 +910,6 @@ in
                           description = "Time in seconds to wait for the YubiKey.";
                         };
 
-                        /*
-                          TODO: Add to the documentation of the current module:
-
-                          Options related to the storing the salt.
-                        */
                         storage = {
                           device = mkOption {
                             default = "/dev/sda1";
@@ -1130,24 +1088,19 @@ in
       }
     ];
 
-    # actually, sbp2 driver is the one enabling the DMA attack, but this needs to be tested
     boot.blacklistedKernelModules = optionals luks.mitigateDMAAttacks [
       "firewire_ohci"
       "firewire_core"
       "firewire_sbp2"
     ];
 
-    # Some modules that may be needed for mounting anything ciphered
     boot.initrd.availableKernelModules = [
       "dm_mod"
       "dm_crypt"
     ]
     ++ luks.cryptoModules
-    # workaround until https://marc.info/?l=linux-crypto-vger&m=148783562211457&w=4 is merged
-    # remove once 'modprobe --show-depends xts' shows ecb as a dependency
     ++ (optional (builtins.elem "xts" luks.cryptoModules) "ecb");
 
-    # copy the cryptsetup binary and it's dependencies
     boot.initrd.extraUtilsCommands =
       let
         pbkdf2-sha512 = pkgs.runCommandCC "pbkdf2-sha512" { buildInputs = [ pkgs.openssl ]; } ''
@@ -1236,7 +1189,6 @@ in
       ];
 
     };
-    # We do this because we need the udev rules from the package
     services.lvm.enable = true;
     boot.initrd.services.lvm.enable = true;
 

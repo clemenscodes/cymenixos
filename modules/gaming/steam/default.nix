@@ -52,18 +52,9 @@ in {
     programs = {
       steam = {
         inherit (cfg.steam) enable;
-        # A game exports SteamAppId/SteamGameId/SteamOverlayGameId into its
-        # environment. A Steam client started from such an environment (a
-        # test shell, or a game restarting Steam) passes them on to its own
-        # steamwebhelper, which Steam then tracks as that game: the game shows
-        # as running forever and "Stop" kills the Steam UI. Only the client
-        # launcher drops them, steam-run keeps receiving them on purpose.
         package = pkgs.steam.override {
           steam-unwrapped = pkgs.steam-unwrapped.overrideAttrs (old: {
             nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.makeWrapper];
-            # bin_steam.sh takes the package name from its own file name and
-            # only accepts "steam" or "bin_steam.sh", so the wrapper calls it
-            # directly instead of renaming it like wrapProgram does.
             postInstall =
               (old.postInstall or "")
               + ''

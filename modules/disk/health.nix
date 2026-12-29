@@ -6,13 +6,6 @@
   cfg = config.modules.disk.health;
   zpool = config.modules.disk.zpool;
 
-  # Portable notify core. Runs as root (systemd/smartd context) and pushes a
-  # desktop notification into every active graphical session, resolving each
-  # user's D-Bus address since root has none. Always logs to the journal too,
-  # so a fault that fires while no session is live still leaves a record.
-  #
-  # Init-agnostic: only depends on the XDG /run/user/$uid convention, not on
-  # systemd/logind. Reuse verbatim on igris under any init.
   notify = pkgs.writeShellApplication {
     name = "disk-health-notify";
     runtimeInputs = [pkgs.libnotify pkgs.util-linux pkgs.coreutils];
@@ -37,9 +30,6 @@
     '';
   };
 
-  # Polls the pool rather than relying on ZED (whose NixOS service is gated
-  # behind boot.zfs.enabled, the same gate this stack avoids). A 15-minute poll
-  # is ample for "go replace a disk" urgency and is trivially portable.
   poolCheck = pkgs.writeShellApplication {
     name = "zpool-health-check";
     runtimeInputs = [zpool.zfsPackage notify pkgs.gnugrep pkgs.coreutils];
@@ -51,8 +41,6 @@
         exit 0
       fi
 
-      # zpool status -x prints "...is healthy" when the pool is ONLINE with no
-      # known data errors; otherwise it prints the full degraded/faulted status.
       xout=$(zpool status -x "$pool" 2>&1 || true)
       case "$xout" in
         *"is healthy"*) ;;
@@ -62,7 +50,6 @@
           ;;
       esac
 
-      # Catch permanent data errors that -x may still summarise as healthy.
       errline=$(zpool status "$pool" | grep -E '^[[:space:]]*errors:' || true)
       case "$errline" in
         ""|*"No known data errors"*) ;;
@@ -73,7 +60,6 @@
     '';
   };
 
-  # smartd calls this via -M exec; it hands us the failure via SMARTD_* env.
   smartHandler = pkgs.writeShellApplication {
     name = "smartd-health-notify";
     runtimeInputs = [notify];
@@ -114,8 +100,6 @@ in {
       services.smartd = {
         enable = true;
         autodetect = true;
-        # -m <nomailer> + our own -M exec: no email, just our notifier.
-        # Short test daily 02:00, long test Saturday 03:00, temp warn at 45C.
         defaults.monitored = "-a -o on -S on -s (S/../.././02|L/../../6/03) -W 4,50,60 -M exec ${smartHandler}/bin/smartd-health-notify";
       };
     })

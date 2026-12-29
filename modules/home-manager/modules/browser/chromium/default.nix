@@ -43,34 +43,34 @@ in {
         ];
         extensions = [
           {
-            id = "cjpalhdlnbpafiamejdnhcphjbkeiagm"; # ublock origin
+            id = "cjpalhdlnbpafiamejdnhcphjbkeiagm";
           }
           {
-            id = "nngceckbapebfimnlniiiahkandclblb"; # bitwarden
+            id = "nngceckbapebfimnlniiiahkandclblb";
           }
           {
-            id = "cmpdlhmnmjhihmcfnigoememnffkimlk"; # Catppuccin Chrome Theme - Macchiato
+            id = "cmpdlhmnmjhihmcfnigoememnffkimlk";
           }
           {
-            id = "lnjaiaapbakfhlbjenjkhffcdpoompki"; # Catppuccin GitHub File Explorer Icons
+            id = "lnjaiaapbakfhlbjenjkhffcdpoompki";
           }
           {
-            id = "hlepfoohegkhhmjieoechaddaejaokhf"; # Refined GitHub
+            id = "hlepfoohegkhhmjieoechaddaejaokhf";
           }
           {
-            id = "kmhcihpebfmpgmihbkipmjlmmioameka"; # Eternl
+            id = "kmhcihpebfmpgmihbkipmjlmmioameka";
           }
           {
-            id = "dbepggeogbaibhgnhhndojpepiihcmeb"; # Vimium
+            id = "dbepggeogbaibhgnhhndojpepiihcmeb";
           }
           {
-            id = "khncfooichmfjbepaaaebmommgaepoid"; # Remove YouTube Shorts / Recommended
+            id = "khncfooichmfjbepaaaebmommgaepoid";
           }
           {
-            id = "gebbhagfogifgggkldgodflihgfeippi"; # YouTube Dislikes
+            id = "gebbhagfogifgggkldgodflihgfeippi";
           }
           {
-            id = "ienfalfjdbdpebioblfackkekamfmbnh"; # Angular DevTools
+            id = "ienfalfjdbdpebioblfackkekamfmbnh";
           }
         ];
       };

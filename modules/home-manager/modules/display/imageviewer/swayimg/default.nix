@@ -23,11 +23,9 @@ in {
     xdg = {
       configFile = {
         "swayimg/init.lua" = {
-          # Load the other images of the opened file's directory so they can be browsed.
           text = ''
             swayimg.imagelist.adjacent = true
 
-            -- Vim keys
             for key, dir in pairs({ h = "prev", k = "prev", l = "next", j = "next", g = "first", ["Shift+g"] = "last" }) do
               swayimg.viewer.on_key(key, function() swayimg.viewer.open(dir) end)
             end

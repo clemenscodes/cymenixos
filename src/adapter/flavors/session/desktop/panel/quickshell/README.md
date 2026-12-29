@@ -118,6 +118,12 @@ notifications announces nothing, and the synchronizer then sends through the cen
 account. The configuration `cymenix` is a file of the account, retained as it is in
 `foreign_code`.
 
+The singleton `Parts.qml` of `cymenix` has six lists of URLs, `topLeft`, `topCenter`, `topRight`,
+`bottomLeft`, `bottomCenter` and `bottomRight`, each empty. A tree that installs `cymenix` itself may
+replace it. A bar loads the parts of a side after its own pills and those of the center in its
+middle, and sets `tooltipHost` and `tooltipHostWindow` of every loaded part, which a part has as
+`Pill` has them.
+
 Beside the dependencies of its port, it depends on what its widgets read, each only where the flavor
 has it: the dictation of its user, `flavors.(flavor).applications.dictation`, as
 `applications.dictation`, for the command that follows its state, the opening of its user,

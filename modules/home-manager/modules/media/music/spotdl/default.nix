@@ -3,7 +3,6 @@
   lib,
   ...
 }: {config, ...}: let
-  # spotdl v4.1.8 is latest version that is not broken
   inherit
     (
       (import (builtins.fetchTarball {

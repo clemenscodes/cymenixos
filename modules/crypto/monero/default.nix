@@ -78,10 +78,10 @@ in {
     ];
     environment = {
       systemPackages = [
-        pkgs.feather # recommended Monero wallet GUI
-        pkgs.monero-gui # official Monero GUI wallet
-        pkgs.monero-cli # monero-wallet-cli, monerod CLI tools
-        generateWallet # run: generate-monero-wallet
+        pkgs.feather
+        pkgs.monero-gui
+        pkgs.monero-cli
+        generateWallet
       ];
     };
     users = with cfg.monero.settings; {
@@ -99,9 +99,7 @@ in {
         "${p2pool}" = {};
       };
     };
-    # Performance governor required for full clock speeds during mining
     powerManagement.cpuFreqGovernor = "performance";
-    # Hugepages for RandomX — 3072 x 2MB = 6GB, covers all threads on 9950X3D
     boot = {
       kernel = {
         sysctl = {
@@ -109,7 +107,6 @@ in {
         };
       };
     };
-    # MSR access required for RandomX MSR mod (big hashrate boost on Ryzen)
     modules = {
       cpu = {
         msr = {

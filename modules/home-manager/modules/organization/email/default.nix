@@ -779,31 +779,26 @@ in {
           set forward_quote
           set reverse_name
           set include
-          auto_view text/html # automatically show html (mailcap uses lynx)
+          auto_view text/html
           auto_view application/pgp-encrypted
 
-          # Default index colors:
           color index yellow default '.*'
           color index_author red default '.*'
           color index_number blue default
           color index_subject cyan default '.*'
 
-          # New mail is boldened:
           color index brightyellow black "~N"
           color index_author brightred black "~N"
           color index_subject brightcyan black "~N"
 
-          # Tagged mail is highlighted:
           color index brightyellow blue "~T"
           color index_author brightred blue "~T"
           color index_subject brightcyan blue "~T"
 
-          # Flagged mail is highlighted:
           color index brightgreen default "~F"
           color index_subject brightgreen default "~F"
           color index_author brightgreen default "~F"
 
-          # Other colors and aesthetic settings:
           mono bold bold
           mono underline underline
           mono indicator reverse
@@ -831,22 +826,21 @@ in {
           color signature brightgreen default
           color bold black default
           color underline black default
-          # Regex highlighting:
           color header brightmagenta default "^From"
           color header brightcyan default "^Subject"
           color header brightwhite default "^(CC|BCC)"
           color header blue default ".*"
-          color body brightred default "[\-\.+_a-zA-Z0-9]+@[\-\.a-zA-Z0-9]+" # Email addresses
-          color body brightblue default "(https?|ftp)://[\-\.,/%~_:?&=\#a-zA-Z0-9]+" # URL
-          color body green default "\`[^\`]*\`" # Green text between ` and `
-          color body brightblue default "^# \.*" # Headings as bold blue
-          color body brightcyan default "^## \.*" # Subheadings as bold cyan
-          color body brightgreen default "^### \.*" # Subsubheadings as bold green
-          color body yellow default "^(\t| )*(-|\\*) \.*" # List items as yellow
-          color body brightcyan default "[;:][-o][)/(|]" # emoticons
-          color body brightcyan default "[;:][)(|]" # emoticons
-          color body brightcyan default "[ ][*][^*]*[*][ ]?" # more emoticon?
-          color body brightcyan default "[ ]?[*][^*]*[*][ ]" # more emoticon?
+          color body brightred default "[\-\.+_a-zA-Z0-9]+@[\-\.a-zA-Z0-9]+"
+          color body brightblue default "(https?|ftp)://[\-\.,/%~_:?&=\#a-zA-Z0-9]+"
+          color body green default "\`[^\`]*\`"
+          color body brightblue default "^# \.*"
+          color body brightcyan default "^## \.*"
+          color body brightgreen default "^### \.*"
+          color body yellow default "^(\t| )*(-|\\*) \.*"
+          color body brightcyan default "[;:][-o][)/(|]"
+          color body brightcyan default "[;:][)(|]"
+          color body brightcyan default "[ ][*][^*]*[*][ ]?"
+          color body brightcyan default "[ ]?[*][^*]*[*][ ]"
           color body red default "(BAD signature)"
           color body cyan default "(Good signature)"
           color body brightblack default "^gpg: Good signature .*"

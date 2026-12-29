@@ -80,7 +80,6 @@ in {
     security = {
       sudo = {
         extraConfig = ''
-          # rollback results in sudo lectures after each reboot
           Defaults lecture = never
         '';
       };
@@ -89,8 +88,6 @@ in {
       tmpfiles = {
         rules = lib.optionals cfg.home-manager.enable [
           "d ${persistPath}/home/ 0777 root root -"
-          # impermanence mirrors this mode onto /home/${user}. A group-writable
-          # home makes sshd (StrictModes) ignore ~/.ssh/authorized_keys.
           "d ${persistPath}/home/${user} 0700 ${user} ${user} -"
         ];
       };

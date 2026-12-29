@@ -13,7 +13,6 @@ in
     pname = "strata-vision";
     inherit (strata) version src;
 
-    # tools/vision is its own CMake project and pulls llama.cpp in for mtmd
     sourceRoot = "${strata.src.name}/tools/vision";
 
     nativeBuildInputs = [
@@ -32,7 +31,6 @@ in
     cmakeFlags = [
       "-DLLAMA_DIR=${strata.llamaCpp}"
       "-DSTRATA_VISION_CUDA=ON"
-      # GGML_NATIVE is forced on otherwise, which tunes the CPU code to the build machine
       "-DSTRATA_PORTABLE=ON"
       "-DCMAKE_CUDA_ARCHITECTURES=${lib.concatStringsSep ";" cudaArchitectures}"
     ];

@@ -28,9 +28,6 @@ in {
       configFile = {
         "swaync/macchiato.css" = {
           text =
-            /*
-            css
-            */
             ''
               * {
                 all: unset;
@@ -306,9 +303,6 @@ in {
         };
         "swaync/style.css" = {
           text =
-            /*
-            css
-            */
             ''
               @define-color cc-bg rgba(26, 27, 38, 1);
               @define-color noti-border-color rgba(255, 255, 255, 0.15);
@@ -644,9 +638,6 @@ in {
         };
         "swaync/config.json" = {
           text =
-            /*
-            json
-            */
             ''
               {
                 "positionX": "right",

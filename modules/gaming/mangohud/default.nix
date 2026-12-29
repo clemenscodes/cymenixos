@@ -36,7 +36,6 @@ in {
                 position = "top-left";
                 toggle_hud = "Shift_R+F12";
 
-                # GPU monitoring
                 pci_dev = "0:03:00.0";
                 table_columns = 5;
                 gpu_text = "GPU";
@@ -54,7 +53,6 @@ in {
                 gpu_power = true;
                 gpu_color = "00FF00";
 
-                # CPU monitoring
                 cpu_text = "CPU";
                 cpu_stats = true;
                 cpu_load_change = true;
@@ -65,16 +63,13 @@ in {
                 cpu_power = true;
                 cpu_color = "FF0000";
 
-                # Memory monitoring
                 vram = true;
                 vram_color = "0888FF";
                 ram = true;
                 ram_color = "00C4FF";
 
-                # Battery monitoring
                 battery_watt = true;
 
-                # FPS and performance
                 fps = true;
                 fps_limit_method = "late";
                 toggle_fps_limit = "Shift_L+F1";
@@ -83,7 +78,6 @@ in {
                 fps_color = "B22222,FDFD09,39F900";
                 fps_value = "30,60";
 
-                # Display info
                 resolution = true;
                 fsr = true;
                 hdr = true;
@@ -91,12 +85,10 @@ in {
                 vsync = 3;
                 gl_vsync = "n";
 
-                # System info
                 gamemode = true;
                 custom_text = "Session:";
                 exec = "echo $XDG_SESSION_TYPE";
 
-                # Logging
                 output_folder = "/home/${name}.config/MangoHud";
                 log_duration = 30;
                 autostart_log = 0;
@@ -104,7 +96,6 @@ in {
                 toggle_logging = "Shift_L+F2";
                 log_versioning = true;
 
-                # Blacklist
                 blacklist = "pamac-manager,lact,ghb,bitwig-studio,ptyxis,yumex";
               };
             };

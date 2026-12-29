@@ -15,9 +15,6 @@ let
     ${
       if config.boot.initrd.enable && config.boot.initrd.systemd.enable then
         ''
-          # This must not be a symlink or the abs_path of the grub builder for the tests
-          # will resolve the symlink and we end up with a path that doesn't point to a
-          # system closure.
           cp "$systemd/lib/systemd/systemd" $out/init
 
           ${lib.optionalString (!config.system.nixos-init.enable) ''
@@ -51,11 +48,6 @@ let
     ''}
   '';
 
-  # Putting it all together.  This builds a store path containing
-  # symlinks to the various parts of the built configuration (the
-  # kernel, systemd units, init scripts, etc.) as well as a script
-  # `switch-to-configuration' that activates the configuration and
-  # makes it bootable. See `activatable-system.nix`.
   baseSystem = pkgs.stdenvNoCC.mkDerivation (
     {
       name = "nixos-system-${config.system.name}-${config.system.nixos.label}";
@@ -75,16 +67,13 @@ let
     }
   );
 
-  # Handle assertions and warnings
   baseSystemAssertWarn = lib.asserts.checkAssertWarn config.assertions config.warnings baseSystem;
 
-  # Replace runtime dependencies
   system =
     let
       inherit (config.system.replaceDependencies) replacements cutoffPackages;
     in
     if replacements == [ ] then
-      # Avoid IFD if possible, by sidestepping replaceDependencies if no replacements are specified.
       baseSystemAssertWarn
     else
       (pkgs.replaceDependencies.override {
@@ -351,23 +340,13 @@ in
 
     system.systemBuilderArgs = {
 
-      # Legacy environment variables. These were used by the activation script,
-      # but some other script might still depend on them, although unlikely.
       installBootLoader = config.system.build.installBootLoader;
       distroId = config.system.nixos.distroId;
-      # End if legacy environment variables
 
       preSwitchCheck = lib.mkIf (
         config.system.preSwitchChecks != { }
       ) config.system.preSwitchChecksScript;
 
-      # Not actually used in the builder. `passedChecks` is just here to create
-      # the build dependencies. Checks are similar to build dependencies in the
-      # sense that if they fail, the system build fails. However, checks do not
-      # produce any output of value, so they are not used by the system builder.
-      # In fact, using them runs the risk of accidentally adding unneeded paths
-      # to the system closure, which defeats the purpose of the `system.checks`
-      # option, as opposed to `system.extraDependencies`.
       passedChecks = concatStringsSep " " config.system.checks;
     }
     // lib.optionalAttrs (config.i18n.glibcLocales != null) {
@@ -376,7 +355,6 @@ in
     // lib.optionalAttrs (config.system.forbiddenDependenciesRegexes != [ ]) {
       closureInfo = pkgs.closureInfo {
         rootPaths = [
-          # override to avoid  infinite recursion (and to allow using extraDependencies to add forbidden dependencies)
           (config.system.build.toplevel.overrideAttrs (_: {
             extraDependencies = [ ];
             closureInfo = null;

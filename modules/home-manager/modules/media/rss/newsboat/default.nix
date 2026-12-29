@@ -33,8 +33,8 @@ in {
           unbind-key j
           unbind-key k
           unbind-key l
-          unbind-key g # bound to `sort` by default
-          unbind-key G # bound to `rev-sort` by default
+          unbind-key g
+          unbind-key G
 
           bind-key h quit
           bind-key j down

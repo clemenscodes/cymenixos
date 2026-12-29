@@ -210,6 +210,19 @@ PanelWindow {
             }
         }
 
+        Repeater {
+            model: Parts.bottomLeft
+
+            Loader {
+                Layout.alignment: Qt.AlignVCenter
+                source: modelData
+                onLoaded: {
+                    item.tooltipHost = barTooltip
+                    item.tooltipHostWindow = bar
+                }
+            }
+        }
+
         Item { Layout.fillWidth: true }
 
         // -------- RIGHT --------
@@ -691,6 +704,41 @@ PanelWindow {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
                 font.bold: true
+            }
+        }
+
+        Repeater {
+            model: Parts.bottomRight
+
+            Loader {
+                Layout.alignment: Qt.AlignVCenter
+                source: modelData
+                onLoaded: {
+                    item.tooltipHost = barTooltip
+                    item.tooltipHostWindow = bar
+                }
+            }
+        }
+    }
+
+    RowLayout {
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.topMargin: 0
+        anchors.bottomMargin: Theme.barMargin
+        spacing: 4
+
+        Repeater {
+            model: Parts.bottomCenter
+
+            Loader {
+                Layout.alignment: Qt.AlignVCenter
+                source: modelData
+                onLoaded: {
+                    item.tooltipHost = barTooltip
+                    item.tooltipHostWindow = bar
+                }
             }
         }
     }

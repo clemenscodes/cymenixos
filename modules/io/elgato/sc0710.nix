@@ -16,9 +16,6 @@ stdenv.mkDerivation rec {
     hash = "sha256-K0aYytTax28qv3vkxIk53M+RPgrpZ25i2yxKaKlSOYU=";
   };
 
-  # A video chain falls back to smaller DMA segments when ZONE_DMA32 holds no
-  # 4 MiB block, instead of leaving the channel unusable until the next resize,
-  # and the sound card keeps the id sc0710, which hw:CARD=sc0710 names.
   patches = [./sc0710-dma-and-card-id.patch];
 
   nativeBuildInputs = kernel.moduleBuildDependencies ++ [xz];

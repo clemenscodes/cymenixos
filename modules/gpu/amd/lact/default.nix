@@ -39,9 +39,6 @@ in {
             Restart = "always";
             RestartSec = "30";
             ExecStart =
-              /*
-              bash
-              */
               ''${pkgs.lact}/bin/lact daemon'';
           };
         };

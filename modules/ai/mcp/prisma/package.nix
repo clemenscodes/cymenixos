@@ -12,7 +12,6 @@ stdenv.mkDerivation {
 
   nativeBuildInputs = [makeWrapper];
 
-  # The Prisma CLI exposes MCP functionality via `prisma mcp`
   installPhase = ''
     mkdir -p $out/bin
     makeWrapper ${prisma}/bin/prisma $out/bin/prisma-mcp \

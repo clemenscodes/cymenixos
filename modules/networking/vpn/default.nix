@@ -4,7 +4,6 @@
   lib,
   ...
 }: {config, ...}: let
-  # Take the CLI from the same package as the daemon so both stay on one version.
   mullvad = config.services.mullvad-vpn.package;
   mullvad-ensure-connected = pkgs.writeShellApplication {
     name = "mullvad-ensure-connected";

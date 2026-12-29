@@ -92,7 +92,6 @@ in {
         if [ ! -f "$_configFile" ]; then
           cp --no-preserve=mode ${guiConfig} "$_configFile"
         else
-          # Always ensure restore_height is correct — never scan from 0
           _current=$(grep '^restore_height=' "$_configFile" | cut -d= -f2)
           if [ "$_current" != "${builtins.toString guiRestoreHeight}" ]; then
             _tmp=$(mktemp)

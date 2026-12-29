@@ -50,7 +50,6 @@ in
         [ ];
 
     boot.initrd.systemd = {
-      # Install upstream clevis-luks-askpass.path and clevis-luks-askpass.service into the initrd
       packages = [ cfg.package ];
 
       storePaths = [
@@ -70,7 +69,6 @@ in
         "${pkgs.tpm2-tools}/bin/tpm2_unseal"
       ];
 
-      # This is in the [Install] section of clevis-luks-askpass.path but that's not processed in nixos so we add it here
       paths.clevis-luks-askpass = {
         wantedBy = [ "cryptsetup.target" ];
       };

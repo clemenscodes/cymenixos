@@ -158,8 +158,6 @@ in
 
   config =
     let
-      # Nix complains if you include a store hash in initrd path names, so
-      # as an awful hack we drop the first character of the hash.
       initrdKeyPath =
         path:
         if isString path then
@@ -246,10 +244,8 @@ in
       '';
 
       boot.initrd.extraUtilsCommandsTest = mkIf (!config.boot.initrd.systemd.enable) ''
-        # sshd requires a host key to check config, so we pass in the test's
         tmpkey="$(mktemp initrd-ssh-testkey.XXXXXXXXXX)"
         cp "${modulesPath + "/../tests/initrd-network-ssh/ssh_host_ed25519_key"}" "$tmpkey"
-        # keys from Nix store are world-readable, which sshd doesn't like
         chmod 600 "$tmpkey"
         echo -n ${escapeShellArg sshdConfig} |
           $out/bin/sshd -t -f /dev/stdin \
@@ -285,7 +281,6 @@ in
         )}
 
         ${flip concatMapStrings cfg.hostKeys (path: ''
-          # keys from Nix store are world-readable, which sshd doesn't like
           chmod 0600 "${initrdKeyPath path}"
         '')}
 
@@ -293,11 +288,6 @@ in
       '';
 
       boot.initrd.postMountCommands = mkIf (!config.boot.initrd.systemd.enable) ''
-        # Stop sshd cleanly before stage 2.
-        #
-        # If you want to keep it around to debug post-mount SSH issues,
-        # run `touch /.keep_sshd` (either from an SSH session or in
-        # another initrd hook like preDeviceCommands).
         if ! [ -e /.keep_sshd ]; then
           pkill -x sshd
         fi
@@ -307,7 +297,6 @@ in
         map (path: nameValuePair (initrdKeyPath path) path) cfg.hostKeys
       );
 
-      # Systemd initrd stuff
       boot.initrd.systemd = mkIf config.boot.initrd.systemd.enable {
         users.sshd = {
           uid = 1;
@@ -344,9 +333,6 @@ in
           before = [ "shutdown.target" ];
           conflicts = [ "shutdown.target" ];
 
-          # Keys from Nix store are world-readable, which sshd doesn't
-          # like. If this were a real nix store and not the initrd, we
-          # neither would nor could do this
           preStart = flip concatMapStrings cfg.hostKeys (path: ''
             /bin/chmod 0600 "${initrdKeyPath path}"
           '');

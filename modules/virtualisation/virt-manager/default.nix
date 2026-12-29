@@ -79,8 +79,6 @@
   qemu-start-hook = pkgs.writeShellApplication {
     name = "qemu-start-hook";
     text = ''
-      # Switch isolated cores to performance governor on VM start to prevent
-      # the host power management from throttling pinned vCPUs mid-frame.
       if [ "$2" = "prepare" ] && [ "$3" = "begin" ]; then
         for i in 0 1 2 3 4 5 6 7 16 17 18 19 20 21 22 23; do
           echo performance > /sys/devices/system/cpu/cpu''${i}/cpufreq/scaling_governor
@@ -92,7 +90,6 @@
   qemu-stop-hook = pkgs.writeShellApplication {
     name = "qemu-stop-hook";
     text = ''
-      # Restore isolated cores to schedutil governor when VM stops.
       if [ "$2" = "release" ] && [ "$3" = "end" ]; then
         for i in 0 1 2 3 4 5 6 7 16 17 18 19 20 21 22 23; do
           echo schedutil > /sys/devices/system/cpu/cpu''${i}/cpufreq/scaling_governor
@@ -193,7 +190,6 @@
 in {
   imports = [
     inputs.nixvirt.nixosModules.default
-    # (import ./nixos {inherit inputs pkgs lib cymenixos;})
     (import ./windows {inherit inputs pkgs lib;})
     (import ./distroLab {inherit inputs pkgs lib;})
   ];
@@ -344,23 +340,7 @@ in {
           "amd_iommu=on"
           "iommu=pt"
           "kvmfr.static_size_mb=256"
-          # Pre-allocate 32 GB in 2 MB hugepages (16384 × 2 MB) for the Windows VM.
-          # Reduces TLB pressure from ~8 M entries to ~16 K for the VM's RAM,
-          # improving frame pacing and GPU passthrough stability.
-          #
-          # VISIBILITY: These 32 GB appear as "used" in free/btop/htop even when
-          # no process is actively using them — this is normal kernel behaviour for
-          # statically reserved huge pages (HugePages_Total=16384, HugePages_Free=16384
-          # in /proc/meminfo while the VM is not running).
-          # hugepagesz=2M defines the 2 MB hugepage pool but no longer statically
-          # reserves it. vanix reserves the pages it needs on demand at up and frees
-          # them at down, see ADR 0026 in the vanix repo, so the pool is empty when no
-          # guest runs and the host keeps its full RAM. The old hugepages=16384, a 32 GB
-          # boot reservation for the deprecated Looking Glass VM, is removed, and the
-          # pre allocation note above no longer applies, trim it on the next edit.
           "hugepagesz=2M"
-          # Disable transparent hugepages: THP's background compaction competes
-          # with real-time vCPU workloads and causes unpredictable latency spikes.
           "transparent_hugepage=never"
         ];
         extraModprobeConfig = ''

@@ -11,7 +11,6 @@
 }: let
   cudaPackages = cudaPackages_13_0;
   version = "0.1.29";
-  # the llama.cpp commit Strata pins (LLAMA_CPP_COMMIT in setup.py): ggml for the engine, gguf-py for the tools
   llamaCpp = fetchFromGitHub {
     owner = "ggml-org";
     repo = "llama.cpp";
@@ -31,7 +30,6 @@ in
       hash = "sha256-Unkpm1Wj7qtvZA/uKvm4tJFOUPYOPhCdvoVn9u17xXc=";
     };
 
-    # the monitor loads NVML by name, which the driver on NixOS keeps outside the default library path
     postPatch = ''
       substituteInPlace serve/telemetry.py \
         --replace-fail '["libnvidia-ml.so.1", "libnvidia-ml.so"]' \
@@ -66,7 +64,6 @@ in
       mkdir -p $share/engine $out/bin
       cp -r ../serve ../tools ../data ../chat.py $share/
       install -Dm755 strata $share/engine/strata
-      # the server reads the engine version from BUILD.json next to the binary
       echo '{"source": "nix", "version": "${version}", "archs": [${lib.concatStringsSep ", " cudaArchitectures}]}' \
         > $share/engine/BUILD.json
       ln -s ${llamaCpp}/gguf-py $share/gguf-py

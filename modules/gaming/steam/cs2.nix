@@ -5,31 +5,17 @@
   ...
 }: {config, ...}: let
   cfg = config.modules.gaming.steam.cs2;
-  # ---------------------------------------------------------------------------
-  # Helpers
-  # ---------------------------------------------------------------------------
 
-  # VDF key-value line: two tabs between key and value (matches CS2's own format)
   vdfLine = k: v: "\t\t\"${k}\"\t\t\"${v}\"";
 
-  # Generate a VDF convars/bindings block from an attrset
   vdfAttrs = attrs: lib.concatStringsSep "\n" (lib.mapAttrsToList vdfLine attrs);
 
-  # ---------------------------------------------------------------------------
-  # Steam launch options string (stored in localconfig.vdf via activation)
-  # Uses Steam's %command% mechanism so gamescope wraps the CS2 executable
-  # directly — works correctly whether Steam is already running or not.
-  # ---------------------------------------------------------------------------
-
-  # Env vars are prepended to launchOptions so only CS2/gamescope inherit them.
   launchOptions = let
     envStr = lib.concatStringsSep " " (lib.mapAttrsToList (k: v: "${k}=${v}") cfg.env);
     baseCmd =
       if cfg.gamescope.enable
       then "gamescope ${lib.concatStringsSep " " cfg.gamescope.args} -- %command%"
       else "%command%";
-    # Steam runs launch options in its own FHS environment without the system PATH,
-    # so wrappers are referenced by store path; that also keeps them alive across GC.
     wrappers =
       lib.optional cfg.gamemode "${pkgs.gamemode}/bin/gamemoderun"
       ++ lib.optional (cfg.cpuAffinity != null) "${pkgs.util-linux}/bin/taskset -c ${cfg.cpuAffinity}"
@@ -45,8 +31,6 @@
       ]
     );
 
-  # Python script that patches localconfig.vdf with the CS2 launch options.
-  # Reads the launch options string from $CS2_LAUNCH_OPTS to avoid shell quoting issues.
   python = pkgs.python3.withPackages (ps: [ps.vdf]);
   updateLocalconfigScript = pkgs.writeText "update-cs2-localconfig.py" ''
     import os, sys, vdf
@@ -77,14 +61,6 @@
         sys.exit(1)
   '';
 
-  # ---------------------------------------------------------------------------
-  # kill-cs2: force-kill CS2 and all Steam subprocess wrappers
-  #
-  # Kills the SteamLaunch reaper (keyed by AppId 730), pressure-vessel wrapper,
-  # and the cs2 process itself so Steam clears the "game running" lock and
-  # allows a clean restart without restarting Steam.
-  # ---------------------------------------------------------------------------
-
   killCs2 = pkgs.writeShellScriptBin "kill-cs2" ''
     echo "Killing CS2 process tree..."
     ${pkgs.procps}/bin/pkill -9 -f 'cs2' || true
@@ -100,11 +76,6 @@
     fi
   '';
 
-  # cs2-toggle: launch CS2 if not running, kill it if it is.
-  # Env vars reach CS2 via home.sessionVariables (inherited by Steam at login).
-  # wrapper, game args) — safe to do even when Steam is running since these rarely
-  # localconfig.vdf is patched here only for structural launch options (gamescope
-  # change and take effect on the next Steam restart.
   toggleCs2 = pkgs.writeShellScriptBin "cs2-toggle" ''
     if ${pkgs.procps}/bin/pgrep -x 'cs2' > /dev/null 2>&1; then
       exec ${killCs2}/bin/kill-cs2
@@ -117,10 +88,6 @@
       exec steam -applaunch 730
     fi
   '';
-
-  # ---------------------------------------------------------------------------
-  # cs2_video.txt
-  # ---------------------------------------------------------------------------
 
   v = cfg.video;
   videoAttrs = {
@@ -172,10 +139,6 @@
     ${vdfAttrs videoAttrs}
     }
   '';
-
-  # ---------------------------------------------------------------------------
-  # cs2_user_convars_0_slot0.vcfg
-  # ---------------------------------------------------------------------------
 
   ch = cfg.crosshair;
   crosshairConvars = {
@@ -229,14 +192,6 @@
     }
   '';
 
-  # ---------------------------------------------------------------------------
-  # autoexec.cfg  — plain console commands run by CS2 on startup
-  # ---------------------------------------------------------------------------
-
-  # ---------------------------------------------------------------------------
-  # nulls.cfg  — null-movement aliases (last-pressed WASD key wins)
-  # ---------------------------------------------------------------------------
-
   nullsFile = pkgs.writeText "nulls.cfg" ''
     alias"+a""rightleft -1 0 0; alias +d ad"
     alias"a1""rightleft -1 0 0; alias +d ad"
@@ -265,8 +220,6 @@
     alias"wsw""forwardback -1 0 0;alias +w sw;alias -s s2;alias -w w2"
   '';
 
-  # Null-movement bootstrap lines prepended to autoexec when nulls.enable is true.
-  # exec nulls must come first so the +w/+a/+s/+d aliases exist before being bound.
   nullsAutoexecLines = lib.optionals cfg.nulls.enable [
     ''exec nulls''
     ''bind "w" "+w"; bind "a" "+a"; bind "s" "+s"; bind "d" "+d"''
@@ -275,10 +228,6 @@
   autoexecFile = pkgs.writeText "autoexec.cfg" (
     lib.concatStringsSep "\n" (nullsAutoexecLines ++ cfg.autoexec) + "\n" + "host_writeconfig"
   );
-
-  # ---------------------------------------------------------------------------
-  # cs2_user_keys_0_slot0.vcfg
-  # ---------------------------------------------------------------------------
 
   bindsAttr = builtins.listToAttrs (
     map (b: {
@@ -296,10 +245,6 @@
     	}
     }
   '';
-
-  # ---------------------------------------------------------------------------
-  # Userdata base path
-  # ---------------------------------------------------------------------------
 
   userdataCfgPath = ".local/share/Steam/userdata/${cfg.steamId}/730/local/cfg";
 in {
@@ -324,7 +269,6 @@ in {
               example = "988490343";
             };
 
-            # --- launch ---
             env = lib.mkOption {
               type = lib.types.attrsOf lib.types.str;
               default = {};
@@ -403,7 +347,6 @@ in {
               ];
             };
 
-            # --- video (cs2_video.txt) ---
             video = {
               enable =
                 lib.mkEnableOption "Manage cs2_video.txt"
@@ -521,7 +464,6 @@ in {
               };
             };
 
-            # --- crosshair (cs2_user_convars) ---
             crosshair = {
               style = lib.mkOption {
                 type = lib.types.int;
@@ -594,7 +536,6 @@ in {
               };
             };
 
-            # --- mouse (cs2_user_convars) ---
             mouse = {
               sensitivity = lib.mkOption {
                 type = lib.types.float;
@@ -613,7 +554,6 @@ in {
               };
             };
 
-            # --- binds (cs2_user_keys_0_slot0.vcfg) ---
             binds = lib.mkOption {
               type = lib.types.listOf (
                 lib.types.submodule {
@@ -641,7 +581,6 @@ in {
               ];
             };
 
-            # --- extra convars (merged into cs2_user_convars) ---
             extraConvars = lib.mkOption {
               type = lib.types.attrsOf lib.types.str;
               default = {};
@@ -652,7 +591,6 @@ in {
               };
             };
 
-            # --- nulls movement ---
             nulls = {
               enable =
                 lib.mkEnableOption "Null-movement (last-pressed WASD key wins via rightleft/forwardback)"
@@ -661,7 +599,6 @@ in {
                 };
             };
 
-            # --- autoexec (written to autoexec.cfg, executed by CS2 on startup) ---
             autoexec = lib.mkOption {
               type = lib.types.listOf lib.types.str;
               default = [];
@@ -696,7 +633,6 @@ in {
         users = {
           ${config.modules.users.user} = {
             wayland.windowManager.hyprland.extraConfig = ''
-              -- SDL grabs the keyboard in fullscreen, which would switch off every compositor bind
               hl.window_rule({ match = { class = "^(cs2)$" }, workspace = "2", fullscreen = true, no_shortcuts_inhibit = true })
             '';
 
@@ -705,8 +641,6 @@ in {
                 cs2 = {
                   name = "Counter-Strike 2";
                   comment = "CS2 via Steam";
-                  # Steam uses the LaunchOptions stored in localconfig.vdf (set via activation).
-                  # This correctly wraps CS2 (not Steam) in gamescope via %command%.
                   exec = "${toggleCs2}/bin/cs2-toggle";
                   icon = "steam_icon_730";
                   categories = ["Game"];
@@ -744,9 +678,6 @@ in {
                     echo "cs2: userdata cfg dir not found, skipping settings sync (CS2 not installed?)"
                   fi
 
-                  # Update localconfig.vdf so Steam uses gamescope (%command%) as launch options.
-                  # This wraps the CS2 executable — not Steam — regardless of whether Steam is
-                  # already running when the desktop entry is clicked.
                   localcfg="$HOME/.local/share/Steam/userdata/${cfg.steamId}/config/localconfig.vdf"
                   if [ -f "$localcfg" ]; then
                     export CS2_LAUNCH_OPTS="${launchOptions}"

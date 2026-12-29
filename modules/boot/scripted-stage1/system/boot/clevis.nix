@@ -47,8 +47,6 @@ in
 
   config = lib.mkIf cfg.enable {
 
-    # Implementation of clevis unlocking for the supported filesystems are located directly in the respective modules.
-
     assertions = (
       lib.attrValues (
         lib.mapAttrs (device: _: {

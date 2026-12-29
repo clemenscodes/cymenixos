@@ -286,13 +286,9 @@ in {
                 };
               };
             };
-            # bookmarks = import ./bookmarks;
             settings = {
               "extensions.autoDisableScopes" = 0;
             };
-            userContent = ''
-              # CSS
-            '';
           };
         };
       };

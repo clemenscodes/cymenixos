@@ -119,6 +119,19 @@ PanelWindow {
             }
         }
 
+        Repeater {
+            model: Parts.topLeft
+
+            Loader {
+                Layout.alignment: Qt.AlignVCenter
+                source: modelData
+                onLoaded: {
+                    item.tooltipHost = barTooltip
+                    item.tooltipHostWindow = bar
+                }
+            }
+        }
+
         Item { Layout.fillWidth: true }
 
         // -------- RIGHT: stats + custom modules + powermenu --------
@@ -376,6 +389,41 @@ PanelWindow {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize + 4
                 font.bold: true
+            }
+        }
+
+        Repeater {
+            model: Parts.topRight
+
+            Loader {
+                Layout.alignment: Qt.AlignVCenter
+                source: modelData
+                onLoaded: {
+                    item.tooltipHost = barTooltip
+                    item.tooltipHostWindow = bar
+                }
+            }
+        }
+    }
+
+    RowLayout {
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.topMargin: Theme.barMargin
+        anchors.bottomMargin: 0
+        spacing: 4
+
+        Repeater {
+            model: Parts.topCenter
+
+            Loader {
+                Layout.alignment: Qt.AlignVCenter
+                source: modelData
+                onLoaded: {
+                    item.tooltipHost = barTooltip
+                    item.tooltipHostWindow = bar
+                }
             }
         }
     }

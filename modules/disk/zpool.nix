@@ -26,10 +26,6 @@
     })
     cfg.devices
   );
-  # Modelled on nixos/modules/tasks/filesystems/zfs.nix createImportService.
-  # We cannot use boot.zfs.enabled (it requires boot.supportedFilesystems.zfs,
-  # whose coercedTo merge silently drops attrset definitions from NixOS modules)
-  # so we replicate the essential import logic ourselves.
   importScript = ''
     poolImported() {
       ${cfg.zfsPackage}/sbin/zpool list "$1" >/dev/null 2>&1
@@ -171,9 +167,7 @@ in {
 
     systemd = {
       tmpfiles.rules = [
-        # d: create mountpoint before ZFS mounts (nofail scenario)
         "d ${cfg.mountpoint} ${cfg.permissions} ${cfg.user} ${cfg.group}"
-        # z: fix dataset root permissions after ZFS mounts (runs after local-fs.target)
         "z ${cfg.mountpoint} ${cfg.permissions} ${cfg.user} ${cfg.group}"
       ];
       services."zfs-import-${cfg.name}" = {
@@ -190,9 +184,6 @@ in {
         };
         script = importScript;
       };
-      # services.zfs.autoScrub is gated behind boot.zfs.enabled, which this
-      # module deliberately never sets (see importScript comment), so it is a
-      # silent no-op. Schedule the scrub ourselves instead.
       timers."zfs-scrub-${cfg.name}" = lib.mkIf cfg.autoScrub.enable {
         description = "Periodic ZFS scrub of pool \"${cfg.name}\"";
         wantedBy = ["timers.target"];
@@ -204,8 +195,6 @@ in {
       services."zfs-scrub-${cfg.name}" = lib.mkIf cfg.autoScrub.enable {
         description = "ZFS scrub of pool \"${cfg.name}\"";
         serviceConfig.Type = "oneshot";
-        # zpool scrub returns immediately (the scrub runs in-kernel). Skip if
-        # the pool is absent; tolerate "already scrubbing" errors.
         script = ''
           ${cfg.zfsPackage}/sbin/zpool list "${cfg.name}" >/dev/null 2>&1 || exit 0
           ${cfg.zfsPackage}/sbin/zpool scrub "${cfg.name}" || true
@@ -213,8 +202,6 @@ in {
       };
     };
 
-    # nofail: a missing pool must never block boot and drop into emergency mode.
-    # x-systemd.wants ensures the mount is attempted only after import succeeds.
     fileSystems.${cfg.mountpoint} = {
       options = [
         "nofail"
@@ -230,7 +217,6 @@ in {
       zfs = {
         package = cfg.zfsPackage;
         forceImportRoot = false;
-        # extraPools kept so zpool.cache is managed if boot.zfs.enabled ever becomes true
         extraPools = [cfg.name];
       };
     };

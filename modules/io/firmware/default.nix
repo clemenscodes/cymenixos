@@ -13,9 +13,6 @@ in {
   };
   config = lib.mkIf (cfg.enable && cfg.firmware.enable) {
     services.fwupd.enable = true;
-    # fwupd ships org.freedesktop.fwupd.refresh-remote with allow_inactive=no,
-    # so the fwupd-refresh system service user is denied by polkit even though
-    # fwupd intentionally creates that user for the timer. Add an explicit rule.
     security.polkit.extraConfig = ''
       polkit.addRule(function(action, subject) {
         if (action.id === "org.freedesktop.fwupd.refresh-remote" &&

@@ -29,7 +29,6 @@
   };
   vision = cfg.strata.vision.enable;
 
-  # the Coder is its own family (half the experts, own repository and expert profile); every other size is the original
   coder = cfg.strata.model == "IQ1_M";
   hf =
     if coder
@@ -40,13 +39,11 @@
   modelsDir = "${dataDir}/models/${tag}";
   packDir = "${dataDir}/packs/${lib.toLower tag}";
   mtpDir = "${dataDir}/mtp";
-  # the vision encoder: the Coder ships its own copy of the original's file
   mmprojName = "mmproj-Qwen3.8-Flash-Next-BF16.gguf";
   mmproj = "${dataDir}/models/${mmprojName}";
   shard = i: "${modelsDir}/Qwen3.8-Flash-Next-GSQ-RCO-${cfg.strata.model}-0000${toString i}-of-00002.gguf";
   ctx = cfg.strata.context;
 
-  # the same engine arguments setup.py writes into strata-<tag>.json
   engineConfig = {
     exe = "${share}/engine/strata";
     args =
@@ -77,9 +74,7 @@
         (toString ctx)
       ]
       ++ lib.optionals (ctx > 8192) ["--kv" cfg.strata.kv]
-      # KV streaming: from 64K the KV cache lives in RAM and the VRAM it frees holds more experts
       ++ lib.optionals (ctx >= 65536 && cfg.strata.kv != "k8v4") ["--kv-resident" "32768"]
-      # the encoder warms up before the engine, which then sizes its expert cache around it
       ++ lib.optionals vision ["--vision"]
       ++ lib.optionals (cfg.strata.vramReserveMiB != null) ["--vram-reserve-mib" (toString cfg.strata.vramReserveMiB)]
       ++ cfg.strata.extraArgs;
@@ -110,7 +105,6 @@
   };
   engineConfigFile = pkgs.writeText "strata-${lib.toLower tag}.json" (builtins.toJSON engineConfig);
 
-  # downloads the model, packs it and builds the MTP draft layer, each step skipped once done (setup.py steps 5-6)
   prepare = pkgs.writeShellApplication {
     name = "strata-prepare";
     runtimeInputs = [pkgs.curl pkgs.coreutils];
@@ -254,7 +248,6 @@ in {
         strata = {
           isSystemUser = true;
           group = "strata";
-          # gpu-compute opens the passthrough GPU, which is kept from everyone else on the host
           extraGroups = ["video" "render"] ++ lib.optional (config.users.groups ? gpu-compute) "gpu-compute";
           home = cfg.strata.dataDir;
           createHome = false;
@@ -296,27 +289,21 @@ in {
           serviceConfig = {
             User = serviceUser;
             WorkingDirectory = cfg.strata.dataDir;
-            # the server keeps its shared settings next to its config, so the config lives in the data folder
             ExecStartPre = "${pkgs.coreutils}/bin/install -m644 ${engineConfigFile} ${cfg.strata.dataDir}/strata.json";
             ExecStart = "${strata}/bin/strata-python ${share}/serve/server.py --engine strata --config ${cfg.strata.dataDir}/strata.json --port ${toString cfg.strata.port}";
             Restart = "on-failure";
             RestartSec = 10;
             TimeoutStartSec = "10min";
-            # the engine pins part of the experts in RAM for the GPU
             LimitMEMLOCK = "infinity";
           };
         };
       };
     };
 
-    # the main user starts and stops the model with `systemctl start strata`, no sudo
     security = {
       polkit = {
         enable = true;
         extraConfig =
-          /*
-          javascript
-          */
           ''
             polkit.addRule(function(action, subject) {
               const unit = action.lookup("unit");

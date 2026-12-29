@@ -31,7 +31,6 @@ in {
           pkgs.systemd
           pkgs.pkg-config
 
-          # common requirement for several games
           pkgs.stdenv.cc.cc.lib
           pkgs.libxcomposite
           pkgs.libxtst

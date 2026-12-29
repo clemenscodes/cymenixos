@@ -153,7 +153,6 @@ let
       "/sbin"
     ];
 
-    # Make sure sbin and bin have the same contents, and add extraBin
     postBuild = ''
       find $out/bin -maxdepth 1 -type l -print0 | xargs --null cp --no-dereference --no-clobber -t $out/sbin/
       find $out/sbin -maxdepth 1 -type l -print0 | xargs --null cp --no-dereference --no-clobber -t $out/bin/
@@ -531,9 +530,7 @@ in
     system.build = { inherit initialRamdisk; };
 
     boot.initrd.availableKernelModules = [
-      # systemd needs this for some features
       "autofs"
-      # systemd-cryptenroll
     ]
     ++ lib.optional cfg.package.withEfi "efivarfs";
 
@@ -541,8 +538,6 @@ in
       lib.optional (config.boot.initrd.systemd.root != null) "root=${config.boot.initrd.systemd.root}"
 
       ++ lib.optional (config.boot.resumeDevice != "") "resume=${config.boot.resumeDevice}"
-      # `systemd` mounts root in initrd as read-only unless "rw" is on the kernel command line.
-      # For NixOS activation to succeed, we need to have root writable in initrd.
       ++ lib.optional (config.boot.initrd.systemd.root == "gpt-auto") "rw";
 
     boot.initrd.systemd = {
@@ -552,7 +547,6 @@ in
       ]
       ++ lib.optional withKmod cfg.package.kmod
       ++ lib.optionals cfg.shell.enable [
-        # bashInteractive is easier to use and also required by debug-shell.service
         pkgs.bashInteractive
       ];
       extraBin = {
@@ -574,9 +568,6 @@ in
 
         "/etc/systemd/system.conf".text = settingsToSections cfg.settings;
 
-        # We can use either ! or * to lock the root account in the
-        # console, but some software like OpenSSH won't even allow you
-        # to log in with an SSH key if you use ! so we use * instead
         "/etc/shadow".text =
           let
             ea = cfg.emergencyAccess;
@@ -593,7 +584,6 @@ in
         "/etc/os-release".source = config.boot.initrd.osRelease;
         "/etc/initrd-release".source = config.boot.initrd.osRelease;
 
-        # For systemd-journald's _HOSTNAME field; needs to be set early, cannot be backfilled.
         "/etc/hostname".text = config.networking.hostName;
 
       }
@@ -612,7 +602,6 @@ in
       };
 
       storePaths = [
-        # systemd tooling
         "${cfg.package}/lib/systemd/systemd-executor"
         "${cfg.package}/lib/systemd/systemd-fsck"
         "${cfg.package}/lib/systemd/systemd-hibernate-resume"
@@ -627,7 +616,6 @@ in
         "${cfg.package}/lib/systemd/systemd-sysroot-fstab-check"
         "${cfg.package}/lib/systemd/systemd-factory-reset"
 
-        # generators
         "${cfg.package}/lib/systemd/system-generators/systemd-debug-generator"
         "${cfg.package}/lib/systemd/system-generators/systemd-fstab-generator"
         "${cfg.package}/lib/systemd/system-generators/systemd-gpt-auto-generator"
@@ -635,23 +623,18 @@ in
         "${cfg.package}/lib/systemd/system-generators/systemd-run-generator"
         "${cfg.package}/lib/systemd/system-generators/systemd-factory-reset-generator"
 
-        # utilities needed by systemd
         "${cfg.package.util-linux}/bin/mount"
         "${cfg.package.util-linux}/bin/umount"
         "${cfg.package.util-linux}/bin/sulogin"
 
-        # Resolving sysroot symlinks without code exec
         "${config.system.nixos-init.package}/bin/resolve-in-root"
-        # Find the etc paths
         "${config.system.nixos-init.package}/bin/find-etc"
       ]
       ++ lib.optionals config.system.nixos-init.enable [
         "${config.system.nixos-init.package}/bin/initrd-init"
       ]
       ++ lib.optionals cfg.shell.enable [
-        # required for services generated with writeShellScript and friends
         pkgs.runtimeShell
-        # some tools like xfs still want the sh symlink
         "${pkgs.bashNonInteractive}/bin"
       ]
       ++ jobScripts
@@ -708,7 +691,7 @@ in
           RemainAfterExit = true;
         };
 
-        script = # bash
+        script =
           ''
             set -uo pipefail
             export PATH="/bin:${
@@ -718,7 +701,6 @@ in
               ]
             }"
 
-            # Figure out what closure to boot
             closure=
             for o in $(< /proc/cmdline); do
                 case $o in
@@ -729,23 +711,17 @@ in
                 esac
             done
 
-            # Sanity check
             if [ -z "''${closure:-}" ]; then
               echo 'No init= parameter on the kernel command line' >&2
               exit 1
             fi
 
-            # Resolve symlinks in the init parameter. We need this for some boot loaders
-            # (e.g. boot.loader.generationsDir).
             closure="$(resolve-in-root /sysroot "$closure")"
 
-            # Assume the directory containing the init script is the closure.
             closure="$(dirname "$closure")"
 
             ln --symbolic "$closure" /nixos-closure
 
-            # If we are not booting a NixOS closure (e.g. init=/bin/sh),
-            # we don't know what root to prepare so we don't do anything
             if ! [ -x "/sysroot$(readlink "/sysroot$closure/prepare-root" || echo "$closure/prepare-root")" ]; then
               echo "NEW_INIT=''${initParam[1]}" > /etc/switch-root.conf
               echo "$closure does not look like a NixOS installation - not activating"
@@ -755,15 +731,12 @@ in
           '';
       };
 
-      # We need to propagate /run for things like /run/booted-system
-      # and /run/current-system.
       mounts = [
         {
           where = "/sysroot/run";
           what = "/run";
           options = "rbind";
           unitConfig = {
-            # See the comment on the mount unit for /run/etc-metadata
             DefaultDependencies = false;
           };
           requiredBy = [ "initrd-fs.target" ];
@@ -786,14 +759,11 @@ in
         serviceConfig.EnvironmentFile = "-/etc/switch-root.conf";
         description = "NixOS Activation";
 
-        script = # bash
+        script =
           ''
             set -uo pipefail
             export PATH="/bin:${cfg.package.util-linux}/bin"
 
-            # A non-NixOS closure (e.g. init=/bin/sh) has no prepare-root;
-            # initrd-find-nixos-closure records this as a non-empty NEW_INIT.
-            # Skip activation and let initrd-switch-root hand over to it directly.
             if [ -n "''${NEW_INIT:-}" ]; then
               echo "$NEW_INIT is not a NixOS system - not activating"
               exit 0
@@ -801,7 +771,6 @@ in
 
             closure="$(realpath /nixos-closure)"
 
-            # Initialize the system
             export IN_NIXOS_SYSTEMD_STAGE1=true
             exec chroot /sysroot "$closure/prepare-root"
           '';
@@ -823,10 +792,6 @@ in
             };
           }
         else
-          # This will either call systemctl with the new init as the last parameter (which
-          # is the case when not booting a NixOS system) or with an empty string, causing
-          # systemd to bypass its verification code that checks whether the next file is a systemd
-          # and using its compiled-in value
           {
             serviceConfig = {
               EnvironmentFile = "-/etc/switch-root.conf";

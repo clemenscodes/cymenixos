@@ -1,9 +1,3 @@
-# Die Hooks der scripted stage-1 aus tasks/lvm.nix.
-#
-# LVM selbst bringt die vendorte stage-1.nix mit. Upstream fehlen aber die
-# Werkzeuge für thin provisioning und VDO in extraUtils sowie die lvm.conf, die
-# stage-1 für thin und dmeventd schreibt. Wortgleich aus nixpkgs
-# 6774f7bc253789b113a4f39285dc0fa100abeacc.
 {
   config,
   lib,

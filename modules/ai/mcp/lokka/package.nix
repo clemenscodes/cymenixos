@@ -22,7 +22,6 @@ buildNpmPackage {
   nodejs = nodejs_22;
   makeCacheWritable = true;
 
-  # npm tarball ships pre-built dist; no build needed
   dontNpmBuild = true;
 
   npmFlags = ["--legacy-peer-deps" "--ignore-scripts"];
@@ -41,7 +40,6 @@ buildNpmPackage {
       --chdir "$out/lib/lokka-mcp-server"
   '';
 
-  # remove dangling symlinks before noBrokenSymlinks check
   preFixup = ''
     find $out -xtype l -delete
   '';

@@ -20,12 +20,10 @@ buildNpmPackage {
   nodejs = nodejs_22;
   makeCacheWritable = true;
 
-  # esbuild's postinstall downloads a platform binary; skip all scripts since tsc builds the package
   npmFlags = ["--ignore-scripts"];
 
   nativeBuildInputs = [makeWrapper];
 
-  # package.json has no bin field; wrap the entry point manually
   dontNpmInstall = true;
 
   installPhase = ''

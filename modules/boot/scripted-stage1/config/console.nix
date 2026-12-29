@@ -1,11 +1,3 @@
-# Die Hooks der scripted stage-1 aus config/console.nix.
-#
-# Upstream richtet die Konsole in der initrd nur noch über
-# systemd-vconsole-setup ein, das es in der scripted stage-1 nicht gibt. Ohne
-# diese Hooks gilt dort das Kernel Keymap (US), und zwar genau beim Eintippen
-# der LUKS Passphrase. Wortgleich aus nixpkgs
-# 6774f7bc253789b113a4f39285dc0fa100abeacc, samt der Hilfsdefinitionen, die
-# das upstream Modul nur intern hält.
 {
   config,
   lib,

@@ -201,7 +201,7 @@ in {
         yubico = {
           inherit (cfg.yubikey.pam) enable;
           mode = "challenge-response";
-          control = "sufficient"; # change to "required" to force password + touch every time
+          control = "sufficient";
           id = lib.mapAttrsToList (_: id: "\"${builtins.toString id}\"") cfg.yubikey.pam.identifiers;
         };
       };
@@ -215,8 +215,6 @@ in {
           inherit (cfg.yubikey) enable;
         };
       };
-      # Desktop notification while the key waits for a touch (libnotify on by
-      # default) so a pending sign/decrypt/auth touch is never missed.
       yubikey-touch-detector = {
         inherit (cfg.yubikey) enable;
       };

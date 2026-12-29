@@ -29,9 +29,6 @@ in {
             enable = cfg.xwayland.enable;
           };
           extraConfig =
-            /*
-            lua
-            */
             ''
               hl.window_rule({ match = { class = "^(xwaylandvideobridge)$" }, opacity = "0.0 override 0.0 override" })
               hl.window_rule({ match = { class = "^(xwaylandvideobridge)$" }, no_anim = true })

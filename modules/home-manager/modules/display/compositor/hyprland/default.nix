@@ -43,7 +43,6 @@
   useNewsboat = config.modules.media.rss.newsboat.enable;
   isLaptop = machine == "laptop";
   random-wallpaper = import ./wallpaper {inherit inputs pkgs lib;};
-  # Convert "OUTPUT, MODE, POSITION, SCALE[, mirror, TARGET]" string to a hl.monitor({}) Lua call
   monitorToLua = m: let
     parts = lib.splitString ", " m;
     output = lib.elemAt parts 0;
@@ -91,9 +90,6 @@ in {
       (lib.mkIf isLaptop (import ./lidhandle {inherit inputs pkgs lib;}))
       random-wallpaper
     ];
-    # The Mullvad GUI started below opens its window unless its own startMinimized is set; it
-    # also stays in the tray with a monochrome icon and sends no notifications. It writes
-    # gui_settings.json itself, so only these keys are set here, the rest stays.
     home.activation.mullvadGuiSettings = lib.mkIf useTorrent (inputs.home-manager.lib.hm.dag.entryAfter ["writeBoundary"] ''
       run ${pkgs.writeShellScript "mullvad-gui-settings" ''
         settings="$HOME/.config/Mullvad VPN/gui_settings.json"
@@ -110,7 +106,6 @@ in {
       package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
       portalPackage = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
 
-      # Rendered as hl.config({...}) in the generated hyprland.lua
       settings.config = {
         input = {
           kb_layout = osConfig.modules.locale.defaultLocale;
@@ -158,17 +153,14 @@ in {
       extraConfig = ''
         local mod = "SUPER"
 
-        -- Environment
         hl.env("XCURSOR_SIZE", "16")
         hl.env("XDG_SESSION_TYPE", "wayland")
         hl.env("XDG_SESSION_DESKTOP", "Hyprland")
         hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
         hl.env("MOZ_ENABLE_WAYLAND", "1")
 
-        -- Monitors (custom rules first, catch-all last: highrr, auto-position, 1x scale)
         ${lib.concatMapStrings (m: "${monitorToLua m}\n") cfg.hyprland.monitors}hl.monitor({ output = "", mode = "highrr", position = "auto", scale = 1 })
 
-        -- Startup
         hl.on("hyprland.start", function()
           hl.exec_cmd("${pkgs.dbus}/bin/dbus-update-activation-environment --systemd --all")
           hl.exec_cmd("${pkgs.systemd}/bin/systemctl --user import-environment QT_QPA_PLATFORMTHEME")
@@ -189,7 +181,6 @@ in {
           ${lib.optionalString useHyprhook ''hl.exec_cmd("${osConfig.services.hyprhook.finalPackage}/bin/hyprhook")''}
         end)
 
-        -- Window rules
         hl.window_rule({ match = { class = "^(org.kde.polkit-kde-authentication-agent-1)$" }, float = true })
         ${lib.optionalString useKitty ''hl.window_rule({ match = { class = "kitty" }, opacity = 0.90 })''}
         ${lib.optionalString useRofi ''hl.window_rule({ match = { class = "Rofi" }, float = true })''}
@@ -201,12 +192,10 @@ in {
         ${lib.optionalString useFirefox ''hl.window_rule({ match = { class = "firefox" }, center = true })''}
         ${lib.optionalString useDavinci ''hl.window_rule({ match = { title = "^(DaVinci Resolve)(.*)$" }, tile = true })''}
 
-        -- Passthru submap: forwards $mod to the focused window (e.g. for VMs, remote desktops)
         hl.define_submap("passthru", "reset", function()
           hl.bind(mod .. " + SHIFT + Q", hl.dsp.submap("reset"))
         end)
 
-        -- Core binds
         hl.bind(mod .. " + F",       hl.dsp.window.fullscreen())
         hl.bind(mod .. " + Q",       hl.dsp.window.close())
         hl.bind(mod .. " + C",       hl.dsp.exec_cmd("hyprctl reload"))
@@ -217,7 +206,6 @@ in {
         hl.bind(mod .. " + SHIFT + Q", hl.dsp.submap("passthru"))
         hl.bind(mod .. " + SPACE",   hl.dsp.layout("swapwithmaster"))
 
-        -- Workspace navigation (loop for 1–9, manual for 10)
         for i = 1, 9 do
           hl.bind(mod .. " + " .. i,       hl.dsp.focus({ workspace = i }))
           hl.bind(mod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
@@ -231,29 +219,24 @@ in {
         hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
         hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 
-        -- Focus movement (vim keys, repeating)
         hl.bind(mod .. " + H", hl.dsp.focus({ direction = "left" }),  { repeating = true })
         hl.bind(mod .. " + L", hl.dsp.focus({ direction = "right" }), { repeating = true })
         hl.bind(mod .. " + K", hl.dsp.focus({ direction = "up" }),    { repeating = true })
         hl.bind(mod .. " + J", hl.dsp.focus({ direction = "down" }),  { repeating = true })
 
-        -- Move windows in tiling (repeating)
         hl.bind(mod .. " + ALT + H", hl.dsp.window.move({ direction = "left" }),  { repeating = true })
         hl.bind(mod .. " + ALT + L", hl.dsp.window.move({ direction = "right" }), { repeating = true })
         hl.bind(mod .. " + ALT + K", hl.dsp.window.move({ direction = "up" }),    { repeating = true })
         hl.bind(mod .. " + ALT + J", hl.dsp.window.move({ direction = "down" }),  { repeating = true })
 
-        -- Resize active window (repeating)
         hl.bind(mod .. " + SHIFT + L", hl.dsp.window.resize({ x = 10,  y = 0,   relative = true }), { repeating = true })
         hl.bind(mod .. " + SHIFT + H", hl.dsp.window.resize({ x = -10, y = 0,   relative = true }), { repeating = true })
         hl.bind(mod .. " + SHIFT + K", hl.dsp.window.resize({ x = 0,   y = -10, relative = true }), { repeating = true })
         hl.bind(mod .. " + SHIFT + J", hl.dsp.window.resize({ x = 0,   y = 10,  relative = true }), { repeating = true })
 
-        -- Mouse: drag/resize with Alt+click
         hl.bind("ALT + mouse:272", hl.dsp.window.drag(),   { mouse = true })
         hl.bind("ALT + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
-        -- Magic special workspace on ` (backtick); $mod+P is now free for music
         hl.bind(mod .. " + grave", function()
           hl.dispatch(hl.dsp.workspace.toggle_special("magic"))
           hl.dispatch(hl.dsp.window.move({ workspace = "+0" }))
@@ -262,7 +245,6 @@ in {
           hl.dispatch(hl.dsp.workspace.toggle_special("magic"))
         end)
 
-        -- Lid switch + brightness keys (laptop only)
         ${lib.optionalString isLaptop ''
           hl.bind("switch:on:Lid Switch",  hl.dsp.exec_cmd("lidhandle on"),  { locked = true })
           hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("lidhandle off"), { locked = true })
@@ -272,7 +254,6 @@ in {
           hl.bind("SHIFT + XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl set 5%+"))
         ''}
 
-        -- Application binds
         ${lib.optionalString useHyprpicker ''hl.bind(mod .. " + U",        hl.dsp.exec_cmd("hyprpicker"))''}
         ${lib.optionalString useKitty ''hl.bind(mod .. " + RETURN",   hl.dsp.exec_cmd("kitty -1 --title=kitty"))''}
         ${lib.optionalString (useKitty && useNvim) ''hl.bind(mod .. " + V",        hl.dsp.exec_cmd("kitty -1 --title=kitty nvim"))''}
@@ -298,7 +279,6 @@ in {
           hl.bind(mod .. " + SHIFT + D", hl.dsp.exec_cmd("fullscreenshot"))
         ''}
 
-        -- Music / audio binds
         ${lib.optionalString useMusic ''
           hl.bind(mod .. " + P",            hl.dsp.exec_cmd("mpc toggle"))
           hl.bind(mod .. " + COMMA",        hl.dsp.exec_cmd("mpc prev"))
@@ -320,7 +300,6 @@ in {
         ''}
       '';
     };
-    # Route ScreenCast to xdg-desktop-portal-hyprland, FileChooser to gtk
     xdg.portal.config.hyprland = {
       default = ["hyprland" "gtk"];
       "org.freedesktop.portal.FileChooser" = ["gtk"];

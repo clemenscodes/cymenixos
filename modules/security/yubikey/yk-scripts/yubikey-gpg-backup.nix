@@ -68,8 +68,6 @@ pkgs.writeShellApplication {
         exit 1
     fi
 
-    # gpg loses the card to scdaemon after ykman used it, so every ykman call
-    # targets the YubiKey by its serial and restarts scdaemon afterwards.
     ykman() {
         local status=0
         command ykman --device "$SERIAL" "$@" || status=$?

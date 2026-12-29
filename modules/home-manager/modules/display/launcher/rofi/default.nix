@@ -41,12 +41,8 @@ in {
       configFile = {
         "rofi/config.rasi" = {
           text =
-            /*
-            rasi
-            */
             ''
               configuration {
-                /*---------- General setting ----------*/
                 modi: "drun,run,window";
                 case-sensitive: false;
                 cycle: true;
@@ -54,11 +50,9 @@ in {
                 scroll-method: 0;
                 normalize-match: true;
 
-                /*---------- Matching setting ----------*/
                 matching: "normal";
                 tokenize: true;
 
-                /*---------- Drun settings ----------*/
                 drun-categories: "";
                 drun-match-fields: "name,generic,exec,categories,keywords";
                 drun-isplay-format: "{icon} {name}";
@@ -67,59 +61,48 @@ in {
                 drun-use-desktop-cache: false;
                 drun-reload-desktop-cache: false;
                 drun {
-                  /** Parse user desktop files. */
                   parse-user:   true;
-                  /** Parse system desktop files. */
                   parse-system: true;
                 }
 
-                /*---------- Run settings ----------*/
                 run-command: "{cmd}";
                 run-list-command: "";
                 run-shell-command: "{terminal} {cmd}";
 
-                /*---------- Fallback Icon ----------*/
                 run,drun {
                 	fallback-icon: "application-x-addon";
                 }
 
-                /*---------- Window switcher settings ----------*/
                 window-match-fields: "title,class,role,name,desktop";
                 window-command: "wmctrl -i -R {window}";
                 window-format: "{w} - {c} - {t:0}";
                 window-thumbnail: false;
 
-                /*---------- History and Sorting ----------*/
                 disable-history: false;
                 sorting-method: "normal";
                 max-history-size: 25;
 
-                /*---------- Display setting ----------*/
                 display-drun: "";
                 display-run: "";
                 display-filebrowser: "";
                 display-window: "";
 
-                /*---------- Misc setting ----------*/
                 icon-theme: "Papirus-Dark";
                 show-icons: true;
                 sort: false;
                 threads: 0;
                 click-to-exit: true;
 
-                /*---------- File browser settings ----------*/
                 filebrowser {
                   directories-first: true;
                   sorting-method:    "name";
                 }
 
-                /*---------- Other settings ----------*/
                 timeout {
                   action: "kb-cancel";
                   delay:  0;
                 }
 
-                /*---------- Keybindings ----------*/
                 kb-row-up: "Up,Control+k,Shift+Tab,Shift+ISO_Left_Tab";
                 kb-row-down: "Down,Control+j";
                 kb-accept-entry: "Control+m,Return,KP_Enter";
@@ -195,7 +178,6 @@ in {
 
               @theme "themes/catppuccin-macchiato"
 
-              // Main //
               window {
                   height:                      590px;
                   width:                       1140px;
@@ -221,7 +203,6 @@ in {
               }
 
 
-              // Inputs //
               inputbar {
                   enabled:                     true;
                   width:                       640px;
@@ -234,7 +215,6 @@ in {
               }
 
 
-              // Modes //
               mode-switcher{
                   orientation:                 vertical;
                   enabled:                     true;
@@ -257,7 +237,6 @@ in {
               }
 
 
-              // Lists //
               listbox {
                   spacing:                     10px;
                   padding:                     30px;
@@ -280,7 +259,6 @@ in {
               }
 
 
-              // Elements //
               element {
                   enabled:                     true;
                   spacing:                     30px;
@@ -317,9 +295,6 @@ in {
         };
         "rofi/themes/catppuccin.rasi" = {
           text =
-            /*
-            rasi
-            */
             ''
               * {
                   background:     #1E1D2FFF;
@@ -333,9 +308,6 @@ in {
         };
         "rofi/themes/catppuccin-macchiato.rasi" = {
           text =
-            /*
-            rasi
-            */
             ''
               * {
                 main-bg:            #11111be6;
@@ -351,27 +323,21 @@ in {
         };
         "rofi/powermenu/style.rasi" = {
           text =
-            /*
-            rasi
-            */
             ''
               configuration {
                 show-icons:                 false;
-                /*---------- Vim Keybindings ----------*/
                 kb-row-up: "Up,k";
                 kb-row-down: "Down,j";
                 kb-row-right: "l";
                 kb-row-left: "h";
               }
 
-              /*****----- Global Properties -----*****/
               * {
                 font: "Iosevka Nerd Font";
               }
 
               @import                          "../themes/catppuccin.rasi"
 
-              /*****----- Main Window -----*****/
               window {
                   transparency:                "real";
                   location:                    center;
@@ -389,14 +355,12 @@ in {
                   background-color:            @background;
               }
 
-              /*****----- Main Box -----*****/
               mainbox {
                   background-color:            transparent;
                   orientation:                 horizontal;
                   children:                    [ "imagebox", "listview" ];
               }
 
-              /*****----- Imagebox -----*****/
               imagebox {
                   spacing:                     30px;
                   padding:                     30px;
@@ -405,7 +369,6 @@ in {
                   children:                    [ "inputbar", "dummy", "message" ];
               }
 
-              /*****----- User -----*****/
               userimage {
                   margin:                      0px 0px;
                   border:                      10px;
@@ -415,7 +378,6 @@ in {
                   background-image:            url("~/.local/share/images/wallpaper/street.jpg", height);
               }
 
-              /*****----- Inputbar -----*****/
               inputbar {
                   padding:                     15px;
                   border-radius:               10px;
@@ -433,7 +395,6 @@ in {
                   text-color:                  inherit;
               }
 
-              /*****----- Message -----*****/
               message {
                   enabled:                     true;
                   margin:                      0px;
@@ -450,7 +411,6 @@ in {
                   horizontal-align:            0.5;
               }
 
-              /*****----- Listview -----*****/
               listview {
                   enabled:                     true;
                   columns:                     2;

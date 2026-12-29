@@ -50,9 +50,6 @@ in {
   };
   config = lib.mkIf (cfg.enable && cfg.vscode.enable) {
     home = {
-      # VSCode has no setting for the activity bar order, it lives in its state database
-      # as the position in this array, the order fields are overwritten by the extensions.
-      # Takes effect when VSCode is closed during activation, a running instance overwrites it on exit.
       activation.vscodeActivityBarOrder = inputs.home-manager.lib.hm.dag.entryAfter ["writeBoundary"] ''
         db="${userDir}/globalStorage/state.vscdb"
         key="workbench.activity.pinnedViewlets2"
@@ -76,8 +73,6 @@ in {
                     end)')
             run ${pkgs.sqlite}/bin/sqlite3 "$db" "update ItemTable set value = '$updated' where key = '$key';"
           fi
-          # Dragging the file view out of the explorer leaves the explorer empty and hidden,
-          # move every view of that container back so the explorer is the first tab again.
           views=$(${pkgs.sqlite}/bin/sqlite3 "$db" "select value from ItemTable where key = 'views.customizations';")
           if [ -n "$views" ]; then
             updated=$(printf '%s' "$views" | ${pkgs.jq}/bin/jq -c '
@@ -91,11 +86,6 @@ in {
           fi
         fi
       '';
-      # mutableFileCleanup takes settings.json away until linkGeneration has swapped the extension
-      # links. A running VS Code sees neither the file nor its theme extensions in that moment and
-      # writes its fallback back, without workbench.colorTheme and workbench.iconTheme. While it
-      # runs, the declared settings go back over the file once it has settled, and keys VS Code
-      # added itself stay.
       activation.vscodeSettingsRestore = inputs.home-manager.lib.hm.dag.entryAfter ["linkGeneration" "mutableFileGeneration"] ''
         live=${lib.escapeShellArg configFilePath}
         declared=${config.home.file.${configFilePath}.source}
@@ -124,7 +114,6 @@ in {
     programs = {
       vscode = {
         enable = true;
-        # Hyprland is no desktop VS Code recognizes, so it cannot pick a keyring on its own.
         package = pkgs.vscode.override {
           commandLineArgs = "--password-store=gnome-libsecret";
         };

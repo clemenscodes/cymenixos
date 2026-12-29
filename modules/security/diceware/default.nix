@@ -22,7 +22,6 @@
       sha256 = "44rpK8svPoKx/e/5aj0DpEfDbKuNjroKT4XUBpiOw2g=";
     };
     patches = [
-      # Include changes published on https://secure.research.vt.edu/diceware/
       "${inputs.yubikey-guide}/diceware-vt.patch"
     ];
     buildPhase = ''
@@ -76,12 +75,9 @@ in {
       firefox = {
         enable = true;
         preferences = {
-          # Disable data reporting confirmation dialogue
           "datareporting.policy.dataSubmissionEnabled" = false;
-          # Disable welcome tab
           "browser.aboutwelcome.enabled" = false;
         };
-        # Make preferences appear as user-defined values
         preferencesStatus = "user";
       };
     };

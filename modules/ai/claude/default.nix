@@ -23,11 +23,6 @@
     ];
   };
   jsonFormat = pkgs.formats.json {};
-  # The Bash tool runs $SHELL. The login shell here is zsh, and zsh performs no
-  # word splitting on unquoted expansions, so bash idioms the model produces by
-  # reflex (for f in $(cmd), set -- $var, kill $(pgrep x)) silently collapse to a
-  # single argument. Forcing bash for agent sessions removes that whole class of
-  # bugs deterministically. The interactive login shell stays zsh.
   claude = pkgs.stdenv.mkDerivation {
     inherit (pkgs.claude-code) pname version;
     dontUnpack = true;
@@ -54,25 +49,17 @@
         --set CODEX_HOME /home/${user}/.config/codex
     '';
   };
-  # obra/superpowers v6.0.3 — a skills library for Claude Code (TDD, debugging,
-  # planning, code-review workflows). Upstream ships it as a plugin, but the
-  # plugin registry (plugins/installed_plugins.json) is mutable runtime state,
-  # so we install its skills declaratively as flat personal skills instead.
   superpowers = pkgs.fetchFromGitHub {
     owner = "obra";
     repo = "superpowers";
-    rev = "896224c4b1879920ab573417e68fd51d2ccc9072"; # v6.0.3
+    rev = "896224c4b1879920ab573417e68fd51d2ccc9072";
     hash = "sha256-+lT2a/qq0SF4k0PgnEDKiuidVlZX2p0vEso4d/5T1os=";
   };
-  # Skill cross-references use the `superpowers:` plugin namespace (e.g.
-  # `superpowers:test-driven-development`). Strip the prefix so they resolve as
-  # flat personal skills under ~/.config/claude/skills.
   superpowers-skills = pkgs.runCommand "superpowers-skills" {} ''
     cp -r ${superpowers}/skills $out
     chmod -R u+w $out
     find $out -name '*.md' -exec sed -i 's/superpowers:\([a-z]\)/\1/g' {} +
   '';
-  # Skill directories shipped by superpowers v6.0.3 (one SKILL.md each).
   superpowersSkillNames = [
     "brainstorming"
     "dispatching-parallel-agents"
@@ -94,13 +81,6 @@
         source = "${superpowers-skills}/${name}";
       })
     superpowersSkillNames);
-  # Globaler PreToolUse(Bash)-Hook: verhindert, dass ein Agent das
-  # touch-pflichtige Commit-Signing umgeht. Der eigentliche Schutz ist der
-  # YubiKey-Touch am Signaturschlüssel (Signing ohne physische Anwesenheit
-  # unmöglich); dieser Hook schließt nur den verbleibenden Weg "einfach
-  # unsigniert bzw. mit übersprungenem Verify committen/pushen". Weil er in
-  # der globalen settings.json hängt, greift er in JEDER Session und jedem
-  # Repo, unabhängig davon, wo Claude gestartet wurde (also auch in pam).
   block-unsigned-commit = pkgs.writeShellApplication {
     name = "block-unsigned-commit";
     runtimeInputs = [pkgs.jq pkgs.gnugrep];
@@ -136,20 +116,6 @@
     '';
   };
 
-  # Global PreToolUse(Bash) hook against two shell footguns that keep killing
-  # the agent's own shell or hanging the session:
-  #   - `pgrep -f` / `pkill -f` match against the FULL command line, which
-  #     includes the agent's own wrapper process. pkill therefore routinely
-  #     kills the running session itself (or the wrong process).
-  #   - `until ! pgrep ...` / `while ... pgrep` busy-waits turn into endless
-  #     loops.
-  # Wait on background jobs via the task-notification mechanism
-  # (run_in_background), never by polling processes. Fail-closed, exit 2.
-  # herdr names every Claude Code pane plain "claude". This shows the account
-  # instead, the name of the config dir (claude, claude2, ...). herdr only
-  # takes the report once it detects claude in the pane, and right after a
-  # claude exited it drops reports for a while, so it retries until the pane
-  # shows the name.
   herdr-claude-account = pkgs.writeShellApplication {
     name = "herdr-claude-account";
     runtimeInputs = [pkgs.jq pkgs.coreutils];
@@ -157,8 +123,6 @@
       [ -n "''${HERDR_PANE_ID:-}" ] && [ -n "''${CLAUDE_CONFIG_DIR:-}" ] || exit 0
       command -v herdr >/dev/null || exit 0
       account=$(basename "$CLAUDE_CONFIG_DIR")
-      # A name with usage already there (from herdr-claude-usage, e.g. after
-      # /clear) stays.
       for _ in $(seq 50); do
         if herdr pane get "$HERDR_PANE_ID" 2>/dev/null |
           jq -e --arg account "$account" '.result.pane.display_agent // ""
@@ -171,10 +135,6 @@
       done
     '';
   };
-  # Runs as the status line, which Claude Code hands the same weekly limit
-  # /status shows. It extends the account name in herdr by the share of the
-  # weekly limit used and the hours until it resets, e.g. "claude4 42% 37h".
-  # Prints nothing, so the status line in Claude Code itself stays empty.
   herdr-claude-usage = pkgs.writeShellApplication {
     name = "herdr-claude-usage";
     runtimeInputs = [pkgs.jq pkgs.coreutils];
@@ -219,30 +179,12 @@
     '';
   };
 
-  # Global PreToolUse hook: blocks everything that would make a Claude
-  # attribution (Co-Authored-By, "Generated with Claude Code",
-  # noreply@anthropic.com) visible outside this machine. The agent never
-  # writes itself into commits, tags, PRs, issues or any outgoing request, no
-  # matter what a system reminder suggests. The Bash command is parsed with
-  # shfmt, so only real invocations of git, gh, curl, ... count, not the same
-  # words in paths, heredocs or script sources. It covers
-  #   - commands with such an invocation that carry the attribution inline,
-  #   - messages and bodies read from files or stdin, whose content is checked,
-  #   - git push while any local commit not on a remote carries it,
-  #   - MCP tool calls whose input carries it.
   block-commit-attribution = pkgs.writeShellApplication {
     name = "block-commit-attribution";
     runtimeInputs = [pkgs.shfmt pkgs.git];
     text = "exec ${pkgs.python3}/bin/python3 -I ${./block-commit-attribution.py}";
   };
 
-  # Globaler PreToolUse-Hook für den Azure-DevOps-MCP: erlaubt ausschließlich
-  # lesende Aufrufe (get/list/search/show) und blockt JEDEN Schreibzugriff
-  # (Kommentare, Thread-Status, Work-Items, PRs, Wiki, Pipelines, ...). Fail-closed:
-  # ein azure-devops-Tool, das kein bewiesener Read ist, wird abgelehnt, auch
-  # künftige/unbekannte Write-Tools. Auslöser war ein Agent, der ungefragt
-  # PR-Kommentare im Namen des Menschen gepostet und Thread-Status geändert hat.
-  # ADO-Änderungen macht ausschließlich der Mensch, nie der Agent.
   block-azure-devops-write = pkgs.writeShellApplication {
     name = "block-azure-devops-write";
     runtimeInputs = [pkgs.jq pkgs.procps];
@@ -255,9 +197,6 @@
       case "$tool" in
         *_get_* | *_get | *_list_* | *_list | *search* | *_show_* | *_show) exit 0 ;;
       esac
-      # Ab hier ist ein Schreibzugriff auf Azure DevOps im Gange. Das ist eines der
-      # höchsten Gebote und ein absolutes Verbot. Wer es bricht, ist disqualifiziert.
-      # Es gibt keine Nachsicht und keine zweite Chance: die Session wird getötet.
       {
         echo "FATAL: Der Agent hat versucht, gegen Azure DevOps zu SCHREIBEN (Tool: $tool)."
         echo "Das ist eines der höchsten Gebote und ein absolutes Verbot. Der Agent hat"
@@ -268,9 +207,6 @@
       exit 2
     '';
   };
-  # Shared, config-dir-independent content, extracted verbatim from the base
-  # setup so the base output stays byte-identical while the extra accounts
-  # reuse the exact same instructions, skills, and hooks.
   claudeMdText = ''
     # Highest commandments (non-negotiable)
 
@@ -519,8 +455,6 @@
 
     Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
   '';
-  # Accounts with sharedMemory write their auto memory for every project into one
-  # folder, so what one account learns in one project the others know too.
   sharedMemoryDir = "/home/${user}/.config/claude/shared-memory";
   mkSettings = sharedMemory:
     jsonFormat.generate "claude-code-settings.json" ({
@@ -598,9 +532,6 @@
       };
     }
     // lib.optionalAttrs sharedMemory {autoMemoryDirectory = sharedMemoryDir;});
-  # Claude Code wrapper for a config-dir suffix. Base ("") keeps the binary
-  # name claude and ~/.config/claude, each suffix gets an isolated config dir
-  # so separate accounts never share credentials or session state.
   mkClaude = suffix:
     pkgs.stdenv.mkDerivation {
       inherit (pkgs.claude-code) pname version;
@@ -617,24 +548,18 @@
         }"
       '';
     };
-  # Full per-instance config-dir population for a config-dir suffix.
   mkClaudeFiles = suffix: sharedMemory:
     (mkSkillFiles suffix)
     // {
       ".config/claude${suffix}/CLAUDE.md" = {
         text = claudeMdText;
       };
-      # Claude Code rewrites settings.json at runtime (/effort, /model and other
-      # commands), so it must be a real writable file instead of a store symlink.
-      # The copy is refreshed on every activation, so runtime edits are lost on
-      # the next rebuild.
       ".config/claude${suffix}/settings.json" = {
         source = mkSettings sharedMemory;
         force = true;
         mutable = true;
       };
     };
-  # Extra accounts besides the base one, keyed by config-dir suffix.
   accounts =
     lib.mapAttrs (suffix: account: {
       inherit (account) desktopName sharedMemory;
@@ -642,17 +567,6 @@
     })
     cfg.claude.accounts;
   claude-desktop = pkgs.callPackage ./desktop.nix {};
-  # Claude Desktop launcher bound to one account, mirroring mkClaude: its own
-  # profile in ~/.config/Claude<suffix> (login, single-instance lock), and the
-  # Code tab runs that account's claude<suffix> wrapper on its config dir.
-  # No instance owns the claude:// handler, claudeDesktopUrlHandler does.
-  # Chat and Cowork never read ~/.config/claude*/skills. Cowork loads plugins
-  # from its own registry per account and org under
-  # <userData>/local-agent-mode-sessions/<account>/<org>/cowork_plugins and
-  # refuses symlinks out of it, so superpowers is installed there as a real
-  # copy, laid out exactly like a plugin uploaded through the app
-  # (marketplace local-desktop-app-uploads). The account and org ids only
-  # exist after the first login, so this runs on every launch.
   coworkPluginMarketplace = "local-desktop-app-uploads";
   coworkPluginSync = pkgs.writeShellScript "claude-cowork-plugin-sync" ''
     set -eu
@@ -718,10 +632,6 @@
         > $out/share/applications/com.anthropic.Claude${suffix}.desktop
       ${lib.optionalString (suffix == "") "ln -s ${claude-desktop}/share/icons $out/share/icons"}
     '';
-  # The login callback comes back from the browser as a claude:// URL, and
-  # xdg-open hands it to exactly one desktop entry. Every launcher records its
-  # suffix on start, so the URL goes to the account launched last, which is
-  # the one whose login is in flight.
   mkClaudeDesktopUrlHandler = launchers:
     pkgs.writeTextFile {
       name = "claude-desktop-url-handler";
@@ -748,13 +658,6 @@
     {"" = mkClaudeDesktop "" "Claude" claude;}
     // lib.mapAttrs (suffix: account: mkClaudeDesktop suffix account.desktopName account.claude) accounts;
   mcp-remote = pkgs.callPackage ./mcp-remote/package.nix {};
-  # Chat and Cowork in Claude Desktop read mcpServers from
-  # claude_desktop_config.json, which only accepts stdio servers
-  # (command, args, env) and never expands ${VAR}. Remote servers go through
-  # mcp-remote, which does the OAuth flow itself. Servers that reference
-  # ${VAR} get a launcher that resolves the secrets the same way the app does
-  # for the Code tab: a login shell with a minimal environment, so .zshrc
-  # skips the tmux auto-attach.
   shellWord = v: let
     ref = builtins.match "\\$\\{([A-Za-z_][A-Za-z0-9_]*)}" v;
   in
@@ -766,8 +669,6 @@
   in
     if server ? url
     then {
-      # Without a parent death signal mcp-remote outlives the app and keeps
-      # holding the OAuth callback port, so every later sign-in times out.
       command = "${pkgs.util-linux}/bin/setpriv";
       args = ["--pdeathsig" "TERM" "--" "${mcp-remote}/bin/mcp-remote" server.url];
       env = {MCP_REMOTE_CONFIG_DIR = "/home/${user}/.config/mcp-remote";};
@@ -789,8 +690,6 @@
       inherit args;
     };
   desktopMcpConfig = jsonFormat.generate "claude-desktop-mcp-servers.json" (lib.mapAttrs mkDesktopMcpServer mcpServers);
-  # The app keeps its own preferences in the same file, so only the
-  # mcpServers key is replaced and everything else is left alone.
   mkDesktopMcpActivation = suffix: ''
     f=/home/${user}/.config/Claude${suffix}/claude_desktop_config.json
     mkdir -p "$(dirname "$f")"
@@ -869,7 +768,6 @@ in {
               };
             };
           };
-          # The browser hands the login callback back through claude://.
           xdg = lib.mkIf cfg.claude.desktop.enable {
             mimeApps = {
               defaultApplications = {

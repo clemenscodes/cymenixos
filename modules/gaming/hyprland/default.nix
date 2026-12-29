@@ -6,14 +6,6 @@
   cfg = config.modules.gaming;
   hyprCfg = cfg.hyprland;
 
-  # hypr-gamemode: manage Hyprland compositor effects for gaming.
-  #
-  #   hypr-gamemode on     — unconditionally disable animations/blur/shadow/gaps
-  #   hypr-gamemode off    — unconditionally restore via hyprctl reload
-  #   hypr-gamemode        — toggle based on current animations:enabled state
-  #
-  # The keybind uses the bare toggle. Hyprhook scripts use explicit on/off
-  # so the state is always deterministic regardless of prior manual toggles.
   hypr-gamemode = pkgs.writeShellApplication {
     name = "hypr-gamemode";
     runtimeInputs = [
@@ -90,7 +82,6 @@ in {
         home.packages = [hypr-gamemode];
 
         wayland.windowManager.hyprland.extraConfig = ''
-          -- Gamemode toggle
           hl.bind("SUPER + ${hyprCfg.gamemode.keybind}", hl.dsp.exec_cmd("${hypr-gamemode}/bin/hypr-gamemode"))
         '';
       };

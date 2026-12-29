@@ -16,7 +16,6 @@ stdenv.mkDerivation {
 
   nativeBuildInputs = [makeWrapper];
 
-  # Pre-built single-file bundle with no dependencies
   installPhase = ''
     mkdir -p $out/bin $out/lib/nx-mcp
     cp main.js $out/lib/nx-mcp/

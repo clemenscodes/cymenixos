@@ -200,7 +200,7 @@ final: prev: {
         DISK="vm.qcow2"
         CPU=8
         MEMORY=16G
-        DISK_SIZE=64G  # Added DISK_SIZE variable with default
+        DISK_SIZE=64G
         USB_ARGS=""
         HOSTBUS=""
         HOSTADDR=""
@@ -211,13 +211,13 @@ final: prev: {
           echo "Options:"
           echo "  --cpu <num>       Set the number of CPU cores (default: 8)"
           echo "  --memory <size>   Set the memory allocated to VM (default: 16G)"
-          echo "  --disk-size <size> Set the disk size when creating a new VM (default: 64G)"  # Added help entry
+          echo "  --disk-size <size> Set the disk size when creating a new VM (default: 64G)"
           echo "  --hostbus <num>   USB passthrough: specify the USB bus number"
           echo "  --hostaddr <num>  USB passthrough: specify the USB device address"
           echo "  --help            Show this help message and exit"
           echo ""
           echo "Example:"
-          echo "  $0 --cpu 4 --memory 8G --disk-size 100G --hostbus 1 --hostaddr 2"  # Updated example
+          echo "  $0 --cpu 4 --memory 8G --disk-size 100G --hostbus 1 --hostaddr 2"
           echo ""
           echo "To find HOSTBUS and HOSTADDR, run 'lsusb'"
           exit 0
@@ -233,7 +233,7 @@ final: prev: {
               MEMORY="$2"
               shift 2
               ;;
-            --disk-size)  # Added case for --disk-size
+            --disk-size)
               DISK_SIZE="$2"
               shift 2
               ;;

@@ -114,7 +114,6 @@ in {
       yazi = {
         inherit (cfg.yazi) enable;
         initLua =
-          # Lua
           ''
             require("git"):setup()
             require("starship"):setup()
@@ -167,8 +166,6 @@ in {
             image_delay = 0;
           };
           opener = {
-            # Single-entry opener lists prevent Yazi from showing a chooser menu.
-            # Openers are referenced by name in open.prepend_rules below.
             mpv = [
               {
                 run = "mpv %s";
@@ -186,8 +183,6 @@ in {
           };
           open = {
             prepend_rules = [
-              # Explicit single-opener rules take priority over yazi's built-in defaults,
-              # which match multiple apps and trigger the chooser prompt.
               {
                 mime = "video/*";
                 use = "mpv";

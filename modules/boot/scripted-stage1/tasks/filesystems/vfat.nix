@@ -1,8 +1,3 @@
-# Die Hooks der scripted stage-1 aus tasks/filesystems/vfat.nix.
-#
-# Upstream legt dosfstools nur noch über boot.initrd.systemd.initrdBin in die
-# initrd, in der scripted stage-1 fehlt damit fsck.vfat. Wortgleich aus nixpkgs
-# 6774f7bc253789b113a4f39285dc0fa100abeacc.
 {
   config,
   lib,

@@ -7,13 +7,6 @@
   cfg = config.modules;
   rgb = cfg.rgb;
 
-  # OpenRGB with an allowlist that is enforced in code, not only in settings:
-  # - A detector that is not listed in the settings is DISABLED. Upstream treats it as
-  #   enabled, and after the first run writes every missing detector back as enabled,
-  #   so a new detector from an update would start probing buses on its own.
-  # - Pre-detection hooks (Razer ARGB / Roccat resets) and dynamic detectors (QMK scans)
-  #   run unconditionally upstream; they are removed.
-  # Only the detectors in `modules.rgb.detectors` ever touch hardware.
   allowlistedOpenrgb = pkgs.openrgb.overrideAttrs (old: {
     postPatch =
       (old.postPatch or "")
@@ -22,8 +15,8 @@
           --replace-fail 'bool this_device_enabled = true;' 'bool this_device_enabled = false;' \
           --replace-fail 'device_detector_default_enabled.push_back(enabled_by_default);' 'device_detector_default_enabled.push_back(false);' \
           --replace-fail 'block.enabled_by_default    = enabled_by_default;' 'block.enabled_by_default    = false;' \
-          --replace-fail 'pre_detection_hooks[hook_idx]();' '/* cymenixos: pre-detection hooks disabled */' \
-          --replace-fail 'dynamic_detectors[detector_idx]();' '/* cymenixos: dynamic detectors disabled */'
+          --replace-fail 'pre_detection_hooks[hook_idx]();' ';' \
+          --replace-fail 'dynamic_detectors[detector_idx]();' ';'
       '';
   });
 
@@ -34,7 +27,6 @@
     }
     rgb.settings));
 
-  # udev: the service account may open exactly these device nodes, nothing else.
   usbRules = lib.concatMapStrings (d: ''
     SUBSYSTEM=="hidraw", ATTRS{idVendor}=="${d.vendor}", ATTRS{idProduct}=="${d.product}", GROUP="openrgb", MODE="0660"
     SUBSYSTEM=="usb", ATTR{idVendor}=="${d.vendor}", ATTR{idProduct}=="${d.product}", GROUP="openrgb", MODE="0660"
@@ -50,15 +42,11 @@
     '')
   rgb.i2cBuses;
 
-  # libvirt "0000:03:00.0" -> XPath predicate on the hostdev source address
   pciXPath = addr: let
     parts = lib.splitString ":" addr;
     slotFn = lib.splitString "." (builtins.elemAt parts 2);
   in "@domain='0x${builtins.elemAt parts 0}' and @bus='0x${builtins.elemAt parts 1}' and @slot='0x${builtins.elemAt slotFn 0}' and @function='0x${toString (lib.toInt (builtins.elemAt slotFn 1))}'";
 
-  # Stops OpenRGB before a VM that passes through one of the listed GPUs takes it:
-  # libvirt unbinds the GPU from its host driver, and an i2c bus that OpenRGB keeps
-  # open would block that unbind. OpenRGB starts again once the VM released the GPU.
   vmHook = pkgs.writeShellScript "openrgb-vm-hook" ''
     set -eu
     domain="$1"
@@ -82,13 +70,6 @@
 
   servers = ["127.0.0.1:${toString rgb.port}"] ++ rgb.extraServers;
 
-  # Client side: talks to the SDK servers only, through openrgb-python. The openrgb CLI
-  # client exits before its updates reach the server, so changes were applied at random.
-  #
-  # "On" is declarative: devices cannot always report their running effect (Corsair DRAM
-  # and Zotac GPUs report a default instead), so a snapshot taken before switching off
-  # restores black. rgb-on applies modules.rgb.onModes by device name instead.
-  # "Off" picks per device: Off, else Direct in black, else Static in black.
   rgbConfig = pkgs.writeText "rgb-control.json" (builtins.toJSON {
     inherit servers;
     onModes = rgb.onModes;
@@ -137,7 +118,6 @@
 
 
     def scale(low, high, percent):
-        # percent of a device range; some ranges count downwards (low > high)
         return round(low + (high - low) * percent / 100)
 
 
@@ -191,9 +171,6 @@
         mode = find_mode(device, wanted["mode"])
         serial = getattr(device.metadata, "serial", "") or ""
         if serial.startswith("wireless:") and device.modes[device.active_mode].name.lower() == mode.name.lower():
-            # Lian Li wireless devices ignore a change that keeps the effect and only alters
-            # its colours or brightness (e.g. black to white); passing through another effect
-            # makes them take it.
             other = next((m for m in device.modes if m.name.lower() != mode.name.lower()), None)
             if other is not None:
                 device.set_mode(other)
@@ -254,7 +231,6 @@
                         except Exception as error:
                             print(f"{device.name}: {error!r}", file=sys.stderr)
                             checks[index] = None
-                    # the refresh is synchronous; the pause only lets queued colour updates land
                     time.sleep(0.3 if attempt == 0 else 1)
                     client.update()
                     todo = {i for i, check in checks.items() if check is None or not check(client.devices[i])}
@@ -307,7 +283,6 @@
             return
         if command == "off":
             def off(device):
-                # a declared native "off" look wins: wireless devices drop Direct frames
                 if wanted_for(device, config["offModes"]) is not None:
                     return on_step(device, config["offModes"], 100, {})
                 name = off_mode(device)
@@ -345,9 +320,6 @@
     main()
   '';
 
-  # The OpenRGB GUI connects to every server in Client.clients at startup. It connects to
-  # the local server on its own, so only the extra servers are listed. Everything else in
-  # the user's OpenRGB.json stays as the GUI wrote it.
   clientConfig = pkgs.writeShellScript "openrgb-client-config" ''
     set -eu
     dir="''${XDG_CONFIG_HOME:-$HOME/.config}/OpenRGB"
@@ -369,7 +341,6 @@
   rgb-on = mkRgbCommand "rgb-on" "on";
   rgb-toggle = mkRgbCommand "rgb-toggle" "toggle";
   rgb-status = mkRgbCommand "rgb-status" "status";
-  # rgb-brightness 50 | +25 | -25
   rgb-brightness = pkgs.writeShellScriptBin "rgb-brightness" ''exec ${rgb-control}/bin/rgb-control brightness ${rgbConfig} "$1"'';
 in {
   options = {
@@ -578,7 +549,6 @@ in {
 
     boot.kernelModules = lib.optional (rgb.i2cBuses != []) "i2c-dev";
 
-    # Impermanence wipes /var/lib on boot; keep OpenRGB's runtime state (zone sizes, profiles).
     environment.persistence = lib.mkIf cfg.boot.enable {
       ${config.modules.boot.impermanence.persistPath}.directories = [
         {
@@ -602,7 +572,6 @@ in {
         StateDirectory = "OpenRGB";
         StateDirectoryMode = "0750";
         WorkingDirectory = stateDir;
-        # Settings come from Nix on every start; OpenRGB may write the file at runtime.
         ExecStartPre = "${pkgs.coreutils}/bin/install -m 0640 ${settingsFile} ${stateDir}/OpenRGB.json";
         ExecStart = lib.escapeShellArgs [
           (lib.getExe rgb.package)

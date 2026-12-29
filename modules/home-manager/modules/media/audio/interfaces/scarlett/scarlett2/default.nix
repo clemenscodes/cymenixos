@@ -11,7 +11,7 @@
     firmwareSource = pkgs.fetchFromGitHub {
       owner = "geoffreybennett";
       repo = "scarlett2-firmware";
-      rev = "a5fefaff35262c6ebe2ca8723ccd8622607baf15"; # tag 2128b
+      rev = "a5fefaff35262c6ebe2ca8723ccd8622607baf15";
       hash = "sha256-V++JC0odIzSISt8JTAr4vS5/veHvGWs22SVI7XngfPw=";
     };
 

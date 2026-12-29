@@ -16,7 +16,6 @@
   isPersisted = osConfig.modules.boot.enable;
   persistPath = osConfig.modules.boot.impermanence.persistPath;
 
-  # NV_ENC_SPLIT_ENCODE_MODE values as stored by obs-nvenc in "split_encode"
   splitEncodeModes = {
     auto = 0;
     two = 2;
@@ -25,20 +24,13 @@
     disabled = 15;
   };
 
-  # Bitmask: enable first N audio tracks (1=0b1, 2=0b11, 3=0b111 … 6=0b111111)
   trackMask = builtins.foldl' (acc: _: acc * 2 + 1) 0 (lib.range 1 obsCfg.audio.tracks);
 
-  # Bitmask of one track (track 1 → 1, track 2 → 2, track 3 → 4, …)
   singleTrackMixer = track: builtins.foldl' (acc: _: acc * 2) 1 (lib.range 1 (track - 1));
-  # Bitmask of the tracks a source feeds
   tracksMixer = tracks: builtins.foldl' (acc: track: acc + singleTrackMixer track) 0 (lib.unique tracks);
 
-  # Files precomputed in the Nix store — copied to ~/.config/obs-studio on first run
-  # (or on demand via obs-reset-config)
   websocketConfigFile = pkgs.writeText "obs-websocket-config.json" (
     builtins.toJSON {
-      # obs-websocket notifies every client connect and disconnect; obs-cmd (the OBS keybinds)
-      # connects for each command, so every keypress left two desktop notifications.
       alerts_enabled = false;
       server_enabled = true;
       server_port = obsCfg.websocket.port;
@@ -70,7 +62,6 @@
 
   scenesCfg = obsCfg.scenes;
 
-  # A scene that records the microphone records it raw as well (audio.micRaw)
   rawMicSource = "Shure SM7B (raw)";
   withRawMic = items:
     items
@@ -82,7 +73,6 @@
       visible = true;
     };
 
-  # Deterministic UUID-shaped id, so generated sources and scenes keep their identity across switches
   mkUuid = seed: let
     h = builtins.hashString "sha256" seed;
     part = start: len: builtins.substring start len h;
@@ -95,7 +85,6 @@
     id = src.type;
     versioned_id = src.type;
     mixers = tracksMixer src.audioTracks;
-    # OBS stores the sync offset in nanoseconds
     sync = src.syncOffset * 1000000;
     flags = 0;
     balance = 0.5;
@@ -117,7 +106,6 @@
     bh = obsCfg.profile.baseHeight * 1.0;
     halfH = bh / 2.0;
     fill = item.fit == "canvas";
-    # Items built in this module, outside the option type, carry no scale.
     scale = item.scale or 1.0;
   in {
     name = item.source;
@@ -693,8 +681,6 @@
       '';
     };
 
-  # Launcher: passes --profile (and optionally --collection) directly so OBS
-  # always opens the right profile regardless of user.ini state.
   obsArgs =
     [
       "--profile"
@@ -715,9 +701,6 @@
     name = "obs-launch";
     text =
       lib.optionalString osConfig.modules.gpu.nvidia.enable ''
-        # Force NVIDIA's EGL vendor so the portal/PipeWire DMA-buf path works.
-        # Without this GLVND picks Mesa (sort_priority 50 > NVIDIA's 10), and Mesa
-        # cannot import NVIDIA-allocated DMA-bufs → black screen in pipewire-desktop-capture-source.
         export __EGL_VENDOR_LIBRARY_FILENAMES=/run/opengl-driver/share/glvnd/egl_vendor.d/10_nvidia.json
         export LIBVA_DRIVER_NAME=nvidia
         export NVD_BACKEND=direct
@@ -728,10 +711,6 @@
   obs-cmd-wrapped = mkObsScript "obs-cmd" ''exec obs-cmd "$@"'';
   obs-record-toggle = mkObsScript "obs-record-toggle" "obs-cmd recording toggle";
   obs-stream-toggle = mkObsScript "obs-stream-toggle" "obs-cmd streaming toggle";
-  # obs-cmd prints text, not JSON: "recording status-active" exits 0 only while recording,
-  # "streaming status" prints "Active: true|false", "replay status" prints
-  # "Replay Buffer is (not) running". The replay buffer is "replay", the virtual camera
-  # "virtual-camera" (which has no status).
   obs-replay-save = mkObsScript "obs-replay-save" "obs-cmd replay save";
   obs-replay-toggle = mkObsScript "obs-replay-toggle" "obs-cmd replay toggle";
   obs-vcam-toggle = mkObsScript "obs-vcam-toggle" "obs-cmd virtual-camera toggle";
@@ -751,20 +730,6 @@
     echo "rec=$rec stream=$stream replay=$replay"
   '';
 
-  # obs-toggle: launch OBS if not running; gracefully stop it if it is.
-  #
-  # pgrep target: on NixOS the `obs` binary in PATH is a shell wrapper — the actual
-  # running process is `.obs-wrapped`. pgrep -x obs never matches it; pgrep -x '.obs-wrapped' does.
-  #
-  # Shutdown order:
-  #   1. stop replay buffer (flush buffered frames)
-  #   2. stop recording (OBS muxes and seals the container)
-  #   3. poll recording status up to 30 s until it is no longer active
-  #   4. stop OBS with SIGINT and wait for it to exit (safe only after the file is sealed)
-  # Graceful OBS shutdown. SIGINT makes OBS save everything and close its main window, the same
-  # path as quitting from the GUI. SIGTERM only saves and quits the Qt loop, and a second signal
-  # during that teardown can save a half torn down scene collection. Only `.obs-wrapped` is
-  # signalled: a pattern like `pkill obs` also hits obs-cmd and these scripts themselves.
   stopObsFunction = ''
     stop_obs() {
       local pid
@@ -809,11 +774,6 @@
     '';
   };
 
-  # obs-proxy: creates Proxy/<name>.mov for every recording in the output folder that has
-  # none. It never encodes while OBS does (recording or replay buffer): the recording uses
-  # every NVENC engine, so a proxy job beside it would cost frames. When OBS starts encoding
-  # during a job, the job is stopped, its partial file removed, and the recording is picked
-  # up again on the next run.
   proxyCfg = obsCfg.output.proxy;
   proxyWidth = obsCfg.profile.outputWidth * proxyCfg.height / obsCfg.profile.outputHeight;
   proxyColorArgs =
@@ -834,8 +794,6 @@
       proxies="$recordings/Proxy"
       config="$HOME/.config/obs-studio/plugin_config/obs-websocket/config.json"
 
-      # True while OBS records or keeps its replay buffer, and while OBS runs but cannot be
-      # asked (unknown counts as encoding).
       obs_encodes() {
         if ! pgrep -x '.obs-wrapped' >/dev/null; then
           return 1
@@ -845,7 +803,6 @@
         fi
         OBS_WEBSOCKET_URL="obsws://localhost:$(jq -r '.server_port' "$config")/$(jq -r '.server_password' "$config")"
         export OBS_WEBSOCKET_URL
-        # obs-cmd prints text: "Active: true|false" and "Replay Buffer is (not) running"
         local recording replay
         if ! recording=$(obs-cmd recording status); then
           return 0
@@ -856,10 +813,6 @@
         [[ "$recording" != *"Active: false"* || "$replay" != *"Replay Buffer is not running"* ]]
       }
 
-      # Encodes the proxy of $master into $part: decoded and scaled on the GPU, or with
-      # "cpu" scaled on the CPU, for what NVDEC or scale_cuda cannot take (H.264 4:4:4,
-      # 8 bit 4:4:4 HEVC to 10 bit). Returns the status of ffmpeg; ends the script when
-      # OBS starts encoding meanwhile.
       encode() {
         local pipeline job
         if [ "$1" = gpu ]; then
@@ -867,7 +820,6 @@
         else
           pipeline=(-hwaccel cuda -i "$master" -vf "scale=${toString proxyWidth}:${toString proxyCfg.height}:flags=bicubic,format=p010le")
         fi
-        # shellcheck disable=SC2086
         ffmpeg -nostdin -hide_banner -loglevel error -y "''${pipeline[@]}" \
           -map 0:v:0 -map '0:a?' \
           -c:v hevc_nvenc -preset p4 -rc vbr -cq 23 -b:v 0 -maxrate 60M -bufsize 120M -profile:v main10 \
@@ -893,8 +845,6 @@
         exit 0
       fi
 
-      # Newest first: OBS names recordings by date and time, so the name order is the
-      # time order, and the recordings edited next are the latest ones
       shopt -s nullglob
       masters=("$recordings"/*.${obsCfg.output.format})
       for ((index = ''${#masters[@]} - 1; index >= 0; index--)); do
@@ -904,7 +854,6 @@
         if [ -e "$proxy" ]; then
           continue
         fi
-        # A master no larger than a proxy and in 4:2:0 already plays easily
         height=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of default=noprint_wrappers=1:nokey=1 "$master" | head -n 1)
         pixel_format=$(ffprobe -v error -select_streams v:0 -show_entries stream=pix_fmt -of default=noprint_wrappers=1:nokey=1 "$master" | head -n 1)
         if [ "$height" -le ${toString proxyCfg.height} ] && [[ "$pixel_format" != *444* && "$pixel_format" != *422* ]]; then
@@ -926,14 +875,6 @@
     '';
   };
 
-  # obs-ensure-open: Idempotently bring OBS to the running+recording state.
-  #
-  # Owns OBS state only — callers are responsible for any other side effects.
-  #
-  # State machine:
-  #   OBS not running        → exec obs-launch (args include --startrecording --startreplaybuffer)
-  #   OBS running, not rec   → start recording; ensure replay buffer also running
-  #   OBS running, recording → ensure replay buffer running; otherwise no-op
   obs-ensure-open = pkgs.writeShellApplication {
     name = "obs-ensure-open";
     runtimeInputs = [pkgs.jq pkgs.obs-cmd pkgs.procps pkgs.gnugrep];
@@ -960,13 +901,6 @@
     '';
   };
 
-  # obs-ensure-closed: Idempotently bring OBS to the stopped state.
-  #
-  # Owns OBS state only — callers are responsible for any other side effects.
-  #
-  # State machine:
-  #   OBS running     → graceful shutdown (stop replay → stop recording → wait → pkill)
-  #   OBS not running → no-op
   obs-ensure-closed = pkgs.writeShellApplication {
     name = "obs-ensure-closed";
     runtimeInputs = [pkgs.jq pkgs.obs-cmd pkgs.procps pkgs.coreutils];
@@ -994,15 +928,12 @@
         fi
         stop_obs
         ${lib.optionalString proxyCfg.enable ''
-        # OBS no longer encodes: the recordings of this session get their proxies now
         ${pkgs.systemd}/bin/systemctl --user start --no-block obs-proxy.service
       ''}
       fi
     '';
   };
 
-  # Deletes the seeded config files so the next nixos-rebuild re-applies Nix defaults.
-  # global.ini is not seeded (OBS manages it), so it is not removed here.
   obs-reset-config = pkgs.writeShellApplication {
     name = "obs-reset-config";
     text = ''
@@ -1582,9 +1513,6 @@ in {
           GameSound = {
             type = lib.mkDefault "pipewire_audio_application_capture";
             uuid = lib.mkDefault "b84d7fe9-1968-45f5-864d-d656d56b019b";
-            # obs-pipewire-audio-capture: CaptureMode 1 captures several applications,
-            # ExceptApp inverts the list, MatchPriorty (sic) 1 matches the application
-            # name before the binary
             settings = lib.mkDefault (
               if obsCfg.audio.gameSourceExcept == []
               then {TargetName = obsCfg.audio.gameSource;}
@@ -1604,8 +1532,6 @@ in {
             audioTracks = lib.mkDefault obsCfg.audio.gameSourceTracks;
             volume = lib.mkDefault obsCfg.audio.gameSourceVolume;
           };
-          # No filter: the microphone arrives processed (e.g. SM7B_Processed, limited at
-          # -1.5 dBFS), and a second processing stage in OBS would be baked into the take.
           "Shure SM7B" = {
             type = lib.mkDefault "pipewire_audio_input_capture";
             uuid = lib.mkDefault "9e0dd964-6f7e-4aca-9f09-f118d39826ab";
@@ -1615,8 +1541,6 @@ in {
             };
             audioTracks = lib.mkDefault obsCfg.audio.micTracks;
           };
-          # PipeWire/portal capture (hardware DMA-buf). On NVIDIA, obs-launch forces NVIDIA's EGL vendor.
-          # The portal RestoreToken is written back by OBS; resetOnSwitch clears it again.
           Screen = {
             type = lib.mkDefault "pipewire-desktop-capture-source";
             uuid = lib.mkDefault "cyme0001-0001-0001-0001-000000000006";
@@ -1688,8 +1612,6 @@ in {
       };
     };
 
-    # Proxies run when a recording lands in the output folder, every 10 minutes for the
-    # recordings that had to wait for OBS, and after obs-ensure-closed.
     systemd.user = lib.mkIf proxyCfg.enable {
       services.obs-proxy = {
         Unit.Description = "Proxies for OBS recordings";
@@ -1720,9 +1642,6 @@ in {
         "${persistPath}" = {
           directories = [
             ".config/obs-studio"
-            # The xdg-desktop-portal permission store lives here. Persisting it
-            # means the screencast restore token (seeded by obsInitConfig) survives
-            # reboots even before the next home-manager activation has run.
             ".local/share/flatpak/db"
           ];
         };
@@ -1751,12 +1670,6 @@ in {
         ]
         ++ lib.optional proxyCfg.enable obs-proxy;
 
-      # All config files use seed-if-absent so OBS can freely update them at runtime.
-      # global.ini is intentionally NOT seeded: OBS creates it on first run with the
-      # correct LastVersion, avoiding "unable to migrate global configuration" errors.
-      # The --profile/--collection flags in obs-launch ensure the right profile and
-      # scene collection are always loaded regardless of global.ini state.
-      # Run obs-reset-config to restore Nix defaults for all seeded files.
       activation.obsInitConfig = inputs.home-manager.lib.hm.dag.entryAfter ["writeBoundary"] ''
         OBS_DIR="$HOME/.config/obs-studio"
         PROFILE_DIR="$OBS_DIR/basic/profiles/${obsCfg.profile.name}"
@@ -1782,7 +1695,6 @@ in {
           seed "$OBS_DIR/basic/scenes/${obsCfg.scenes.name}.json" ${sceneCollectionFile}
         ''}
         ${lib.optionalString (obsCfg.websocket.passwordFile != null) ''
-          # The password comes from its file, never from the store.
           if [[ -r ${obsCfg.websocket.passwordFile} ]]; then
             websocket_config="$(mktemp)"
             ${pkgs.jq}/bin/jq --rawfile password ${obsCfg.websocket.passwordFile} \
@@ -1813,32 +1725,24 @@ in {
         inherit (obsCfg) enable;
         inherit (obsCfg) package;
         plugins = [
-          # === Capture ===
           pkgs.obs-studio-plugins.obs-vkcapture
-          # wlrobs uses zwlr_screencopy_manager_v1 directly (bypasses xdph portal)
-          # The portal path is stuck at BGRA 8-bit; direct screencopy may give proper HDR format
           pkgs.obs-studio-plugins.wlrobs
           pkgs.obs-studio-plugins.looking-glass-obs
           pkgs.obs-studio-plugins.droidcam-obs
 
-          # === Audio ===
           pkgs.obs-studio-plugins.obs-pipewire-audio-capture
           pkgs.obs-studio-plugins.waveform
           pkgs.obs-studio-plugins.obs-noise
           pkgs.obs-studio-plugins.obs-scale-to-sound
 
-          # === Encoding & Output ===
           pkgs.obs-studio-plugins.obs-gstreamer
           pkgs.obs-studio-plugins.obs-vaapi
           pkgs.obs-studio-plugins.obs-multi-rtmp
           pkgs.obs-studio-plugins.obs-aitum-multistream
           pkgs.obs-studio-plugins.obs-source-record
 
-          # === Network / Remote ===
-          # distroav (NDI) excluded: requires unfree ndi-6 SDK — add manually if needed
           pkgs.obs-studio-plugins.obs-teleport
 
-          # === Scene Management & Automation ===
           pkgs.obs-studio-plugins.advanced-scene-switcher
           pkgs.obs-studio-plugins.obs-move-transition
           pkgs.obs-studio-plugins.obs-transition-table
@@ -1846,7 +1750,6 @@ in {
           pkgs.obs-studio-plugins.obs-source-switcher
           pkgs.obs-studio-plugins.obs-source-clone
 
-          # === Filters & Effects ===
           pkgs.obs-studio-plugins.obs-shaderfilter
           pkgs.obs-studio-plugins.obs-composite-blur
           pkgs.obs-studio-plugins.obs-backgroundremoval
@@ -1855,19 +1758,16 @@ in {
           pkgs.obs-studio-plugins.obs-rgb-levels
           pkgs.obs-studio-plugins.obs-stroke-glow-shadow
           pkgs.obs-studio-plugins.obs-3d-effect
-          # obs-color-monitor excluded: broken build in current nixpkgs (missing Qt target)
           pkgs.obs-studio-plugins.obs-retro-effects
           pkgs.obs-studio-plugins.obs-vintage-filter
           pkgs.obs-studio-plugins.obs-mute-filter
 
-          # === Sources ===
           pkgs.obs-studio-plugins.obs-gradient-source
           pkgs.obs-studio-plugins.obs-replay-source
           pkgs.obs-studio-plugins.obs-text-pthread
           pkgs.obs-studio-plugins.obs-dir-watch-media
           pkgs.obs-studio-plugins.obs-media-controls
 
-          # === Overlays & Info ===
           pkgs.obs-studio-plugins.input-overlay
           pkgs.obs-studio-plugins.obs-tuna
           pkgs.obs-studio-plugins.obs-plugin-countdown
@@ -1875,8 +1775,6 @@ in {
       };
     };
 
-    # Override the OBS desktop entry so app launchers (anyrun, rofi, etc.)
-    # all go through obs-toggle: opens OBS if closed, gracefully stops it if running.
     xdg.desktopEntries."com.obsproject.Studio" = {
       name = "OBS Studio";
       genericName = "Streaming/Recording Software";

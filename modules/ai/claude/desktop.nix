@@ -42,10 +42,6 @@
   xdg-utils,
 }: let
   pname = "claude-desktop";
-  # Official Anthropic apt repository for the native Linux build. New version:
-  #   curl -s https://downloads.claude.ai/claude-desktop/apt/stable/dists/stable/main/binary-amd64/Packages
-  # take the last stanza and convert its SHA256 with
-  #   nix hash convert --hash-algo sha256 --to sri <hex>
   version = "2.9939.4";
   aptRepo = "https://downloads.claude.ai/claude-desktop/apt/stable";
   srcs = {
@@ -105,7 +101,6 @@ in
       libxcb
     ];
 
-    # dlopen'd by Chromium/Electron, so not visible in DT_NEEDED.
     appendRunpaths = map (p: "${lib.getLib p}/lib") [
       libGL
       libnotify
@@ -117,8 +112,6 @@ in
 
     unpackPhase = ''
       runHook preUnpack
-      # dpkg-deb -x would keep the SUID bit on chrome-sandbox, which the
-      # sandboxed builder refuses.
       mkdir unpacked
       dpkg-deb --fsys-tarfile $src \
         | tar -x -C unpacked --no-same-owner --no-same-permissions
@@ -129,16 +122,6 @@ in
     dontConfigure = true;
     dontStrip = true;
 
-    # Two env vars the app already implements but the release build disables:
-    #
-    # CLAUDE_CODE_LOCAL_BINARY: resolveHostBinary prefers a local Claude Code
-    # override, but the constructor call reading the variable was minified to
-    # a bare expression. Restored, so the Code tab runs the system claude
-    # instead of downloading its own into <userData>/claude-code/<version>/.
-    #
-    # CLAUDE_USER_DATA_DIR: sets userData (profile, login, single-instance
-    # lock), but packaged builds delete it at startup. Kept, so every account
-    # gets its own profile and the instances run side by side.
     buildPhase = ''
       runHook preBuild
       resources=usr/lib/${pname}/resources
@@ -151,7 +134,6 @@ in
         --replace-fail 'delete process.env.CLAUDE_USER_DATA_DIR,' ""
       rm -rf $resources/app.asar $resources/app.asar.unpacked
       asar pack app $resources/app.asar --unpack '{*.node,github-mcp-server}'
-      # asar drops the executable bit on unpacked files.
       chmod +x $resources/app.asar.unpacked/resources/github-mcp/github-mcp-server
       runHook postBuild
     '';
@@ -163,8 +145,6 @@ in
       cp -r usr/lib usr/share $out/
       rm -rf $out/share/lintian
 
-      # The store cannot carry SUID bits, and NixOS has unprivileged user
-      # namespaces, so Chromium uses the userns sandbox instead.
       rm $out/lib/${pname}/chrome-sandbox
 
       desktopFile=$out/share/applications/com.anthropic.Claude.desktop
@@ -172,9 +152,6 @@ in
         --replace-fail "Exec=claude-desktop" "Exec=$out/bin/claude-desktop"
 
       mkdir -p $out/bin
-      # Chromium only picks libsecret on desktops it knows (GNOME, KDE, ...).
-      # Elsewhere, e.g. Hyprland, safeStorage falls back to basic_text, so the
-      # app refuses to persist its login.
       makeWrapper $out/lib/${pname}/${pname} $out/bin/${pname} \
         --add-flags "--ozone-platform-hint=auto" \
         --add-flags "--enable-features=WaylandWindowDecorations" \

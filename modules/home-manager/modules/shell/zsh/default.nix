@@ -112,9 +112,6 @@ in {
           enable = true;
         };
         initContent =
-          /*
-          bash
-          */
           ''
             autoload -U colors && colors
             zstyle ':completion*' menu select
@@ -167,8 +164,6 @@ in {
               then ''
                 eval "$(direnv hook zsh)"
 
-                # When direnv loads a devshell (adds nix store paths to XDG_DATA_DIRS),
-                # pick up any zsh completions those packages installed via installShellFiles.
                 autoload -Uz add-zsh-hook
                 _direnv_pickup_completions() {
                   [[ -z "$XDG_DATA_DIRS" ]] && return
@@ -193,7 +188,6 @@ in {
               ''
               else ""
             }
-            # V: open Videos directory — prefers /mnt/raid/Videos when the ZFS pool is mounted
             function V() {
               if ${pkgs.util-linux}/bin/mountpoint -q /mnt/raid 2>/dev/null; then
                 ${explorer} /mnt/raid/Videos
@@ -203,9 +197,6 @@ in {
             }
           '';
         profileExtra =
-          /*
-          bash
-          */
           ''
             export LESS=-R
             export LESS_TERMCAP_mb="$(printf '%b' '[1;31m')"

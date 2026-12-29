@@ -2,8 +2,6 @@
 pkgs.writeShellScriptBin "qs-nvidia" ''
   set -euo pipefail
 
-  # Query GPU 0: name, driver_version, utilization.gpu, memory.used, memory.total,
-  # temperature.gpu, power.draw, fan.speed, clocks.gr, clocks.mem
   IFS=',' read -r gpu_name driver_ver gpu_util mem_used mem_total gpu_temp power_draw fan_speed clock_gr clock_mem < <(
     nvidia-smi \
       --id=0 \

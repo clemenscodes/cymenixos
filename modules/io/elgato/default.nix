@@ -18,13 +18,6 @@
   sc0710 = config.boot.kernelPackages.callPackage ./sc0710.nix {};
   sc0710-cli = pkgs.callPackage ./sc0710-cli.nix {};
   sc0710-firmware = pkgs.callPackage ./sc0710-firmware.nix {};
-  # The driver allocates its DMA chains with dma_alloc_coherent at every STREAMON. In an identity
-  # domain (iommu=pt) that needs physically contiguous segments, and once the memory of the host is
-  # fragmented, for example by a guest that pins its RAM, every start of a stream fails with -12 until
-  # the memory is compacted. A translating domain maps the chains from any pages. Only the IOMMU group
-  # of the card changes, every other device keeps the domain of the boot. The group takes its type
-  # only while no driver is bound, so the module never autoloads the driver: udev sets the type when
-  # the card appears and loads the driver after it.
   domainProgram = pkgs.writeShellScript "sc0710-translated-domain" ''
     device=/sys/bus/pci/devices/$1
     group=$(${pkgs.coreutils}/bin/readlink -f "$device/iommu_group")

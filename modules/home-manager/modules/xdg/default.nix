@@ -178,7 +178,7 @@ in
       };
       configFile = {
         nixpkgs = {
-          text = /* nix */ ''
+          text = ''
             {
               packageOverrides = pkgs: {
                 nur =

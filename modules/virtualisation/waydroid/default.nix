@@ -13,18 +13,7 @@
   propScript = pkgs.writeShellScript "waydroid-base-props" ''
     prop=/var/lib/waydroid/waydroid_base.prop
     [ -f "$prop" ] || exit 0
-    # waydroid init pins the DRM render node once, in both
-    # lxc/waydroid/config_nodes and gralloc.gbm.device, but renderD
-    # numbers shift when GPUs are added or probe in a different order.
-    # Mesa cannot drive an nvidia node (hwcomposer segfaults, black
-    # screen), so let waydroid pick the node again on every container
-    # start. The offline upgrade downloads nothing, it only regenerates
-    # the lxc config and the base props.
     ${config.virtualisation.waydroid.package}/bin/waydroid upgrade --offline
-    # A broken session crash-loops Android services every few seconds,
-    # and each crash would land as a host coredump (thousands a day,
-    # gigabytes in /var/lib/systemd/coredump). systemd-coredump honours
-    # RLIMIT_CORE, so zeroing it for the container drops those dumps.
     lxc_config=/var/lib/waydroid/lxc/waydroid/config
     ${pkgs.gnugrep}/bin/grep -q '^lxc.prlimit.core' "$lxc_config" \
       || echo 'lxc.prlimit.core = 0' >> "$lxc_config"
@@ -42,12 +31,6 @@
     ''}
   '';
 
-  # When the display stack breaks inside a session (hwcomposer abort,
-  # SurfaceFlinger gone), Android does not recover: init restarts the
-  # crashing services forever and the headless session keeps burning
-  # CPU for days. A real crash shows up as SIGABRT or SIGSEGV on an init
-  # service (SIGKILL is only the collateral of a restart), so too many
-  # of those in a short window stop the session.
   crashWatchdog = pkgs.writeShellApplication {
     name = "waydroid-crash-watchdog";
     runtimeInputs = [pkgs.systemd pkgs.gnugrep pkgs.coreutils config.virtualisation.waydroid.package];
@@ -80,16 +63,6 @@
     name = "waydroid-ui";
     runtimeInputs = [pkgs.cage pkgs.waydroid pkgs.coreutils pkgs.gnugrep pkgs.procps pkgs.util-linux pkgs.hyprland];
     text = ''
-      # Single-instance guard. A second cage trying to attach to a
-      # waydroid session that's already attached to another cage will
-      # spin forever on 'Failed to get service waydroidplatform', stick
-      # the session, and the only fix is killing both cages plus the
-      # container — so refuse the second launch up front.
-      # Single-instance guard. A second cage attaching to a session
-      # that's already owned by another cage spins on 'Failed to get
-      # service waydroidplatform'. If the cage window still exists
-      # (e.g. on a non-active workspace) just focus it instead of
-      # refusing.
       lockdir="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/waydroid-ui"
       mkdir -p "$lockdir"
       lockfile="$lockdir/lock"
@@ -100,10 +73,6 @@
         exit 0
       fi
 
-      # Find the amdgpu render node — Android renders via mesa minigbm
-      # on the AMD iGPU. Its DPM 'auto' governor doesn't ramp the iGPU
-      # up under sustained 4K Android workloads even at 100% busy, so
-      # pin it to 'high' while a session is alive and restore on exit.
       amd_card=""
       for c in /sys/class/drm/card[0-9]*; do
         [ -d "$c/device" ] || continue
@@ -120,8 +89,7 @@
         prev_perf="$(cat "$perf_file")"
         if sudo -n sh -c "echo high > $perf_file" 2>/dev/null; then
           echo "waydroid-ui: pinned $amd_card to high perf (was $prev_perf)"
-          # shellcheck disable=SC2064
-          trap "sudo -n sh -c 'echo $prev_perf > $perf_file' 2>/dev/null || true; waydroid session stop >/dev/null 2>&1 || true" EXIT
+          trap 'sudo -n sh -c "echo $prev_perf > $perf_file" 2>/dev/null || true; waydroid session stop >/dev/null 2>&1 || true' EXIT
         else
           echo "waydroid-ui: could not bump iGPU clock (sudo prompt or denied); continuing anyway"
           trap "waydroid session stop >/dev/null 2>&1 || true" EXIT
@@ -130,13 +98,6 @@
         trap "waydroid session stop >/dev/null 2>&1 || true" EXIT
       fi
 
-      # NB: closing the cage window in Hyprland (Mod+Q etc.) only
-      # sends xdg_toplevel.close, which cage 0.3.0 ignores because its
-      # wrapped command ('waydroid show-full-ui') is still alive. The
-      # clean exit path is the 'Stop Waydroid' desktop entry, which
-      # calls 'waydroid session stop' — that exits show-full-ui, which
-      # exits cage, which lets this script's EXIT trap restore the
-      # iGPU governor.
       cage -- waydroid show-full-ui "$@"
     '';
   };
@@ -240,17 +201,8 @@ in {
       };
     };
 
-    # When the cage wlroots window closes (e.g. Mod+Q in Hyprland),
-    # tear the waydroid session down so the next launch starts clean.
-    # Without this the session lingers in RUNNING state, the next
-    # cage attaches to nothing, and the user sees no window.
     modules.io.hyprhook.rules = lib.mkIf config.modules.io.hyprhook.enable [
       {
-        # cage 0.3.0 hardcodes xdg_toplevel.app_id="wlroots" and
-        # propagates the inner client's title — for
-        # 'cage -- waydroid show-full-ui' that title is literally
-        # "Waydroid". AND both so the rule only fires for the cage
-        # instance running Waydroid, not other wlroots nested setups.
         class = "^wlroots$";
         title = "^Waydroid$";
         on_close = ["${pkgs.waydroid}/bin/waydroid" "session" "stop"];

@@ -175,8 +175,6 @@ in {
                   name = "hypervisor";
                 }
                 {
-                  # Disable VMX exposure to prevent Windows from activating
-                  # Hyper-V / VBS which regresses gaming performance by ~5-12%
                   policy = "disable";
                   name = "vmx";
                 }
@@ -255,9 +253,6 @@ in {
               ioapic.driver = "kvm";
             };
 
-            # SPICE is required even on the GPU passthrough VM: Looking Glass uses
-            # the SPICE channel for clipboard sync and keyboard mapping (spicevmc).
-            # VNC is only needed for the install/display variants.
             spiceGraphics = [
               {
                 type = "spice";
@@ -390,9 +385,6 @@ in {
                 memoryBacking = {
                   source.type = "memfd";
                   access.mode = "shared";
-                  # 2 MB hugepages collapse 32 GB from ~8M TLB entries to ~16K,
-                  # directly improving frame pacing and reducing VRAM stall latency.
-                  # Requires hugepages=16384 in boot.kernelParams.
                   hugepages = {};
                 };
 
@@ -401,8 +393,6 @@ in {
                   count = 16;
                 };
 
-                # Dedicated I/O thread keeps disk completions off the vCPU threads,
-                # eliminating storage-induced microstutter during asset streaming.
                 iothreads = {count = 1;};
 
                 numatune.memory = {
@@ -426,8 +416,6 @@ in {
                       }
                     )
                     16;
-                  # Pin QEMU emulator and I/O threads to non-isolated host CPUs so
-                  # they cannot preempt guest vCPUs and cause microstutter.
                   emulatorpin = {cpuset = "8-15,24-31";};
                   iothreadpin = [
                     {
@@ -514,11 +502,6 @@ in {
             };
           in {
             domains = [
-              # Production VM: GPU passthrough + Looking Glass display.
-              # SPICE kept for clipboard and keyboard mapping via spicevmc channel.
-              # VNC removed — display is handled entirely via IVSHMEM (Looking Glass).
-              # NOTE: Windows must have VirtIO storage drivers installed before
-              # switching from SATA; boot win11-install once to pre-install them.
               (mkDomain {
                 name = "win11";
                 uuid = "99901f8b-8c80-9518-a6a1-2cf05dcd371e";
@@ -546,8 +529,6 @@ in {
                 ];
               })
 
-              # Installation VM: no GPU passthrough, VirtIO drivers ISO attached.
-              # Boot this first to install VirtIO storage drivers before using win11.
               (mkDomain {
                 name = "win11-install";
                 uuid = "99901f8b-8c80-9518-a6a1-2cf05dcd371f";
@@ -606,7 +587,6 @@ in {
                 ];
               })
 
-              # Display VM: GPU passthrough with a fallback virtio video model + SPICE/VNC.
               (mkDomain {
                 name = "win11-display";
                 uuid = "99901f8b-8c80-9518-a6a1-2cf05dcd3720";

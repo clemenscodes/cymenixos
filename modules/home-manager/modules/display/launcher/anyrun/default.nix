@@ -98,9 +98,6 @@ in {
           '';
         };
         extraCss =
-          /*
-          css
-          */
           ''
             :root {
               --bg-color: #313244;

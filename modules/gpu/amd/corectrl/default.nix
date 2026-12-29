@@ -31,9 +31,6 @@ in {
       polkit = {
         enable = true;
         extraConfig =
-          /*
-          javascript
-          */
           ''
             polkit.addRule(function(action, subject) {
               const isInit = action.id == "org.corectrl.helper.init" || action.id == "org.corectrl.helperkiller.init";

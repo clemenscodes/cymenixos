@@ -4,9 +4,6 @@
   ...
 }: {config, ...}: let
   cfg = config.modules.security;
-  # The card of the person may sit at any machine, so the PIN of every card
-  # request is asked on this machine and on every machine whose agent is
-  # forwarded below /run/user/<id>/gnupg-remote at once, the first answer wins.
   cardPinentry = import ../../../../../src/adapter/flavors/applications/keys/agent/gnupg/card_pinentry {
     packages = pkgs;
     identifier_variables = ["SUDO_UID"];

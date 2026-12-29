@@ -16,7 +16,6 @@ writeShellApplication {
           meeting_id="$1"
           metadata=$(find "$meetings_dir" -name "metadata.json" -print0 | xargs -0 grep -l "\"id\": \"$meeting_id\"" 2>/dev/null | head -1)
         else
-          # Fallback: latest meeting with actual content, sorted by ended_at
           metadata=$(
             find "$meetings_dir" -name "metadata.json" | while IFS= read -r f; do
               count=$(jq -r '.chunk_count // 0' "$f")
@@ -38,7 +37,6 @@ writeShellApplication {
         out_file="$meeting_dir/export.md"
         chunk_count=$(jq -r '.chunk_count' "$metadata")
 
-        # Wait for recording to stop
         timeout=120
         elapsed=0
         while [[ "$(jq -r '.status' "$metadata" 2>/dev/null)" == "active" ]]; do
@@ -50,7 +48,6 @@ writeShellApplication {
           (( elapsed += 2 ))
         done
 
-        # Wait for all chunks to be transcribed
         transcript_file="$meeting_dir/transcript.json"
         elapsed=0
         while true; do
@@ -86,13 +83,11 @@ writeShellApplication {
 
         printf '%s\n' "$output" | prettier --prose-wrap always --print-width 80 --parser markdown > "$out_file"
 
-        # Create a human-readable symlink named by recording time for easy navigation
         ended_at=$(jq -r '.ended_at // ""' "$metadata")
         if [[ -n "$ended_at" ]] && [[ "$ended_at" != "null" ]]; then
           readable_name=$(date -d "$ended_at" "+%Y-%m-%d_%H-%M" 2>/dev/null || true)
           if [[ -n "$readable_name" ]]; then
             link_path="$meetings_dir/$readable_name"
-            # Append short id suffix on collision (two meetings in the same minute)
             if [[ -e "$link_path" ]] && [[ "$(readlink -f "$link_path")" != "$meeting_dir" ]]; then
               link_path="''${link_path}_''${meeting_id:0:8}"
             fi

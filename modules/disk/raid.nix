@@ -79,9 +79,6 @@ in {
     };
   };
   config = lib.mkIf (config.modules.enable && cfg.enable) {
-    # Disko owns the full pipeline: partition → mdadm → btrfs format → fileSystems entry.
-    # The generated fileSystems entry uses /dev/md/<name>, which works once
-    # boot.swraid assembles the array under that name on every boot.
     disko.devices = {
       disk = diskEntries;
       mdadm = {
@@ -104,8 +101,6 @@ in {
     boot = {
       swraid = {
         enable = true;
-        # HOMEHOST any: assemble arrays regardless of hostname match.
-        # This ensures /dev/md/<name> is available before the filesystem mount.
         mdadmConf = ''
           HOMEHOST any
           MAILADDR root

@@ -9,13 +9,11 @@ buildNpmPackage {
   pname = "git-mcp-server";
   version = "2.10.0";
 
-  # Use the pre-built npm tarball (dist/index.js is included)
   src = fetchurl {
     url = "https://registry.npmjs.org/@cyanheads/git-mcp-server/-/git-mcp-server-2.10.0.tgz";
     hash = "sha256-ySBGO+YraVrMX9Wj/bvSsTcncLG5lr413r2DGQrqXug=";
   };
 
-  # Use a generated package-lock.json for the 3 runtime deps
   postPatch = ''
     cp ${./package-lock.json} package-lock.json
   '';
@@ -25,7 +23,6 @@ buildNpmPackage {
 
   nativeBuildInputs = [makeWrapper];
 
-  # Already pre-built in the npm tarball
   dontNpmBuild = true;
 
   installPhase = ''

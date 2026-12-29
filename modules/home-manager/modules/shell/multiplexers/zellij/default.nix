@@ -23,9 +23,6 @@ in {
       configFile = {
         "zellij/config.kdl" = {
           text =
-            /*
-            kdl
-            */
             ''
               keybinds clear-defaults=true {
                   locked {

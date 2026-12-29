@@ -19,17 +19,12 @@
     };
   };
 
-  # transformers 4.51.3 — the version microsoft/VibeVoice-1.5B was built and tested with.
-  # nixpkgs ships 5.x which removed VibeVoice TTS support; use 4.51.3 here.
   transformers451 = cudaPkgs.callPackage ./transformers.nix {};
 
-  # vibevoice PyPI package was built for transformers 4.51.x — no patches needed.
   vibevoicePkg = cudaPkgs.callPackage ./package.nix {inherit transformers451;};
 
   vibevoiceEnv = cudaPkgs.python3.withPackages (_ps: [vibevoicePkg]);
 
-  # Lightweight HTTP server: loads the model once, serves POST /generate
-  # Returns raw WAV bytes.
   serverScript = pkgs.writeText "vibevoice-server.py" ''
     #!/usr/bin/env python3
     """
@@ -176,7 +171,6 @@
     HTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
   '';
 
-  # CLI wrapper: vibevoice "text" [--voice /path.wav] [-o out.wav] [-p]
   vibevoiceCli = pkgs.writeShellScriptBin "vibevoice" ''
     set -euo pipefail
     PORT="''${VIBEVOICE_PORT:-8020}"

@@ -35,7 +35,7 @@ let
           | /bin/sh
       fi
       if [ -n "$router" ]; then
-        ip route add "$router" dev "$interface" # just in case if "$router" is not within "$ip/$mask" (e.g. Hetzner Cloud)
+        ip route add "$router" dev "$interface"
         ip route add default via "$router" dev "$interface"
       fi
       if [ -n "$dns" ]; then
@@ -129,7 +129,6 @@ in
 
     boot.initrd.preLVMCommands = mkIf (!config.boot.initrd.systemd.enable) (
       mkBefore (
-        # Search for interface definitions in command line.
         ''
           ifaces=""
           for o in $(cat /proc/cmdline); do
@@ -141,15 +140,12 @@ in
           done
         ''
 
-        # Otherwise, use DHCP.
         + optionalString doDhcp ''
-          # Bring up all interfaces.
           for iface in ${dhcpIfShellExpr}; do
             echo "bringing up network interface $iface..."
             ip link set dev "$iface" up && ifaces="$ifaces $iface"
           done
 
-          # Acquire DHCP leases.
           for iface in ${dhcpIfShellExpr}; do
             echo "acquiring IP address via DHCP on $iface..."
             udhcpc --quit --now -i $iface -O staticroutes --script ${udhcpcScript} ${udhcpcArgs}

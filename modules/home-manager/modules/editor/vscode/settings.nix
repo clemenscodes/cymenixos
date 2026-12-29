@@ -156,12 +156,8 @@ in {
               "testing.followRunningTest" = true;
               "testing.showAllMessages" = true;
               "typescript.updateImportsOnFileMove.enabled" = "always";
-              # Use the server shipped with the rust-analyzer extension instead of the one from a
-              # project toolchain: an older toolchain server rejects settings of the newer extension
-              # (e.g. inlayHints.implicitDrops.enable = "never" where it expects a boolean).
               "rust-analyzer.server.path" = "${pkgs.vscode-marketplace.rust-lang.rust-analyzer}/share/vscode/extensions/rust-lang.rust-analyzer/server/rust-analyzer";
               "vscode-neovim.logOutputToConsole" = true;
-              # The own configuration of cymenixvim, which starts its VSCode program inside vscode-neovim.
               "vscode-neovim.neovimClean" = false;
               "vscode-neovim.neovimExecutablePaths.linux" = "${inputs.cymenixvim.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/nvim";
               "vsicons.dontShowNewVersionMessage" = true;
@@ -169,16 +165,12 @@ in {
                 "vs-kubernetes.crd-code-completion" = "disabled";
               };
               "workbench.startupEditor" = "none";
-              # Nix-installed extensions lack gallery metadata, so VS Code would copy the
-              # read-only store copy to an SSH host and fail. The server fetches every
-              # declared extension from the marketplace itself; powerpc-syntax is not there.
               "remote.SSH.defaultExtensions" =
                 map (e: e.vscodeExtUniqueId)
                 (lib.remove pkgs.vscode-powerpc-syntax config.programs.vscode.profiles.default.extensions);
               "workbench.iconTheme" = lib.mkDefault "vscode-icons";
               "workbench.colorTheme" = lib.mkDefault "One Dark Darker";
               "whichkey.sortOrder" = "alphabetically";
-              # Generated from the binding catalog of cymenixvim, so both editors share their bindings.
               "whichkey.bindings" = inputs.cymenixvim.lib.whichKeyBindings;
             };
           };

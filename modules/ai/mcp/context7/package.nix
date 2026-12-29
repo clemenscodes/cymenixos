@@ -16,7 +16,6 @@ buildNpmPackage {
     hash = "sha256-cNm/NROFHy+3cOozzvC1WUhGb7bwccvOIiMt30lAN3E=";
   };
 
-  # context7 uses bun.lock; inject a generated npm package-lock.json
   postPatch = ''
     cp ${./package-lock.json} package-lock.json
   '';

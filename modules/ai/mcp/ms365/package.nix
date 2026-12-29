@@ -22,7 +22,6 @@ buildNpmPackage {
   nodejs = nodejs_22;
   makeCacheWritable = true;
 
-  # npm tarball ships pre-built dist; no build needed
   dontNpmBuild = true;
 
   npmFlags = ["--legacy-peer-deps" "--ignore-scripts"];
@@ -37,7 +36,6 @@ buildNpmPackage {
     cp -r node_modules $out/lib/ms-365-mcp-server/
     cp package.json $out/lib/ms-365-mcp-server/
 
-    # Patch logger to write logs to $HOME/.cache instead of the read-only nix store
     substituteInPlace $out/lib/ms-365-mcp-server/dist/logger.js \
       --replace-fail \
         'const logsDir = path.join(__dirname, "..", "logs");' \
@@ -51,7 +49,6 @@ buildNpmPackage {
       --add-flags "$out/lib/ms-365-mcp-server/dist/index.js"
   '';
 
-  # remove dangling symlinks before noBrokenSymlinks check
   preFixup = ''
     find $out -xtype l -delete
   '';

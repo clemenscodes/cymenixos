@@ -67,9 +67,6 @@ in {
     security = {
       polkit = {
         extraConfig =
-          /*
-          javascript
-          */
           ''
             polkit.addRule(function(action, subject) {
               if (action.id == "org.libvirt.unix.manage" && subject.isInGroup("wheel")) {

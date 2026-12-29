@@ -34,11 +34,7 @@ python3Packages.buildPythonPackage rec {
     aiortc
   ];
 
-  # vibevoice pins accelerate==1.6.0 and transformers==4.51.3 exactly.
-  # nixpkgs ships newer accelerate; our transformers451 satisfies the transformers pin.
-  # Relax all version constraints so pythonRuntimeDepsCheckHook passes.
   pythonRelaxDeps = true;
-  # gradio serves only the demo interface, never the inference, and nixpkgs marks it broken.
   pythonRemoveDeps = ["gradio"];
   nativeBuildInputs = with python3Packages; [pythonRelaxDepsHook];
 

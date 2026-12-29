@@ -4,12 +4,6 @@
   ...
 }: {config, ...}: let
   browsers = pkgs.playwright-driver.browsers;
-  # On NixOS the bundled browsers live in a read-only store path, and
-  # playwright-mcp 0.0.69 (a) defaults the chromium channel to
-  # "chrome-for-testing" (absent from the Nix bundle) and (b) creates its
-  # browser profile under PLAYWRIGHT_BROWSERS_PATH itself. Both fail in the
-  # store. This wrapper pins the bundled chromium binary and redirects the
-  # profile/output dirs to a writable cache location.
   wrapper = pkgs.writeShellScriptBin "playwright-mcp" ''
     set -euo pipefail
     output="$HOME/.cache/playwright-mcp/output"

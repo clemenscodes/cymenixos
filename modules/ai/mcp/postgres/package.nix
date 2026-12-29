@@ -17,9 +17,6 @@ python312Packages.buildPythonApplication {
 
   build-system = [python312Packages.hatchling];
 
-  # psycopg-pool defaults to 30s timeout for acquiring connections, causing MCP initialize
-  # to time out in Claude Code. Reduce to 5s so the server starts quickly even when DB
-  # is temporarily unreachable.
   postPatch = ''
     substituteInPlace src/postgres_mcp/sql/sql_driver.py \
       --replace-fail \
@@ -37,7 +34,6 @@ python312Packages.buildPythonApplication {
     instructor
   ];
 
-  # postgres-mcp pins pglast==7.2.0 but nixpkgs ships 7.11 which is compatible
   pythonRelaxDeps = ["pglast"];
 
   meta = {

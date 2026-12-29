@@ -31,9 +31,6 @@ in {
       };
     };
     xdg.configFile."mpv/scripts/merge-audio-tracks.lua".text = ''
-      -- Dynamically merge all audio tracks via amix so multi-track files
-      -- (e.g. OBS recordings with isolated stems) play as a single mix.
-      -- Single-track files are left untouched.
       local function merge_audio()
         local tracks = mp.get_property_native("track-list")
         local n = 0
@@ -95,8 +92,6 @@ in {
           "video/x-theora+ogg"
           "video/x-mkv"
         ];
-        # umpv is a companion script shipped with mpv that reuses a running instance;
-        # it registers its own desktop entry but we never want it as a default.
         unwanted = ["umpv.desktop" "brave-browser.desktop" "vlc.desktop"];
       in
         builtins.listToAttrs (map (mime: {

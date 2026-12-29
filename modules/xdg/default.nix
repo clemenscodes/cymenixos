@@ -47,10 +47,6 @@ in {
           ++ lib.optionals cfg.display.hyprland.enable [
             pkgs.xdg-desktop-portal-hyprland
           ];
-        # Explicit routing is required when multiple portal backends are installed.
-        # Without this, xdg-desktop-portal picks backends alphabetically and may
-        # choose gtk over hyprland, breaking screen capture in OBS and other apps.
-        # Hyprland sets XDG_CURRENT_DESKTOP=Hyprland, so the "Hyprland" block wins.
         config =
           if cfg.display.hyprland.enable
           then {

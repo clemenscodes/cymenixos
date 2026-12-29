@@ -21,7 +21,6 @@ buildNpmPackage {
 
   nativeBuildInputs = [makeWrapper];
 
-  # The package has a build script that compiles TypeScript
   postBuild = ''
     chmod +x dist/redis_server.js
   '';

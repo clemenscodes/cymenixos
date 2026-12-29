@@ -36,7 +36,7 @@
     src = fetchFromGitHub {
       owner = "kekeimiku";
       repo = "PointerSearcher-X";
-      rev = "ba2b5eab4856aa4ffb3ece0bd2c7d0917fa4e6ce"; # last commit on pince_fix_32 branch
+      rev = "ba2b5eab4856aa4ffb3ece0bd2c7d0917fa4e6ce";
       hash = "sha256-skOM2dx+u7dYbWywaC8dtUuJuXzc4Mm6skBbMfaTwfY=";
     };
 
@@ -51,14 +51,14 @@
     '';
   };
 in
-  stdenv.mkDerivation rec {
+  stdenv.mkDerivation {
     pname = "pince";
     version = "0.4.4";
 
     src = fetchFromGitHub {
       owner = "korcankaraokcu";
       repo = "PINCE";
-      rev = "v${version}";
+      rev = "17152ab1b04e90f934b69f544b97372e87c91bd5";
       hash = "sha256-+EnM+CIyAucWQi/s/wSvyRMGDN39XSpThuL873ghB3w=";
       fetchSubmodules = true;
     };
@@ -87,7 +87,6 @@ in
     dontWrapQtApps = true;
     dontUseCmakeConfigure = true;
 
-    # mostly taken from install.sh
     buildPhase = ''
       runHook preBuild
       pushd libscanmem-PINCE
@@ -104,7 +103,6 @@ in
       runHook postBuild
     '';
 
-    # mostly taken from ci/package.sh
     installPhase = ''
       runHook preInstall
       mkdir -p "$out"/share/pince
@@ -118,7 +116,6 @@ in
         "''${gappsWrapperArgs[@]}" \
         "''${qtWrapperArgs[@]}" \
         --prefix GI_TYPELIB_PATH : ${lib.getLib gtk3}/lib/girepository-1.0
-        # ^ not sure why this isn't automatically added by wrapGAppsHook
     '';
 
     passthru = {

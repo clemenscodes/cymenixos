@@ -1,8 +1,3 @@
-# This module builds the initial ramdisk, which contains an init
-# script that performs the first stage of booting the system: it loads
-# the modules necessary to mount the root file system, then calls the
-# init in the root file system to start the second boot stage.
-
 {
   config,
   options,
@@ -20,7 +15,6 @@ let
 
   kernel-name = config.boot.kernelPackages.kernel.name or "kernel";
 
-  # Determine the set of modules that we need to mount the root FS.
   modulesClosure = pkgs.makeModulesClosure {
     rootModules = config.boot.initrd.availableKernelModules ++ config.boot.initrd.kernelModules;
     kernel = config.system.modulesTree;
@@ -29,12 +23,8 @@ let
     inherit (config.boot.initrd) extraFirmwarePaths;
   };
 
-  # The initrd only has to mount `/` or any FS marked as necessary for
-  # booting (such as the FS containing `/nix/store`, or an FS needed for
-  # mounting `/`, like `/` on a loopback).
   fileSystems = filter utils.fsNeededForBoot config.system.build.fileSystems;
 
-  # A utility for enumerating the shared-library dependencies of a program
   findLibs = pkgs.buildPackages.writeShellScriptBin "find-libs" ''
     set -euo pipefail
 
@@ -61,7 +51,6 @@ let
       if [ -z ''${seen[$next]+x} ]; then
         seen[$next]=1
 
-        # Ignore the dynamic linker which for some reason appears as a DT_NEEDED of glibc but isn't in glibc's RPATH.
         case "$next" in
           ld*.so.?) continue;;
         esac
@@ -85,11 +74,6 @@ let
     done
   '';
 
-  # Some additional utilities needed in stage 1, like mount, lvm, fsck
-  # etc.  We don't want to bring in all of those packages, so we just
-  # copy what we need.  Instead of using statically linked binaries,
-  # we just copy what we need from Glibc and use patchelf to make it
-  # work.
   extraUtils =
     pkgs.runCommand "extra-utils"
       {
@@ -97,7 +81,7 @@ let
           nukeReferences
           bintools
         ];
-        allowedReferences = [ "out" ]; # prevent accidents like glibc being included in the initrd
+        allowedReferences = [ "out" ];
       }
       ''
         set +o pipefail
@@ -110,44 +94,33 @@ let
           cp -pdv $1 $out/bin
         }
 
-        # Copy BusyBox.
         for BIN in ${pkgs.busybox}/{s,}bin/*; do
           copy_bin_and_libs $BIN
         done
 
-        # Copy some util-linux stuff.
         copy_bin_and_libs ${pkgs.util-linux}/sbin/blkid
         copy_bin_and_libs ${lib.getOutput "mount" pkgs.util-linux}/bin/mount
 
-        # Copy dmsetup and lvm.
         copy_bin_and_libs ${getBin pkgs.lvm2}/bin/dmsetup
         copy_bin_and_libs ${getBin pkgs.lvm2}/bin/lvm
 
-        # Copy udev.
         copy_bin_and_libs ${udev}/bin/udevadm
         cp ${lib.getLib udev.kmod}/lib/libkmod.so* $out/lib
         copy_bin_and_libs ${udev}/lib/systemd/systemd-sysctl
         for BIN in ${udev}/lib/udev/*_id; do
           copy_bin_and_libs $BIN
         done
-        # systemd-udevd is only a symlink to udevadm these days
         ln -sf udevadm $out/bin/systemd-udevd
 
-        # Copy modprobe.
         copy_bin_and_libs ${pkgs.kmod}/bin/kmod
         ln -sf kmod $out/bin/modprobe
 
-        # Copy multipath.
         ${optionalString config.services.multipath.enable ''
           copy_bin_and_libs ${config.services.multipath.package}/bin/multipath
           copy_bin_and_libs ${config.services.multipath.package}/bin/multipathd
-          # Copy lib/multipath manually.
           cp -rpv ${config.services.multipath.package}/lib/multipath $out/lib
         ''}
 
-        # Copy secrets if needed.
-        #
-        # TODO: move out to a separate script; see #85000.
         ${optionalString (!config.boot.loader.supportsInitrdSecrets) (
           concatStringsSep "\n" (
             mapAttrsToList (
@@ -157,9 +130,6 @@ let
               in
               ''
                 mkdir -p $(dirname "$out/secrets/${dest}")
-                # Some programs (e.g. ssh) doesn't like secrets to be
-                # symlinks, so we use `cp -L` here to match the
-                # behaviour when secrets are natively supported.
                 cp -Lr ${source'} "$out/secrets/${dest}"
               ''
             ) config.boot.initrd.secrets
@@ -168,11 +138,8 @@ let
 
         ${config.boot.initrd.extraUtilsCommands}
 
-        # Copy ld manually since it isn't detected correctly
         cp -pv ${pkgs.stdenv.cc.libc.out}/lib/ld*.so.? $out/lib
 
-        # Copy all of the needed libraries in a consistent order so
-        # duplicates are resolved the same way.
         find $out/bin $out/lib -type f | sort | while read BIN; do
           echo "Copying libs for executable $BIN"
           for LIB in $(${findLibs}/bin/find-libs $BIN); do
@@ -184,11 +151,9 @@ let
           done
         done
 
-        # Strip binaries further than normal.
         chmod -R u+w $out
         stripDirs "$STRIP" "$RANLIB" "lib bin" "-s"
 
-        # Run patchelf to make the programs refer to the copied libraries.
         find $out/bin $out/lib -type f | while read i; do
           nuke-refs -e $out $i
         done
@@ -204,7 +169,6 @@ let
         done
 
         if [ -z "${toString (pkgs.stdenv.hostPlatform != pkgs.stdenv.buildPlatform)}" ]; then
-        # Make sure that the patchelf'ed binaries still work.
         echo "testing patched programs..."
         set -x
         $out/bin/ash -c 'echo hello world' | grep "hello world"
@@ -221,11 +185,8 @@ let
         ${config.boot.initrd.extraUtilsCommandsTest}
         set +x
         fi
-      ''; # */
+      '';
 
-  # Networkd link files are used early by udev to set up interfaces early.
-  # This must be done in stage 1 to avoid race conditions between udev and
-  # network daemons.
   linkUnits =
     pkgs.runCommand "link-units"
       {
@@ -276,31 +237,17 @@ let
               --replace ${udev} ${extraUtils}
         done
 
-        # Work around a bug in QEMU, which doesn't implement the "READ
-        # DISC INFORMATION" SCSI command:
-        #   https://bugzilla.redhat.com/show_bug.cgi?id=609049
-        # As a result, `cdrom_id' doesn't print
-        # ID_CDROM_MEDIA_TRACK_COUNT_DATA, which in turn prevents the
-        # /dev/disk/by-label symlinks from being created.  We need these
-        # in the NixOS installation CD, so use ID_CDROM_MEDIA in the
-        # corresponding udev rules for now.  This was the behaviour in
-        # udev <= 154.  See also
-        #   https://www.spinics.net/lists/hotplug/msg03935.html
         substituteInPlace $out/60-persistent-storage.rules \
           --replace ID_CDROM_MEDIA_TRACK_COUNT_DATA ID_CDROM_MEDIA
-      ''; # */
+      '';
 
-  # The init script of boot stage 1 (loading kernel modules for
-  # mounting the root FS).
   bootStage1 = pkgs.replaceVarsWith {
     src = ./stage-1-init.sh;
     isExecutable = true;
 
     postInstall = ''
       echo checking syntax
-      # check both with bash
       ${pkgs.buildPackages.bash}/bin/sh -n $target
-      # and with ash shell, just in case
       ${pkgs.buildPackages.busybox}/bin/ash -n $target
     '';
 
@@ -333,7 +280,6 @@ let
           sd:
           hasPrefix "/dev/" sd.device
           && !sd.randomEncryption.enable
-          # Don't include zram devices
           && !(hasPrefix "/dev/zram" sd.device)
         ) config.swapDevices
       );
@@ -365,8 +311,6 @@ let
     };
   };
 
-  # The closure of the init script of boot stage 1 is what we put in
-  # the initial RAM disk.
   initialRamdisk = pkgs.makeInitrd {
     name = "initrd-${kernel-name}";
     inherit (config.boot.initrd) compressor compressorArgs prepend;
@@ -416,7 +360,6 @@ let
     }) config.boot.initrd.extraFiles);
   };
 
-  # Script to add secret files to the initrd at bootloader update time
   initialRamdiskSecretAppender =
     let
       compressorExe = initialRamdisk.compressorExecutableFunction pkgs;
@@ -464,7 +407,6 @@ let
         ) config.boot.initrd.secrets
       )}
 
-      # mindepth 1 so that we don't change the mode of /
       (cd "$tmp" && find . -mindepth 1 | xargs touch -amt 197001010000 && find . -mindepth 1 -print0 | sort -z | cpio --quiet -o -H newc -R +0:+0 --reproducible --null) | \
         ${compressorExe} ${lib.escapeShellArgs initialRamdisk.compressorArgs} >> "$1"
     '';
@@ -747,7 +689,6 @@ in
         message =
           "boot.resumeDevice has to be an absolute path." + " Old \"x:y\" style is no longer supported.";
       }
-      # TODO: remove when #85000 is fixed
       {
         assertion =
           !config.boot.loader.supportsInitrdSecrets
@@ -779,7 +720,6 @@ in
           ;
       }
 
-      # generated in nixos/modules/system/boot/systemd/initrd.nix
       (mkIf (!config.boot.initrd.systemd.enable) { inherit initialRamdisk; })
     ];
 

@@ -29,7 +29,7 @@ in
     };
 
     boot.initrd.network.openvpn.configuration = mkOption {
-      type = types.path; # Same type as boot.initrd.secrets
+      type = types.path;
       description = ''
         The configuration file for OpenVPN.
 
@@ -51,14 +51,11 @@ in
       }
     ];
 
-    # Add kernel modules needed for OpenVPN
     boot.initrd.kernelModules = [
       "tun"
       "tap"
     ];
 
-    # Add openvpn and ip binaries to the initrd
-    # The shared libraries are required for DNS resolution
     boot.initrd.extraUtilsCommands = mkIf (!config.boot.initrd.systemd.enable) ''
       copy_bin_and_libs ${pkgs.openvpn}/bin/openvpn
       copy_bin_and_libs ${pkgs.iproute2}/bin/ip
@@ -78,7 +75,6 @@ in
       "/etc/initrd.ovpn" = cfg.configuration;
     };
 
-    # openvpn --version would exit with 1 instead of 0
     boot.initrd.extraUtilsCommandsTest = mkIf (!config.boot.initrd.systemd.enable) ''
       $out/bin/openvpn --show-gateway
     '';

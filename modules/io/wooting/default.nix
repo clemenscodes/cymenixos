@@ -17,8 +17,6 @@
     config = {
       allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) ["wootility"];
     };
-    # wootility-launcher zieht hyprland herein. Ohne das glaze Overlay wäre das
-    # ein zweites, ungepatchtes hyprland. Siehe overlays/hyprland.nix.
     overlays = [
       (import ../../../overlays/hyprland.nix)
     ];
@@ -59,11 +57,6 @@
       ];
     meta = pkgs.wootility.meta;
   };
-  # Electron on Wayland creates its window but doesn't call show() until the
-  # single-instance "activate" event fires. The window never appears on first
-  # launch; a second invocation signals the running process, which then shows it.
-  # This wrapper polls hyprctl for up to 3 s after launch and re-runs the binary
-  # if no window appears, replicating that second click automatically.
   wootilityLauncher = pkgs.writeShellApplication {
     name = "wootility-launcher";
     runtimeInputs = [pkgs.hyprland];
@@ -78,7 +71,6 @@
         fi
       done
 
-      # No window appeared — trigger the single-instance activate event.
       exec ${wootility}/bin/wootility "$@"
     '';
   };

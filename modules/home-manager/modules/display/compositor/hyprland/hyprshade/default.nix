@@ -83,7 +83,7 @@ in {
             void main() {
                 vec4 pixColor = texture2D(tex, v_texcoord);
                 vec3 color = vec3(pixColor[0], pixColor[1], pixColor[2]);
-                vec3 VIB_coefLuma = vec3(0.212656, 0.715158, 0.072186); // try both and see which one looks nicer.
+                vec3 VIB_coefLuma = vec3(0.212656, 0.715158, 0.072186);
                 float luma = dot(VIB_coefLuma, color);
                 float max_color = max(color[0], max(color[1], color[2]));
                 float min_color = min(color[0], min(color[1], color[2]));

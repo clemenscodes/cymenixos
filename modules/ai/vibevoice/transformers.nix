@@ -4,7 +4,6 @@
   fetchPypi,
   ...
 }:
-# transformers 4.51.3 — the version microsoft/VibeVoice-1.5B was built and tested with.
 python3Packages.buildPythonPackage rec {
   pname = "transformers";
   version = "4.51.3";
@@ -30,8 +29,6 @@ python3Packages.buildPythonPackage rec {
     tqdm
   ];
 
-  # nixpkgs tokenizers (0.22+) and huggingface-hub (1.x) are newer than the upper
-  # bounds transformers 4.51.3 pins but remain API-compatible.
   pythonRelaxDeps = [
     "huggingface-hub"
     "tokenizers"
@@ -39,7 +36,6 @@ python3Packages.buildPythonPackage rec {
   nativeBuildInputs = with python3Packages; [pythonRelaxDepsHook];
 
   postPatch = ''
-    # Remove strict upper-bound version pins that would raise ImportError at startup
     find . -name "dependency_versions_table.py" | \
       xargs sed -i \
         -e 's/tokenizers>=0\.21,<0\.22/tokenizers>=0.21/' \

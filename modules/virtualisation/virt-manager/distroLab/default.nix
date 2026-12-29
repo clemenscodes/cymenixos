@@ -8,13 +8,11 @@
   tcfg = cfg.distroLab;
   inherit (config.modules.users) user;
 
-  # RTX 3080 passthrough target (same card the Windows VM uses): 03:00.0 + .1
   source_address = bus: slot: function: {
     inherit bus slot function;
     domain = 0;
   };
 
-  # Deterministic, stable libvirt UUID derived from the domain name.
   mkUuid = s: let
     h = builtins.hashString "sha1" s;
   in
@@ -26,8 +24,6 @@
       (lib.substring 20 12 h)
     ];
 
-  # Per-distro persistent qcow2 created on libvirtd start (idempotent). Both the
-  # install and GPU variants of a distro share this one disk.
   mkDisk = name:
     pkgs.writeShellApplication {
       name = "qemu-mkdisk-${name}";
@@ -42,11 +38,6 @@
       '';
     };
 
-  # Image distros (igris) are already-built, directly bootable raw disk images, so
-  # they skip the installer flow entirely. The per-VM qcow2 the GPU domain boots is
-  # a throwaway overlay backed by the raw image. It is recreated fresh on every
-  # libvirtd start so the live system boots clean each session and the base image
-  # (a build artifact, often a read-only nix store path) is never mutated.
   mkOverlay = name: image:
     pkgs.writeShellApplication {
       name = "qemu-mkoverlay-${name}";
@@ -66,15 +57,8 @@
       '';
     };
 
-  # Three phases per distro, all sharing one qcow2 + one UEFI nvram:
-  #   "install" -> "<name>-install": SPICE, boots the ISO. Install the OS.
-  #   "setup"   -> "<name>-setup":   SPICE, boots the installed disk (no GPU).
-  #                Install the Nvidia driver + do post-install config here.
-  #   "gpu"     -> "<name>":         RTX 3080 passthrough, video=none (physical
-  #                monitor), host keyboard+mouse via evdev. Run the AppImage.
   mkDomain = name: iso: variant: let
     isGpu = variant == "gpu";
-    # Only the install phase boots the ISO first; setup/gpu boot the disk.
     bootIso = variant == "install";
     vmName =
       if isGpu
@@ -95,7 +79,6 @@
         count = tcfg.memoryGiB;
       };
 
-      # access.mode = shared is required for the virtiofs share.
       memoryBacking = {
         source.type = "memfd";
         access.mode = "shared";
@@ -112,8 +95,6 @@
         type = "hvm";
         arch = "x86_64";
         machine = "pc-q35-9.0";
-        # Plain (non-secure-boot) OVMF — distros with unsigned/custom kernels
-        # (CachyOS, Nobara, Bazzite) boot cleanly without secure boot.
         loader = {
           readonly = true;
           type = "pflash";
@@ -121,7 +102,6 @@
         };
         nvram = {
           template = "${pkgs.qemu}/share/qemu/edk2-i386-vars.fd";
-          # Shared per-distro (NOT per-variant) so install + GPU agree on boot.
           path = "/var/lib/libvirt/qemu/nvram/${name}_VARS.fd";
         };
         bootmenu.enable = true;
@@ -169,21 +149,12 @@
                 dev = "vda";
                 bus = "virtio";
               };
-              # install boots the ISO first; setup/gpu boot the installed disk.
               boot.order =
                 if bootIso
                 then 2
                 else 1;
             }
           ]
-          # The installer ISO is attached ONLY to the install variant. The three
-          # variants share one per-distro UEFI nvram, and the installer leaves its
-          # persisted BootOrder pointing at the CD. OVMF honors that persisted
-          # BootOrder over the per-device bootindex, so while a CD entry exists the
-          # setup/gpu variants boot the installer again instead of the installed
-          # disk. Omitting the cdrom from setup/gpu drops that entry entirely, so
-          # OVMF falls through to the installed disk — which is the whole point of
-          # the setup variant (install drivers on the bare OS, no GPU yet).
           ++ lib.optional bootIso {
             type = "file";
             device = "cdrom";
@@ -203,8 +174,6 @@
             boot.order = 1;
           };
 
-        # virtiofs share: drop the AppImage in tcfg.shareDir on the host, then
-        # `sudo mount -t virtiofs share /mnt` inside any guest.
         filesystem = [
           {
             type = "mount";
@@ -225,12 +194,6 @@
       };
     };
 
-    # GPU variant: 3080 passed through as the PRIMARY display (→ Elgato,
-    # video=none) and the host keyboard+mouse passed through via evdev — real,
-    # no compromises. ESCAPE HATCHES if the grab toggle ever misbehaves (so you
-    # NEVER pull power again): Alt+SysRq+E (kernel-level, works even mid-grab) or
-    # `ssh <host> distrolab-release` from your phone (surgical — frees input,
-    # keeps your session).
     gpuExtra = {
       devices =
         base.devices
@@ -267,11 +230,6 @@
               type = "evdev";
               source.dev = tcfg.mouse;
             }
-            # The evdev passthrough above injects RELATIVE motion, but the guest
-            # only auto-gets a PS/2 mouse whose aux port many guests never enable
-            # (the PS/2 keyboard works, the PS/2 mouse silently doesn't) — so the
-            # cursor wouldn't move at all. A USB mouse is enumerated by the guest's
-            # usbhid driver automatically, giving the motion somewhere to land.
             {
               type = "mouse";
               bus = "usb";
@@ -280,18 +238,11 @@
         };
     };
 
-    # install + setup phases: ordinary viewable SPICE/VNC desktop (no GPU).
     spiceExtra = {
       devices =
         base.devices
         // {
           video.model.type = "virtio";
-          # ich9 HD-audio card so the guest has a sound device. With the SPICE
-          # graphics below present, libvirt auto-attaches a SPICE audio backend,
-          # so guest audio streams to the SPICE client (virt-viewer/virt-manager)
-          # — no audio over the VNC fallback. The GPU variant doesn't need this:
-          # its audio rides the passed-through GPU's HDMI function (03:00.1) into
-          # the Elgato capture, played by distrolab-view.
           sound.model = "ich9";
           graphics = [
             {
@@ -345,7 +296,6 @@
     );
   };
 
-  # Three domains per installer distro: "<name>-install", "<name>-setup", "<name>".
   installerDomains = lib.concatLists (
     lib.mapAttrsToList (name: iso: [
       (mkDomain name iso "install")
@@ -355,17 +305,10 @@
     tcfg.distros
   );
 
-  # One domain per image distro: just "<name>", the GPU variant. It reuses the
-  # exact same gpu machinery (3080 passthrough, video=none, evdev), but the qcow2
-  # it boots is the throwaway overlay over the raw image, so there is no installer
-  # ISO and no install/setup phase. The iso argument is unused by the gpu variant.
   imageDomains = lib.mapAttrsToList (name: image: mkDomain name image "gpu") tcfg.images;
 
   domains = installerDomains ++ imageDomains;
 
-  # Emergency get-my-devices-back: stops any running GPU VM, which releases the
-  # evdev grab and returns the keyboard/mouse to the host. Run it out-of-band:
-  # `ssh <host> distrolab-release` from your phone, or after Alt+SysRq+E.
   distrolab-release = pkgs.writeShellApplication {
     name = "distrolab-release";
     runtimeInputs = [pkgs.libvirt];
@@ -379,30 +322,8 @@
     '';
   };
 
-  # Low-latency viewer for the GPU variant's output. The 3080 renders into the
-  # Elgato 4K Pro (sc0710); this displays it with GStreamer. mpv/ffmpeg's
-  # libavdevice v4l2 path is BROKEN on this card (VIDIOC_QBUF: Bad file
-  # descriptor -> <1fps); GStreamer's v4l2src mmap path captures a clean 60fps.
-  # DMABUF zero-copy is unsupported by the sc0710 (buffer pool activation fails),
-  # so io-mode=mmap; glupload/glcolorconvert do the YUYV->RGB on the GPU;
-  # sync=false renders each frame on arrival for the lowest latency. Fullscreen
-  # the window (Hyprland Super+F) for direct-scanout to shave another frame; it
-  # needs no focus since input reaches the guest over evdev, not the window.
-  # NOTE: capture-card display floors at ~2-3 frames of latency (the card must
-  # receive a whole frame before handing it over) — fine for install/click
-  # testing, laggy for fast pointer work; that floor is structural, not tunable.
   gstViewPkgs = with pkgs.gst_all_1; [gstreamer gst-plugins-base gst-plugins-good];
 
-  # Viewer + audio bridge, run as a plain script IN THE USER'S SESSION (NOT a
-  # systemd --user service — that ran in a different session slice and never got
-  # audio out; the in-session script is the only thing that ever worked).
-  #
-  # The audio loop runs gst `alsasrc` on the raw sc0710 continuously in the
-  # background and plays to pulsesink, so a brief sound in the VM is bridged to the
-  # speakers in real time — you press the test button once and hear it. The
-  # WirePlumber rule in the config block frees the raw device so alsasrc can open it.
-  # alsasrc exits when the HDMI audio stream drops and the loop relaunches it, so it
-  # self-recovers. The trap reaps the audio loop when the viewer window is closed.
   distrolab-view = pkgs.writeShellApplication {
     name = "distrolab-view";
     runtimeInputs = [pkgs.v4l-utils pkgs.libnotify pkgs.procps] ++ gstViewPkgs;
@@ -427,18 +348,10 @@
         exit 1
       fi
 
-      # Free the single capture device from a previously force-closed view whose
-      # EXIT trap never fired, so a stale alsasrc (audio) or v4l2src (video) is
-      # still holding it and would make this launch silent or "device busy". Use
-      # SIGINT so gstreamer runs STREAMOFF cleanly. Never SIGKILL a video capture
-      # mid-stream: that leaves the sc0710 DMA engine wedged (the watchdog keeps
-      # logging "stalled video channel") and only a power cycle of the card
-      # recovers it.
       pkill -INT -f "alsasrc device=hw:CARD=sc0710" 2>/dev/null || true
       pkill -INT -f "v4l2src device=$dev" 2>/dev/null || true
       sleep 1
 
-      # Continuous HDMI-audio bridge in the background.
       audio_loop() {
         while true; do
           gst-launch-1.0 alsasrc device=hw:CARD=sc0710,DEV=0 '!' audioconvert '!' audioresample '!' pulsesink >/dev/null 2>&1 || true
@@ -448,14 +361,9 @@
       audio_loop &
       audio_pid=$!
 
-      # Video in the background so the watchdog below can stop it cleanly.
       gst-launch-1.0 v4l2src device="$dev" io-mode=mmap '!' glupload '!' glcolorconvert '!' glimagesink sync=false &
       video_pid=$!
 
-      # Stop the video pipeline without ever SIGKILLing it: SIGINT first so
-      # gstreamer sends EOS and runs STREAMOFF, then escalate to SIGTERM if it is
-      # stalled and ignores the interrupt. A SIGKILL here would wedge the sc0710
-      # DMA until the card is power-cycled.
       stop_video() {
         kill -INT "$video_pid" 2>/dev/null || true
         for _ in 1 2 3; do
@@ -466,13 +374,6 @@
       }
       trap 'stop_video; kill "$audio_pid" 2>/dev/null || true; pkill -INT -f "alsasrc device=hw:CARD=sc0710" 2>/dev/null || true' EXIT
 
-      # Signal-loss watchdog. When the GPU VM stops driving HDMI, v4l2src stops
-      # delivering buffers and glimagesink stalls into a window that can never be
-      # closed. Poll the capture device, and when it reports no signal for a few
-      # seconds, fall through so the EXIT trap stops the pipeline and the window
-      # closes instead of hanging forever. Querying DV timings does not disturb
-      # the running capture. Closing the window normally exits gst-launch, which
-      # ends this loop too.
       no_signal=0
       while kill -0 "$video_pid" 2>/dev/null; do
         width="$(v4l2-ctl -d "$dev" --query-dv-timings 2>/dev/null | grep -i "active width" | grep -oE "[0-9]+" | head -1)" || true
@@ -489,8 +390,6 @@
     '';
   };
 
-  # Desktop entry so the viewer shows up in the app launcher (quickshell reads
-  # .desktop files from the system profile's share/applications).
   distrolab-view-desktop = pkgs.makeDesktopItem {
     name = "distrolab-view";
     desktopName = "distroLab View";
@@ -514,24 +413,11 @@ in {
             // {default = false;};
           keyboard = lib.mkOption {
             type = lib.types.str;
-            # xremap grabs the physical Wooting and re-emits a VIRTUAL keyboard;
-            # that virtual device is what actually carries keystrokes, so it's
-            # what the VM must grab. Grabbing the raw Wooting fights xremap and
-            # the release toggle never sees your keys. The udev rule below pins
-            # the xremap virtual device to this stable symlink.
             default = "/dev/input/xremap-kbd";
             description = "evdev keyboard passed to the GPU variants — the xremap virtual keyboard (the real source of keystrokes on this host).";
           };
           mouse = lib.mkOption {
             type = lib.types.str;
-            # The Razer Viper V3 Pro enumerates under DIFFERENT by-id paths
-            # depending on connection: the wireless dongle reports
-            # usb-Razer_Razer_Viper_V3_Pro-event-mouse, but plugging the charging
-            # cable in (wired mode) reports usb-1532_Razer_Viper_V3_Pro_…-event-mouse.
-            # Hardcoding either path means the GPU VM fails to start in the other
-            # mode ("Path … is not accessible: No such file or directory"). The
-            # udev rule below pins the Razer pointer node (vendor 1532, whichever
-            # mode) to this stable symlink so charging the mouse never breaks the VM.
             default = "/dev/input/distrolab-mouse";
             description = "evdev mouse passed to the GPU variants — a stable udev symlink to the Razer pointer that follows it across wired (charging) and wireless (dongle) modes.";
           };
@@ -611,10 +497,6 @@ in {
 
     environment.systemPackages = [distrolab-release distrolab-view distrolab-view-desktop];
 
-    # Stop WirePlumber from claiming the sc0710 capture card so the raw ALSA device
-    # (hw:CARD=sc0710) is free for distrolab-view's alsasrc audio loop to open;
-    # otherwise WirePlumber holds it exclusively and alsasrc gets "device busy".
-    # (Video is v4l2, wholly unaffected by this.)
     services.pipewire.wireplumber.extraConfig."99-distrolab-sc0710-raw" = {
       "monitor.alsa.rules" = [
         {
@@ -624,10 +506,6 @@ in {
       ];
     };
 
-    # xremap re-emits your keystrokes through a virtual input device; give it a
-    # stable symlink so the GPU VM grabs the node that actually carries keys
-    # (and so the ctrl-ctrl release toggle works — it was failing because we
-    # were grabbing the raw, xremap-owned Wooting instead).
     services.udev.extraRules = ''
       SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="xremap", ENV{ID_INPUT_KEYBOARD}=="1", SYMLINK+="input/xremap-kbd"
       SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="1532", ENV{ID_INPUT_MOUSE}=="1", SYMLINK+="input/distrolab-mouse"
