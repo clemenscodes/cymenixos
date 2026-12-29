@@ -60,5 +60,21 @@ switch ends with an error, and the old image with the old menu starts the older 
 
 The database `db` of the firmware needs the certificates of `matcha` and `sequwitie` for GRUB, the certificate of
 CachyOS for the kernel of Fortnite, and the digest of the driver in the ROM of every graphics card, without which a
-card shows no picture before Linux. This module enrolls no key, and none is appended by hand. Until the keys
+card shows no picture before Linux. None is appended by hand. Until the keys
 are enrolled, Secure Boot stays off, and Easy Anti-Cheat may refuse to run.
+
+With `modules.gaming.fortnite.secureBoot.enable = true` the machine writes the keys itself at the first start in Setup
+Mode, through the program in `menu/enrollment`. The owner does this once in the setup of the firmware of ASUS:
+
+1. `Boot`, `Secure Boot`: `OS Type` to `Windows UEFI mode`
+2. `Secure Boot Mode` to `Custom`
+3. `Key Management`: `Clear Secure Boot Keys`, and confirm
+4. `F10`, and confirm
+
+The next start is the normal system. `key-enrollment.nix` writes the keys before the login, reads them back, selects
+`BootED00` as the next start and restarts the machine once, so the firmware starts Fortnite with Secure Boot active. A
+mark on the persisted disk, written before that restart, forbids a second one. Where a check refuses the keys or the
+restart is forbidden, the machine goes on to the login, and the console and a notification on the desktop state the
+reason. Outside of Setup Mode nothing happens.
+
+Where the firmware starts nothing afterwards, `OS Type` set to `Other OS` and `F10` start the machine as before.

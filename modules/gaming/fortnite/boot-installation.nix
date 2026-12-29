@@ -56,16 +56,18 @@ writeShellApplication {
     number=$(cat "/sys/class/block/$(basename "$partition")/partition")
     parameters="initrd=\\EFI\\fortnite\\initrd.img init=$specialisation/init"
     parameters="$parameters $(cat "$specialisation/kernel-params")"
-    if efibootmgr | grep --quiet '^Boot${entryNumber}'; then
+    entries=$(efibootmgr)
+    if grep --quiet '^Boot${entryNumber}' <<< "$entries"; then
       efibootmgr --quiet --delete-bootnum --bootnum ${entryNumber}
     fi
     efibootmgr --quiet --create-only --bootnum ${entryNumber} --disk "$disk" --part "$number" \
       --label Fortnite --loader '\EFI\fortnite\kernel.efi' --unicode "$parameters"
-    efibootmgr | grep --quiet '^Boot${entryNumber}'
-    if [ -e "$directory/previous.efi" ] && ! efibootmgr | grep --quiet '^Boot${previousEntryNumber}'; then
+    entries=$(efibootmgr)
+    grep --quiet '^Boot${entryNumber}' <<< "$entries"
+    if [ -e "$directory/previous.efi" ] && ! grep --quiet '^Boot${previousEntryNumber}' <<< "$entries"; then
       efibootmgr --quiet --create-only --bootnum ${previousEntryNumber} --disk "$disk" --part "$number" \
         --label 'NixOS without Secure Boot' --loader '\EFI\fortnite\previous.efi'
-      order=$(efibootmgr | sed --quiet 's/^BootOrder: //p')
+      order=$(sed --quiet 's/^BootOrder: //p' <<< "$entries")
       efibootmgr --quiet --bootorder "''${order:+$order,}${previousEntryNumber}"
     fi
   '';

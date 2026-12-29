@@ -8,3 +8,7 @@ The program refuses to write while `db` lacks that driver, and names its digest.
 Secure Boot is active at the next start, the signed loader starts, and a loader with another signature does not. It
 also refuses a loader that no key of `db` signed and a firmware that restores the keys of its vendor. An update of `PK` by
 another key leaves Setup Mode on, and the next run completes the keys.
+
+The program of the module Fortnite around it restarts the machine once after the write, and the firmware then starts the
+entry `BootED00` with Secure Boot active, where the program writes nothing and restarts nothing. It states its reason and
+does not restart where `db` lacks a driver, the mark of an earlier restart exists or the firmware has no such entry.

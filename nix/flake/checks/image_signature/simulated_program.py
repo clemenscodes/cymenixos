@@ -59,7 +59,10 @@ def answer_agent():
 
 if program == "setpriv":
     words = [word for word in arguments if not word.startswith("--re")]
-    os.execvp(words[1], words[1:])
+    if "--clear-groups" in words and os.geteuid() != 0:
+        sys.exit("setpriv: setgroups failed: Operation not permitted")
+    words = [word for word in words if word != "--clear-groups"]
+    os.execvp(words[0], words)
 elif program == "yubico-piv-tool":
     print("PIN tries left:\t2")
 else:

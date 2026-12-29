@@ -36,7 +36,8 @@ Setup Mode, so the `platform_update`, where it is stated, is written as it is, c
 machine is built.
 
 The program writes a variable in one piece into its file of efivarfs, since the firmware takes no part of one, and
-lifts the immutable flag of an existing file with `chattr -i` before. A variable whose data is the declared list stays.
+lifts the immutable flag of an existing file with `chattr -i` before. A variable whose data is the declared list stays. It reads `db` and `KEK` back before it writes `PK`, and
+`PK` after it, and ends with an error where the firmware states other data.
 
 ## The firmware of ASUS
 

@@ -53,6 +53,7 @@ class Race:
             "answers",
             "touches",
             "occupied",
+            "agent_starts",
             "runtime/gnupg",
             "runtime/p11-kit-remote/nani",
         ):
@@ -290,6 +291,48 @@ def occupied_card():
     return race
 
 
+def returned_agent(name, signer_program):
+    race = Race(name)
+    race.set_cards("local", matcha)
+    race.write("agent_starts", "local", signer_program)
+    race.start()
+    race.wait("window local")
+    race.answer("local", f"pin{matcha}")
+    race.wait("occupation local")
+    race.wait("blink local")
+    race.touch("local")
+    race.finish(matcha)
+    race.expect(len(race.events("window local")) == 1, "a second window")
+    race.report.seek(0)
+    race.expect("error:" not in race.report.read(), "an error of a card that is there")
+    return race
+
+
+def agent_before_login():
+    return returned_agent("agent_before_login", "token-login")
+
+
+def agent_before_signature():
+    return returned_agent("agent_before_signature", "osslsigncode")
+
+
+def cards_with_key():
+    race = Race("cards_with_key")
+    race.set_cards("local", matcha, sequwitie)
+    race.set_cards("nani")
+    race.start()
+    window = race.wait("window local")
+    serial = matcha if f"({matcha})" in window else sequwitie
+    race.expect(f"({serial})+in+amaru%0A" in window, "the named card")
+    time.sleep(2.5)
+    race.expect(not race.events("window nani"), "a window for a card that is plugged in here")
+    race.answer("local", f"pin{serial}")
+    race.wait("blink local")
+    race.touch("local")
+    race.finish(serial)
+    return race
+
+
 def broken_forwarding():
     race = Race("broken_forwarding")
     race.set_cards("nani", sequwitie)
@@ -339,6 +382,9 @@ cases = (
     awaited_card,
     several_images,
     occupied_card,
+    agent_before_login,
+    agent_before_signature,
+    cards_with_key,
     broken_forwarding,
     key_update,
     cancelled_window,

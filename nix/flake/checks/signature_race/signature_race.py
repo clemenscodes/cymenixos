@@ -312,8 +312,11 @@ def foreign_card():
 def two_cards_with_the_key():
     race = Race("two_cards_with_the_key")
     race.set_cards("local", matcha, sequwitie)
+    race.set_cards("nani")
     race.start()
     race.wait(lambda: race.windows("local"), "the window")
+    time.sleep(2.5)
+    race.expect(not race.windows("nani"), "a window for a card that is plugged in here")
     race.expect(names(sequwitie, "amaru")(race.windows("local")[0]), "the named card")
     race.answer("local", f"pin-{sequwitie}")
     race.touch("local", "touch")
@@ -335,6 +338,18 @@ def awaited_card_appears_elsewhere():
     race.answer("nani", f"pin-{sequwitie}")
     race.touch("nani", "touch")
     race.finish(sequwitie)
+    return race
+
+
+def occupied_pinentry():
+    race = Race("occupied_pinentry")
+    race.set_cards("local", matcha)
+    race.start()
+    race.answer("local", "ERR 67108926 Timeout <GPG Agent>", f"pin-{matcha}")
+    race.touch("local", "touch")
+    race.finish(matcha)
+    race.expect(len(race.windows("local")) == 2, "the request after the other window")
+    race.expect("ran+out" not in race.windows("local")[1], "an error of no window")
     return race
 
 
@@ -371,6 +386,7 @@ cases = (
     foreign_card,
     two_cards_with_the_key,
     awaited_card_appears_elsewhere,
+    occupied_pinentry,
     cancelled_windows,
 )
 with concurrent.futures.ThreadPoolExecutor(len(cases)) as executor:

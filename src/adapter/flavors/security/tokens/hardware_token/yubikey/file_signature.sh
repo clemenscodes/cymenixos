@@ -323,7 +323,7 @@ sign_here() {
   pin_error=""
   while :; do
     local_pin "$pin_error"
-    if [ -z "$card_pin" ] && [[ "$pin_reply" == *"ERR 83886142"* ]]; then
+    if [ -z "$card_pin" ] && [[ "$pin_reply" =~ ERR\ (83886142|67108926) ]]; then
       echo "yubikey: the window for the cards here closed after its time ran out; it asks again" >&2
       pin_error="$timeout_text"
       continue
@@ -389,7 +389,7 @@ sign_there() {
       "GET_PASSPHRASE --data X $pin_error PIN $(plus_text "$pin_text")" /bye < /dev/null)
     decode_pin "$pin_reply"
     card_pin="$decoded_pin"
-    if [ -z "$card_pin" ] && [[ "$pin_reply" == *"ERR 83886142"* ]]; then
+    if [ -z "$card_pin" ] && [[ "$pin_reply" =~ ERR\ (83886142|67108926) ]]; then
       echo "yubikey: the window of $remote_name closed after its time ran out; it asks again" >&2
       pin_error=$(plus_text "$timeout_text")
       continue

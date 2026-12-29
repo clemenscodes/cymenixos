@@ -127,7 +127,11 @@ read_card() {
   fi
   join_agent "$1"
   card_serials[$1]=""
+  plugged_serials[$1]=""
   for key_serial in "${key_serials[@]}"; do
+    if [[ "$card_reply" == *"S SERIALNO $key_serial"* ]]; then
+      plugged_serials[$1]+=" $key_serial"
+    fi
     if [ -z "${failed_serials[$key_serial]-}" ] && [ -z "${card_serials[$1]}" ] &&
       [[ "$card_reply" == *"S SERIALNO $key_serial"* ]]; then
       card_serials[$1]="$key_serial"

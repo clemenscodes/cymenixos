@@ -20,6 +20,10 @@ let
   error_filter =
     "reply_errors=$(grep '^ERR' \"$reply_file\" | "
     + "grep --invert-match '^ERR 83886254'";
+  expiry_filter =
+    "grep --quiet --extended-regexp '^ERR (83886142|67108926)' \"$reply_file\"; then\n"
+    + "        is_timed_out=yes\n      else\n        echo \"card-pinentry: agent at";
+  error_report = "\"\${reply_errors//$'\\n'/ }\" >&2";
   message_silence = "if [ -z \"$answer_line\" ] && [ \"$request_kind\" != MESSAGE ]; then";
   live_agent_line = "if [ -S \"$remote_socket\" ] && agent_answers \"$remote_socket\"; then";
   passphrase_request = "\"GET_PASSPHRASE --data $race_cache $error_text $prompt $description\"";
@@ -207,6 +211,19 @@ in
     expectation = {
       filter = true;
       confirmation = true;
+    };
+  }
+  {
+    name =
+      "a window whose time ran out and an agent that waited for another window are asked again and"
+      + " are no missing answer, and a report names no Unknown option";
+    outcome = {
+      expiry = hasInfix expiry_filter pinentry_text;
+      report = hasInfix error_report pinentry_text;
+    };
+    expectation = {
+      expiry = true;
+      report = true;
     };
   }
   {

@@ -4,7 +4,7 @@
 #include <string.h>
 #include <unistd.h>
 
-enum { LOGIN_OK = 0, LOGIN_FAILURE = 1, WRONG_PIN = 3, LOCKED_PIN = 4 };
+enum { LOGIN_OK = 0, LOGIN_FAILURE = 1, WRONG_PIN = 3, LOCKED_PIN = 4, HIDDEN_CARD = 6 };
 enum { PIN_DESCRIPTOR = 3, SLOT_LIMIT = 32, PIN_BYTES = 256 };
 
 static int find_token(CK_FUNCTION_LIST_PTR library, const char *serial,
@@ -47,7 +47,7 @@ static int login(CK_FUNCTION_LIST_PTR library, const char *serial) {
   CK_SESSION_HANDLE session;
   if (!find_token(library, serial, &token_slot, &information)) {
     fprintf(stderr, "error: token-login: no card %s\n", serial);
-    return LOGIN_FAILURE;
+    return HIDDEN_CARD;
   }
   if (library->C_OpenSession(token_slot, CKF_SERIAL_SESSION, NULL, NULL,
                              &session) != CKR_OK) {

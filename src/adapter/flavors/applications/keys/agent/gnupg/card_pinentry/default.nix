@@ -267,11 +267,13 @@ writeShellApplication {
         fi
         if [ -z "$answer_line" ] && [ "$request_kind" != MESSAGE ]; then
           finished_socket="''${process_agent_sockets[$finished_pid]}"
-          echo "card-pinentry: agent at $finished_socket gave no answer:" \
-            "$(tr '\n' ' ' < "$reply_file")" >&2
-          if grep --quiet '^ERR 83886142' "$reply_file"; then
+          if grep --quiet --extended-regexp '^ERR (83886142|67108926)' "$reply_file"; then
             is_timed_out=yes
-          elif grep --quiet '^ERR 83886179' "$reply_file"; then
+          else
+            echo "card-pinentry: agent at $finished_socket gave no answer:" \
+              "''${reply_errors//$'\n'/ }" >&2
+          fi
+          if grep --quiet '^ERR 83886179' "$reply_file"; then
             is_cancelled=yes
           fi
         fi

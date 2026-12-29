@@ -94,7 +94,7 @@ class Guest:
     def create_disk(self, digests, platform_file, signer, checked_signer, parameter):
         files = self.root / "files"
         shutil.rmtree(files, ignore_errors=True)
-        for directory in ("EFI/BOOT", "grub", "kernels"):
+        for directory in ("EFI/BOOT", "EFI/fortnite", "grub", "kernels"):
             (files / directory).mkdir(parents=True)
         shutil.copyfile(os.environ["KERNEL"], files / "kernels/kernel")
         menu_file = files / "grub/grub.cfg"
@@ -104,15 +104,17 @@ class Guest:
         run(os.environ["IMAGE_PROGRAM"], menu_file, files, sample)
         self.sign(sample, self.root / "loader.efi", checked_signer)
         self.create_initrd(files / "kernels/initrd", digests, platform_file)
+        shutil.copyfile(files / "kernels/initrd", files / "EFI/fortnite/initrd.img")
+        self.sign(files / "kernels/kernel", files / "EFI/fortnite/kernel.efi", "db")
         image = self.root / "image.efi"
         run(os.environ["IMAGE_PROGRAM"], menu_file, files, image)
         self.sign(image, files / "EFI/BOOT/BOOTX64.EFI", signer)
         partition, disk = self.root / "partition", self.root / "disk"
         disk.unlink(missing_ok=True)
-        run("truncate", "--size=198M", partition)
+        run("truncate", "--size=398M", partition)
         run("mkfs.vfat", "-F", "32", "-i", "AAAABBBB", partition)
         run("mcopy", "-s", "-i", partition, *files.iterdir(), "::")
-        run("truncate", "--size=200M", disk)
+        run("truncate", "--size=400M", disk)
         run("sgdisk", "-n", "1:2048:0", "-t", "1:ef00", disk)
         with disk.open("r+b") as target:
             target.seek(1 << 20)
@@ -141,7 +143,7 @@ class Guest:
         machine = subprocess.Popen(
             [
                 *"qemu-system-x86_64 -machine q35,smm=on,accel=kvm -cpu host".split(),
-                *"-m 2048 -display none -no-reboot -monitor none -serial stdio".split(),
+                *"-m 2048 -display none -monitor none -serial stdio".split(),
                 *["-global", "driver=cfi.pflash01,property=secure,value=on"],
                 "-drive",
                 f"if=pflash,format=raw,readonly=on,file={firmware}/OVMF_CODE.fd",
@@ -221,6 +223,54 @@ def declared_keys():
     guest.expect(absent=["guest: before", "grub: menu"])
 
 
+def restart_into_fortnite():
+    guest = Guest("restart_into_fortnite")
+    digests = guest.read_drivers()
+    guest.start(digests, parameter="restart_case")
+    guest.expect(
+        "guest: before SetupMode 1",
+        "the machine restarts once into Fortnite",
+        "guest: Fortnite started by the firmware",
+        "guest: before SetupMode 0",
+        "guest: before SecureBoot 1",
+        "guest: end 0",
+        absent=["guest: reason"],
+    )
+    if guest.text.count("guest: restart\n") != 1:
+        guest.expect("exactly one restart")
+
+
+def restart_refusal(name, reason, digests_presence=True, parameter=""):
+    guest = Guest(name)
+    digests = guest.read_drivers() if digests_presence else ()
+    guest.start(digests, parameter=f"restart_case {parameter}")
+    guest.expect(
+        "guest: before SetupMode 1",
+        "guest: reason",
+        reason,
+        "guest: end 1",
+        absent=["guest: restart", "guest: Fortnite"],
+    )
+
+
+def restart_after_mark():
+    restart_refusal(
+        "restart_after_mark", "restarted for them before", parameter="restart_mark"
+    )
+
+
+def restart_without_entry():
+    restart_refusal(
+        "restart_without_entry", "no entry BootED00", parameter="entry_absence"
+    )
+
+
+def restart_without_digest():
+    restart_refusal(
+        "restart_without_digest", "lacks the digest", digests_presence=False
+    )
+
+
 def foreign_update():
     guest = Guest("foreign_update")
     digests = guest.read_drivers()
@@ -255,6 +305,10 @@ cases = (
     temporary_key,
     foreign_loader,
     factory_provision,
+    restart_into_fortnite,
+    restart_after_mark,
+    restart_without_entry,
+    restart_without_digest,
 )
 
 

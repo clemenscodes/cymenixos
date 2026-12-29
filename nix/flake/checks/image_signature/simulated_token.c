@@ -1,4 +1,5 @@
 #include <dlfcn.h>
+#include <errno.h>
 #include <p11-kit/pkcs11.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +13,9 @@ static CK_FUNCTION_LIST_PTR library;
 static CK_FUNCTION_LIST functions;
 static char machine_name[LINE_BYTES] = "local";
 static char session_serial[SERIAL_DIGITS + 1];
+static int program_end;
+
+static void state_program_end(void) { program_end = 1; }
 
 static void race_path(char *path, const char *directory) {
   snprintf(path, PATH_BYTES, "%s/%s/%s", getenv("RACE_DIRECTORY"), directory,
@@ -60,6 +64,24 @@ static int plugged_presence(CK_SLOT_ID slot) {
   return presence;
 }
 
+static void occupy_card(void) {
+  char program_path[PATH_BYTES];
+  char agent_path[PATH_BYTES];
+  char program_name[LINE_BYTES] = "";
+  race_path(program_path, "agent_starts");
+  FILE *program = fopen(program_path, "r");
+  if (program == NULL) {
+    return;
+  }
+  if (fscanf(program, "%127s", program_name) == 1 &&
+      strcmp(program_name, program_invocation_short_name) == 0) {
+    race_path(agent_path, "occupied");
+    rename(program_path, agent_path);
+    record("occupation", program_name);
+  }
+  fclose(program);
+}
+
 static CK_RV list_slots(CK_BBOOL token_presence, CK_SLOT_ID_PTR slots,
                         CK_ULONG_PTR count) {
   CK_SLOT_ID library_slots[SLOT_LIMIT];
@@ -74,6 +96,7 @@ static CK_RV list_slots(CK_BBOOL token_presence, CK_SLOT_ID_PTR slots,
   if (outcome != CKR_OK) {
     return outcome;
   }
+  occupy_card();
   race_path(path, "occupied");
   if (access(path, F_OK) == 0) {
     *count = 0;
@@ -126,6 +149,14 @@ static CK_RV await_touch(void) {
   return CKR_OK;
 }
 
+static CK_RV close_session(CK_SESSION_HANDLE session) {
+  return program_end ? CKR_OK : library->C_CloseSession(session);
+}
+
+static CK_RV finalize_library(void *reserved) {
+  return program_end ? CKR_OK : library->C_Finalize(reserved);
+}
+
 static CK_RV sign(CK_SESSION_HANDLE session, CK_BYTE_PTR data,
                   CK_ULONG data_length, CK_BYTE_PTR signature,
                   CK_ULONG_PTR signature_length) {
@@ -160,11 +191,14 @@ CK_RV C_GetFunctionList(CK_FUNCTION_LIST_PTR_PTR list) {
     if (outcome != CKR_OK) {
       return outcome;
     }
+    atexit(state_program_end);
     functions = *library;
     functions.C_GetFunctionList = C_GetFunctionList;
     functions.C_GetSlotList = list_slots;
     functions.C_GetTokenInfo = read_token;
     functions.C_Login = login;
+    functions.C_CloseSession = close_session;
+    functions.C_Finalize = finalize_library;
     functions.C_Sign = sign;
     functions.C_SignFinal = finish_signature;
   }

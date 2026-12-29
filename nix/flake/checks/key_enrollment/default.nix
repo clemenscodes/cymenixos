@@ -5,6 +5,7 @@
   coreutils,
   cpio,
   dosfstools,
+  efibootmgr,
   efitools,
   emptyDirectory,
   enrollment_program,
@@ -47,14 +48,30 @@ let
   variable_modules = makeModulesClosure {
     kernel = getOutput "modules" linux_latest;
     firmware = emptyDirectory;
-    rootModules = [ "efivarfs" ];
+    rootModules = [
+      "efivarfs"
+      "virtio_blk"
+      "virtio_pci"
+    ];
   };
+  restart_program =
+    callPackage (repository_path "modules/gaming/fortnite/key-enrollment.nix")
+      {
+        entryNumber = "ED00";
+        invocation =
+          "${getExe enrollment_program} /lists/db.esl /lists/KEK.esl"
+          + " /lists/PK.auth /lists/loader.efi /lists/db.pem";
+        markFile = "/persist/restart";
+        reasonFile = "/run/key-enrollment/reason";
+        restart = "echo guest: restart; reboot -f";
+      };
   guest_program = writeShellScript "guest-program" ''
     export PATH=${
       makeBinPath [
         coreutils
         kmod
         busybox
+        efibootmgr
       ]
     }
     mkdir -p /proc /sys /dev /run /tmp /etc
@@ -78,6 +95,32 @@ let
     if grep -q factory_provision /proc/cmdline; then
       factory=SecureBootSetup-7b59104a-c00d-4158-87ff-f04d6396a915
       printf '\007\000\000\000\001\001\001\000\000\000\000' > "$variables/$factory"
+    fi
+    if grep -q fortnite_entry /proc/cmdline; then
+      echo "guest: Fortnite started by the firmware"
+    fi
+    if grep -q restart_case /proc/cmdline; then
+      modprobe -d ${variable_modules} -a virtio_pci virtio_blk
+      while [ ! -b /dev/vda1 ]; do
+        sleep 0.1
+      done
+      if grep -q restart_mark /proc/cmdline; then
+        mkdir -p /persist
+        touch /persist/restart
+      fi
+      if ! grep -q -e entry_absence -e fortnite_entry /proc/cmdline; then
+        efibootmgr --quiet --create-only --bootnum ED00 --disk /dev/vda --part 1 --label Fortnite \
+          --loader '\EFI\fortnite\kernel.efi' --unicode \
+          'initrd=\EFI\fortnite\initrd.img console=ttyS0 panic=-1 restart_case fortnite_entry'
+      fi
+      status=0
+      ${getExe restart_program} || status=$?
+      state_text after
+      if [ -f /run/key-enrollment/reason ]; then
+        echo "guest: reason $(cat /run/key-enrollment/reason)"
+      fi
+      echo "guest: end $status"
+      poweroff -f
     fi
     status=0
     ${getExe enrollment_program} /lists/db.esl /lists/KEK.esl /lists/PK.* \

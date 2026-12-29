@@ -4,6 +4,7 @@ timeout_text="The window closed after its time ran out. Enter the PIN again."
 runtime_directory="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 watcher_process=""
 declare -A card_serials=()
+declare -A plugged_serials=()
 declare -A window_processes=()
 declare -A window_serials=()
 declare -A window_errors=()
@@ -101,8 +102,8 @@ read_absence() {
   for key_serial in "${key_serials[@]}"; do
     plugged_presence="${failed_serials[$key_serial]-}"
     for machine_name in "${machine_names[@]}"; do
-      if [ "${card_serials[$machine_name]-}" = "$key_serial" ] ||
-        [ "${signer_serials[$machine_name]-}" = "$key_serial" ]; then
+      if [ -n "${card_serials[$machine_name]+yes}" ] &&
+        [[ " ${plugged_serials[$machine_name]-} " == *" $key_serial "* ]]; then
         plugged_presence=yes
       fi
     done
@@ -197,6 +198,9 @@ finish_window() {
     *"ERR 83886142"*)
       window_errors[$1]="$timeout_text"
       ;;
+    *"ERR 67108926"*)
+      echo "$program_name: another window is open in $(machine_title "$1"), asked again" >&2
+      ;;
     *)
       echo "$program_name: window of $(machine_title "$1") gave no PIN: $window_reply" >&2
       cancelled_windows[$1]="$finished_serials"
@@ -215,6 +219,9 @@ finish_signer() {
       ;;
     untouched)
       echo "$program_name: card in $(machine_title "$1") not touched, touch asked again" >&2
+      ;;
+    hidden)
+      echo "$program_name: another program uses the card in $(machine_title "$1"), asked again" >&2
       ;;
     wrong_pin)
       unset "card_pins[$finished_serial]"

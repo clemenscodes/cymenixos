@@ -22,6 +22,8 @@ have another key.
 replaces the file with the signed update that `platform_update` of the enrollment expects. The time, such as
 `2026-01-01 00:00:00`, is a part of the signature. The platform key is in the slot 9d, `pkcs11:id=%03;type=private`.
 
+It needs no root: the program runs as the account whose agent shows the window, or as root for that account.
+
 ## PIN and touch
 
 `token_login` first proves the PIN at the card with the serial. A wrong PIN costs one try there and never reaches

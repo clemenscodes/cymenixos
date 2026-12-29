@@ -43,7 +43,9 @@ its limit, and then drops every connection, the one of a prompt that is still op
 
 A confirmation counts as given where its reply contains no error but `Unknown option`, which a
 pinentry such as `pinentry-gnome3` sends for an `OPTION` of the agent it does not know, so the
-confirmation of an inserted card goes on to its PIN.
+confirmation of an inserted card goes on to its PIN. A report of a request without an answer leaves out that
+error, too. An agent opens one window and lets a second request wait for a minute, after which it answers
+`67108926`. That answer and `83886142`, the window whose time ran out, repeat the request.
 
 A window that tells the owner what a card wants, `MESSAGE`, and a confirmation, `CONFIRM`, reach
 every agent as `GET_CONFIRMATION` with the description, so the window of a touch opens at every

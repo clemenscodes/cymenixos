@@ -50,6 +50,14 @@
       platform_update = "${cfg.fortnite.secureBoot.platformUpdate}";
       efi_loader = "${config.boot.loader.efi.efiSysMountPoint}/EFI/BOOT/BOOTX64.EFI";
     };
+  enrollmentReason = "/run/key-enrollment/reason";
+  enrollmentProgram = pkgs.callPackage ./key-enrollment.nix {
+    inherit entryNumber;
+    invocation = lib.concatStrings keyEnrollment.invocations;
+    markFile = "${persistPath}/var/lib/key-enrollment/restart";
+    reasonFile = enrollmentReason;
+    restart = "${config.systemd.package}/bin/systemctl --no-block reboot";
+  };
   entryNumber = "ED00";
   previousEntryNumber = "ED01";
   attemptVariable = "/sys/firmware/efi/efivars/CymenixOSBootNext-6c2f5d1e-8a3b-4c7d-9e2f-1a5b7c9d3e4f";
@@ -116,13 +124,34 @@ in {
         key-enrollment = {
           description = "Write the owner's keys of Secure Boot while the firmware is in Setup Mode";
           wantedBy = ["multi-user.target"];
+          before = ["display-manager.service" "greetd.service" "getty@tty1.service"];
           unitConfig = {
-            RequiresMountsFor = config.boot.loader.efi.efiSysMountPoint;
+            RequiresMountsFor = [config.boot.loader.efi.efiSysMountPoint persistPath];
           };
           serviceConfig = {
             Type = "oneshot";
+            ExecStart = lib.getExe enrollmentProgram;
+            StandardOutput = "journal+console";
+            StandardError = "journal+console";
           };
-          script = lib.concatLines keyEnrollment.invocations;
+        };
+      };
+      user = {
+        services = {
+          key-enrollment-notice = {
+            description = "Show why the keys of Secure Boot were not written or the machine did not restart";
+            wantedBy = ["graphical-session.target"];
+            after = ["graphical-session.target"];
+            unitConfig = {
+              ConditionPathExists = enrollmentReason;
+            };
+            serviceConfig = {
+              Type = "oneshot";
+            };
+            script = ''
+              ${pkgs.libnotify}/bin/notify-send --urgency=critical --expire-time=0 "Secure Boot" "$(cat ${enrollmentReason})"
+            '';
+          };
         };
       };
     };

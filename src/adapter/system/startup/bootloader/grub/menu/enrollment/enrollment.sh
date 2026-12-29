@@ -93,17 +93,33 @@ write_variable() {
   fi
   write_update "$variable_file" "$4"
 }
+prove_variable() {
+  if ! tail --bytes +5 "$variable_directory/$1-$2" | cmp --silent - "$3"; then
+    echo "error: key-enrollment: the firmware states another $1 than the declared one" >&2
+    exit 1
+  fi
+}
 sign_list db "$database_list"
 write_variable db "$database_guid" "$database_list" "$work_directory/db.auth"
 sign_list KEK "$exchange_list"
 write_variable KEK "$global_guid" "$exchange_list" "$work_directory/KEK.auth"
+prove_variable db "$database_guid" "$database_list"
+prove_variable KEK "$global_guid" "$exchange_list"
+platform_list=$work_directory/PK.esl
 if [ "${platform_file##*.}" = esl ]; then
+  cp "$platform_file" "$platform_list"
   sign_list PK "$platform_file"
   platform_file=$work_directory/PK.auth
+else
+  time_bytes=16
+  signature_bytes=$(od --skip-bytes "$time_bytes" --read-bytes 4 --format u4 --endian little \
+    --address-radix n "$platform_file" | tr -d ' ')
+  tail --bytes "+$((time_bytes + signature_bytes + 1))" "$platform_file" > "$platform_list"
 fi
 write_update "$variable_directory/PK-$global_guid" "$platform_file"
 if [ "$(read_byte "$setup_variable" 4)" != 0 ]; then
   echo "error: key-enrollment: the firmware is still in Setup Mode after PK was written" >&2
   exit 1
 fi
+prove_variable PK "$global_guid" "$platform_list"
 echo "key-enrollment: db, KEK and PK are written, the firmware left Setup Mode" >&2

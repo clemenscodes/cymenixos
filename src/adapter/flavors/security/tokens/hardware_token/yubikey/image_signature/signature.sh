@@ -49,6 +49,10 @@ if [ "${#image_files[@]}" -eq 0 ]; then
 fi
 account_identifier="${SUDO_UID-$(id -u)}"
 account_group="${SUDO_GID-$(id -g)}"
+group_options=()
+if [ "$(id -u)" -eq 0 ]; then
+  group_options=(--regid="$account_group" --clear-groups)
+fi
 runtime_directory="${CARD_RUNTIME_DIRECTORY:-/run/user/$account_identifier}"
 purpose_text="sign the start of $HOSTNAME"
 if [ -n "$variable_name" ]; then
@@ -124,7 +128,7 @@ ask_account() {
     agent_socket="$runtime_directory/gnupg-remote/$1/S.gpg-agent"
   fi
   shift
-  exec setpriv --reuid="$account_identifier" --regid="$account_group" --clear-groups \
+  exec setpriv --reuid="$account_identifier" "${group_options[@]}" \
     gpg-connect-agent --no-autostart --raw-socket "$agent_socket" "$@" /bye < /dev/null
 }
 ask_window() {
@@ -209,16 +213,20 @@ read_card() {
     return 0
   fi
   card_serials[$1]=""
+  plugged_serials[$1]=""
   while IFS=$'\t' read -r token_serial token_reader token_label; do
-    if [ -z "$token_serial" ] || [ -n "${card_serials[$1]}" ]; then
+    if [ -z "$token_serial" ]; then
       continue
     fi
     if [ -z "${token_identities[$token_serial]-}" ]; then
       read_identity "$1" "$token_serial" "$token_label"
     fi
     token_identity="${token_identities[$token_serial]-}"
-    if [ -n "$token_identity" ] && [ -n "${identity_titles[$token_identity]-}" ] &&
-      [ -z "${failed_serials[$token_identity]-}" ]; then
+    if [ -z "$token_identity" ] || [ -z "${identity_titles[$token_identity]-}" ]; then
+      continue
+    fi
+    plugged_serials[$1]+=" $token_identity"
+    if [ -z "${card_serials[$1]}" ] && [ -z "${failed_serials[$token_identity]-}" ]; then
       card_serials[$1]="$token_identity"
       machine_tokens[$1]="$token_serial"
       machine_readers[$1]="$token_reader"
@@ -251,6 +259,13 @@ verify_update() {
     > "$signer_directory/signature"
   sign-efi-sig-list -t "$update_time" -i "$signer_directory/signature" "$variable_name" "$1" "$2"
 }
+hidden_card() {
+  if module_listing=$(timeout 5 pkcs11-tool --module "$card_module" --list-token-slots \
+    < /dev/null 2>&1) && [[ "$module_listing" == *"#$1"* ]]; then
+    return 1
+  fi
+  return 0
+}
 sign_images() {
   login_status=0
   if token-login "$card_module" "$1" 3<<< "$signer_pin" > "$signer_directory/tries"; then
@@ -280,6 +295,9 @@ sign_images() {
     echo "error: yubikey: the signature of $image_file ended with $signing_status"
     if [ "$((SECONDS - start_seconds))" -ge "$touch_seconds" ]; then
       return 5
+    fi
+    if hidden_card "$1"; then
+      return 6
     fi
     return 1
   done
@@ -322,6 +340,7 @@ judge_signer() {
       ;;
     4) echo "error: yubikey: the PIN of the card in $(machine_title "$1") is locked" >&2 ;;
     5) signer_outcome=untouched ;;
+    6) signer_outcome=hidden ;;
   esac
 }
 report_signer() {
