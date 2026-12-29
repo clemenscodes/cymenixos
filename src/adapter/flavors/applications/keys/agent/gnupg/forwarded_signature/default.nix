@@ -6,7 +6,7 @@
   writeShellApplication,
 }:
 let
-  inherit (builtins) readFile;
+  inherit (builtins) concatStringsSep readFile;
   inherit (lib) concatMapStringsSep escapeShellArg;
   agent_words = concatMapStringsSep " " escapeShellArg agent_names;
 in
@@ -16,5 +16,11 @@ writeShellApplication {
     coreutils
     gnupg
   ];
-  text = "agent_names=(${agent_words})\n" + readFile ./signature.sh;
+  text = ''
+    agent_names=(${agent_words})
+  ''
+  + concatStringsSep "" [
+    (readFile ../../../../../security/tokens/card_windows/windows.sh)
+    (readFile ./signature.sh)
+  ];
 }

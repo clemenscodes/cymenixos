@@ -37,3 +37,22 @@ the kernel with `shim protocols not found` where no shim started GRUB. Where its
 image of `x86_64-efi` is built with `--disable-shim-lock`, so GRUB starts every kernel through
 `LoadImage` of the firmware, which checks its signature against `db`, as it does for an image
 whose menu GRUB checks with `public_keys`.
+
+## The signed list
+
+With `start_list`, an image for `x86_64-efi` whose GRUB has `grub-start-list.patch`, the image itself says what it
+starts. `passthru.listed_image`, `grub-listed-image <menu> <directory> <image>`, builds it on the machine, since the
+menu depends on the generations there. The memdisk, a part of the signed file, then contains
+
+- `menu.cfg`, the menu, which replaces the one at `menu_search_path`,
+- `start.sha256`, one line `<sha256>  <kind>` for every kernel, initrd and command line of the menu, with the kinds
+  `kernel`, `initrd` and `command_line`. The digest of a command line leaves out its first word, the path of the
+  kernel, which GRUB writes with the name of the device.
+
+The same menu and the same files give the same bytes. A menu with a command that the list does not know, or with
+parameters that GRUB would change, ends with an error.
+
+While Secure Boot is on, the module `start_list` refuses every kernel, initrd, command line and configuration on a disk
+that is not listed, and closes the editor and the console. A digest of a file that is gone does no harm. A listed kernel
+needs no signature: for the one call of `LoadImage`, GRUB answers the question of the firmware for exactly the buffer
+it has checked, so the kernel starts through its own EFI stub. `chainloader` still asks `db`. The image has no module `tpm`.

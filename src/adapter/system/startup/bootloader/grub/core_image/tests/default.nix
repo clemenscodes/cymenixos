@@ -4,7 +4,11 @@ let
   hinted_image =
     menu_search_identity: menu_search_hint: format: platform_modules:
     import ../. {
+      coreutils = "/coreutils";
+      gnutar = "/gnutar";
       grub = "/grub2";
+      lib = { };
+      writeShellApplication = attributes: attributes;
       stdenvNoCC.mkDerivation = attributes: attributes;
       writeText = name: text: {
         outPath = "/${name}";
@@ -33,7 +37,11 @@ let
   disc_image = core_image "i386-pc-eltorito" [ "biosdisk" ];
   system_image = core_image "x86_64-efi" [ ];
   signed_image = import ../. {
+    coreutils = "/coreutils";
+    gnutar = "/gnutar";
     grub = "/grub2";
+    lib = { };
+    writeShellApplication = attributes: attributes;
     stdenvNoCC.mkDerivation = attributes: attributes;
     writeText = name: text: {
       outPath = "/${name}";
@@ -139,8 +147,8 @@ in
   {
     name = "the core image embeds the configuration that finds the menu";
     outcome = presence (
-      ".*grub-mkimage --format=i386-pc --output=[$]out "
-      + "--config=/embedded.cfg --prefix=/boot/grub .*"
+      ".*grub-mkimage --output=[$]out --memdisk=memdisk.tar .*"
+      + "--format=i386-pc --config=/embedded.cfg --prefix=/boot/grub .*"
     ) disk_image.buildPhase;
     expectation = true;
   }

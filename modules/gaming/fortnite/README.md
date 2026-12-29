@@ -41,23 +41,24 @@ Before the first of these installations replaces `EFI/BOOT/BOOTX64.EFI`, it copi
 `EFI/fortnite/previous.efi`. The entry `NixOS without Secure Boot` of the firmware, `BootED01`, starts that
 copy and is the last in the order. It has no signature, so it starts only while Secure Boot is off.
 
-Without shim, GRUB refuses every kernel under Secure Boot, because no verifier answers for it.
-`grub-firmware-verification.patch` adds a verifier that hands every kernel to `LoadImage` of the firmware,
-which checks its signature against `db`, so GRUB starts a signed kernel and refuses any other.
+Under Secure Boot GRUB starts only what its signed image lists: the image contains the
+menu itself and the SHA-256 of every kernel, every initrd and every command line of it. A changed or unlisted
+file is refused, a `grub.cfg` on the disk is never read, and the editor and the console of GRUB are closed.
+While Secure Boot is off, nothing is refused.
 
 ## The signature
 
-The firmware starts only signed programs while Secure Boot is on. `signature.nix` signs GRUB and every
-kernel of the menu with the key in the slot 9c of a YubiKey, `matcha` or `sequwitie`, and asks for its PIN
-in a window. It passes over a program that is signed already, so a switch without a new kernel or GRUB
-asks for nothing. A switch without the card ends with an error before the system changes, and the older
-generations still start.
+The firmware starts only signed programs while Secure Boot is on. `boot-installation.nix` builds the image of
+GRUB with the menu and its list, and `signature.nix` signs this one file with the key in the slot 9c of a YubiKey,
+`matcha` or `sequwitie`: one PIN and one touch for a switch, however many kernels the menu has. Every other card
+is never asked. The same menu gives the same image, so a switch that changes nothing in the menu needs no card.
+
+The new image replaces the old one only once it is signed. Where the owner closes the window of the PIN, the
+switch ends with an error, and the old image with the old menu starts the older generations as before.
 
 ## Secure Boot
 
-1. Have the recovery key of BitLocker at hand if Windows is on the machine: a change of Secure Boot
-   can make Windows ask for it.
-2. In the setup of the firmware, append `matcha_db.cer`, `sequwitie_db.cer` and `cachyos_eac_ca.cer` of
-   `EFI/fortnite` to the signature database `db`. Append them and delete no key, so Windows and the
-   graphics cards start as before.
-3. Turn Secure Boot on. It remains on for the normal system, Windows and Fortnite.
+The database `db` of the firmware needs the certificates of `matcha` and `sequwitie` for GRUB, the certificate of
+CachyOS for the kernel of Fortnite, and the digest of the driver in the ROM of every graphics card, without which a
+card shows no picture before Linux. This module enrolls no key, and none is appended by hand. Until the keys
+are enrolled, Secure Boot stays off, and Easy Anti-Cheat may refuse to run.

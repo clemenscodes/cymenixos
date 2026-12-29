@@ -17,21 +17,13 @@ let
     linkFarm
     coreutils
     findutils
-    gawk
-    gnugrep
     gnupg
-    gnused
     libfido2
-    opensc
-    openssl
-    osslsigncode
     p11-kit
     pinentry-gnome3
     pinentry-tty
-    pkcs11-provider
     util-linux
     writeShellApplication
-    writeText
     yubico-piv-tool
     yubikey-manager
     yubikey-personalization
@@ -76,41 +68,8 @@ let
       };
       text = readFile ./decryption.sh;
     };
-  provider_template = writeText "openssl-pkcs11.cnf" ''
-    openssl_conf = openssl_init
-    [openssl_init]
-    providers = provider_section
-    [provider_section]
-    default = default_section
-    pkcs11 = pkcs11_section
-    [default_section]
-    activate = 1
-    [pkcs11_section]
-    module = ${pkcs11-provider}/lib/ossl-modules/pkcs11.so
-    pkcs11-module-path = @module@
-    pkcs11-module-token-pin = file:@pin@
-    pkcs11-module-cache-pins = cache
-    activate = 1
-  '';
-  image_signature_program = writeShellApplication {
-    name = "yubikey_image_signature";
-    runtimeInputs = [
-      coreutils
-      gawk
-      gnugrep
-      gnupg
-      gnused
-      opensc
-      openssl
-      osslsigncode
-      util-linux
-    ];
-    runtimeEnv = {
-      CARD_MODULE = card_module;
-      CARD_CLIENT_MODULE = card_client_module;
-      PROVIDER_TEMPLATE = provider_template;
-    };
-    text = readFile ./image_signature.sh;
+  image_signature_program = callPackage ./image_signature {
+    inherit card_module card_client_module;
   };
   single_reader_gnupg = gnupg.overrideAttrs (attributes: {
     patches = (attributes.patches or [ ]) ++ [

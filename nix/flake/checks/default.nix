@@ -55,6 +55,7 @@ let
   grub_menu = repository_path "src/adapter/system/startup/bootloader/grub/menu";
   pools = repository_path "src/adapter/system/storage/pools";
   vfat_declaration = pools + "/partitions/filesystem/declarations/vfat";
+  yubikey = repository_path "src/adapter/flavors/security/tokens/hardware_token/yubikey";
   board_image = repository_path "src/adapter/system/hardware/firmware/flash/coreboot/board_image";
   tree_fixture =
     import (repository_path "src/core/module_system/tree/tests/fixture")
@@ -145,6 +146,11 @@ let
 in
 {
   card_race = callPackage ./card_race { inherit cymenixos; };
+  start_list = packages.callPackage ./start_list { inherit repository_path; };
+  image_signature = packages.callPackage ./image_signature {
+    image_signature = yubikey + "/image_signature";
+    unsigned_image = "${packages.edk2-uefi-shell}/shell.efi";
+  };
   signature_race = callPackage ./signature_race {
     forwarded_signature =
       callPackage

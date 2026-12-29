@@ -20,7 +20,8 @@ a program that decrypts with the tokens of the flavor, such as an adapter of the
 port and knows no adapter.
 
 Its `signature` states the programs that sign with the keys of its tokens, each none where its
-tokens sign nothing. `image_program`, `<program> --key <uri> [--] <file>...`, signs every program
+tokens sign nothing. `image_program`, `<program> --key <uri> [--certificate <file>]... [--] <file>...`,
+signs, with a token of one of the certificates or with any where none is named, every program
 of EFI among its arguments in location with Authenticode, with the key of the token at the URI of
 PKCS#11 and the certificate the token retains beside that key, so each token signs with its own key
 of the database of the firmware, and ends with an error where none of its tokens signed. A token

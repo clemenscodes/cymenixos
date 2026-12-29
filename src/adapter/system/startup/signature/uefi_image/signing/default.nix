@@ -12,11 +12,16 @@ let
     writeShellApplication
     ;
   inherit (lib)
+    concatMap
     escapeShellArg
     escapeShellArgs
     optionalString
     ;
   token_presence = token_signature != null;
+  certificate_options = concatMap (certificate: [
+    "--certificate"
+    certificate
+  ]) (token_signature.certificates or [ ]);
   signer_key = escapeShellArg signer.key;
   signer_certificate = escapeShellArg signer.certificate;
   engine_flag = optionalString (
@@ -50,11 +55,13 @@ let
   '';
   token_text = ''
     token_programs=(${escapeShellArgs token_signature.image_programs})
+    certificate_options=(${escapeShellArgs certificate_options})
     mapfile -d "" pending_files < "$efi_pending"
     if [ "''${#pending_files[@]}" -gt 0 ]; then
       token_winner=""
       for token_program in "''${token_programs[@]}"; do
-        if "$token_program" --key ${signer_key} -- "''${pending_files[@]}"; then
+        if "$token_program" --key ${signer_key} "''${certificate_options[@]}" \
+          -- "''${pending_files[@]}"; then
           token_winner="$token_program"
           break
         fi

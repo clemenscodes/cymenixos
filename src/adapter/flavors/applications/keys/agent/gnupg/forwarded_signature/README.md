@@ -7,6 +7,8 @@ whose agents are forwarded to `/run/user/<id>/gnupg-remote/<name>`, so another f
 
 ## Which machine asks
 
+The rules are those of `card_windows` in the tokens of the flavor.
+
 The cards of the signing key are the serials in the stubs of its signing subkeys in
 `private-keys-v1.d`. For every machine that answers, the program asks its agent with
 `SCD SERIALNO --demand=<serial>` which of these cards is plugged in, a question that a forwarded agent

@@ -5,9 +5,9 @@
   efibootmgr,
   efiMountPoint,
   entryNumber,
-  findutils,
   gnugrep,
   gnused,
+  lib,
   loader,
   previousEntryNumber,
   signature,
@@ -16,7 +16,7 @@
 }:
 writeShellApplication {
   name = "fortnite-boot-installation";
-  runtimeInputs = [coreutils diffutils efibootmgr findutils gnugrep gnused util-linux];
+  runtimeInputs = [coreutils diffutils efibootmgr gnugrep gnused util-linux];
   text = ''
     system=$(readlink --canonicalize-existing "$1")
     specialisation=$(readlink --canonicalize-existing "$system/specialisation/fortnite")
@@ -36,17 +36,20 @@ writeShellApplication {
     for certificate in ${certificates}/*.cer; do
       install_file "$certificate" "$directory/$(basename "$certificate")"
     done
-    if ! cmp --quiet ${loader} "$directory/loader.origin"; then
-      cp --no-preserve=mode ${loader} "$directory/loader.efi"
+    image_directory=$(mktemp --directory)
+    trap 'rm --recursive --force "$image_directory"' EXIT
+    image="$image_directory/loader.efi"
+    ${lib.getExe loader.listed_image} "${efiMountPoint}/grub/grub.cfg" "${efiMountPoint}" "$image"
+    if ! cmp --quiet "$image" "$directory/loader.origin"; then
+      cp "$image" "$image_directory/signed.efi"
+      ${signature} "$image_directory/signed.efi"
+      install_file "$image_directory/signed.efi" "$directory/loader.efi"
     fi
-
-    find "${efiMountPoint}/kernels" -name '*-bzImage' -print0 |
-      xargs --null ${signature} "$directory/loader.efi"
     if ! [ -e "$directory/loader.origin" ] && ! [ -e "$directory/previous.efi" ] && [ -e "${efiMountPoint}/EFI/BOOT/BOOTX64.EFI" ]; then
       install_file "${efiMountPoint}/EFI/BOOT/BOOTX64.EFI" "$directory/previous.efi"
     fi
     install_file "$directory/loader.efi" "${efiMountPoint}/EFI/BOOT/BOOTX64.EFI"
-    install_file ${loader} "$directory/loader.origin"
+    install_file "$image" "$directory/loader.origin"
 
     partition=$(findmnt --noheadings --output SOURCE --mountpoint "${efiMountPoint}")
     disk="/dev/$(lsblk --noheadings --nodeps --output PKNAME "$partition")"

@@ -18,7 +18,6 @@ let
   inherit (cymenixos.packages.lib) hasInfix;
   file_text = readFile ../file_signature.sh;
   reader_line = "printf 'disable-ccid\\npcsc-shared\\nreader-port %s\\n' \"$reader_index\"";
-  image_text = readFile ../image_signature.sh;
   cancellation_line = "echo \"error: yubikey: the agent of $remote_name gave no PIN\"";
   marked_window =
     "\"OPTION putenv=PINENTRY_USER_DATA=cymenixos-card-race\" "
@@ -174,72 +173,11 @@ in
   }
   {
     name =
-      "the images of EFI are signed by the card here and every forwarded card, side by side,"
-      + " each with the PIN from the agent of the machine of its card";
-    outcome = {
-      local_presence = hasInfix "card_presence \"$CARD_MODULE\"" image_text;
-      forwarded_presence = hasInfix "\"$runtime_directory\"/p11-kit-remote/*/pkcs11" image_text;
-      pin = hasInfix "GET_PASSPHRASE" image_text;
-      provider = hasInfix "osslsigncode sign -key \"$token_key\"" image_text;
-      race = match ".*card_worker .*&.*wait -n -p finished_pid.*" image_text != null;
-    };
-    expectation = {
-      local_presence = true;
-      forwarded_presence = true;
-      pin = true;
-      provider = true;
-      race = true;
-    };
-  }
-  {
-    name =
-      "the images of EFI release the card from the scdaemon of every agent before they look"
-      + " for it, the agent of the account here and every forwarded one";
-    outcome =
-      let
-        forwarded_pattern =
-          ".*card_release \"[$]agent_socket\".*"
-          + "card_presence \"[$]CARD_CLIENT_MODULE\".*";
-      in
-      {
-        request = hasInfix "--raw-socket \"$1\" \"SCD KILLSCD\" /bye" image_text;
-        here = hasInfix "card_release \"$runtime_directory/gnupg/S.gpg-agent\"" image_text;
-        forwarded = match forwarded_pattern image_text != null;
-      };
-    expectation = {
-      request = true;
-      here = true;
-      forwarded = true;
-    };
-  }
-  {
-    name =
       "the boot files release the card from the scdaemon of the agent of the account before a"
       + " keyring of a reader looks for it";
     outcome =
       match ".*\"SCD KILLSCD\" /bye.*for [(][(]reader_index = 0.*" file_text != null;
     expectation = true;
-  }
-  {
-    name =
-      "every card of a reader that several cards share signs in turn, addressed by its own token"
-      + " for its certificate and its key, never by the first slot";
-    outcome = {
-      tokens = hasInfix "card_tokens \"$worker_module\"" image_text;
-      certificate = hasInfix "--token-label \"$token_label\" --read-object --type cert" image_text;
-      key = hasInfix "token_key=\"$signer_key;serial=$token_serial\"" image_text;
-      signing = hasInfix "osslsigncode sign -key \"$token_key\"" image_text;
-      turn =
-        match ".*while read -r token_serial token_label.*token_signature .*done.*" image_text
-        != null;
-    };
-    expectation = {
-      tokens = true;
-      certificate = true;
-      key = true;
-      signing = true;
-      turn = true;
-    };
   }
   {
     name = "a yubikey depends optionally on the smart card of its flavor";
@@ -499,13 +437,11 @@ in
     outcome = {
       here = hasInfix "      pin_error=\"$timeout_text\"\n      continue" file_text;
       remote = hasInfix "    pin_error=$(plus_text \"$timeout_text\")\n      continue" file_text;
-      image = hasInfix "    if [[ \"$pin_reply\" != *\"ERR 83886142\"* ]]; then" image_text;
       cancellation = hasInfix cancellation_line file_text;
     };
     expectation = {
       here = true;
       remote = true;
-      image = true;
       cancellation = true;
     };
   }

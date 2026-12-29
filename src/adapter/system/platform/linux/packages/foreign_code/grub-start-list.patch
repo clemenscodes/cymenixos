@@ -1,0 +1,398 @@
+diff -urN a/grub-core/commands/efi/start_list.c b/grub-core/commands/efi/start_list.c
+--- a/grub-core/commands/efi/start_list.c
++++ b/grub-core/commands/efi/start_list.c
+@@ -0,0 +1,154 @@
++/* start_list.c - Refuse every start file the signed image does not list. */
++/*
++ *  GRUB  --  GRand Unified Bootloader
++ *
++ *  GRUB is free software: you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation, either version 3 of the License, or
++ *  (at your option) any later version.
++ */
++
++#include <grub/types.h>
++#include <grub/mm.h>
++#include <grub/misc.h>
++#include <grub/err.h>
++#include <grub/file.h>
++#include <grub/loader.h>
++#include <grub/crypto.h>
++#include <grub/verify.h>
++#include <grub/i18n.h>
++#include <grub/efi/sb.h>
++
++GRUB_MOD_LICENSE ("GPLv3+");
++
++#define LIST_PATH "(memdisk)/start.sha256"
++#define DIGEST_SIZE 32
++
++static char *list_text = NULL;
++
++static grub_err_t
++read_list (void)
++{
++  grub_file_t file;
++  grub_ssize_t size;
++
++  if (list_text != NULL)
++    return GRUB_ERR_NONE;
++  file = grub_file_open (LIST_PATH, GRUB_FILE_TYPE_HASHLIST);
++  if (file == NULL)
++    return grub_errno;
++  size = grub_file_size (file);
++  list_text = grub_zalloc (size + 1);
++  if (list_text != NULL && grub_file_read (file, list_text, size) != size)
++    {
++      grub_free (list_text);
++      list_text = NULL;
++      if (grub_errno == GRUB_ERR_NONE)
++	grub_error (GRUB_ERR_FILE_READ_ERROR, N_("premature end of file %s"),
++		    LIST_PATH);
++    }
++  grub_file_close (file);
++  return grub_errno;
++}
++
++static grub_err_t
++verify_digest (const char *kind, const void *data, grub_size_t size)
++{
++  const gcry_md_spec_t *hash = grub_crypto_lookup_md_by_name ("sha256");
++  grub_uint8_t digest[DIGEST_SIZE];
++  char entry[2 * DIGEST_SIZE + 2 + 16 + 1];
++  grub_size_t length;
++  const char *line;
++  int i;
++
++  if (hash == NULL || hash->mdlen != DIGEST_SIZE)
++    return grub_error (GRUB_ERR_ACCESS_DENIED, N_("no SHA-256 in this image"));
++  if (read_list () != GRUB_ERR_NONE)
++    return grub_errno;
++  grub_crypto_hash (hash, digest, data, size);
++  for (i = 0; i < DIGEST_SIZE; i++)
++    grub_snprintf (entry + 2 * i, 3, "%02x", digest[i]);
++  grub_snprintf (entry + 2 * DIGEST_SIZE, sizeof (entry) - 2 * DIGEST_SIZE,
++		 "  %s", kind);
++  length = grub_strlen (entry);
++  for (line = list_text; line != NULL && *line != '\0';)
++    {
++      if (grub_strncmp (line, entry, length) == 0
++	  && (line[length] == '\n' || line[length] == '\0'))
++	return GRUB_ERR_NONE;
++      line = grub_strchr (line, '\n');
++      if (line != NULL)
++	line++;
++    }
++  grub_loader_unset ();
++  return grub_error (GRUB_ERR_BAD_SIGNATURE,
++		     N_("the signed list has no such %s"), kind);
++}
++
++static grub_err_t
++start_list_init (grub_file_t io __attribute__ ((unused)),
++		 enum grub_file_type type, void **context,
++		 enum grub_verify_flags *flags)
++{
++  *flags = GRUB_VERIFY_FLAGS_SINGLE_CHUNK;
++  switch (type & GRUB_FILE_TYPE_MASK)
++    {
++    case GRUB_FILE_TYPE_LINUX_KERNEL:
++      *context = (void *) "kernel";
++      return GRUB_ERR_NONE;
++    case GRUB_FILE_TYPE_LINUX_INITRD:
++      *context = (void *) "initrd";
++      return GRUB_ERR_NONE;
++    case GRUB_FILE_TYPE_CONFIG:
++      *context = (void *) "configuration";
++      return GRUB_ERR_NONE;
++    default:
++      *flags = GRUB_VERIFY_FLAGS_SKIP_VERIFICATION;
++      return GRUB_ERR_NONE;
++    }
++}
++
++static grub_err_t
++start_list_write (void *context, void *buf, grub_size_t size)
++{
++  return verify_digest (context, buf, size);
++}
++
++static grub_err_t
++start_list_verify_string (char *text, enum grub_verify_string_type type)
++{
++  const char *parameters;
++
++  if (type != GRUB_VERIFY_KERNEL_CMDLINE)
++    return GRUB_ERR_NONE;
++  parameters = grub_strchr (text, ' ');
++  parameters = parameters != NULL ? parameters + 1 : "";
++  return verify_digest ("command_line", parameters, grub_strlen (parameters));
++}
++
++static struct grub_file_verifier start_list_verifier =
++  {
++    .name = "start_list",
++    .init = start_list_init,
++    .write = start_list_write,
++    .verify_string = start_list_verify_string,
++  };
++
++static int registration;
++
++GRUB_MOD_INIT (start_list)
++{
++  grub_efi_announce_start_list ();
++  registration = grub_efi_get_secureboot () == GRUB_EFI_SECUREBOOT_MODE_ENABLED;
++  if (registration)
++    {
++      grub_verifier_register (&start_list_verifier);
++      grub_disable_cli ();
++    }
++}
++
++GRUB_MOD_FINI (start_list)
++{
++  if (registration)
++    grub_verifier_unregister (&start_list_verifier);
++}
+diff -urN a/grub-core/kern/efi/sb.c b/grub-core/kern/efi/sb.c
+--- a/grub-core/kern/efi/sb.c
++++ b/grub-core/kern/efi/sb.c
+@@ -216,6 +216,77 @@
+   return grub_error (GRUB_ERR_ACCESS_DENIED, N_("shim protocols not found"));
+ }
+ 
++static bool start_list_presence = false;
++
++void
++grub_efi_announce_start_list (void)
++{
++  start_list_presence = true;
++}
++
++bool
++grub_efi_has_start_list (void)
++{
++  return start_list_presence;
++}
++
++static grub_err_t
++firmware_verifier_init (grub_file_t io, enum grub_file_type type,
++			void **context, enum grub_verify_flags *flags)
++{
++  if (start_list_presence
++      && (type & GRUB_FILE_TYPE_MASK) == GRUB_FILE_TYPE_LINUX_KERNEL)
++    {
++      *flags = GRUB_VERIFY_FLAGS_DEFER_AUTH;
++      return GRUB_ERR_NONE;
++    }
++  return shim_lock_verifier_init (io, type, context, flags);
++}
++
++static grub_err_t
++firmware_verifier_write (void *context __attribute__ ((unused)), void *buf, grub_size_t size)
++{
++  grub_efi_memory_mapped_device_path_t memory_path[2];
++  grub_efi_handle_t image_handle = NULL;
++  grub_efi_status_t status;
++
++  memory_path[0].header.type = GRUB_EFI_HARDWARE_DEVICE_PATH_TYPE;
++  memory_path[0].header.subtype = GRUB_EFI_MEMORY_MAPPED_DEVICE_PATH_SUBTYPE;
++  memory_path[0].header.length = grub_cpu_to_le16_compile_time (sizeof (memory_path[0]));
++  memory_path[0].memory_type = GRUB_EFI_LOADER_DATA;
++  memory_path[0].start_address = (grub_addr_t) buf;
++  memory_path[0].end_address = (grub_addr_t) buf + size;
++  memory_path[1].header.type = GRUB_EFI_END_DEVICE_PATH_TYPE;
++  memory_path[1].header.subtype = GRUB_EFI_END_ENTIRE_DEVICE_PATH_SUBTYPE;
++  memory_path[1].header.length = sizeof (grub_efi_device_path_t);
++
++  if (last_verified_image_handle != NULL)
++    {
++      grub_efi_unload_image (last_verified_image_handle);
++      last_verified_image_handle = NULL;
++    }
++
++  status = grub_efi_load_image (0, grub_efi_image_handle,
++				(grub_efi_device_path_t *) memory_path,
++				buf, size, &image_handle);
++  if (status != GRUB_EFI_SUCCESS)
++    {
++      if (status == GRUB_EFI_SECURITY_VIOLATION && image_handle != NULL)
++	grub_efi_unload_image (image_handle);
++      return grub_error (GRUB_ERR_BAD_SIGNATURE, N_("the firmware refused the signature"));
++    }
++
++  last_verified_image_handle = image_handle;
++  return GRUB_ERR_NONE;
++}
++
++struct grub_file_verifier firmware_verifier =
++  {
++    .name = "firmware_verifier",
++    .init = firmware_verifier_init,
++    .write = firmware_verifier_write
++  };
++
+ struct grub_file_verifier shim_lock_verifier =
+   {
+     .name = "shim_lock_verifier",
+@@ -242,7 +313,10 @@
+       FOR_MODULES (header)
+ 	{
+ 	  if (header->type == OBJ_TYPE_DISABLE_SHIM_LOCK)
+-	    return;
++	    {
++	      grub_verifier_register (&firmware_verifier);
++	      return;
++	    }
+ 	}
+     }
+ 
+diff -urN a/grub-core/kern/main.c b/grub-core/kern/main.c
+--- a/grub-core/kern/main.c
++++ b/grub-core/kern/main.c
+@@ -242,6 +242,12 @@
+   grub_command_execute ("normal", 0, 0);
+ }
+ 
++void
++grub_disable_cli (void)
++{
++  cli_disabled = true;
++}
++
+ bool
+ grub_is_cli_disabled (void)
+ {
+diff -urN a/grub-core/loader/efi/linux.c b/grub-core/loader/efi/linux.c
+--- a/grub-core/loader/efi/linux.c
++++ b/grub-core/loader/efi/linux.c
+@@ -190,6 +190,59 @@
+ }
+ #endif
+ 
++typedef grub_efi_status_t (__grub_efi_api *file_authentication_t)
++  (const void *protocol, const void *path, void *buffer,
++   grub_efi_uintn_t size, grub_efi_boolean_t boot_policy);
++
++struct security_protocol
++{
++  file_authentication_t file_authentication;
++};
++
++static grub_guid_t security_guid =
++  { 0x94ab2f58, 0x1438, 0x4ef1,
++    { 0x91, 0x52, 0x18, 0x94, 0x1a, 0x3a, 0x0e, 0x68 } };
++
++static file_authentication_t firmware_authentication;
++static const void *listed_buffer;
++static grub_efi_uintn_t listed_size;
++
++static grub_efi_status_t __grub_efi_api
++listed_authentication (const void *protocol, const void *path, void *buffer,
++		       grub_efi_uintn_t size, grub_efi_boolean_t boot_policy)
++{
++  if (buffer == listed_buffer && size == listed_size)
++    return GRUB_EFI_SUCCESS;
++  return firmware_authentication (protocol, path, buffer, size, boot_policy);
++}
++
++/* The verifier of the signed list accepted this kernel when it was read, so
++   the firmware takes exactly this buffer without a signature.  */
++static grub_efi_status_t
++load_listed_image (grub_efi_device_path_t *path, void *buffer,
++		   grub_efi_uintn_t size, grub_efi_handle_t *image_handle)
++{
++  struct security_protocol *security = NULL;
++  grub_efi_status_t status;
++
++  if (grub_efi_has_start_list ()
++      && grub_efi_get_secureboot () == GRUB_EFI_SECUREBOOT_MODE_ENABLED)
++    security = grub_efi_locate_protocol (&security_guid, 0);
++  if (security == NULL)
++    return grub_efi_load_image (0, grub_efi_image_handle, path, buffer, size,
++				image_handle);
++  listed_buffer = buffer;
++  listed_size = size;
++  firmware_authentication = security->file_authentication;
++  security->file_authentication = listed_authentication;
++  status = grub_efi_load_image (0, grub_efi_image_handle, path, buffer, size,
++				image_handle);
++  security->file_authentication = firmware_authentication;
++  listed_buffer = NULL;
++  listed_size = 0;
++  return status;
++}
++
+ grub_err_t
+ grub_arch_efi_linux_boot_image (grub_addr_t addr, grub_size_t size, char *args)
+ {
+@@ -218,9 +271,8 @@
+   image_handle = grub_efi_get_last_verified_image_handle ();
+   if (image_handle == NULL)
+     {
+-      status = grub_efi_load_image (0, grub_efi_image_handle,
+-				    (grub_efi_device_path_t *) mempath,
+-				    (void *) addr, size, &image_handle);
++      status = load_listed_image ((grub_efi_device_path_t *) mempath,
++				  (void *) addr, size, &image_handle);
+       if (status != GRUB_EFI_SUCCESS)
+ 	{
+ 	  grub_free (mempath);
+diff -urN a/grub-core/Makefile.core.def b/grub-core/Makefile.core.def
+--- a/grub-core/Makefile.core.def
++++ b/grub-core/Makefile.core.def
+@@ -843,6 +843,12 @@
+ };
+ 
+ module = {
++  name = start_list;
++  efi = commands/efi/start_list.c;
++  enable = efi;
++};
++
++module = {
+   name = bootnext;
+   efi = commands/efi/bootnext.c;
+   enable = efi;
+diff -urN a/grub-core/normal/menu.c b/grub-core/normal/menu.c
+--- a/grub-core/normal/menu.c
++++ b/grub-core/normal/menu.c
+@@ -226,7 +226,8 @@
+   const char *ptr, *chosen, *def;
+   grub_size_t sz = 0;
+ 
+-  if (entry->restricted)
++  if (entry->restricted
++      && !(grub_is_cli_disabled () && grub_env_get ("superusers") == NULL))
+     err = grub_auth_check_authentication (entry->users);
+ 
+   if (err)
+diff -urN a/include/grub/efi/sb.h b/include/grub/efi/sb.h
+--- a/include/grub/efi/sb.h
++++ b/include/grub/efi/sb.h
+@@ -39,6 +39,12 @@
+ EXPORT_FUNC (grub_efi_get_last_verified_image_handle) (void);
+ 
+ extern void
++EXPORT_FUNC (grub_efi_announce_start_list) (void);
++
++extern bool
++EXPORT_FUNC (grub_efi_has_start_list) (void);
++
++extern void
+ grub_shim_lock_verifier_setup (void);
+ #else
+ static inline grub_uint8_t
+diff -urN a/include/grub/misc.h b/include/grub/misc.h
+--- a/include/grub/misc.h
++++ b/include/grub/misc.h
+@@ -429,6 +429,7 @@
+ 					  grub_uint64_t *r);
+ 
+ extern bool EXPORT_FUNC(grub_is_cli_disabled) (void);
++extern void EXPORT_FUNC(grub_disable_cli) (void);
+ extern bool EXPORT_FUNC(grub_is_cli_need_auth) (void);
+ extern void EXPORT_FUNC(grub_cli_set_auth_needed) (void);
+ 

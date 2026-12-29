@@ -68,6 +68,9 @@ in `/usr/lib/lv2`, each through the `driverLink` of `/usr` or the replaced path,
 `passwd` at `/usr/bin/passwd`, its own path outside NixOS. glibc, dbus, kmod, linux-pam, util-linux
 and at-spi2-core retain the paths of NixOS nixpkgs compiles into them, which reach nothing on a
 machine of CymenixOS, since building them anew builds the whole system anew.
+`foreign_code/grub-start-list.patch` adds the module `start_list` to a GRUB that has `grub-bootnext.patch`, for
+an image with a signed list of what it starts, as the `README.md` of the core image of GRUB states.
+
 `grub2_efi` gains the module `bootnext` of `foreign_code/grub-bootnext.patch`, whose command
 `bootnext <number>` sets `BootNext` to the entry `Boot<number>` of the firmware, where it exists, and
 restarts, since no command of GRUB writes that variable. Where the entry is absent or the firmware

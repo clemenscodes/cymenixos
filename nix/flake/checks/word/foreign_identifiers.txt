@@ -1,3 +1,3 @@
-elemAt baseNameOf dirOf typeOf indexOf fixedWidthNumber NotFound user_allow_other at_console login_at_startup at_keyboard serial_number SerialNumber split_at_checked
+elemAt baseNameOf dirOf typeOf indexOf fixedWidthNumber NotFound user_allow_other at_console login_at_startup at_keyboard serial_number SerialNumber serialNumber split_at_checked
 substituteInPlace in-place keep-baud keep-configuration keep-derivations keep-going keep-outputs
 AUTH_SELF_KEEP polkit.Result.AUTH_SELF_KEEP env_keep gfxpayload=keep keepBackup keep_unmodified_copy browser.places.importBookmarksHTML

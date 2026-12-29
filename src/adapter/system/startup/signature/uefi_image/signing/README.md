@@ -5,6 +5,9 @@ knows a key or a token. It takes the `signer` and the `certificates` of the adap
 `token_signature`, none without the hardware tokens, otherwise the `image_programs` and the
 `file_programs` that the hardware tokens of the flavors state, and yields two programs.
 
+`token_signature.certificates`, where it is stated, names the certificates whose tokens may sign. Every
+`image_program` receives them with `--certificate` and asks no other token.
+
 `image`, the program `efi-signature`, none without a signer, signs every program of EFI among the
 files it receives as its arguments, a file that starts with `MZ`, so the firmware starts it under
 Secure Boot. It passes over every program that the certificate of the signer or one of the

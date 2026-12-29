@@ -70,30 +70,8 @@ changes. An account without an arrival program waits without watching.
 Its interface also states its `signature`, the two programs with which the signature of the start
 signs with the YubiKeys, so no adapter of a signature knows a YubiKey.
 
-`image_program`, `yubikey_image_signature`, the script `image_signature.sh`, signs the programs of
-EFI of its arguments with Authenticode through `osslsigncode` and the PKCS#11 provider of OpenSSL,
-`pkcs11-provider`, with a configuration of OpenSSL of its own, so the key of `--key` is a URI of
-PKCS#11, such as `pkcs11:id=%02;type=private`, the slot 9c of a YubiKey, whose touch policy may
-demand a touch for every signature. Every reachable card races: the card plugged into this machine
-through `libykcs11.so`, where `pkcs11-tool` lists a YubiKey, and every card forwarded by the role
-`keys.card` below `/run/user/<id>/p11-kit-remote/<machine>/pkcs11` that answers, through
-`p11-kit-client.so`. Each card has a worker of its own that asks the agent of GnuPG of the machine
-of its card for the PIN with `GET_PASSPHRASE`, the agent of the account on this machine for the card
-plugged in here and the agent forwarded below `/run/user/<id>/gnupg-remote/<machine>` for the card
-of that machine, so the pinentry appears next to the card, writes the PIN into a file of the mode
-0600 below `/run/cymenixos/token_signature/image` that its own configuration of the provider names,
-reads the certificate of the key of the URI from its card, and signs every program with it into a
-directory of its own, so each card signs with its own key of `db`. A location may offer several cards
-through one reader, such as two YubiKeys behind the pcscd that a deployment forwards: the worker of
-that location lists every token of a YubiKey with `pkcs11-tool --list-token-slots` and lets each sign
-in turn, with a PIN of its own, the certificate read from that token by its `--token-label` and the
-key of the URI narrowed to that token by `serial=<serial>`, so the certificate and the key always
-come from the same card and never from the first slot, until one card signed every program. The first worker that signed
-every program wins: its programs replace the unsigned ones, the other workers stop, and
-the program removes every PIN and copy again. No PIN of a card ever comes from a terminal.
-Before it looks for a card, it sends `SCD KILLSCD` as the account to the agent of each location, the
-agent of the account here, the one of `CARD_AGENT_SOCKET` and every forwarded one, since the
-scdaemon of an agent retains its card for itself and `libykcs11.so` would find it taken.
+`image_program`, `yubikey_image_signature`, signs the programs of EFI of its arguments with Authenticode, as
+`image_signature/README.md` states.
 
 `file_program`, `yubikey_file_signature`, the script `file_signature.sh`, writes the detached
 OpenPGP signatures of the boot files with the OpenPGP key of a card. It retains no keyring: it
@@ -118,7 +96,7 @@ pinentry ends before the program that reads its answer, gives the terminal its e
 the agent of its own keyring, never a forwarded one. Without any card, and where every card
 failed, it ends with an error.
 
-This program follows other rules than `gpg-signature`, which signs commits. It opens the window for a
+This program follows other rules than `gpg-signature` and `yubikey_image_signature`. It opens the window for a
 PIN at every forwarded agent, whether or not a card is plugged into that machine. It looks for the cards
 once, at its start, so a card plugged in later does not sign, and a card that is plugged in nowhere is not
 awaited. Its windows do not name the card of a forwarded agent.
