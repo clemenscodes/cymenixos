@@ -9,6 +9,7 @@
   gnugrep,
   gnused,
   loader,
+  previousEntryNumber,
   signature,
   util-linux,
   writeShellApplication,
@@ -41,6 +42,9 @@ writeShellApplication {
 
     find "${efiMountPoint}/kernels" -name '*-bzImage' -print0 |
       xargs --null ${signature} "$directory/loader.efi"
+    if ! [ -e "$directory/loader.origin" ] && ! [ -e "$directory/previous.efi" ] && [ -e "${efiMountPoint}/EFI/BOOT/BOOTX64.EFI" ]; then
+      install_file "${efiMountPoint}/EFI/BOOT/BOOTX64.EFI" "$directory/previous.efi"
+    fi
     install_file "$directory/loader.efi" "${efiMountPoint}/EFI/BOOT/BOOTX64.EFI"
     install_file ${loader} "$directory/loader.origin"
 
@@ -55,5 +59,11 @@ writeShellApplication {
     efibootmgr --quiet --create-only --bootnum ${entryNumber} --disk "$disk" --part "$number" \
       --label Fortnite --loader '\EFI\fortnite\kernel.efi' --unicode "$parameters"
     efibootmgr | grep --quiet '^Boot${entryNumber}'
+    if [ -e "$directory/previous.efi" ] && ! efibootmgr | grep --quiet '^Boot${previousEntryNumber}'; then
+      efibootmgr --quiet --create-only --bootnum ${previousEntryNumber} --disk "$disk" --part "$number" \
+        --label 'NixOS without Secure Boot' --loader '\EFI\fortnite\previous.efi'
+      order=$(efibootmgr | sed --quiet 's/^BootOrder: //p')
+      efibootmgr --quiet --bootorder "''${order:+$order,}${previousEntryNumber}"
+    fi
   '';
 }

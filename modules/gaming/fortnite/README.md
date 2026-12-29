@@ -37,6 +37,10 @@ certificates to `EFI/fortnite` on the EFI partition, signs, installs `EFI/BOOT/B
 `BootED00`. `loader.nix` is that GRUB, with every module in its image, since GRUB loads no module from a
 disk under Secure Boot. The entry of the firmware must start `EFI/BOOT/BOOTX64.EFI`.
 
+Before the first of these installations replaces `EFI/BOOT/BOOTX64.EFI`, it copies the GRUB found there to
+`EFI/fortnite/previous.efi`. The entry `NixOS without Secure Boot` of the firmware, `BootED01`, starts that
+copy and is the last in the order. It has no signature, so it starts only while Secure Boot is off.
+
 Without shim, GRUB refuses every kernel under Secure Boot, because no verifier answers for it.
 `grub-firmware-verification.patch` adds a verifier that hands every kernel to `LoadImage` of the firmware,
 which checks its signature against `db`, so GRUB starts a signed kernel and refuses any other.

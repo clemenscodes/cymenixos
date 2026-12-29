@@ -32,13 +32,14 @@
   };
   graphics = pkgs.callPackage ./graphics.nix {};
   bootInstallation = pkgs.callPackage ./boot-installation.nix {
-    inherit entryNumber;
+    inherit entryNumber previousEntryNumber;
     certificates = pkgs.callPackage ./certificate-files.nix {};
     efiMountPoint = config.boot.loader.efi.efiSysMountPoint;
     loader = pkgs.callPackage ./loader.nix {};
     signature = pkgs.callPackage ./signature.nix {};
   };
   entryNumber = "ED00";
+  previousEntryNumber = "ED01";
   attemptVariable = "/sys/firmware/efi/efivars/CymenixOSBootNext-6c2f5d1e-8a3b-4c7d-9e2f-1a5b7c9d3e4f";
   machineOverride = lib.mkOverride 40;
   unsignedModules = ["kvmfr" "razeraccessory" "razerkbd" "razerkraken" "razermouse"];
