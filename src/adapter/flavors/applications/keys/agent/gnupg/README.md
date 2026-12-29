@@ -6,9 +6,8 @@ directory `.gnupg`, which the user alone reads and the machine retains across st
 `.gnupg/gpg-agent.conf`, from `foreign_code/gpg-agent.conf`, names `agent-pinentry`, which runs
 its `card_pinentry` with `CARD_LOCAL_PINENTRY` set to the program of the setting
 `passphrase.prompt`, or else `pinentry-curses`: every request of a PIN or a passphrase shows
-that prompt on this machine and, at the same time, on every machine whose agent is forwarded here,
-and the first answer wins, so the PIN of a card that a commit signs with reaches the owner at any
-machine. And
+that prompt on this machine. A passphrase also asks every machine whose agent is forwarded here, and
+the first answer wins, while the PIN of a card is asked only where the card is plugged in. And
 `.gnupg/scdaemon.conf` states the options of the setting `smart_card.options`. Where the setting
 states none, it follows the smart card of the flavor: a smart card whose `access` is
 `shared_daemon` gives `disable-ccid`, so the daemon of the smart cards reaches a card through that
@@ -77,7 +76,7 @@ the program that signs.
 ## Forwarded agents
 
 Every machine of an account signs with every card, whichever machine it is plugged into: each
-machine forwards the extra socket of its agent to every other machine it reaches over SSH, and
+machine forwards the standard socket of its agent to every other machine it reaches over SSH, and
 signs with its own agent and with every agent forwarded to it. The machines that forward to
 this one are the `origins` of the setting `forwardings` of the port, such as `amaru`, `nani` and
 `oro`, so a machine joins every race of the cards once the account names it as an origin. The
@@ -93,18 +92,8 @@ exists, and links the socket gpg derives from that home below `/run/user/<id>/gn
 path, so gpg finds the forwarded agent where it looks. Each machine binds only the socket of its
 own name, so the session of one machine never replaces or removes the socket of another.
 
-The program that signs is then `gpg-signature`, the script `forwarded_signature.sh`: every call of
-gpg but a signature goes to the gpg of the machine and its own keys; a signature asks the agent of
-the machine and every forwarded agent that answers at once, after it imported every trusted key
-into the home of each, and the card touched first signs, while the agent of every other machine
-closes its prompt as its client goes away. Every signature of that race sets `PINENTRY_USER_DATA`
-to `cymenixos-card-race`, so the card pinentry of each agent asks its own machine alone: each
-machine shows one window, for the card plugged into it, or asks for a card where none is. A card never asks
-again after a wrong PIN: gpg ends with `FAILURE sign` and the code 87 of a bad PIN on the descriptor of
-the status that git hands it, so the program starts that signature anew and its machine asks once more. While
-the race waits, it looks every two seconds for an agent that answers and has no signature of the
-race yet, such as that of a machine that woke after the race started, and starts one there too.
-Where no agent signs, it reports the error of the last.
+The program that signs is then `gpg-signature`, the package `forwarded_signature`, whose `README.md`
+states which machine asks for which card.
 
 It supports the interface `linux` of the system and offers its realization in the channels `home`,
 `shell`, `root`, `shells` and `tokens` of that interface, and reads the channel `elevation`, whose

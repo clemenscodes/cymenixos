@@ -118,6 +118,11 @@ pinentry ends before the program that reads its answer, gives the terminal its e
 the agent of its own keyring, never a forwarded one. Without any card, and where every card
 failed, it ends with an error.
 
+This program follows other rules than `gpg-signature`, which signs commits. It opens the window for a
+PIN at every forwarded agent, whether or not a card is plugged into that machine. It looks for the cards
+once, at its start, so a card plugged in later does not sign, and a card that is plugged in nowhere is not
+awaited. Its windows do not name the card of a forwarded agent.
+
 Every reader of PC/SC here gets a keyring of its own, `reader.<number>`, whose scdaemon reaches the
 card of that reader alone: `reader-port <number>` with `disable-ccid` and `pcsc-shared`, through
 the scdaemon of GnuPG with `foreign_code/scdaemon-single-reader.patch`, which `scdaemon-program`

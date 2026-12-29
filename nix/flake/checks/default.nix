@@ -145,6 +145,12 @@ let
 in
 {
   card_race = callPackage ./card_race { inherit cymenixos; };
+  signature_race = callPackage ./signature_race {
+    forwarded_signature =
+      callPackage
+        (repository_path "src/adapter/flavors/applications/keys/agent/gnupg/forwarded_signature")
+        { agent_names = [ ]; };
+  };
   battery_charge = callPackage ./battery_charge {
     charge_program = packages.writeShellApplication {
       name = "battery-charge";

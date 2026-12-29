@@ -72,6 +72,16 @@ writeShellApplication {
     local_options=()
     race_cache=cymenixos-card-race
     race_request=""
+    card_request=""
+    foreign_window() {
+      for registry_file in "/run/user/$account_identifier"/card-windows/*; do
+        if [ -r "$registry_file" ] && [ -d "/proc/''${registry_file##*/}" ] &&
+          grep --quiet --fixed-strings --line-regexp -- "$local_description" "$registry_file"; then
+          return 0
+        fi
+      done
+      return 1
+    }
     if [ "''${PINENTRY_USER_DATA-}" = "$race_cache" ]; then
       race_request=yes
     fi
@@ -141,7 +151,7 @@ writeShellApplication {
         agent_sockets=("/run/user/$account_identifier/gnupg/S.gpg-agent")
       fi
       fan_out=yes
-      if [ -n "$race_request" ]; then
+      if [ -n "$race_request" ] || [ -n "$card_request" ]; then
         fan_out=""
       fi
       if [ -n "$fan_out" ]; then
@@ -284,6 +294,11 @@ writeShellApplication {
           local_description="''${request_line#SETDESC }"
           description="''${request_line#SETDESC }"
           description="''${description// /+}"
+          card_request=""
+          if [ -n "''${CARD_LOCAL_PINENTRY-}" ] &&
+            [[ "$local_description" =~ [0-9]{2}\ [0-9]{3}\ [0-9]{3} ]]; then
+            card_request=yes
+          fi
           echo OK
           ;;
         SETPROMPT\ *)
@@ -299,7 +314,11 @@ writeShellApplication {
           echo OK
           ;;
         GETPIN | CONFIRM | MESSAGE)
-          agent_request "$request_line"
+          if [ -n "''${CARD_LOCAL_PINENTRY-}" ] && foreign_window; then
+            echo "ERR 83886179 the card of this window is plugged in elsewhere"
+          else
+            agent_request "$request_line"
+          fi
           ;;
         CONFIRM\ *)
           agent_request CONFIRM

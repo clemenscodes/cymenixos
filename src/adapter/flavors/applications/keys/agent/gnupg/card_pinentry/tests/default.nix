@@ -216,4 +216,17 @@ in
     outcome = hasInfix live_agent_line pinentry_text;
     expectation = true;
   }
+  {
+    name =
+      "the pin of a card stays at the machine of its agent, and a window that belongs to another"
+      + " machine is refused";
+    outcome = {
+      card = hasInfix "if [ -n \"$race_request\" ] || [ -n \"$card_request\" ]; then" pinentry_text;
+      refusal = hasInfix "&& foreign_window; then" pinentry_text;
+    };
+    expectation = {
+      card = true;
+      refusal = true;
+    };
+  }
 ]

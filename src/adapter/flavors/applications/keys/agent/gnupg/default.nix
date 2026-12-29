@@ -12,8 +12,8 @@ let
     ;
   inherit (builtins) readFile replaceStrings;
   inherit (packages)
+    callPackage
     coreutils
-    gnugrep
     gnused
     gnupg
     lib
@@ -24,7 +24,6 @@ let
     ;
   inherit (lib)
     concatMapStrings
-    concatMapStringsSep
     escapeShellArg
     getExe
     optional
@@ -278,20 +277,9 @@ adapter {
       };
       forwarded_agents = node.forwardings.origins;
       forwarding_presence = forwarded_agents != [ ];
-      shell_array =
-        name: words: "${name}=(${concatMapStringsSep " " escapeShellArg words})\n";
-      key_files = map (key: key.file) trusted_keys;
-      forwarded_signature = writeShellApplication {
-        name = "gpg-signature";
-        runtimeInputs = [
-          package
-          coreutils
-          gnugrep
-        ];
-        text =
-          shell_array "key_files" key_files
-          + shell_array "agent_names" forwarded_agents
-          + readFile ./forwarded_signature.sh;
+      forwarded_signature = callPackage ./forwarded_signature {
+        agent_names = forwarded_agents;
+        gnupg = package;
       };
       forwarded_directories = writeShellApplication {
         name = "gpg-forwarded-directories";
