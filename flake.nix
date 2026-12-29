@@ -163,14 +163,6 @@
         };
       };
     };
-    peon-ping = {
-      url = "github:clemenscodes/peon-ping";
-      inputs = {
-        nixpkgs = {
-          follows = "nixpkgs";
-        };
-      };
-    };
     evglow = {
       url = "github:clemenscodes/evglow";
     };

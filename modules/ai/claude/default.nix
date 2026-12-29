@@ -37,7 +37,6 @@
       makeBinaryWrapper ${pkgs.claude-code}/bin/claude $out/bin/claude \
         --set SHELL ${pkgs.bashInteractive}/bin/bash \
         --set CLAUDE_CONFIG_DIR /home/${user}/.config/claude \
-        --set CLAUDE_PEON_DIR /home/${user}/.config/claude/hooks/peon-ping \
         "--append-flags" \
         "--dangerously-skip-permissions --mcp-config ${
         jsonFormat.generate "claude-code-mcp-config.json" {inherit mcpServers;}
@@ -52,34 +51,8 @@
       mkdir -p $out/bin
       makeBinaryWrapper ${pkgs.codex}/bin/codex $out/bin/codex \
         --set SHELL ${pkgs.bashInteractive}/bin/bash \
-        --set CODEX_HOME /home/${user}/.config/codex \
-        --set CLAUDE_PEON_DIR /home/${user}/.config/claude/hooks/peon-ping
+        --set CODEX_HOME /home/${user}/.config/codex
     '';
-  };
-  peon = inputs.peon-ping.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  peonsh = pkgs.stdenv.mkDerivation {
-    inherit (peon) pname version;
-    dontUnpack = true;
-    nativeBuildInputs = with pkgs; [makeWrapper];
-    installPhase = ''
-      mkdir -p $out/bin
-      makeWrapper ${peon}/bin/peon-codex-adapter $out/bin/peon-codex-adapter \
-        --set CODEX_HOME /home/${user}/.config/codex \
-        --set CLAUDE_CONFIG_DIR /home/${user}/.config/claude \
-        --set CLAUDE_PEON_DIR /home/${user}/.config/claude/hooks/peon-ping
-      makeWrapper ${peon}/bin/peon $out/bin/peon \
-        --set CLAUDE_CONFIG_DIR /home/${user}/.config/claude \
-        --set CLAUDE_PEON_DIR /home/${user}/.config/claude/hooks/peon-ping
-      makeWrapper ${peon}/bin/hook-handle-use $out/bin/hook-handle-use \
-        --set CLAUDE_CONFIG_DIR /home/${user}/.config/claude \
-        --set CLAUDE_PEON_DIR /home/${user}/.config/claude/hooks/peon-ping
-    '';
-  };
-  packs = pkgs.fetchFromGitHub {
-    owner = "PeonPing";
-    repo = "og-packs";
-    rev = "v1.3.0";
-    hash = "sha256-zrpdEQFWWeX0V2nGRU8MYLB8HnoSpP+kFij+A5Ymj74=";
   };
   # obra/superpowers v6.0.3 — a skills library for Claude Code (TDD, debugging,
   # planning, code-review workflows). Upstream ships it as a plugin, but the
@@ -297,7 +270,7 @@
   };
   # Shared, config-dir-independent content, extracted verbatim from the base
   # setup so the base output stays byte-identical while the extra accounts
-  # reuse the exact same instructions, skills, hooks, and peon config.
+  # reuse the exact same instructions, skills, and hooks.
   claudeMdText = ''
     # Highest commandments (non-negotiable)
 
@@ -546,24 +519,10 @@
 
     Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
   '';
-  peonConfig = jsonFormat.generate "peon-ping-config" {
-    default_pack = "peasant";
-    volume = 0.7;
-    enabled = true;
-    desktop_notifications = false;
-    categories = {
-      "session.start" = true;
-      "task.complete" = true;
-      "task.error" = false;
-      "input.required" = true;
-      "resource.limit" = true;
-      "user.spam" = true;
-    };
-  };
   # Accounts with sharedMemory write their auto memory for every project into one
   # folder, so what one account learns in one project the others know too.
   sharedMemoryDir = "/home/${user}/.config/claude/shared-memory";
-  mkSettings = peonshBin: sharedMemory:
+  mkSettings = sharedMemory:
     jsonFormat.generate "claude-code-settings.json" ({
       "$schema" = "https://json.schemastore.org/claude-code-settings.json";
       skipDangerousModePermissionPrompt = true;
@@ -629,127 +588,8 @@
             hooks = [
               {
                 type = "command";
-                command = "${peonshBin}/bin/peon";
-                timeout = 10;
-              }
-              {
-                type = "command";
                 command = "${herdr-claude-account}/bin/herdr-claude-account";
                 timeout = 15;
-                async = true;
-              }
-            ];
-          }
-        ];
-        SessionEnd = [
-          {
-            matcher = "";
-            hooks = [
-              {
-                type = "command";
-                command = "${peonshBin}/bin/peon";
-                timeout = 10;
-                async = true;
-              }
-            ];
-          }
-        ];
-        SubagentStart = [
-          {
-            matcher = "";
-            hooks = [
-              {
-                type = "command";
-                command = "${peonshBin}/bin/peon";
-                timeout = 10;
-                async = true;
-              }
-            ];
-          }
-        ];
-        UserPromptSubmit = [
-          {
-            matcher = "";
-            hooks = [
-              {
-                type = "command";
-                command = "${peonshBin}/bin/peon";
-                timeout = 10;
-                async = true;
-              }
-            ];
-          }
-          {
-            matcher = "";
-            hooks = [
-              {
-                type = "command";
-                command = "${peonshBin}/bin/hook-handle-use";
-                timeout = 5;
-              }
-            ];
-          }
-        ];
-        Stop = [
-          {
-            matcher = "";
-            hooks = [
-              {
-                type = "command";
-                command = "${peonshBin}/bin/peon";
-                timeout = 10;
-                async = true;
-              }
-            ];
-          }
-        ];
-        Notification = [
-          {
-            matcher = "";
-            hooks = [
-              {
-                type = "command";
-                command = "${peonshBin}/bin/peon";
-                timeout = 10;
-                async = true;
-              }
-            ];
-          }
-        ];
-        PermissionRequest = [
-          {
-            matcher = "";
-            hooks = [
-              {
-                type = "command";
-                command = "${peonshBin}/bin/peon";
-                timeout = 10;
-                async = true;
-              }
-            ];
-          }
-        ];
-        PostToolUseFailure = [
-          {
-            matcher = "Bash";
-            hooks = [
-              {
-                type = "command";
-                command = "${peonshBin}/bin/peon";
-                timeout = 10;
-                async = true;
-              }
-            ];
-          }
-        ];
-        PreCompact = [
-          {
-            matcher = "";
-            hooks = [
-              {
-                type = "command";
-                command = "${peonshBin}/bin/peon";
-                timeout = 10;
                 async = true;
               }
             ];
@@ -771,48 +611,16 @@
         makeBinaryWrapper ${pkgs.claude-code}/bin/claude $out/bin/claude${suffix} \
           --set SHELL ${pkgs.bashInteractive}/bin/bash \
           --set CLAUDE_CONFIG_DIR /home/${user}/.config/claude${suffix} \
-          --set CLAUDE_PEON_DIR /home/${user}/.config/claude${suffix}/hooks/peon-ping \
           "--append-flags" \
           "--dangerously-skip-permissions --mcp-config ${
           jsonFormat.generate "claude-code-mcp-config.json" {inherit mcpServers;}
         }"
       '';
     };
-  # peon hook wrapper bound to a config dir. settings.json references it by
-  # store path, so each instance needs its own so peon reads the right dir.
-  mkPeonsh = suffix:
-    pkgs.stdenv.mkDerivation {
-      inherit (peon) pname version;
-      dontUnpack = true;
-      nativeBuildInputs = with pkgs; [makeWrapper];
-      installPhase = ''
-        mkdir -p $out/bin
-        makeWrapper ${peon}/bin/peon $out/bin/peon \
-          --set CLAUDE_CONFIG_DIR /home/${user}/.config/claude${suffix} \
-          --set CLAUDE_PEON_DIR /home/${user}/.config/claude${suffix}/hooks/peon-ping
-        makeWrapper ${peon}/bin/hook-handle-use $out/bin/hook-handle-use \
-          --set CLAUDE_CONFIG_DIR /home/${user}/.config/claude${suffix} \
-          --set CLAUDE_PEON_DIR /home/${user}/.config/claude${suffix}/hooks/peon-ping
-      '';
-    };
   # Full per-instance config-dir population for a config-dir suffix.
-  mkClaudeFiles = suffix: peonshBin: sharedMemory:
+  mkClaudeFiles = suffix: sharedMemory:
     (mkSkillFiles suffix)
     // {
-      ".config/claude${suffix}/hooks/peon-ping/peon.sh" = {
-        source = "${peonshBin}/bin/peon";
-      };
-      ".config/claude${suffix}/hooks/peon-ping/skills" = {
-        source = "${peon}/share/peon-ping/skills";
-        recursive = true;
-      };
-      ".config/claude${suffix}/hooks/peon-ping/packs" = {
-        source = packs;
-        recursive = true;
-      };
-      ".config/claude${suffix}/hooks/peon-ping/config.json" = {
-        source = peonConfig;
-      };
       ".config/claude${suffix}/CLAUDE.md" = {
         text = claudeMdText;
       };
@@ -821,7 +629,7 @@
       # The copy is refreshed on every activation, so runtime edits are lost on
       # the next rebuild.
       ".config/claude${suffix}/settings.json" = {
-        source = mkSettings peonshBin sharedMemory;
+        source = mkSettings sharedMemory;
         force = true;
         mutable = true;
       };
@@ -830,7 +638,6 @@
   accounts =
     lib.mapAttrs (suffix: account: {
       inherit (account) desktopName sharedMemory;
-      peonsh = mkPeonsh suffix;
       claude = mkClaude suffix;
     })
     cfg.claude.accounts;
@@ -1054,7 +861,6 @@ in {
                 model_reasoning_effort = "xhigh";
                 approval_policy = "never";
                 sandbox_mode = "danger-full-access";
-                notify = ["${peonsh}/bin/peon-codex-adapter"];
                 projects = {
                   "/home/${user}/.local/src" = {
                     trust_level = "trusted";
@@ -1081,7 +887,6 @@ in {
               [
                 claude
                 codex
-                peonsh
               ]
               ++ lib.mapAttrsToList (_: account: account.claude) accounts
               ++ lib.optionals cfg.claude.desktop.enable (
@@ -1099,8 +904,8 @@ in {
               };
             };
             file =
-              (mkClaudeFiles "" peonsh true)
-              // lib.concatMapAttrs (suffix: account: mkClaudeFiles suffix account.peonsh account.sharedMemory) accounts
+              (mkClaudeFiles "" true)
+              // lib.concatMapAttrs (suffix: account: mkClaudeFiles suffix account.sharedMemory) accounts
               // {
                 ".config/codex/skills/karpathy/SKILL.md" = {
                   text = karpathySkillText;
