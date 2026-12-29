@@ -1,6 +1,7 @@
 {
   callPackage,
   coreutils,
+  efitools,
   gawk,
   gnugrep,
   gnupg,
@@ -40,6 +41,7 @@ writeShellApplication {
   name = "yubikey_image_signature";
   runtimeInputs = [
     coreutils
+    efitools
     gawk
     gnugrep
     gnupg

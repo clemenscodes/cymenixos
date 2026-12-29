@@ -26,6 +26,7 @@ port {
     digests = structure.list_field type.text;
     exchange_keys = structure.list_field type.text;
     platform_key = structure.field (type.option type.text) { default = null; };
+    platform_update = structure.field (type.option type.text) { default = null; };
     signing = structure.field signing { default = { }; };
     verification = structure.field (type.option verification) {
       default = null;

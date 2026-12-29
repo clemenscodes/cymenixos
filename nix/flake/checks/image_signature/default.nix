@@ -1,6 +1,8 @@
 {
   callPackage,
+  efitools,
   image_signature,
+  update_verification,
   lib,
   opensc,
   openssl,
@@ -55,6 +57,7 @@ stdenv.mkDerivation {
   name = "image_signature";
   src = ./.;
   nativeBuildInputs = [
+    efitools
     opensc
     openssl
     python3
@@ -65,6 +68,7 @@ stdenv.mkDerivation {
     SIGNATURE_PROGRAM = getExe signature;
     TOKEN_LIBRARY = token_library;
     UNSIGNED_IMAGE = unsigned_image;
+    UPDATE_VERIFICATION = getExe update_verification;
   };
   buildPhase = ''
     runHook preBuild

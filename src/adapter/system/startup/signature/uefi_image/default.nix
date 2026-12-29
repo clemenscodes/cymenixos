@@ -59,6 +59,7 @@ adapter {
     digests = structure.list_field type.text;
     exchange_keys = structure.list_field type.text;
     platform_key = structure.field (type.option type.text) { default = null; };
+    platform_update = structure.field (type.option type.text) { default = null; };
     signing = structure.field signing_settings { default = { }; };
   };
   implementation =
@@ -89,6 +90,7 @@ adapter {
           digests
           exchange_keys
           platform_key
+          platform_update
           ;
         signing = {
           inherit (programs) image file;

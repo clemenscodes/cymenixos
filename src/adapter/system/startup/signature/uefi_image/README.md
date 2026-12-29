@@ -9,7 +9,8 @@ builds the tree of the EFI system partition.
 The keys of Secure Boot of the firmware come from the same settings: `certificates` and the
 SHA-256 `digests`, such as the digest of the driver of the option ROM of a graphics card that the
 firmware measures into PCR 2, form `db`; `exchange_keys` form `KEK`; and `platform_key`, a
-certificate in PEM, is `PK`. The bootloader `grub_efi` writes them in the phase `signature`,
+certificate in PEM, is `PK`. `platform_update` is a file with the update of `PK` that its own key signed, none by
+default, for a firmware that refuses a `PK` without that signature. The bootloader `grub_efi` writes them in the phase `signature`,
 only while the firmware is in Setup Mode, as `grub/menu/enrollment` of the bootloader states, so no
 key of a vendor is needed beside those of the owner.
 

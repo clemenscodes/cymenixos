@@ -521,6 +521,7 @@ let
               digests
               exchange_keys
               platform_key
+              platform_update
               ;
             inherit efi_loader;
           }).invocations;

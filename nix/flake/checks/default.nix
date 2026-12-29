@@ -147,9 +147,28 @@ in
 {
   card_race = callPackage ./card_race { inherit cymenixos; };
   start_list = packages.callPackage ./start_list { inherit repository_path; };
+  key_enrollment = packages.callPackage ./key_enrollment {
+    inherit repository_path;
+    enrollment_program =
+      (import (grub_menu + "/enrollment")
+        {
+          inherit packages;
+          inherit (cymenixos.linux) process;
+        }
+        {
+          certificates = [ ];
+          digests = [ ];
+          exchange_keys = [ ];
+          platform_key = null;
+        }
+      ).program;
+  };
   image_signature = packages.callPackage ./image_signature {
     image_signature = yubikey + "/image_signature";
     unsigned_image = "${packages.edk2-uefi-shell}/shell.efi";
+    update_verification = packages.callPackage (
+      grub_menu + "/enrollment/platform_update/verification"
+    ) { };
   };
   signature_race = callPackage ./signature_race {
     forwarded_signature =

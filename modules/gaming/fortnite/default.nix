@@ -38,6 +38,18 @@
     loader = pkgs.callPackage ./loader.nix {};
     signature = pkgs.callPackage ./signature.nix {};
   };
+  keyEnrollment =
+    import ../../../src/adapter/system/startup/bootloader/grub/menu/enrollment {
+      packages = pkgs;
+      process.invocation = program: arguments: lib.escapeShellArgs ([program] ++ arguments);
+    } {
+      certificates = map (name: "${./certificates}/${name}.pem") ["matcha_db" "sequwitie_db" "cachyos_eac_ca"];
+      digests = cfg.fortnite.secureBoot.driverDigests;
+      exchange_keys = map (key: "${key}") cfg.fortnite.secureBoot.exchangeKeys;
+      platform_key = "${cfg.fortnite.secureBoot.platformKey}";
+      platform_update = "${cfg.fortnite.secureBoot.platformUpdate}";
+      efi_loader = "${config.boot.loader.efi.efiSysMountPoint}/EFI/BOOT/BOOTX64.EFI";
+    };
   entryNumber = "ED00";
   previousEntryNumber = "ED01";
   attemptVariable = "/sys/firmware/efi/efivars/CymenixOSBootNext-6c2f5d1e-8a3b-4c7d-9e2f-1a5b7c9d3e4f";
@@ -54,6 +66,22 @@ in {
       gaming = {
         fortnite = {
           enable = lib.mkEnableOption "Enable a specialisation for Fortnite with Easy Anti-Cheat v2" // {default = false;};
+          secureBoot = {
+            enable = lib.mkEnableOption "Write the owner's keys of Secure Boot while the firmware is in Setup Mode" // {default = false;};
+            driverDigests = lib.mkOption {
+              type = lib.types.listOf (lib.types.strMatching "[0-9a-f]{64}");
+              default = [];
+            };
+            exchangeKeys = lib.mkOption {
+              type = lib.types.listOf lib.types.path;
+            };
+            platformKey = lib.mkOption {
+              type = lib.types.path;
+            };
+            platformUpdate = lib.mkOption {
+              type = lib.types.path;
+            };
+          };
         };
       };
     };
@@ -80,6 +108,21 @@ in {
           extraInstallCommands = ''
             ${lib.getExe bootInstallation} "$1"
           '';
+        };
+      };
+    };
+    systemd = lib.mkIf cfg.fortnite.secureBoot.enable {
+      services = {
+        key-enrollment = {
+          description = "Write the owner's keys of Secure Boot while the firmware is in Setup Mode";
+          wantedBy = ["multi-user.target"];
+          unitConfig = {
+            RequiresMountsFor = config.boot.loader.efi.efiSysMountPoint;
+          };
+          serviceConfig = {
+            Type = "oneshot";
+          };
+          script = lib.concatLines keyEnrollment.invocations;
         };
       };
     };

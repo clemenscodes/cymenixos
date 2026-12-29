@@ -27,6 +27,7 @@ let
     ];
     exchange_keys = [ "/certificates/matcha_kek.pem" ];
     platform_key = "/certificates/matcha_pk.pem";
+    platform_update = "/certificates/matcha_pk.auth";
     signing = {
       hardware_tokens = false;
       signer = null;

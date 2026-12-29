@@ -11,7 +11,8 @@ image is public.
 
 The interface also states the keys of Secure Boot of the firmware: the SHA-256 `digests` that join
 the `certificates` in `db`, the `exchange_keys` of `KEK` and the `platform_key` of `PK`, which a
-bootloader writes into the firmware while it is in Setup Mode.
+bootloader writes into the firmware while it is in Setup Mode. `platform_update` is the update of `PK` that
+the key of `platform_key` itself signed, none where the bootloader may write `PK` without its signature.
 
 Its `signing` states the programs that sign, so no bootloader knows a card or a tool of signing:
 `image`, none without a signer, the program that signs every program of EFI among the files of its

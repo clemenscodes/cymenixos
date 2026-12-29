@@ -16,6 +16,12 @@ The scdaemon of an agent hides a card it uses from PKCS#11, at the start or at a
 the cards of the agent with the visible ones and asks for `SCD KILLSCD` where a card is hidden, unless it is known to
 have another key.
 
+## The update of a key of Secure Boot
+
+`--variable <name> --time <time>` signs an EFI signature list instead of a program, such as the one of `PK`, and
+replaces the file with the signed update that `platform_update` of the enrollment expects. The time, such as
+`2026-01-01 00:00:00`, is a part of the signature. The platform key is in the slot 9d, `pkcs11:id=%03;type=private`.
+
 ## PIN and touch
 
 `token_login` first proves the PIN at the card with the serial. A wrong PIN costs one try there and never reaches

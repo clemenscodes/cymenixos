@@ -81,7 +81,7 @@ class Race:
     def touch(self, machine, outcome="touch"):
         self.write("touches", machine, outcome)
 
-    def start(self):
+    def start(self, *options):
         environment = {
             **os.environ,
             "CARD_RUNTIME_DIRECTORY": str(self.root / "runtime"),
@@ -93,12 +93,20 @@ class Race:
         self.report = (self.root / "report").open("w+")
         certificates = ["--certificate", "matcha.pem", "--certificate", "sequwitie.pem"]
         self.process = subprocess.Popen(
-            [program, "--key", "pkcs11:id=%02;type=private", *certificates, "--"]
+            [program, "--key", "pkcs11:id=%02;type=private", *certificates]
+            + [*options, "--"]
             + [str(image) for image in self.images],
             env=environment,
             stdout=self.report,
             stderr=self.report,
         )
+
+    def start_update(self):
+        self.update = self.root / "PK.auth"
+        shutil.copyfile("PK.esl", self.update)
+        self.images = [self.update]
+        self.start("--variable", "PK", "--time", "2026-01-01 00:00:00")
+        self.images = []
 
     def events(self, prefix):
         lines = (self.root / "journal").read_text().splitlines()
@@ -298,6 +306,21 @@ def broken_forwarding():
     return race
 
 
+def key_update():
+    race = Race("key_update")
+    race.set_cards("local", matcha)
+    race.start_update()
+    window = race.wait("window local")
+    race.expect("Secure+Boot+key+PK,+which+happens+once" in window, "the purpose")
+    race.answer("local", f"pin{matcha}")
+    race.wait("blink local")
+    race.touch("local")
+    race.finish(matcha)
+    race.expect(len(race.events("blink")) == 1, "more than one touch")
+    run(os.environ["UPDATE_VERIFICATION"], "PK.esl", "matcha.pem", str(race.update))
+    return race
+
+
 def cancelled_window():
     race = Race("cancelled_window")
     race.set_cards("local", matcha)
@@ -317,6 +340,7 @@ cases = (
     several_images,
     occupied_card,
     broken_forwarding,
+    key_update,
     cancelled_window,
 )
 
@@ -327,6 +351,7 @@ def run_case(case):
 
 
 create_tokens()
+run("cert-to-efi-sig-list", "matcha.pem", "PK.esl")
 with concurrent.futures.ThreadPoolExecutor(len(cases)) as executor:
     for case_name in executor.map(run_case, cases):
         print(f"image_signature: {case_name}", flush=True)

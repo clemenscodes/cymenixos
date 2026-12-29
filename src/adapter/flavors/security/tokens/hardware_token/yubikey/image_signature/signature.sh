@@ -1,11 +1,21 @@
 program_name=yubikey
 pin_title="PIV PIN"
 signer_key=""
+variable_name=""
+update_time=""
 certificate_files=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --key)
       signer_key="$2"
+      shift 2
+      ;;
+    --variable)
+      variable_name="$2"
+      shift 2
+      ;;
+    --time)
+      update_time="$2"
       shift 2
       ;;
     --certificate)
@@ -41,11 +51,22 @@ account_identifier="${SUDO_UID-$(id -u)}"
 account_group="${SUDO_GID-$(id -g)}"
 runtime_directory="${CARD_RUNTIME_DIRECTORY:-/run/user/$account_identifier}"
 purpose_text="sign the start of $HOSTNAME"
+if [ -n "$variable_name" ]; then
+  if [ -z "$update_time" ]; then
+    echo "error: yubikey: no time for the update of $variable_name" >&2
+    exit 1
+  fi
+  purpose_text="sign the update of the Secure Boot key $variable_name, which happens once"
+fi
 touch_text="After that, touch the card."
 if [ "${#image_files[@]}" -gt 1 ]; then
   touch_text="After that, touch the card whenever it blinks, ${#image_files[@]} times in all."
 fi
 touch_seconds=8
+file_kind=program
+if [ -n "$variable_name" ]; then
+  file_kind=update
+fi
 prepare_race
 chown "$account_identifier:$account_group" "$window_registry"
 declare -A identity_titles=()
@@ -204,6 +225,32 @@ read_card() {
     fi
   done < <(token_lines "$token_text")
 }
+sign_program() {
+  osslsigncode sign -key "$signer_key;serial=$1" -certs "$certificate_file" \
+    -in "$2" -out "$3" 3<<< "$signer_pin"
+}
+verify_program() {
+  if ! [ -e "$2" ]; then
+    return 1
+  fi
+  sbverify --cert "$certificate_file" "$2"
+}
+sign_update() {
+  sign-efi-sig-list -t "$update_time" -o "$variable_name" "$2" "$signer_directory/bundle"
+  openssl cms -sign -binary -noattr -md sha256 -signer "$certificate_file" \
+    -inkey "$signer_key;serial=$1" -in "$signer_directory/bundle" -outform DER \
+    -out "$signer_directory/message" 3<<< "$signer_pin"
+}
+verify_update() {
+  if ! openssl cms -verify -binary -inform DER -in "$signer_directory/message" \
+    -content "$signer_directory/bundle" -CAfile "$certificate_file" -purpose any -out /dev/null; then
+    return 1
+  fi
+  content_header_bytes=19
+  tail --bytes "+$((content_header_bytes + 1))" "$signer_directory/message" \
+    > "$signer_directory/signature"
+  sign-efi-sig-list -t "$update_time" -i "$signer_directory/signature" "$variable_name" "$1" "$2"
+}
 sign_images() {
   login_status=0
   if token-login "$card_module" "$1" 3<<< "$signer_pin" > "$signer_directory/tries"; then
@@ -221,17 +268,16 @@ sign_images() {
     mkdir --parents "$(dirname "$signed_file")"
     start_seconds="$SECONDS"
     signing_status=0
-    if OPENSSL_CONF="$signer_directory/openssl.cnf" osslsigncode sign \
-      -key "$signer_key;serial=$1" -certs "$certificate_file" -in "$image_file" \
-      -out "$signed_file" 3<<< "$signer_pin"; then
+    if OPENSSL_CONF="$signer_directory/openssl.cnf" "sign_$file_kind" "$1" "$image_file" \
+      "$signed_file"; then
       signing_status=0
     else
       signing_status=$?
     fi
-    if [ -e "$signed_file" ] && sbverify --cert "$certificate_file" "$signed_file"; then
+    if "verify_$file_kind" "$image_file" "$signed_file"; then
       continue
     fi
-    echo "error: yubikey: osslsigncode ended with $signing_status"
+    echo "error: yubikey: the signature of $image_file ended with $signing_status"
     if [ "$((SECONDS - start_seconds))" -ge "$touch_seconds" ]; then
       return 5
     fi
