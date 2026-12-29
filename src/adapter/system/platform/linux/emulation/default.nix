@@ -541,6 +541,7 @@ let
     };
   emulation = {
     inherit
+      payload
       store_share
       report_script
       report_program

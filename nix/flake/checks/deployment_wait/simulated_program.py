@@ -77,6 +77,8 @@ def answer_session():
         record_host_key()
         answer_probe("generation" if kinds == ["image"] else "presence")
     elif request == "cat /run/cymenixos/unlocking.challenge":
+        if "HostKeyAlias=oro" in sys.argv and "HostName=127.0.0.1" in sys.argv:
+            record_event("answering address")
         answer_probe("endpoint")
     elif request == "/bin/unlock":
         line = sys.stdin.readline()

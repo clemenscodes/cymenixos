@@ -26,6 +26,7 @@ let
   module_name = "thinkpad_acpi";
   assertion_option = "options ${module_name} force_load=1";
   first_battery = "BAT0";
+  system_files = "/sys";
   charge_retry = {
     interval.milliseconds = 500;
     time_bound.milliseconds = 10000;
@@ -50,6 +51,7 @@ adapter {
       charge_invocation = process.invocation (lib.getExe charge_program) [
         (toString node.charge.start)
         (toString node.charge.stop)
+        system_files
       ];
       charge_retry_invocation = charge_invocation // {
         retry = charge_retry;

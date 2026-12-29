@@ -10,10 +10,12 @@ lives in it, and a build runs only in the sandbox of `nix build`.
 
 | Gate | What it refuses |
 |---|---|
+| `battery_charge` | the program that sets the charge of a ThinkPad, run against directories with the files of the kernel, that fails on a machine without a battery, succeeds before a battery in its slot is registered with its thresholds, or leaves a registered battery without the charge |
 | `bios_installation` | the rehearsal of `emulation.installation` for a machine of BIOS, whose stick does not boot through the BIOS of QEMU, install the target onto a blank disk and report it present, or whose target does not then boot alone through the BIOS to the login prompt before a machine that sleeps or loops passes its bound of 20 seconds |
 | `bios_installation_image` | the image of the stick of real hardware of the machine of `bios_installation` that does not build |
 | `card_race` | the program `cymenixos` whose race of the cards, run against simulated cards of FIDO2 and PIV and another machine, differs from its cases: a card that answers second, is pulled out, is plugged in later or is not touched, a refused PIN, a cancelled request and a deadline that ends, or that asks for more than one PIN and one touch or leaves a process behind |
 | `clippy` | a lint of clippy in a crate, with every lint of `all` and `pedantic` denied |
+| `clock_synchronization` | a machine that does not restore a clock behind its last record before its services start, whose restored clock a relay of WireGuard refuses, whose tunnel closes once the clock is set back, or whose clocks a server of NTP does not set |
 | `comment` | a comment in a Nix file, a shell script or a file of Rust outside a directory `foreign_code` |
 | `core` | a Nix file below `src/core` or `src/application` that names `pkgs`, `packages`, `nixpkgs` or `lib` |
 | `deadnix` | a binding or an argument that no code reads |
@@ -30,6 +32,7 @@ lives in it, and a build runs only in the sandbox of `nix build`.
 | `libreboot_installation_image` | the image of the stick of real hardware of the machine of `libreboot_installation` that does not build |
 | `line` | a line of a Nix file outside a directory `foreign_code` that is longer than 100 characters |
 | `machine` | the one machine of every module, installed by `emulation.machine_check` onto a blank disk in QEMU and started through what its firmware starts, whose probes, those its adapters offer and those of its scenario, do not all report within their bounds in that start, or whose console shows an error |
+| `memory_stick` | a stick of the system in memory that does not start through the GRUB of Libreboot after the key `s`, or without any key through a GRUB without UEFI that searches every device and through UEFI |
 | `minimal` | the machine of a bootloader, a kernel, an initramfs and the init `shell` alone, without any other port, that does not start in QEMU to the shell of its console and answer a command typed there |
 | `nixos_paths` | nothing: it lists every package of the generation of `machine` that names `/run/current-system`, `/run/opengl-driver`, `/run/wrappers` or `/run/booted-system`, and their count |
 | `readme` | a directory with a `default.nix` or a `Cargo.toml` and no `README.md` |

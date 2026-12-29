@@ -361,7 +361,7 @@ def image_present():
     deployment.set_answers("presence", answer(image_generation))
     deployment.run()
     deployment.expect_status(0)
-    deployment.expect_probes("scan")
+    deployment.expect_probes("scan", 0)
     deployment.expect_probes("image")
     deployment.expect_reports(*installation_reports)
 
@@ -443,6 +443,30 @@ def system_that_admits_nobody():
     deployment.expect_text("shell", "ssh: the system admits nobody: nologin")
 
 
+def endpoint_without_a_name():
+    deployment = unlocking_deployment("an endpoint whose name is gone")
+    deployment.set_answers("scan", answer(image_key))
+    deployment.run("--partial-cards")
+    deployment.expect_status(0)
+    deployment.expect_probes("scan", 0)
+    deployment.expect_probes("endpoint", 0)
+    deployment.expect_probes("answering address", 0)
+
+
+def image_present_without_a_scan():
+    deployment = unlocking_deployment("an image whose address stays unknown")
+    deployment.set_answers("scan", complaint("no route"))
+    deployment.run("--partial-cards")
+    deployment.expect_status(0)
+    deployment.expect_probes("endpoint", 0)
+    deployment.expect_probes("answering address")
+    deployment.expect_text(
+        "deployment: the address of oro is unknown, so its endpoint is "
+        "reached by its name alone: ssh-keyscan: no host key: "
+        "127.0.0.1 port 22 (exit status: 255): no route"
+    )
+
+
 def passphrase_that_differs():
     deployment = unlocking_deployment("a passphrase that differs")
     deployment.set_answers("passphrase", "first", "second", "passphrase")
@@ -469,7 +493,7 @@ def cold_deployment(name):
 def wait_for_the_power_off():
     deployment = cold_deployment("a cold start waits for the power off")
     refusal = complaint("no route")
-    deployment.set_answers("scan", *[answer(image_key)] * 3, refusal)
+    deployment.set_answers("scan", *[answer(image_key)] * 4, refusal)
     deployment.run("--cold-start")
     deployment.expect_status(0)
     packet = "ff" * 6 + hardware_address.replace(":", "") * 16
@@ -479,7 +503,7 @@ def wait_for_the_power_off():
         "magic packets",
     )
     deployment.expect_probes("poweroff", 0)
-    deployment.expect_probes("scan", 0, 2, 4, 6)
+    deployment.expect_probes("scan", 0, 0, 2, 4, 6)
     deployment.expect_reports(
         *installation_reports,
         "system in memory stopped (6s)",
@@ -492,7 +516,7 @@ def image_that_never_powers_off():
     deployment.set_answers("scan", answer(image_key))
     deployment.run("--cold-start")
     deployment.expect_status(1)
-    deployment.expect_probes("scan", *range(0, 123, 2))
+    deployment.expect_probes("scan", 0, *range(0, 123, 2))
     deployment.expect_reports(*installation_reports)
     deployment.expect_text(
         "power off", "power off: the system in memory never stopped answering"
@@ -519,6 +543,8 @@ for case in (
     image_that_never_answers,
     image_with_a_foreign_generation,
     image_present,
+    endpoint_without_a_name,
+    image_present_without_a_scan,
     wait_for_the_endpoint,
     endpoint_that_never_answers,
     system_that_admits_nobody,

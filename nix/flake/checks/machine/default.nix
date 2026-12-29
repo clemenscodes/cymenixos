@@ -228,6 +228,21 @@ let
     readiness = false;
     invocation = program_invocation program;
   };
+  clock_program = writeShellApplication {
+    name = "clock-state-probe";
+    runtimeInputs = [
+      coreutils
+      packages.runit
+    ];
+    text = ''
+      state=$(stat --format '%U %a' /var/lib/chrony)
+      if [ "$state" != "chrony 750" ]; then
+        echo "the state of chrony belongs to $state"
+        exit 1
+      fi
+      SVDIR=/run/runit/service sv -w 60 check chrony
+    '';
+  };
   control_program = writeShellApplication {
     name = "service-control-probe";
     text = ''
@@ -241,6 +256,9 @@ let
   scenario_probes = [
     (scenario_probe "control" "sv states a service of the machine by its name"
       control_program
+      false
+    )
+    (scenario_probe "clock" "chrony runs and owns its persisted state" clock_program
       false
     )
     (scenario_probe "absence" "services of alice and realtime absent for bob"
@@ -330,7 +348,10 @@ let
       login.adapter = "elogind";
       account_services.adapter = "runit";
     };
-    network.remote.desktop.adapter = [ "sunshine" ];
+    network = {
+      remote.desktop.adapter = [ "sunshine" ];
+      time.synchronization.adapter = "chrony";
+    };
     services = {
       message_bus.adapter = "dbus";
       programs = {

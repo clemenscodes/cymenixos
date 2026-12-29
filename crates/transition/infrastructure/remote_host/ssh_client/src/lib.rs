@@ -1112,6 +1112,18 @@ impl RemoteHost {
         ))
     }
 
+    fn locate_image(&self, address: &RemoteAddress) {
+        if let Err(error) = self.try_scan_keys(address) {
+            writeln!(
+                io::stderr(),
+                "cymenixos: deployment: the address of {} is unknown, so its endpoint is \
+                 reached by its name alone: {error}",
+                address.host
+            )
+            .ok();
+        }
+    }
+
     fn host_keys(&self, address: &RemoteAddress) -> Option<String> {
         self.try_scan_keys(address).ok()
     }
@@ -1321,6 +1333,7 @@ impl remote_host::RemoteHost for RemoteHost {
             let known_hosts = self.known_hosts_file(address);
             fs::rename(&probe_hosts, &known_hosts)
                 .map_err(|error| command_error(&known_hosts.display().to_string(), &error))?;
+            self.locate_image(address);
             return Ok(ImagePresence::Presence);
         }
         self.source_host.set(SourceHost::OlderImage);

@@ -142,6 +142,18 @@ let
 in
 {
   card_race = callPackage ./card_race { inherit cymenixos; };
+  battery_charge = callPackage ./battery_charge {
+    charge_program = packages.writeShellApplication {
+      name = "battery-charge";
+      runtimeInputs = [ packages.coreutils ];
+      text = builtins.readFile (
+        repository_path "src/adapter/flavors/hardware/battery/thinkpad/charge.sh"
+      );
+    };
+  };
+  clock_synchronization = callPackage ./clock_synchronization {
+    inherit emulation packages platform;
+  };
   comment = callPackage ./comment { inherit source; };
   core = callPackage ./core { inherit source; };
   deadnix = callPackage ./deadnix { inherit source; };
@@ -158,6 +170,7 @@ in
   hotel_login_disconnection = hotel_login "disconnection";
   hotel_login_window = hotel_login "window";
   nixos_paths = callPackage ./nixos_paths { inherit (machine) generation; };
+  memory_stick = callPackage ./memory_stick { inherit emulation platform; };
   systemd = callPackage ./systemd { inherit (machine) generation; };
   explanation = callPackage ./explanation {
     inherit cymenixos;

@@ -14,6 +14,9 @@ let
     search --no-floppy --set=root --file /${stick_directory}/kernel
     source /${stick_directory}/boot.cfg
   '';
+  payload_menu = writeText "grub.cfg" ''
+    source /${stick_directory}/boot.cfg
+  '';
 in
 memory_image:
 stdenvNoCC.mkDerivation {
@@ -42,8 +45,9 @@ stdenvNoCC.mkDerivation {
       sfdisk --quiet stick.raw
     truncate --size "''${partition_mebibytes}M" partition.raw
     mkfs.vfat -F 32 -n CYMENIXOS partition.raw
-    mmd -i partition.raw ::/EFI ::/EFI/BOOT ::/${stick_directory}
+    mmd -i partition.raw ::/EFI ::/EFI/BOOT ::/grub ::/${stick_directory}
     mcopy -i partition.raw BOOTX64.EFI ::/EFI/BOOT/BOOTX64.EFI
+    mcopy -i partition.raw ${payload_menu} ::/grub/grub.cfg
     mcopy -i partition.raw kernel initrd boot.cfg ::/${stick_directory}/
     dd if=partition.raw of=stick.raw bs=1M seek=1 conv=notrunc status=none
   '';

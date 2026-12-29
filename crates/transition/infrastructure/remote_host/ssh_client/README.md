@@ -24,11 +24,13 @@ session. Where `ssh -G` fails, the session reads the configuration itself and `s
   `/run/cymenixos/current_generation`, with known hosts of its own that accept the key of the first
   answer. Where that file names the generation of the file `generation` beside `memory.tar`, the
   system of that image runs there, such as one an earlier deployment started or one a stick of
-  `platform.memory_stick` booted, and the deployment continues there with those known hosts, without
-  a new image. Where another generation answers, an older system in memory runs there, and every
-  session to the running system is root with those known hosts, so the new image starts from it.
-  Where root does not answer, as on a machine whose SSH admits no root, the image is absent and the
-  deployment starts from the running system as its account.
+  `platform.memory_stick` booted, and the deployment continues there with those known hosts,
+  without a new image. The adapter then scans the keys of that host once, which notes the address
+  where it answers, since its name may be gone after the restart; where no scan answers, it says so
+  and reaches the endpoint by the name alone. Where another generation answers, an older system in
+  memory runs there, and every session to the running system is root with those known hosts, so the
+  new image starts from it. Where root does not answer, as on a machine whose SSH admits no root,
+  the image is absent and the deployment starts from the running system as its account.
 - A copy, such as the work tree of a flake with its `.git`, arrives as an archive of `tar` of its
   directory with its numeric owners, unpacked below `/run/cymenixos/deployment/copies` of the system
   in memory, and the installation receives it with `--copy <that directory>:<its path on the

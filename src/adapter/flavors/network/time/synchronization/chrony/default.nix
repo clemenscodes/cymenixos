@@ -1,13 +1,18 @@
 { cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
-  inherit (cymenixos.packages.lib) optional;
+  inherit (cymenixos.packages.lib) getExe optional;
   inherit (cymenixos)
     adapter
     ports
     process
     ;
-  inherit (cymenixos.packages) chrony coreutils writeText;
+  inherit (cymenixos.packages)
+    callPackage
+    chrony
+    coreutils
+    writeText
+    ;
   server_line =
     server:
     concatStringsSep " " (
@@ -43,6 +48,7 @@ let
   state_arguments = [
     "--directory"
     "--owner=chrony"
+    "--group=chrony"
     "--mode=0750"
     "/var/lib/chrony"
     "/run/chrony"
@@ -51,6 +57,16 @@ let
   state_invocation = process.invocation install_program state_arguments;
   daemon_program = "${chrony}/bin/chronyd";
   daemon_invocation = process.invocation daemon_program daemon_arguments;
+  clock_record = callPackage ./clock_record { };
+  recording_service = {
+    name = "clock_record";
+    invocation = process.invocation (getExe clock_record.recording) [
+      clock_record.directory
+    ];
+  };
+  restoration_invocation = process.invocation (getExe clock_record.restoration) [
+    clock_record.directory
+  ];
 in
 adapter {
   port = ports.flavors.network.time.synchronization;
@@ -59,6 +75,8 @@ adapter {
   realizations = [
     "services"
     "root"
+    "persistence"
+    "drivers"
     "firewall"
   ];
   required_realizations = [ "root" ];
@@ -66,6 +84,7 @@ adapter {
     { node, ... }:
     let
       client_networks = node.clients.networks;
+      correction_presence = node.clock_correction != null;
       configuration_lines =
         map server_line node.servers
         ++ [
@@ -92,7 +111,8 @@ adapter {
                 log.name = "chrony";
                 invocation = daemon_invocation;
               }
-            ];
+            ]
+            ++ optional correction_presence recording_service;
           }
         ];
         root = [
@@ -110,9 +130,32 @@ adapter {
                 source = "${configuration}";
               }
             ];
-            phases.transition = [ state_invocation ];
+            directories = optional correction_presence {
+              path = clock_record.directory;
+            };
+            phases = {
+              transition = [ state_invocation ];
+              release = optional correction_presence restoration_invocation;
+            };
           }
         ];
+        persistence = [
+          {
+            directories = [
+              {
+                path = "/var/lib/chrony";
+                mode = "0750";
+              }
+            ]
+            ++ optional correction_presence {
+              path = clock_record.directory;
+              mode = "0755";
+            };
+          }
+        ];
+        drivers = optional correction_presence {
+          modules.start = [ "rtc_cmos" ];
+        };
         firewall = firewall_realizations;
       };
     };

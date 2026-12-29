@@ -9,8 +9,13 @@ module itself. The invocation
 writes `charge_control_end_threshold` and `charge_control_start_threshold` of every battery whose
 thresholds differ from the charge, and prints a line for each battery it sets. It first sets the
 start to 0, so the kernel accepts a stop below the start it had. The battery driver of ACPI
-registers a battery after its module loads, so the invocation retries every 500 ms for 10 s while no
-battery or no threshold is there yet.
+registers a battery after its module loads, so the invocation retries every 500 ms for 10 s while a
+battery is in its slot and no battery or no threshold is there yet.
+
+The battery of a ThinkPad can be removed, so a machine without one starts on its power supply. The
+firmware states in the `status` of every slot, `/sys/bus/acpi/devices/PNP0C0A:*`, whether a battery
+is in it, before the kernel registers any. Where every slot is empty, the invocation prints that and
+succeeds at once. A battery that a person inserts later receives the charge at the next activation.
 
 `thinkpad_acpi` recognizes a ThinkPad by the version of the product in SMBIOS. A firmware that
 states it, such as the BIOS of Lenovo, retains the setting `recognition` at `firmware`. A coreboot

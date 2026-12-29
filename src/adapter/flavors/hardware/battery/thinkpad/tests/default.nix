@@ -80,6 +80,7 @@ in
     expectation = [
       "75"
       "80"
+      "/sys"
     ];
   }
   {

@@ -18,21 +18,37 @@ let
     };
   };
   synchronization = import ../../. { inherit cymenixos; };
+  settings_outcome =
+    node_settings:
+    chrony.implementation {
+      node = cymenixos.filling {
+        type = synchronization.settings;
+        value = node_settings;
+      };
+      settings = { };
+      dependencies = { };
+      collection = { };
+      entries = { };
+      manifest = { };
+      context = { };
+    };
+  record_offers =
+    node_settings:
+    let
+      inherit ((settings_outcome node_settings).interface) realization;
+      invocation_name = invocation: baseNameOf invocation.program;
+    in
+    {
+      services = map (service: service.name) (head realization.services).services;
+      release_programs = map invocation_name (head realization.root).phases.release;
+      persisted_paths =
+        map (directory: directory.path)
+          (head realization.persistence).directories;
+    };
   configuration_lines =
     node_settings:
     let
-      outcome = chrony.implementation {
-        node = cymenixos.filling {
-          type = synchronization.settings;
-          value = node_settings;
-        };
-        settings = { };
-        dependencies = { };
-        collection = { };
-        entries = { };
-        manifest = { };
-        context = { };
-      };
+      outcome = settings_outcome node_settings;
       outcome_root_work = head outcome.interface.realization.root;
       inherit (head outcome_root_work.configuration_files) source;
     in
@@ -93,9 +109,11 @@ let
 in
 [
   {
-    name = "a chrony offers its realization in the channels services and root";
+    name = "a chrony offers its realization in drivers, persistence, services and root";
     outcome = filter offer_presence (attrNames realization);
     expectation = [
+      "drivers"
+      "persistence"
       "root"
       "services"
     ];
@@ -136,11 +154,41 @@ in
     };
   }
   {
+    name = "a chrony records the time and restores it as the last step of a start";
+    outcome = record_offers { };
+    expectation = {
+      services = [
+        "chrony"
+        "clock_record"
+      ];
+      release_programs = [ "clock-restoration" ];
+      persisted_paths = [
+        "/var/lib/chrony"
+        "/var/lib/clock"
+      ];
+    };
+  }
+  {
+    name = "the driver of the hardware clock loads before the last step of a start";
+    outcome = (head realization.drivers).modules.start;
+    expectation = [ "rtc_cmos" ];
+  }
+  {
+    name = "a chrony without a clock correction never restores the clock";
+    outcome = record_offers { clock_correction = null; };
+    expectation = {
+      services = [ "chrony" ];
+      release_programs = [ ];
+      persisted_paths = [ "/var/lib/chrony" ];
+    };
+  }
+  {
     name = "a chrony creates the directories of its state in the transition";
     outcome = map argument_text state_invocation.arguments;
     expectation = [
       "--directory"
       "--owner=chrony"
+      "--group=chrony"
       "--mode=0750"
       "/var/lib/chrony"
       "/run/chrony"
