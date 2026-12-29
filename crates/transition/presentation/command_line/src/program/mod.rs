@@ -24,6 +24,7 @@ use transition_application::card::roll::NamedCard;
 use transition_application::explanation::Explanation;
 use transition_application::explanation::explanation_request::ExplanationRequest;
 use transition_application::explanation::parts::ExplanationParts;
+use transition_application::firmware_image::FirmwareImage;
 use transition_application::key_admission::KeyAdmission;
 use transition_application::key_admission::parts::KeyAdmissionParts;
 use transition_application::machine_root::MachineRoot;
@@ -60,7 +61,6 @@ use transition_application::remote_switch::RemoteSwitch;
 use transition_application::remote_switch::parts::RemoteSwitchParts;
 use transition_application::remote_unlock::EnrollmentOutcome;
 use transition_application::remote_unlock::RemoteUnlock;
-use transition_application::remote_unlock::digest;
 use transition_application::remote_unlock::parts::RemoteUnlockParts;
 use transition_application::rights::Rights;
 use transition_application::rights::parts::RightsParts;
@@ -101,6 +101,7 @@ use transition_infrastructure_secret_decryption_pkcs11::recipient_lines;
 use transition_infrastructure_secret_decryption_pkcs11::worker_text;
 
 use crate::arguments::request::Request;
+use crate::arguments::request::admission_arguments::AdmissionArguments;
 use crate::arguments::request::card_request::CardRequest;
 use crate::arguments::request::deployment_arguments::DeploymentArguments;
 use crate::arguments::request::enrollment_arguments::EnrollmentArguments;
@@ -156,6 +157,8 @@ impl From<Request> for Program {
             | Request::Enroll(_)
             | Request::Admit { .. }
             | Request::Accept
+            | Request::Revoke { .. }
+            | Request::Discard
             | Request::Card { .. }
             | Request::Seal { .. }
             | Request::Split { .. }
@@ -368,6 +371,8 @@ fn card_race(request: &Request) -> CardRace<Composition> {
         | Request::Enroll(_)
         | Request::Admit { .. }
         | Request::Accept
+        | Request::Revoke { .. }
+        | Request::Discard
         | Request::Seal { .. }
         | Request::Split { .. }
         | Request::Extract { .. }
@@ -440,6 +445,8 @@ fn decryption_reach(request: &Request) -> DecryptionReach {
         | Request::Enroll(_)
         | Request::Admit { .. }
         | Request::Accept
+        | Request::Revoke { .. }
+        | Request::Discard
         | Request::Seal { .. }
         | Request::Split { .. }
         | Request::Extract { .. }
@@ -625,7 +632,7 @@ fn error_code(error: &Error) -> ExitCode {
 fn deployment_account(request: &Request) -> String {
     match request {
         Request::Deploy(arguments) => arguments.account.clone(),
-        Request::Admit { account, .. } => account.clone(),
+        Request::Admit { machine, .. } | Request::Revoke { machine, .. } => machine.account.clone(),
         Request::Switch { account, .. } => account.clone().unwrap_or_else(account_name),
         Request::Activate { .. }
         | Request::Hierarchy { .. }
@@ -640,6 +647,7 @@ fn deployment_account(request: &Request) -> String {
         | Request::Unlock { .. }
         | Request::Enroll(_)
         | Request::Accept
+        | Request::Discard
         | Request::Card { .. }
         | Request::Seal { .. }
         | Request::Split { .. }
@@ -733,17 +741,16 @@ impl Program {
             Request::Unlock { host, port, .. } => self.try_unlock(host, *port),
             Request::Enroll(arguments) => self.try_enroll(arguments),
             Request::Admit {
-                host,
-                flake,
-                port,
-                partial_cards,
-                ..
-            } => self.try_admit(host, flake, *port, card_coverage(*partial_cards)),
+                machine,
+                firmware_image,
+            } => self.try_admit(machine, firmware_image.clone()),
+            Request::Revoke {
+                machine,
+                firmware_image,
+            } => self.try_revoke(machine, firmware_image.clone()),
+            Request::Discard => self.try_discard(),
             Request::Card { request } => return self.card_exit_code(request),
-            Request::Accept => self
-                .key_admission
-                .try_admit()
-                .map(|()| vec!["every key that arrived opens the disks".to_owned()]),
+            Request::Accept => self.try_accept(),
             Request::Split {
                 directory,
                 recipients,
@@ -985,14 +992,32 @@ fn try_compose_decryption_request(
     })
 }
 
-fn try_read_firmware_digest(maybe_image: Option<&str>) -> Result<Option<String>, Error> {
-    let Some(image) = maybe_image else {
-        return Ok(None);
-    };
-    let content = fs::read(image).map_err(|error| Error::Unlock {
-        description: format!("{image}: {error}"),
-    })?;
-    Ok(Some(digest::digest_text(&content)))
+fn maybe_firmware(
+    maybe_image: Option<&str>,
+    maybe_measurement: Option<&str>,
+) -> Option<FirmwareImage> {
+    maybe_image
+        .zip(maybe_measurement)
+        .map(|(image, measurement)| FirmwareImage {
+            path: image.to_owned(),
+            measurement: Tool::from(measurement),
+        })
+}
+
+fn admission_request(
+    machine: &AdmissionArguments,
+    maybe_firmware_image: Option<String>,
+) -> AdmissionRequest {
+    AdmissionRequest {
+        address: RemoteAddress {
+            host: machine.host.clone(),
+            port: machine.port,
+        },
+        location: machine.flake.clone(),
+        build_arguments: Vec::new(),
+        card_coverage: card_coverage(machine.partial_cards),
+        maybe_firmware_image,
+    }
 }
 
 fn error_exit_code(error: &Error) -> ExitCode {
@@ -1142,23 +1167,38 @@ impl Program {
 
     fn try_admit(
         &self,
-        host: &str,
-        flake: &str,
-        port: u16,
-        card_coverage: CardCoverage,
+        machine: &AdmissionArguments,
+        maybe_firmware_image: Option<String>,
     ) -> Result<Vec<String>, Error> {
-        let request = AdmissionRequest {
-            address: RemoteAddress {
-                host: host.to_owned(),
-                port,
-            },
-            location: flake.to_owned(),
-            build_arguments: Vec::new(),
-            card_coverage,
-        };
+        let request = admission_request(machine, maybe_firmware_image);
+        let host = &machine.host;
         self.remote_deployment
             .try_admit(&request)
             .map(|()| vec![format!("every plugged card opens the disks of {host}")])
+    }
+
+    fn try_revoke(
+        &self,
+        machine: &AdmissionArguments,
+        firmware_image: String,
+    ) -> Result<Vec<String>, Error> {
+        let request = admission_request(machine, Some(firmware_image));
+        let host = &machine.host;
+        self.remote_deployment
+            .try_revoke(&request)
+            .map(|()| vec![format!("the former firmware image opens no disk of {host}")])
+    }
+
+    fn try_accept(&self) -> Result<Vec<String>, Error> {
+        self.key_admission
+            .try_admit()
+            .map(|()| vec!["every key that arrived opens the disks".to_owned()])
+    }
+
+    fn try_discard(&self) -> Result<Vec<String>, Error> {
+        self.key_admission
+            .try_remove()
+            .map(|()| vec!["no former key opens the disks".to_owned()])
     }
 
     fn card_exit_code(&self, request: &CardRequest) -> ExitCode {
@@ -1225,16 +1265,18 @@ impl Program {
                 passphrase_decryption,
                 salt,
                 firmware_image,
+                firmware_measurement,
             } => {
                 let maybe_salt = salt.as_ref();
-                let maybe_firmware_image = firmware_image.as_deref();
+                let maybe_firmware =
+                    maybe_firmware(firmware_image.as_deref(), firmware_measurement.as_deref());
                 let outcome = self.try_read_card_seals(
                     relying_party,
                     passphrase_source,
                     passphrase_name,
                     passphrase_decryption,
                     maybe_salt,
-                    maybe_firmware_image,
+                    maybe_firmware,
                 );
                 outcome_exit_code(outcome)
             }
@@ -1278,19 +1320,18 @@ impl Program {
         passphrase_name: &str,
         passphrase_decryption: &str,
         maybe_salt: Option<&String>,
-        maybe_firmware_image: Option<&str>,
+        maybe_firmware: Option<FirmwareImage>,
     ) -> Result<Vec<String>, Error> {
         let passphrase = PassphraseSecret::from(PassphraseSecretParts {
             source: passphrase_source.to_owned(),
             name: passphrase_name.to_owned(),
             decryption: Tool::from(passphrase_decryption),
         });
-        let maybe_firmware_digest = try_read_firmware_digest(maybe_firmware_image)?;
         let challenge = SealingChallenge {
             relying_party: relying_party.to_owned(),
             passphrase,
             maybe_salt: maybe_salt.cloned(),
-            maybe_firmware_digest,
+            maybe_firmware,
         };
         let seals = self.card_access.try_read_card_seals(&challenge)?;
         Ok(seals.iter().map(ToString::to_string).collect())
@@ -1504,9 +1545,10 @@ impl Program {
             cards,
             partial_cards,
             firmware_image,
+            firmware_measurement,
         } = arguments;
-        let maybe_firmware_image = firmware_image.as_deref();
-        let maybe_firmware_digest = try_read_firmware_digest(maybe_firmware_image)?;
+        let maybe_firmware =
+            maybe_firmware(firmware_image.as_deref(), firmware_measurement.as_deref());
         let passphrase = passphrase_secret(
             passphrase_source.as_deref(),
             passphrase_name.as_deref(),
@@ -1521,7 +1563,7 @@ impl Program {
             passphrase.as_ref(),
             &named_fingerprints(cards),
             card_coverage(*partial_cards),
-            maybe_firmware_digest.as_deref(),
+            maybe_firmware.as_ref(),
         )?;
         let key_count = keys.len();
         let key_text = keys.join("\n");

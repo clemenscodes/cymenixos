@@ -2,6 +2,7 @@ pub mod answer_absence;
 pub mod host_presence;
 pub mod probe_outcome;
 
+use crate::firmware_image::FirmwareImage;
 use crate::port::card_reader::CardRoute;
 use crate::storage::secret_copy::SecretCopy;
 use crate::window_heading::WindowHeading;
@@ -116,12 +117,14 @@ pub trait RemoteHost {
 
     fn try_admit_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error>;
 
+    fn try_remove_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error>;
+
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error>;
 
     fn try_read_firmware_digest(
         &self,
         address: &RemoteAddress,
-        image: &str,
+        image: &FirmwareImage,
     ) -> Result<String, Self::Error>;
 
     fn try_probe_endpoint(

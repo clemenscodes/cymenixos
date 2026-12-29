@@ -550,6 +550,11 @@ let
         unset 'processes[target]'
         await_report deployer/deployer ${escapeShellArg deployment_report} 300
         stop_machines
+        for disk_file in ./*.raw deployer/*.raw; do
+          if [ -e "$disk_file" ]; then
+            report "$(du --human-readable "$disk_file")"
+          fi
+        done
         console_text deployer/deployer.log |
           sed --quiet "/${installation_report}/,\$p" > unlock.txt
         pinentry_count=$(line_count ${escapeShellArg pinentry_report} unlock.txt)

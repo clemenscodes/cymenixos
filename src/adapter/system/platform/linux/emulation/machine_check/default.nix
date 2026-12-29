@@ -28,6 +28,7 @@ let
     head
     isAttrs
     listToAttrs
+    mapAttrs
     seq
     ;
   inherit (lib)
@@ -115,13 +116,33 @@ let
     scenario_probes = completion_probes ++ scenario.probes or [ ];
     inherit account secrets persisted_directories;
   };
-  tested_machine =
-    refusal:
-    assembled_machine (test_configuration {
-      inherit refusal;
-      inherit (tested_probes) invocations;
-      handoff = power_off_invocation;
-    });
+  tested_machine = assembled_machine (test_configuration {
+    refusal = false;
+    inherit (tested_probes) invocations;
+    handoff = power_off_invocation;
+  });
+  start_flavor =
+    name: stated_flavor:
+    if name == "default_flavor" then
+      stated_flavor
+    else
+      removeAttrs stated_flavor [
+        "appearance"
+        "applications"
+        "audio"
+        "display"
+      ];
+  refusal_configuration = test_configuration {
+    refusal = true;
+    invocations = [ ];
+    handoff = power_off_invocation;
+  };
+  refusal_machine = assembled_machine (
+    removeAttrs refusal_configuration [ "preferences" ]
+    // {
+      flavors = mapAttrs start_flavor refusal_configuration.flavors;
+    }
+  );
   installer =
     stated_machine:
     machine_value {
@@ -149,8 +170,7 @@ let
     kernel_payload = "firmware";
   };
   firmware_start =
-    (tested_machine false)
-    .outcome.interfaces."system.hardware.firmware.platform".start;
+    tested_machine.outcome.interfaces."system.hardware.firmware.platform".start;
   boot_source = boot_sources.${firmware_start};
   machine_boot = {
     attachment = "blank_disks";
@@ -214,8 +234,8 @@ let
     done
   '';
   boot_partitions =
-    (tested_machine false)
-    .outcome.realizations."system.startup.bootloader".boot_partitions or { };
+    tested_machine.outcome.realizations."system.startup.bootloader".boot_partitions
+      or { };
   boot_locations = filter (location: location != null) [
     (boot_partitions.efi_system or null)
     (boot_partitions.bios_boot or null)
@@ -448,7 +468,7 @@ in
   deploy_rehearsal = rehearsal;
   machine = installation_gate {
     name = "machine";
-    stated_machine = tested_machine false;
+    stated_machine = tested_machine;
     subsequent_boots = [
       machine_boot
       second_boot
@@ -472,7 +492,7 @@ in
 // optionalAttrs form.refusal_presence {
   firmware_refusal = installation_gate {
     name = "firmware_refusal";
-    stated_machine = tested_machine true;
+    stated_machine = refusal_machine;
     subsequent_boots = [ refusal_boot ];
   };
 }

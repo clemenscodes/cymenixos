@@ -167,7 +167,8 @@ passphrase of a machine through the program of decryption its `PassphraseSecret`
 enrollment does, and every card of every location for the secret of
 its factor and the secret of the sealing in one touch through `try_read_secret_pairs`, derives the
 sealing key of each card as the start of the machine does, `derived_key` of the passphrase, the
-sealing secret and the digest of the firmware where the machine names one, and yields the
+sealing secret and the digest of the firmware where the machine names one, which `FirmwareImage`
+measures with the script the declaration of the machine states, and yields the
 fingerprint of each card with the recipient that `secret::encryption` derives from that key. Its
 reseal reads the coverage of every file through `secret::encryption` for the recipients of the
 cards and the requested ones, refuses before any decryption where a file would lose a recipient,
@@ -179,7 +180,9 @@ secrets with the key a card unsealed, through the port `secret::extraction`, whi
 value as bytes, as the port `secret::decryption` returns the content of a sealed file. `RemoteUnlock`
 sends the line that opens the disks: `key:` and the derived keys where the challenge names cards,
 else the passphrase alone. A line of the challenge is the relying party, the salt and, where the
-card also seals the secrets of the machine, the salt of the sealing. For such a card it asks the
+card also seals the secrets of the machine, the salt of the sealing, and, where the machine mixes in
+its firmware, the word `firmware:<digest>`, whose digest joins both keys; a word without a digest is
+an error before any card is asked. For such a card it asks the
 card for both secrets in one touch through `try_read_secret_pairs` and sends, before the line of
 the keys, a line `sealed:` with a word `<fingerprint>:<sealing key>` for every card, which the
 machine retains in its keyring, so it opens its secrets without a further touch. The fingerprint is the first 16 hexadecimal digits of the SHA-256 of the secret,

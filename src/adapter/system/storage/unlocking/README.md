@@ -49,7 +49,11 @@ and the `decryption` of the adapter of the secrets that claims it, the program t
 `enroll` run to read the passphrase, racing every card here and forwarded, and the `addition`, a
 program that reads keys from its standard input, one per line, and gives every open volume a slot
 for each key that does not open it yet, once one of the keys opens it, so `cymenixos deploy`
-enrolls the cards and `cymenixos admit` adds a card to a machine that is installed.
+enrolls the cards and `cymenixos admit` adds a card to a machine that is installed. Its `firmware`,
+none unless the policy joins the factor `firmware`, states the `source` of the image on the machine
+and the `measurement`, the path of the script that prints the digest of an image, and its `removal`
+is a program that reads the valid keys, an empty line and the former keys from its standard input
+and removes the slots of the former keys, once every valid key opens every open volume.
 
 Its interface states its `pipe`, the named pipe in the initramfs through which a typed key reaches
 the unlock from the console or from a session of its `endpoint`, the early remote shell of the port

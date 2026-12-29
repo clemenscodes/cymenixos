@@ -1,3 +1,4 @@
+pub mod admission_arguments;
 pub mod card_request;
 pub mod deployment_arguments;
 pub mod enrollment_arguments;
@@ -7,6 +8,7 @@ pub mod installation_arguments;
 
 use clap::Subcommand;
 
+use admission_arguments::AdmissionArguments;
 use card_request::CardRequest;
 use deployment_arguments::DeploymentArguments;
 use enrollment_arguments::EnrollmentArguments;
@@ -64,17 +66,19 @@ pub enum Request {
     },
     Enroll(EnrollmentArguments),
     Admit {
-        host: String,
+        #[command(flatten)]
+        machine: AdmissionArguments,
         #[arg(long)]
-        flake: String,
-        #[arg(long, default_value_t = 22)]
-        port: u16,
-        #[arg(long, default_value = "root")]
-        account: String,
-        #[arg(long)]
-        partial_cards: bool,
+        firmware_image: Option<String>,
     },
     Accept,
+    Revoke {
+        #[command(flatten)]
+        machine: AdmissionArguments,
+        #[arg(long)]
+        firmware_image: String,
+    },
+    Discard,
     Card {
         #[command(subcommand)]
         request: CardRequest,

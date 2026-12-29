@@ -1383,7 +1383,9 @@ path on the machine through the persistence, and belongs to the account whose ho
 `cymenixos admit <host> --flake <flake>#<machine>` adds a card to an installed machine: it makes
 the credential on every plugged card that retains none, and `cymenixos accept` on the machine gives
 every open volume a slot for each key that does not open it yet, once a key of an enrolled card
-opens it.
+opens it. With `--firmware-image <file>` it admits an image of the firmware before it is written,
+and `cymenixos revoke` with the former image removes its slots once the machine runs the new one, as
+the `README.md` of the factor `firmware` states.
 
 ### Install and migrate
 

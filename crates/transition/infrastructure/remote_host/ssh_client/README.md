@@ -173,4 +173,7 @@ For an unlock from afar, it reads the challenge of the initramfs of the machine 
 `/bin/unlock` of the endpoint in another, both as the sessions of the running system, whose
 known hosts are those of the account. An admission of keys runs `cymenixos accept` on the running
 system as its account, through `sudo -n` for an account beside root, and writes the keys to its
-standard input, so no key lands in a file.
+standard input, so no key lands in a file, and a removal of keys runs `cymenixos discard` alike. The
+digest of the firmware is the output of the measurement of the enrollment, which the client sends to
+the standard input of `sh -s <image>` on the machine, so a machine measures with the script of the
+generation the request names.

@@ -2,6 +2,7 @@ pub mod card;
 pub mod parts;
 pub mod passphrase_secret;
 
+use crate::firmware_image::FirmwareImage;
 use crate::storage::declaration::tool::Tool;
 use card::Card;
 use parts::EnrollmentParts;
@@ -11,8 +12,9 @@ use passphrase_secret::PassphraseSecret;
 pub struct Enrollment {
     cards: Vec<Card>,
     passphrase: Option<PassphraseSecret>,
-    firmware_source: Option<String>,
+    firmware: Option<FirmwareImage>,
     addition: Tool,
+    removal: Tool,
 }
 
 impl From<EnrollmentParts> for Enrollment {
@@ -20,14 +22,16 @@ impl From<EnrollmentParts> for Enrollment {
         let EnrollmentParts {
             cards,
             passphrase,
-            firmware_source,
+            firmware,
             addition,
+            removal,
         } = parts;
         Self {
             cards,
             passphrase,
-            firmware_source,
+            firmware,
             addition,
+            removal,
         }
     }
 }
@@ -44,13 +48,18 @@ impl Enrollment {
     }
 
     #[must_use]
-    pub fn maybe_firmware_source(&self) -> Option<&str> {
-        self.firmware_source.as_deref()
+    pub const fn maybe_firmware(&self) -> Option<&FirmwareImage> {
+        self.firmware.as_ref()
     }
 
     #[must_use]
     pub fn addition(&self) -> &Tool {
         &self.addition
+    }
+
+    #[must_use]
+    pub fn removal(&self) -> &Tool {
+        &self.removal
     }
 }
 
@@ -73,17 +82,27 @@ mod tests {
             name: "unlocking/passphrase".to_owned(),
             decryption: Tool::from("/nix/store/a-decryption/bin/card_decryption"),
         });
+        let firmware = FirmwareImage {
+            path: "/dev/mtd0".to_owned(),
+            measurement: Tool::from("/nix/store/a-firmware-measurement"),
+        };
         let parts = EnrollmentParts {
             cards: vec![card.clone()],
             passphrase: Some(passphrase.clone()),
-            firmware_source: Some("/dev/mtd0".to_owned()),
+            firmware: Some(firmware.clone()),
             addition: Tool::from("/nix/store/a-luks-addition/bin/luks-addition"),
+            removal: Tool::from("/nix/store/a-luks-removal/bin/luks-removal"),
         };
 
         let enrollment = Enrollment::from(parts);
 
         assert_eq!(enrollment.cards(), &[card]);
         assert_eq!(enrollment.maybe_passphrase(), Some(&passphrase));
+        assert_eq!(enrollment.maybe_firmware(), Some(&firmware));
+        assert_eq!(
+            enrollment.removal().text(),
+            "/nix/store/a-luks-removal/bin/luks-removal"
+        );
         assert_eq!(
             enrollment.addition().text(),
             "/nix/store/a-luks-addition/bin/luks-addition"

@@ -143,7 +143,9 @@ the owner, here and forwarded, with their PIN and a touch and prints the passphr
 or else asks for it twice at the terminal, and writes the key derived from the passphrase and the
 hmac-secret of each card for the salt, one line for each card, to a new file of mode `0600`, which
 `install` and `deploy` take with `--passphrase-file`, where every line gains a key slot of its own,
-so every card opens the disks. `cymenixos unlock <host>` reads the challenge of the initramfs of the
+so every card opens the disks. Where the policy of the machine joins its firmware, `--firmware-image
+<file>` names the image and `--firmware-measurement <file>` the script that measures it, the
+`measurement` of the enrollment. `cymenixos unlock <host>` reads the challenge of the initramfs of the
 machine over SSH at `--port`, 22 unless it names another, asks the owner for the passphrase at the
 terminal, asks every card of the client for the hmac-secret of every card of the challenge and
 sends the derived keys to `/bin/unlock` of the endpoint, so the machine opens its volumes with
@@ -162,7 +164,18 @@ relying party first on a card that retains none, so a card already enrolled reta
 At least one plugged card must already open the disks, since only a key that opens a volume adds a
 slot to it. It sends the key of every card to `cymenixos accept` on the machine, which reads them
 from its standard input and runs the `addition` of the enrollment of its current generation, so
-every volume gains a slot for each key that does not open it yet.
+every volume gains a slot for each key that does not open it yet. Where the policy joins the
+firmware, the keys derive from the flash the machine measures now, and `--firmware-image <file>`
+adds the keys of the image in that file, measured here, to the same request, so a new image opens
+the disks before it is written, and prints whether the flash measures as the image, so the same
+request after the write shows what the flash contains.
+
+`cymenixos revoke <host> --flake <flake>#<machine> --firmware-image <file>` removes the slots of a
+former image. It derives the keys of the flash the machine measures now and those of the file from
+one touch of each card, refuses a file that measures as that flash, and sends both to `cymenixos
+discard` on the machine, which runs the `removal` of the enrollment of its current generation: no
+slot is removed unless every key of the running firmware opens every volume. The `README.md` of the
+factor `firmware` states the order of a change of the firmware.
 
 `deploy`, `unlock`, `admit` and `enroll` reach the cards of the owner on every machine, whichever
 machine the request runs on, and race them as the signature of the boot does: the card plugged in
@@ -237,7 +250,8 @@ the secret in base64, in hexadecimal, and prints each card as `cymenixos: card <
 for <recipient>`, its fingerprint as the factor names it in `cards.<name>.fingerprint`. The
 recipient is that of the identity of age of X25519 whose scalar is the sealing key, as the adapter
 `age` of the encryption states; the identity itself is never printed. A machine whose unlocking
-mixes in the digest of its firmware names its image with `--firmware-image <file>`. Without
+mixes in the digest of its firmware names its image with `--firmware-image <file>` and the script
+that measures it with `--firmware-measurement <file>`. Without
 `--salt` it asks the salt of the sealing alone and prints `cymenixos: a card seals for
 <recipient>`, without a fingerprint.
 

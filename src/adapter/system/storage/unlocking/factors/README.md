@@ -5,7 +5,9 @@ adapter, such as a passphrase or a key file. Its interface states the key it yie
 `console` by an account or read from a `file` at its path in the initramfs, with the `source` of
 that file on the machine, which a writer of a disk fills with the key of the first start, or
 answered by a `card` of FIDO2 for its `relying_party` and its `salt`, with the
-`card_fingerprints` of the cards it names and its `sealing`, or read from the `firmware`, and the
+`card_fingerprints` of the cards it names and its `sealing`, or read from the `firmware`, with the
+`source` of its image and its `measurement`, the text of a script for the POSIX shell that receives
+the path of an image and prints its digest, and the
 `modules` of the kernel an initramfs loads to reach it. The `sealing` of a card, none by default,
 states the `salt` of the second secret the card answers in the same touch, from which the unlocking
 derives the key of the sealing of the secrets of the machine, and the `recipients`, the recipient

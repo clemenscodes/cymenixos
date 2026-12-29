@@ -40,6 +40,7 @@ let
     lib
     util-linux
     writeShellApplication
+    writeText
     ;
   inherit (lib)
     concatMapStrings
@@ -138,15 +139,35 @@ let
     stated_key:
     concatMapStrings (assertion: assertion.challenge) (card_assertions stated_key);
   firmware_text =
-    firmware_image:
-    optionalString (firmware_image != null) ''
-      firmware_digest=""
-      if firmware_image=$(sha256sum < ${escapeShellArg firmware_image}); then
-        firmware_digest=''${firmware_image%% *}
-      else
-        printf 'The firmware %s is unreadable.\n' ${escapeShellArg firmware_image} \
-          > /dev/console
+    firmware:
+    optionalString (firmware != null) ''
+      firmware_measurement() (
+        ${firmware.key.measurement})
+      if ! firmware_digest=$(firmware_measurement ${escapeShellArg firmware.key.source} \
+        2> /dev/console); then
+        firmware_digest=""
       fi
+    '';
+  publication_text =
+    {
+      stated_key,
+      challenge_file,
+    }:
+    let
+      challenge = "printf '%s' ${escapeShellArg (challenge_text stated_key)}";
+      firmware_words = ''
+        while read -r challenge_line; do
+          printf '%s firmware:%s\n' "$challenge_line" "$firmware_digest"
+        done'';
+      publication =
+        if (stated_key.firmware or null) == null then
+          challenge
+        else
+          "${challenge} | ${firmware_words}";
+    in
+    ''
+      ${publication} > ${challenge_file}.part
+      mv ${challenge_file}.part ${challenge_file}
     '';
   derivation_text =
     {
@@ -156,10 +177,9 @@ let
     }:
     let
       firmware = stated_key.firmware or null;
-      firmware_image = if firmware == null then null else firmware.key.source;
       key_text =
         card_secret:
-        if firmware_image == null then
+        if firmware == null then
           ''printf '%s\n%s' "$1" "${card_secret}"''
         else
           ''printf '%s\n%s\n%s' "$1" "${card_secret}" "$firmware_digest"'';
@@ -167,11 +187,18 @@ let
         map (assertion: assertion.text) (card_assertions stated_key)
       );
     in
-    firmware_text firmware_image
+    firmware_text firmware
+    + publication_text { inherit stated_key challenge_file; }
     + concatStrings assertion_texts
     + ''
       card_keys() {
-        card_secrets ${challenge_file} ${escapeShellArg subject} |
+        ${
+          optionalString (firmware != null) ''
+            if [ -z "$firmware_digest" ]; then
+              return 1
+            fi
+          ''
+        }card_secrets ${challenge_file} ${escapeShellArg subject} |
           while read -r secret sealing_secret; do
             unlocking_key=$(${key_text "$secret"} | sha256sum | cut -d " " -f 1)
             if [ -z "$sealing_secret" ]; then
@@ -197,92 +224,90 @@ let
       );
     in
     {
-      text = ''
-        printf '%s' ${escapeShellArg (challenge_text stated_key)} > ${early_challenge}
-      ''
-      + derivation_text {
-        inherit stated_key;
-        challenge_file = early_challenge;
-        subject = "the disk";
-      }
-      + ''
-        luks_devices() {
-          for block in /sys/class/block/*; do
-            device="/dev/''${block##*/}"
-            if [ ! -b "$device" ]; then
-              continue
-            fi
-            probe_status=0
-            probe_error=$(cryptsetup isLuks "$device" 2>&1) || probe_status=$?
-            case "$probe_status" in
-            0) echo "$device" ;;
-            1) ;;
-            *) printf 'error: unlocker: %s: %s\n' "$device" "$probe_error" >&2 ;;
-            esac
-          done
+      text =
+        derivation_text {
+          inherit stated_key;
+          challenge_file = early_challenge;
+          subject = "the disk";
         }
-        open_devices() {
-          candidate="$1"
-          key_directory="$2${volume_directory}"
-          opened=1
-          index=0
-          mkdir -p "$key_directory"
-          for device in $(luks_devices); do
-            index=$((index + 1))
-            identifier=$(cryptsetup luksUUID "$device")
-            volume_key="$key_directory/$identifier.key"
-            dump_status=0
-            dump_error=$(printf '%s' "$candidate" |
-              (umask 0277; cryptsetup luksDump --dump-volume-key --batch-mode \
-                --volume-key-file "$volume_key" --key-file=- "$device" 2>&1 > /dev/null)) ||
-              dump_status=$?
-            case "$dump_status" in
-            0)
-              if cryptsetup open --volume-key-file "$volume_key" --disable-keyring \
-                "$device" "unlocker$index"; then
-                opened=0
-              else
-                rm -f "$volume_key"
+        + ''
+          luks_devices() {
+            for block in /sys/class/block/*; do
+              device="/dev/''${block##*/}"
+              if [ ! -b "$device" ]; then
+                continue
               fi
-              ;;
-            2) rm -f "$volume_key" ;;
-            *)
-              printf 'error: unlocker: %s: %s\n' "$device" "$dump_error" >&2
-              rm -f "$volume_key"
-              ;;
-            esac
-          done
-          return "$opened"
-        }
-        hand_sealing_key() {
-          case "$1" in
-          *:*)
-            sealing_word=''${1#*:}
-            mkdir -p "$2"
-            (umask 0277; printf '%s' "''${sealing_word#*:}" > "$2/''${sealing_word%%:*}")
-            ;;
-          esac
-        }
-        open_locations() {
-          attempt=0
-          while [ "$attempt" -lt 3 ]; do
-            attempt=$((attempt + 1))
-            stty -echo
-            printf 'Passphrase: '
-            IFS= read -r phrase
-            stty echo
-            printf '\n'
-            for candidate in $(card_keys "$phrase"); do
-              if open_devices "''${candidate%%:*}" "$1"; then
-                hand_sealing_key "$candidate" "$1${sealing_directory}"
-                return 0
-              fi
+              probe_status=0
+              probe_error=$(cryptsetup isLuks "$device" 2>&1) || probe_status=$?
+              case "$probe_status" in
+              0) echo "$device" ;;
+              1) ;;
+              *) printf 'error: unlocker: %s: %s\n' "$device" "$probe_error" >&2 ;;
+              esac
             done
-            printf 'No key opens the disk.\n'
-          done
-          return 1
-        }
-      '';
+          }
+          open_devices() {
+            candidate="$1"
+            key_directory="$2${volume_directory}"
+            opened=1
+            index=0
+            mkdir -p "$key_directory"
+            for device in $(luks_devices); do
+              index=$((index + 1))
+              identifier=$(cryptsetup luksUUID "$device")
+              volume_key="$key_directory/$identifier.key"
+              dump_status=0
+              dump_error=$(printf '%s' "$candidate" |
+                (umask 0277; cryptsetup luksDump --dump-volume-key --batch-mode \
+                  --volume-key-file "$volume_key" --key-file=- "$device" 2>&1 > /dev/null)) ||
+                dump_status=$?
+              case "$dump_status" in
+              0)
+                if cryptsetup open --volume-key-file "$volume_key" --disable-keyring \
+                  "$device" "unlocker$index"; then
+                  opened=0
+                else
+                  rm -f "$volume_key"
+                fi
+                ;;
+              2) rm -f "$volume_key" ;;
+              *)
+                printf 'error: unlocker: %s: %s\n' "$device" "$dump_error" >&2
+                rm -f "$volume_key"
+                ;;
+              esac
+            done
+            return "$opened"
+          }
+          hand_sealing_key() {
+            case "$1" in
+            *:*)
+              sealing_word=''${1#*:}
+              mkdir -p "$2"
+              (umask 0277; printf '%s' "''${sealing_word#*:}" > "$2/''${sealing_word%%:*}")
+              ;;
+            esac
+          }
+          open_locations() {
+            attempt=0
+            while [ "$attempt" -lt 3 ]; do
+              attempt=$((attempt + 1))
+              stty -echo
+              printf 'Passphrase: '
+              IFS= read -r phrase
+              stty echo
+              printf '\n'
+              for candidate in $(card_keys "$phrase"); do
+                if open_devices "''${candidate%%:*}" "$1"; then
+                  hand_sealing_key "$candidate" "$1${sealing_directory}"
+                  return 0
+                fi
+              done
+              printf 'No key opens the disk.\n'
+            done
+            return 1
+          }
+        '';
       programs = [ early_programs.cryptsetup ] ++ unique assertion_programs;
       kernel.options = unique (early_options ++ factor_options);
     };
@@ -358,7 +383,7 @@ let
         identifier
       ];
   format_arguments =
-    stated_format:
+    key_arguments: stated_format:
     [
       "--type"
       stated_format.version
@@ -371,8 +396,12 @@ let
       "--pbkdf"
       stated_format.key.derivation
     ]
-    ++ derivation_arguments.${stated_format.key.derivation}
+    ++ key_arguments
     ++ identifier_arguments stated_format.identifier;
+  random_key_arguments =
+    stated_format: derivation_arguments.${stated_format.key.derivation};
+  measurement_file =
+    firmware: writeText "firmware-measurement" firmware.key.measurement;
   derivation_slot_arguments = stated_format: [
     "--pbkdf"
     stated_format.key.derivation
@@ -389,6 +418,123 @@ let
       cryptsetup luksAddKey ${slot_arguments} --key-file "$key_file" \
         "$device" <(printf '%s' "$passphrase")
     done < "$passphrase_file"'';
+  creation_text =
+    {
+      program_name,
+      command,
+      stated_format,
+    }:
+    let
+      slot_text = concatStringsSep " " (
+        [ "--batch-mode" ] ++ derivation_slot_arguments stated_format
+      );
+      command_text =
+        key_arguments:
+        concatStringsSep " " (command ++ format_arguments key_arguments stated_format);
+    in
+    ''
+      if [ -n "$key_file" ]; then
+        ${command_text (random_key_arguments stated_format)} --key-file "$key_file" "$device"
+        if [ -n "$passphrase_file" ]; then
+          ${passphrase_slots slot_text}
+        fi
+        exit 0
+      fi
+      first_passphrase=""
+      while IFS= read -r passphrase || [ -n "$passphrase" ]; do
+        if [ -z "$passphrase" ]; then
+          continue
+        fi
+        if [ -z "$first_passphrase" ]; then
+          first_passphrase="$passphrase"
+          ${command_text [ ]} --key-file <(printf '%s' "$passphrase") "$device"
+          continue
+        fi
+        cryptsetup luksAddKey ${slot_text} --key-file <(printf '%s' "$first_passphrase") \
+          "$device" <(printf '%s' "$passphrase")
+      done < "$passphrase_file"
+      if [ -z "$first_passphrase" ]; then
+        echo "error: ${program_name}: no key for $device" >&2
+        exit 1
+      fi
+    '';
+  device_text = ''
+    opening_key_presence() {
+      cryptsetup open --test-passphrase --key-file <(printf '%s' "$1") "$2" 2> /dev/null
+    }
+    devices=("$@")
+    if [ "''${#devices[@]}" -eq 0 ]; then
+      for mapping in /sys/block/dm-*; do
+        if [ ! -e "$mapping/dm/uuid" ]; then
+          continue
+        fi
+        case "$(cat "$mapping/dm/uuid")" in
+        CRYPT-LUKS*) ;;
+        *) continue ;;
+        esac
+        for slave in "$mapping"/slaves/*; do
+          devices+=("/dev/$(basename "$slave")")
+        done
+      done
+    fi
+  '';
+  removal_program =
+    let
+      removal = writeShellApplication {
+        name = "luks-removal";
+        runtimeInputs = [
+          coreutils
+          cryptsetup
+        ];
+        text = device_text + ''
+          valid_keys=()
+          former_keys=()
+          key_kind=valid
+          while IFS= read -r key || [ -n "$key" ]; do
+            if [ -z "$key" ]; then
+              key_kind=former
+            elif [ "$key_kind" = valid ]; then
+              valid_keys+=("$key")
+            else
+              former_keys+=("$key")
+            fi
+          done
+          if [ "''${#valid_keys[@]}" -eq 0 ] || [ "''${#former_keys[@]}" -eq 0 ]; then
+            echo "error: luks-removal: a valid key and a former key are necessary" >&2
+            exit 1
+          fi
+          if [ "''${#devices[@]}" -eq 0 ]; then
+            echo "error: luks-removal: no volume of LUKS is open" >&2
+            exit 1
+          fi
+          for former_key in "''${former_keys[@]}"; do
+            for valid_key in "''${valid_keys[@]}"; do
+              if [ "$former_key" = "$valid_key" ]; then
+                echo "error: luks-removal: a former key is valid" >&2
+                exit 1
+              fi
+            done
+          done
+          for device in "''${devices[@]}"; do
+            for valid_key in "''${valid_keys[@]}"; do
+              if ! opening_key_presence "$valid_key" "$device"; then
+                echo "error: luks-removal: a valid key does not open $device" >&2
+                exit 1
+              fi
+            done
+          done
+          for device in "''${devices[@]}"; do
+            for former_key in "''${former_keys[@]}"; do
+              while opening_key_presence "$former_key" "$device"; do
+                cryptsetup luksRemoveKey --batch-mode "$device" <(printf '%s' "$former_key")
+                echo "luks-removal: $device loses a slot of a former key"
+              done
+            done
+          done
+        '';
+      };
+    in
+    "${removal}/bin/luks-removal";
   addition_program =
     stated_format:
     let
@@ -401,7 +547,7 @@ let
           coreutils
           cryptsetup
         ];
-        text = ''
+        text = device_text + ''
           keys=()
           while IFS= read -r key || [ -n "$key" ]; do
             if [ -n "$key" ]; then
@@ -412,46 +558,35 @@ let
             echo "luks-addition: no key arrived"
             exit 1
           fi
-          volume_count=0
-          for mapping in /sys/block/dm-*; do
-            if [ ! -e "$mapping/dm/uuid" ]; then
-              continue
-            fi
-            identifier=$(cat "$mapping/dm/uuid")
-            case "$identifier" in
-            CRYPT-LUKS*) ;;
-            *) continue ;;
-            esac
-            for slave in "$mapping"/slaves/*; do
-              device="/dev/$(basename "$slave")"
-              volume_count=$((volume_count + 1))
-              opening_key=""
-              for key in "''${keys[@]}"; do
-                if cryptsetup open --test-passphrase --key-file <(printf "%s" "$key") \
-                  "$device" 2> /dev/null; then
-                  opening_key="$key"
-                  break
-                fi
-              done
-              if [ -z "$opening_key" ]; then
-                echo "luks-addition: no key that arrived opens $device"
-                exit 1
-              fi
-              for key in "''${keys[@]}"; do
-                if ! cryptsetup open --test-passphrase --key-file <(printf "%s" "$key") \
-                  "$device" 2> /dev/null; then
-                  cryptsetup luksAddKey ${slot_text} \
-                    --key-file <(printf "%s" "$opening_key") \
-                    "$device" <(printf "%s" "$key")
-                  echo "luks-addition: $device admits one more card"
-                fi
-              done
-            done
-          done
-          if [ "$volume_count" -eq 0 ]; then
+          if [ "''${#devices[@]}" -eq 0 ]; then
             echo "luks-addition: no volume of LUKS is open"
             exit 1
           fi
+          for device in "''${devices[@]}"; do
+            opening_key=""
+            for key in "''${keys[@]}"; do
+              if opening_key_presence "$key" "$device"; then
+                opening_key="$key"
+                break
+              fi
+            done
+            if [ -z "$opening_key" ]; then
+              echo "luks-addition: no key that arrived opens $device"
+              exit 1
+            fi
+            for key in "''${keys[@]}"; do
+              if opening_key_presence "$key" "$device"; then
+                continue
+              fi
+              cryptsetup luksAddKey ${slot_text} \
+                --key-file <(printf '%s' "$opening_key") "$device" <(printf '%s' "$key")
+              if ! opening_key_presence "$key" "$device"; then
+                echo "error: luks-addition: the new key does not open $device" >&2
+                exit 1
+              fi
+              echo "luks-addition: $device admits one more key"
+            done
+          done
         '';
       };
     in
@@ -463,9 +598,6 @@ let
       key_source,
     }:
     let
-      derivation_slot_text = concatStringsSep " " (
-        [ "--batch-mode" ] ++ derivation_slot_arguments stated_format
-      );
       identifier_check = optionalString (stated_format.identifier != null) ''
         identifier=$(cryptsetup luksUUID "$device")
         if [ "$identifier" != "${stated_format.identifier}" ]; then
@@ -532,12 +664,13 @@ let
               program_name = "luks-creation";
               format = "crypto_LUKS";
             }
-          }cryptsetup luksFormat --batch-mode \
-            ${concatStringsSep " " (format_arguments stated_format)} \
-            --key-file "$key_file" "$device"
-          if [ -n "$passphrase_file" ]; then
-            ${passphrase_slots derivation_slot_text}
-          fi
+          }${
+            creation_text {
+              program_name = "luks-creation";
+              command = [ "cryptsetup luksFormat --batch-mode" ];
+              inherit stated_format;
+            }
+          }
         '';
       };
       opening = writeShellApplication {
@@ -610,13 +743,15 @@ let
           work_directory=$(mktemp --directory)
           trap 'rm --recursive --force "$work_directory"' EXIT
           cd "$work_directory"
-          DM_DISABLE_UDEV=1 cryptsetup reencrypt --encrypt --batch-mode \
-            ${concatStringsSep " " (format_arguments stated_format)} \
-            --reduce-device-size ${toString overhead_mebibytes}M \
-            --key-file "$key_file" "$device"
-          if [ -n "$passphrase_file" ]; then
-            ${passphrase_slots derivation_slot_text}
-          fi
+          export DM_DISABLE_UDEV=1
+          ${creation_text {
+            program_name = "luks-encryption";
+            command = [
+              "cryptsetup reencrypt --encrypt --batch-mode"
+              "--reduce-device-size ${toString overhead_mebibytes}M"
+            ];
+            inherit stated_format;
+          }}
         '';
       };
     in
@@ -633,6 +768,7 @@ let
     stated_format:
     let
       slot_arguments = minimal_slot_arguments stated_format;
+      random_format_arguments = format_arguments (random_key_arguments stated_format) stated_format;
       writer_slot_text = concatStringsSep " " (
         [
           "--batch-mode"
@@ -650,7 +786,7 @@ let
         passphrase_file="''${3-}"
         cryptsetup reencrypt --encrypt --batch-mode --disable-locks --resilience none \
           --reduce-device-size ${toString overhead_mebibytes}M \
-          ${concatStringsSep " " (format_arguments stated_format)} \
+          ${concatStringsSep " " random_format_arguments} \
           --key-file "$key_file" "$partition_file"
         device="$partition_file"
         if [ -n "$passphrase_file" ]; then
@@ -894,12 +1030,16 @@ adapter {
           {
             cards = map enrollment_card first_conjunction_key.cards;
             inherit (first_conjunction_key) passphrase;
-            firmware_source =
+            firmware =
               if first_conjunction_key.firmware == null then
                 null
               else
-                first_conjunction_key.firmware.key.source;
+                {
+                  inherit (first_conjunction_key.firmware.key) source;
+                  measurement = "${measurement_file first_conjunction_key.firmware}";
+                };
             addition = addition_program settings.format;
+            removal = removal_program;
           };
       opening_alternative = factor_name: !(card_alternative factor_name);
       alternatives = filter opening_alternative (
@@ -1018,7 +1158,6 @@ adapter {
                 card_preparation = ''
                   export PATH=${search_path}
                   mkdir -p "$(dirname ${unlocking_challenge})"
-                  printf '%s' ${escapeShellArg (challenge_text stated_key)} > ${unlocking_challenge}
                 ''
                 + derivation_text {
                   inherit stated_key;
@@ -1077,7 +1216,7 @@ adapter {
                     [ -r "${volume_directory}/$identifier.key" ] || return 1
                     cp "${volume_directory}/$identifier.key" ${volume_key}
                     ${returning_opening}
-                    rm -f ${volume_key}
+                    rm -f ${volume_key} "${volume_directory}/$identifier.key"
                   fi
                 '';
             in
@@ -1108,7 +1247,6 @@ adapter {
             + ''
               }
               if volume_copies; then
-                rm -rf ${volume_directory}
                 for sealing_file in ${sealing_directory}/*; do
                   if [ -f "$sealing_file" ]; then
                     sealing_key_retention "''${sealing_file##*/}:$(cat "$sealing_file")"

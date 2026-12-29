@@ -29,6 +29,8 @@ use std::process::Command;
 use std::process::Stdio;
 use std::time::Instant;
 
+use transition_application::firmware_image::FirmwareImage;
+use transition_application::firmware_image::maybe_firmware_digest;
 use transition_application::port::card_reader::CardRoute;
 use transition_application::port::remote_host;
 use transition_application::port::remote_host::DeploymentPreparation;
@@ -57,6 +59,7 @@ use switch_forwarding::SwitchForwarding;
 use switch_forwarding::parts::SwitchForwardingParts;
 
 const ADMISSION_COMMAND: &str = "cymenixos accept";
+const REMOVAL_COMMAND: &str = "cymenixos discard";
 const DEPLOYMENT_DIRECTORY: &str = "/run/cymenixos/deployment";
 const CHALLENGE_FILE: &str = "/run/cymenixos/unlocking.challenge";
 const UNLOCK_PROGRAM: &str = "/bin/unlock";
@@ -892,6 +895,30 @@ impl RemoteHost {
             SourceHost::RunningSystem => self.source_account.as_str(),
             SourceHost::OlderImage => ROOT_ACCOUNT,
         }
+    }
+
+    fn try_send_keys(
+        &self,
+        address: &RemoteAddress,
+        command: &str,
+        keys: &str,
+    ) -> Result<(), Error> {
+        self.try_create_control_directory()?;
+        let remote_command = self.source_command(command);
+        let mut child = output_relay::spawn(
+            self.session(address, HostKind::Source)
+                .arg(&remote_command)
+                .stdin(Stdio::piped()),
+        )
+        .map_err(|error| command_error("ssh", &error))?;
+        if let Some(mut input) = child.stdin.take() {
+            writeln!(input, "{keys}").map_err(|error| command_error("ssh", &error))?;
+        }
+        let outcome = output_relay::wait(child).map_err(|error| command_error("ssh", &error))?;
+        if !outcome.status.success() {
+            return Err(command_error("ssh", &outcome.description(&remote_command)));
+        }
+        Ok(())
     }
 
     fn source_command(&self, remote_command: &str) -> String {
@@ -1777,36 +1804,28 @@ impl remote_host::RemoteHost for RemoteHost {
     fn try_read_firmware_digest(
         &self,
         address: &RemoteAddress,
-        image: &str,
+        image: &FirmwareImage,
     ) -> Result<String, Self::Error> {
         self.try_create_control_directory()?;
-        let remote_command = format!("sha256sum < {}", quoted_word(image));
+        let script_path = image.measurement.text();
+        let script = File::open(script_path).map_err(|error| command_error(script_path, &error))?;
+        let remote_command = format!("sh -s {}", quoted_word(&image.path));
         let output = self
             .session(address, HostKind::Source)
-            .arg(&remote_command)
-            .stdin(Stdio::null())
+            .arg(self.source_command(&remote_command))
+            .stdin(Stdio::from(script))
             .stderr(Stdio::inherit())
             .output()
             .map_err(|error| command_error("ssh", &error))?;
         if !output.status.success() {
             return Err(command_error(
                 "ssh",
-                &format!("{remote_command}: {}", output.status),
+                &format!("firmware measurement: {}", output.status),
             ));
         }
         let text = String::from_utf8_lossy(&output.stdout);
-        let digest = text.split_whitespace().next().unwrap_or_default();
-        if digest.len() != 64
-            || !digest
-                .chars()
-                .all(|character| character.is_ascii_hexdigit())
-        {
-            return Err(command_error(
-                "ssh",
-                &format!("{remote_command}: no digest of SHA-256"),
-            ));
-        }
-        Ok(digest.to_owned())
+        maybe_firmware_digest(&text)
+            .ok_or_else(|| command_error("ssh", &"firmware measurement: no digest of SHA-256"))
     }
 
     fn try_probe_endpoint(
@@ -1881,22 +1900,11 @@ impl remote_host::RemoteHost for RemoteHost {
     }
 
     fn try_admit_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error> {
-        self.try_create_control_directory()?;
-        let remote_command = self.source_command(ADMISSION_COMMAND);
-        let mut child = output_relay::spawn(
-            self.session(address, HostKind::Source)
-                .arg(&remote_command)
-                .stdin(Stdio::piped()),
-        )
-        .map_err(|error| command_error("ssh", &error))?;
-        if let Some(mut input) = child.stdin.take() {
-            writeln!(input, "{keys}").map_err(|error| command_error("ssh", &error))?;
-        }
-        let outcome = output_relay::wait(child).map_err(|error| command_error("ssh", &error))?;
-        if !outcome.status.success() {
-            return Err(command_error("ssh", &outcome.description(&remote_command)));
-        }
-        Ok(())
+        self.try_send_keys(address, ADMISSION_COMMAND, keys)
+    }
+
+    fn try_remove_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error> {
+        self.try_send_keys(address, REMOVAL_COMMAND, keys)
     }
 
     fn try_send_generation(

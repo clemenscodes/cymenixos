@@ -1,6 +1,7 @@
 use core::cell::RefCell;
 use std::collections::BTreeMap;
 
+use crate::firmware_image::FirmwareImage;
 use crate::fixture::error::FixtureError;
 use crate::port::card_reader::CardRoute;
 use crate::port::remote_host::DeploymentPreparation;
@@ -216,6 +217,11 @@ impl RemoteHost for RemoteHostFixture {
         self.try_record("admission", description)
     }
 
+    fn try_remove_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error> {
+        let description = format!("removal {keys} on {}", address_text(address));
+        self.try_record("removal", description)
+    }
+
     fn try_send_generation(
         &self,
         address: &RemoteAddress,
@@ -246,11 +252,12 @@ impl RemoteHost for RemoteHostFixture {
     fn try_read_firmware_digest(
         &self,
         address: &RemoteAddress,
-        image: &str,
+        image: &FirmwareImage,
     ) -> Result<String, Self::Error> {
+        let path = &image.path;
         self.try_record(
             "firmware",
-            format!("firmware {} {image}", address_text(address)),
+            format!("firmware {} {path}", address_text(address)),
         )?;
         Ok(FIRMWARE_DIGEST.to_owned())
     }

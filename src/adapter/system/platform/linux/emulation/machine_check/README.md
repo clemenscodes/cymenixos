@@ -27,8 +27,10 @@ offers one. Every entry of `absences` of the scenario adds two starts: one witho
 `absent_disks`, which shows its `reports` and its `success_report`, may show its `error_exemptions`
 and has its `wait_seconds` more for its boot, and one with every disk again. An entry whose start
 never reaches the system states its own `boot_report` and `console_inputs`. `firmware_refusal`
-installs the same machine with the settings of the refusal an adapter offers and passes once the
-start reports that no key opens the disk.
+installs the machine without its preferences, applications, appearance, audio, display and probes,
+since its start ends before the system starts, with the settings of the refusal an adapter offers,
+and passes once the start reports that no key opens the disk. Every start prints the size each disk
+image occupies on the host.
 `window` is the program of `emulation.window` for the machine.
 
 Every check changes only what QEMU cannot be, and names no adapter to do so:

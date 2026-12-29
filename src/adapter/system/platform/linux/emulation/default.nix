@@ -1092,6 +1092,11 @@ let
               fi
               echo "${report_tag}: boot $boot_ordinal qemu exited" \
                 "(status $qemu_status)"
+              for disk_file in ./*.raw; do
+                if [ -e "$disk_file" ]; then
+                  echo "${report_tag}: $(du --human-readable "$disk_file")"
+                fi
+              done
               if [ -s host_failures ]; then
                 echo "error: ${report_tag}: host input for '$(head -n 1 host_failures)'" \
                   "failed (boot $boot_ordinal)" >&2

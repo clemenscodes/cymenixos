@@ -34,13 +34,20 @@ let
     name = structure.field type.text { };
     decryption = structure.field type.text { };
   };
+  enrollment_firmware = structure "unlocking enrollment firmware" {
+    source = structure.field type.text { };
+    measurement = structure.field type.text { };
+  };
   enrollment = structure "unlocking enrollment" {
     cards = structure.field (type.list enrollment_card) { };
     passphrase = structure.field (type.option enrollment_passphrase) {
       default = null;
     };
-    firmware_source = structure.field (type.option type.text) { default = null; };
+    firmware = structure.field (type.option enrollment_firmware) {
+      default = null;
+    };
     addition = structure.field type.text { };
+    removal = structure.field type.text { };
   };
   installation = structure "unlocking installation" {
     probe = structure.field type.text { };

@@ -14,6 +14,7 @@ let
     "SPI_INTEL_PCI"
     "SPI_MEM"
   ];
+  measurement = builtins.readFile ./measurement/measurement.sh;
   emulated_image = "/sys/class/block/sda/size";
   refused_image = "/sys/class/block/sda/ro";
 in
@@ -40,6 +41,7 @@ adapter {
           origin = "firmware";
           path = null;
           source = settings.image;
+          inherit measurement;
           inherit (settings) modules;
         };
         kernel.options = flash_options;

@@ -1260,6 +1260,14 @@ impl<C: StorageComposition> Walk<'_, C> {
         if let Some(key_file) = &self.key_choice.key_file {
             return Ok(key_file.clone());
         }
+        let key_source_presence = self
+            .declaration
+            .maybe_unlocking()
+            .and_then(|unlocking| unlocking.maybe_key_source())
+            .is_some();
+        if self.key_choice.passphrase_file.is_some() && !key_source_presence {
+            return Ok(String::new());
+        }
         if let Some(creation_key) = &self.creation_key {
             return Ok(creation_key.clone());
         }
@@ -1621,6 +1629,36 @@ mod tests {
                 "created volume system.disk.home",
                 "created unlocking system.disk.home",
                 "created file system system.disk.home",
+            ]
+        );
+    }
+
+    #[test]
+    fn an_encryption_with_passphrases_and_no_key_source_receives_no_random_key() {
+        let fixture = fixture_factory(encrypted_volume_declaration_factory());
+        let request = InstallationRequest {
+            key_choice: KeyChoice {
+                key_file: None,
+                passphrase_file: Some(String::from("/run/passphrases")),
+            },
+            ..installation_request()
+        };
+
+        let outcome = fixture.service.dispatch_command(request);
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        let creation_runs: Vec<&str> = journal
+            .runs
+            .iter()
+            .map(String::as_str)
+            .filter(|run| run.starts_with("unlocking-creation"))
+            .collect();
+        assert_eq!(
+            creation_runs,
+            vec![
+                "unlocking-creation /dev/mapper/system-vault  /run/passphrases",
+                "unlocking-creation /dev/mapper/system-home  /run/passphrases",
             ]
         );
     }

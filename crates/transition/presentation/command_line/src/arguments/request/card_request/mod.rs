@@ -50,8 +50,10 @@ pub enum CardRequest {
         passphrase_decryption: String,
         #[arg(long)]
         salt: Option<String>,
-        #[arg(long)]
+        #[arg(long, requires = "firmware_measurement")]
         firmware_image: Option<String>,
+        #[arg(long, requires = "firmware_image")]
+        firmware_measurement: Option<String>,
     },
     Identity,
     Reseal {

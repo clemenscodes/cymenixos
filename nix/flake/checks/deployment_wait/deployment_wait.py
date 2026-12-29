@@ -111,8 +111,9 @@ class Deployment:
                 "enrollment": {
                     "cards": [card],
                     "passphrase": None,
-                    "firmware_source": None,
+                    "firmware": None,
                     "addition": "/bin/addition",
+                    "removal": "/bin/removal",
                 },
                 "remote_unlock": True,
             }

@@ -1,3 +1,4 @@
+mod card_secret;
 pub mod deployment_machine;
 mod host_wait;
 pub mod machine_artifacts;
@@ -11,6 +12,7 @@ use crate::card::race::CardRace;
 use crate::card::roll::CardCoverage;
 use crate::card::roll::card_fingerprint;
 use crate::card::roll::try_call_roll;
+use crate::firmware_image::FirmwareImage;
 use crate::flavor::generation::FlavorGeneration;
 use crate::flavor::generation::parts::FlavorGenerationParts;
 use crate::network_wake::WakeRequest;
@@ -20,7 +22,6 @@ use crate::port::card_reader::CardChallenge;
 use crate::port::card_reader::CardGathering;
 use crate::port::card_reader::CardRoute;
 use crate::port::card_reader::CredentialAbsence;
-use crate::port::card_reader::secret_pair::SecretPair;
 use crate::port::package_store::ConfigurationOutput;
 use crate::port::package_store::ConfigurationRequest;
 use crate::port::package_store::PackageStore;
@@ -54,6 +55,7 @@ use crate::window_heading::DeploymentPart;
 use crate::window_heading::DeploymentWindows;
 use crate::window_heading::WindowHeading;
 use crate::window_heading::set_window_heading;
+use card_secret::CardSecret;
 use deployment_machine::DeploymentMachine;
 use host_wait::HostWait;
 use machine_artifacts::MachineArtifacts;
@@ -94,6 +96,22 @@ pub struct AdmissionRequest {
     pub location: String,
     pub build_arguments: Vec<String>,
     pub card_coverage: CardCoverage,
+    pub maybe_firmware_image: Option<String>,
+}
+
+fn card_keys(
+    card_secrets: &[CardSecret],
+    passphrase: &str,
+    maybe_firmware_digest: Option<&str>,
+) -> Vec<String> {
+    let mut keys = Vec::new();
+    for card_secret in card_secrets {
+        let key = derived_key(passphrase, &card_secret.secret, maybe_firmware_digest);
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    keys
 }
 
 pub struct RemoteDeployment<C: StorageComposition> {
@@ -320,25 +338,28 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         }
     }
 
-    fn try_derive_card_keys(
+    fn try_read_firmware_digest(
         &self,
         address: &RemoteAddress,
         enrollment: &Enrollment,
-        passphrase: &str,
+    ) -> Result<Option<String>, Error> {
+        enrollment
+            .maybe_firmware()
+            .map(|image| self.remote_host.try_read_firmware_digest(address, image))
+            .transpose()
+            .map_err(|error| remote_error("firmware", &error))
+    }
+
+    fn try_read_card_secrets(
+        &self,
+        address: &RemoteAddress,
+        enrollment: &Enrollment,
         coverage: CardCoverage,
         routes: &[CardRoute],
         maybe_windows: Option<&DeploymentWindows>,
-    ) -> Result<String, Error> {
+    ) -> Result<Vec<CardSecret>, Error> {
         let absence = CredentialAbsence::Creation;
-        let maybe_firmware_digest = match enrollment.maybe_firmware_source() {
-            Some(image) => Some(
-                self.remote_host
-                    .try_read_firmware_digest(address, image)
-                    .map_err(|error| remote_error("firmware", &error))?,
-            ),
-            None => None,
-        };
-        let mut keys = Vec::new();
+        let mut card_secrets = Vec::new();
         for (index, card) in enrollment.cards().iter().enumerate() {
             if let Some(windows) = maybe_windows {
                 set_window_heading(&windows.heading(
@@ -354,53 +375,60 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             let gathering = CardGathering::Collection {
                 card_count: card.fingerprints().len(),
             };
-            let secrets = if let Some(sealing) = card.maybe_sealing() {
-                let pairs = self
-                    .card_race
+            let answers: Vec<CardSecret> = if let Some(sealing) = card.maybe_sealing() {
+                self.card_race
                     .try_read_secret_pairs(&challenge, sealing.salt(), absence, gathering, routes)
-                    .map_err(|error| remote_error("enrollment", &error))?;
-                let firmware_digest = maybe_firmware_digest.as_deref();
-                self.try_report_seals(&pairs, passphrase, firmware_digest)?;
-                pairs.into_iter().map(|pair| pair.secret).collect()
+                    .map_err(|error| remote_error("enrollment", &error))?
+                    .into_iter()
+                    .map(|pair| CardSecret {
+                        secret: pair.secret,
+                        maybe_sealing_secret: Some(pair.sealing_secret),
+                    })
+                    .collect()
             } else {
                 self.card_race
                     .try_read_secrets(&challenge, absence, gathering, routes)
                     .map_err(|error| remote_error("enrollment", &error))?
+                    .into_iter()
+                    .map(|secret| CardSecret {
+                        secret,
+                        maybe_sealing_secret: None,
+                    })
+                    .collect()
             };
+            let secrets: Vec<String> = answers.iter().map(|answer| answer.secret.clone()).collect();
             let notes = try_call_roll(card.fingerprints(), &secrets, coverage)?;
             for note in &notes {
                 self.report_sink.record_line(note);
             }
-            for secret in &secrets {
-                let key = derived_key(passphrase, secret, maybe_firmware_digest.as_deref());
-                if !keys.contains(&key) {
-                    keys.push(key);
-                }
-            }
+            card_secrets.extend(answers);
         }
-        if keys.is_empty() {
+        if card_secrets.is_empty() {
             return Err(remote_error(
                 "enrollment",
                 &"no card answers the enrollment",
             ));
         }
-        Ok(keys.join("\n"))
+        Ok(card_secrets)
     }
 
     fn try_report_seals(
         &self,
-        pairs: &[SecretPair],
+        card_secrets: &[CardSecret],
         passphrase: &str,
         maybe_firmware_digest: Option<&str>,
     ) -> Result<(), Error> {
-        for pair in pairs {
-            let sealing_key = derived_key(passphrase, &pair.sealing_secret, maybe_firmware_digest);
+        for card_secret in card_secrets {
+            let Some(sealing_secret) = &card_secret.maybe_sealing_secret else {
+                continue;
+            };
+            let sealing_key = derived_key(passphrase, sealing_secret, maybe_firmware_digest);
             let recipient = self
                 .secret_encryption
                 .try_derive_recipient(&sealing_key)
                 .map_err(|error| remote_error("sealing", &error))?;
             let seal = CardSeal {
-                maybe_fingerprint: Some(card_fingerprint(&pair.secret)),
+                maybe_fingerprint: Some(card_fingerprint(&card_secret.secret)),
                 recipient,
             };
             let line = seal.to_string();
@@ -477,14 +505,12 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             .map_err(|error| remote_error("image cards", &error))?;
         set_window_heading(&windows.heading(&address.host, DeploymentPart::Passphrase, 0));
         let passphrase = self.try_read_enrollment_passphrase(enrollment)?;
-        self.try_derive_card_keys(
-            address,
-            enrollment,
-            &passphrase,
-            coverage,
-            &[route],
-            Some(windows),
-        )
+        let maybe_digest = self.try_read_firmware_digest(address, enrollment)?;
+        let routes = [route];
+        let card_secrets =
+            self.try_read_card_secrets(address, enrollment, coverage, &routes, Some(windows))?;
+        self.try_report_seals(&card_secrets, &passphrase, maybe_digest.as_deref())?;
+        Ok(card_keys(&card_secrets, &passphrase, maybe_digest.as_deref()).join("\n"))
     }
 
     fn try_choose_passphrase(
@@ -521,7 +547,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             .map_err(|error| remote_error("image start", &error))
     }
 
-    pub fn try_admit(&self, request: &AdmissionRequest) -> Result<(), Error> {
+    fn try_read_request_enrollment(&self, request: &AdmissionRequest) -> Result<Enrollment, Error> {
         try_check_location(&request.location)?;
         let generation = self.try_realise_output(
             &request.location,
@@ -529,22 +555,81 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             ConfigurationOutput::Generation,
         )?;
         let maybe_declaration = self.try_read_declaration(&generation)?;
-        let Some(enrollment) = maybe_declaration.as_ref().and_then(declared_enrollment) else {
-            let description = format!("the unlocking of {} enrolls no card", request.location);
-            return Err(remote_error("admission", &description));
+        maybe_declaration
+            .as_ref()
+            .and_then(declared_enrollment)
+            .cloned()
+            .ok_or_else(|| {
+                let description = format!("the unlocking of {} enrolls no card", request.location);
+                remote_error("admission", &description)
+            })
+    }
+
+    fn try_measure_request_image(
+        &self,
+        request: &AdmissionRequest,
+        enrollment: &Enrollment,
+    ) -> Result<Option<String>, Error> {
+        let Some(path) = &request.maybe_firmware_image else {
+            return Ok(None);
         };
-        let passphrase = self.try_read_enrollment_passphrase(enrollment)?;
-        let keys = self.try_derive_card_keys(
-            &request.address,
-            enrollment,
-            &passphrase,
-            request.card_coverage,
-            &[],
-            None,
-        )?;
+        let Some(firmware) = enrollment.maybe_firmware() else {
+            let description = format!("the unlocking of {} names no firmware", request.location);
+            return Err(remote_error("firmware", &description));
+        };
+        let image = FirmwareImage {
+            path: path.clone(),
+            measurement: firmware.measurement.clone(),
+        };
+        image.try_measure(&self.program_runner).map(Some)
+    }
+
+    pub fn try_admit(&self, request: &AdmissionRequest) -> Result<(), Error> {
+        let enrollment = self.try_read_request_enrollment(request)?;
+        let maybe_image_digest = self.try_measure_request_image(request, &enrollment)?;
+        let address = &request.address;
+        let maybe_digest = self.try_read_firmware_digest(address, &enrollment)?;
+        let passphrase = self.try_read_enrollment_passphrase(&enrollment)?;
+        let coverage = request.card_coverage;
+        let card_secrets = self.try_read_card_secrets(address, &enrollment, coverage, &[], None)?;
+        let mut keys = card_keys(&card_secrets, &passphrase, maybe_digest.as_deref());
+        let reported_digest = maybe_image_digest.as_deref().or(maybe_digest.as_deref());
+        self.try_report_seals(&card_secrets, &passphrase, reported_digest)?;
+        if let Some(image_digest) = &maybe_image_digest {
+            keys.extend(card_keys(&card_secrets, &passphrase, Some(image_digest)));
+            let host = &address.host;
+            let line = if maybe_digest.as_ref() == Some(image_digest) {
+                format!("the flash of {host} measures as the image")
+            } else {
+                format!("the flash of {host} measures differently from the image")
+            };
+            self.report_sink.record_line(&line);
+        }
         self.remote_host
-            .try_admit_keys(&request.address, &keys)
+            .try_admit_keys(address, &keys.join("\n"))
             .map_err(|error| remote_error("admission", &error))
+    }
+
+    pub fn try_revoke(&self, request: &AdmissionRequest) -> Result<(), Error> {
+        let enrollment = self.try_read_request_enrollment(request)?;
+        let maybe_image_digest = self.try_measure_request_image(request, &enrollment)?;
+        let address = &request.address;
+        let maybe_digest = self.try_read_firmware_digest(address, &enrollment)?;
+        let (Some(image_digest), Some(digest)) = (maybe_image_digest, maybe_digest) else {
+            return Err(remote_error("revocation", &"no firmware image to revoke"));
+        };
+        if image_digest == digest {
+            let description = format!("{} runs that firmware image", address.host);
+            return Err(remote_error("revocation", &description));
+        }
+        let passphrase = self.try_read_enrollment_passphrase(&enrollment)?;
+        let coverage = request.card_coverage;
+        let card_secrets = self.try_read_card_secrets(address, &enrollment, coverage, &[], None)?;
+        let valid_keys = card_keys(&card_secrets, &passphrase, Some(&digest)).join("\n");
+        let former_keys = card_keys(&card_secrets, &passphrase, Some(&image_digest)).join("\n");
+        self.remote_host
+            .try_remove_keys(address, &format!("{valid_keys}\n\n{former_keys}"))
+            .map_err(|error| remote_error("revocation", &error))
     }
 
     fn try_read_wake_addresses(&self, generation: &str) -> Result<Vec<String>, Error> {
@@ -698,6 +783,7 @@ mod tests {
     use crate::fixture::package_store::PackageStoreFixture;
     use crate::fixture::program_runner::ProgramRunnerFixture;
     use crate::fixture::record_reader::RecordReaderFixture;
+    use crate::fixture::remote_host::FIRMWARE_DIGEST;
     use crate::fixture::remote_host::RemoteHostFixture;
     use crate::fixture::secret::encryption::SecretEncryptionFixture;
     use crate::fixture::source::broadcast::BroadcastSourceFixture;
@@ -823,27 +909,35 @@ mod tests {
         card_declaration(BTreeMap::new(), Some(sealing))
     }
 
-    fn card_declaration(
+    fn enrollment_parts(
         card_fingerprints: BTreeMap<String, String>,
         sealing: Option<Sealing>,
-    ) -> Declaration {
+    ) -> EnrollmentParts {
         let card = Card::from(CardParts {
             relying_party: "oro".to_owned(),
             salt: SALT.to_owned(),
             fingerprints: card_fingerprints,
             sealing,
         });
-        let enrollment = Enrollment::from(EnrollmentParts {
+        EnrollmentParts {
             cards: vec![card],
             passphrase: Some(PassphraseSecret::from(PassphraseSecretParts {
                 source: "/nix/store/a-passphrase.age".to_owned(),
                 name: "unlocking/passphrase".to_owned(),
                 decryption: Tool::from(DECRYPTION),
             })),
-            firmware_source: None,
+            firmware: None,
             addition: Tool::from("/nix/store/a-luks-addition/bin/luks-addition"),
-        });
-        enrolled_declaration_factory(enrollment)
+            removal: Tool::from("/nix/store/a-luks-removal/bin/luks-removal"),
+        }
+    }
+
+    fn card_declaration(
+        card_fingerprints: BTreeMap<String, String>,
+        sealing: Option<Sealing>,
+    ) -> Declaration {
+        let parts = enrollment_parts(card_fingerprints, sealing);
+        enrolled_declaration_factory(Enrollment::from(parts))
     }
 
     fn deployment_factory(
@@ -1212,7 +1306,124 @@ mod tests {
             location: location.to_owned(),
             build_arguments: Vec::new(),
             card_coverage: CardCoverage::Every,
+            maybe_firmware_image: None,
         }
+    }
+
+    fn image_request() -> AdmissionRequest {
+        AdmissionRequest {
+            maybe_firmware_image: Some("/home/owner/image.rom".to_owned()),
+            ..admission_request(FLAKE)
+        }
+    }
+
+    fn measured_deployment(image_digest: &str) -> RemoteDeployment<CompositionFixture> {
+        let enrollment = Enrollment::from(EnrollmentParts {
+            firmware: Some(FirmwareImage {
+                path: "/dev/mtd0".to_owned(),
+                measurement: Tool::from("/nix/store/a-firmware-measurement"),
+            }),
+            ..enrollment_parts(BTreeMap::new(), None)
+        });
+        let declaration = enrolled_declaration_factory(enrollment);
+        let deployment = deployment_factory(None, declaration);
+        let output = image_digest.as_bytes();
+        deployment.program_runner.insert_output("sh", output);
+        deployment
+    }
+
+    #[test]
+    fn an_admission_of_a_firmware_image_sends_the_keys_of_the_running_firmware_before_its_own() {
+        let image_digest = "a".repeat(64);
+        let deployment = measured_deployment(&image_digest);
+
+        let outcome = deployment.try_admit(&image_request());
+
+        assert_eq!(outcome, Ok(()));
+        let key =
+            |secret: &str, digest: &str| derived_key("sealed-passphrase", secret, Some(digest));
+        let keys = [
+            key("first", FIRMWARE_DIGEST),
+            key("second", FIRMWARE_DIGEST),
+            key("first", &image_digest),
+            key("second", &image_digest),
+        ]
+        .join("\n");
+        assert_eq!(
+            deployment.remote_host.requests(),
+            vec![
+                "firmware 192.0.2.1:22 /dev/mtd0".to_owned(),
+                format!("admission {keys} on 192.0.2.1:22")
+            ]
+        );
+    }
+
+    #[test]
+    fn an_admission_reports_whether_the_flash_measures_as_the_image() {
+        let conforming_deployment = measured_deployment(FIRMWARE_DIGEST);
+        let foreign_deployment = measured_deployment(&"a".repeat(64));
+
+        let conforming_outcome = conforming_deployment.try_admit(&image_request());
+        let foreign_outcome = foreign_deployment.try_admit(&image_request());
+
+        assert_eq!(conforming_outcome, Ok(()));
+        assert_eq!(foreign_outcome, Ok(()));
+        let conforming_lines = conforming_deployment.report_sink.journal_lines();
+        let foreign_lines = foreign_deployment.report_sink.journal_lines();
+        assert_eq!(
+            conforming_lines.last().map(String::as_str),
+            Some("the flash of 192.0.2.1 measures as the image")
+        );
+        assert_eq!(
+            foreign_lines.last().map(String::as_str),
+            Some("the flash of 192.0.2.1 measures differently from the image")
+        );
+    }
+
+    #[test]
+    fn an_admission_of_a_firmware_image_a_machine_does_not_measure_is_an_error() {
+        let deployment = deployment_factory(None, enrolled_declaration());
+
+        let outcome = deployment.try_admit(&image_request());
+
+        assert!(outcome.is_err());
+        assert_eq!(deployment.remote_host.requests(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_revocation_sends_the_valid_keys_apart_from_the_keys_of_the_former_image() {
+        let image_digest = "a".repeat(64);
+        let deployment = measured_deployment(&image_digest);
+
+        let outcome = deployment.try_revoke(&image_request());
+
+        assert_eq!(outcome, Ok(()));
+        let key =
+            |secret: &str, digest: &str| derived_key("sealed-passphrase", secret, Some(digest));
+        let keys = format!(
+            "{}\n{}\n\n{}\n{}",
+            key("first", FIRMWARE_DIGEST),
+            key("second", FIRMWARE_DIGEST),
+            key("first", &image_digest),
+            key("second", &image_digest)
+        );
+        assert_eq!(
+            deployment.remote_host.requests().last(),
+            Some(&format!("removal {keys} on 192.0.2.1:22"))
+        );
+    }
+
+    #[test]
+    fn a_revocation_of_the_firmware_the_machine_runs_sends_no_key() {
+        let deployment = measured_deployment(FIRMWARE_DIGEST);
+
+        let outcome = deployment.try_revoke(&image_request());
+
+        assert!(outcome.is_err());
+        assert_eq!(
+            deployment.remote_host.requests(),
+            vec!["firmware 192.0.2.1:22 /dev/mtd0".to_owned()]
+        );
     }
 
     #[test]

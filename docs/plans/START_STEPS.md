@@ -3,7 +3,7 @@
 A working note, which decides nothing. The decision it rests on, of 2026-12-29: a machine also
 starts when a data disk is missing, with a clear message and without backups to or from it.
 
-Built, not yet judged by the whole gate: the necessity of a step, the steps of the battery, of the
+Built: the necessity of a step, the steps of the battery, of the
 governor and of the drivers, the pools a machine can start without, the cover of their mount
 points, the services and tasks that name a path on them, the start from one copy of an encrypted
 mirror, and the notification in the session. The check `absent_disk` installs one machine with an

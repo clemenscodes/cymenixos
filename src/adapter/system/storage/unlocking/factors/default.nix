@@ -27,6 +27,7 @@ let
     salt = structure.field (type.option type.text) { default = null; };
     card_fingerprints = structure.field (type.map type.text) { default = { }; };
     sealing = structure.field (type.option sealing) { default = null; };
+    measurement = structure.field (type.option type.text) { default = null; };
     modules = structure.list_field type.text;
   };
   assertion = structure "factor assertion" {

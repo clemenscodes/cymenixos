@@ -126,7 +126,7 @@ let
         if ! kexec --load "$kernel" --initrd=/tmp/initramfs --command-line="$parameters"; then
           return 1
         fi
-        rm -rf /tmp/handover
+        rm -rf /tmp/handover /tmp/initramfs
     ''
     + closing_calls
     + ''

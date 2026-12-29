@@ -66,7 +66,7 @@ let
     }
     card_secrets() {
       card_devices | while read -r card_device; do
-        while read -r relying_party salt sealing_salt; do
+        while read -r relying_party salt sealing_salt _; do
           printf 'Touch the card for %s.\n' "$2" > /dev/console
           salts=$({
             printf '%s' "$salt" | base64 -d

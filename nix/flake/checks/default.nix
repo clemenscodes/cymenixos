@@ -185,6 +185,11 @@ in
     inherit cymenixos;
     inherit (machine) generation;
   };
+  flash_measurement = callPackage ./flash_measurement {
+    inherit board_image;
+    inherit (platform) cymenixos;
+    unlocking = repository_path "src/adapter/system/storage/unlocking";
+  };
   flash_protection = callPackage ./flash_protection {
     inherit board_image;
     inherit emulation platform;

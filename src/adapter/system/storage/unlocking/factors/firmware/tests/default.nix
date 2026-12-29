@@ -51,6 +51,7 @@ in
       path = null;
       source = "/dev/mtd1";
       modules = [ "spi_intel_pci" ];
+      measurement = builtins.readFile ../measurement/measurement.sh;
     };
   }
   {

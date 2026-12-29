@@ -6,6 +6,7 @@ use crate::port::state_store::StateStore;
 use crate::port::storage::declaration_source::DeclarationSource;
 use crate::port::storage::layer_tool::LayerTool;
 use crate::storage::composition::StorageComposition;
+use crate::storage::declaration::enrollment::Enrollment;
 use parts::KeyAdmissionParts;
 
 pub struct KeyAdmission<C: StorageComposition> {
@@ -44,7 +45,7 @@ fn machine_generation(current_generation: &str) -> &str {
 }
 
 impl<C: StorageComposition> KeyAdmission<C> {
-    pub fn try_admit(&self) -> Result<(), Error> {
+    fn try_read_enrollment(&self) -> Result<Enrollment, Error> {
         let current_generation = self
             .state_store
             .try_read_current_generation()
@@ -56,16 +57,24 @@ impl<C: StorageComposition> KeyAdmission<C> {
             .declaration_source
             .try_read_declaration(machine_generation(&path))
             .map_err(|error| admission_error(&error))?;
-        let Some(enrollment) = declaration
+        declaration
             .maybe_unlocking()
             .and_then(|unlocking| unlocking.maybe_enrollment())
-        else {
-            return Err(admission_error(
-                &"the unlocking of the machine enrolls no card",
-            ));
-        };
+            .cloned()
+            .ok_or_else(|| admission_error(&"the unlocking of the machine enrolls no card"))
+    }
+
+    pub fn try_admit(&self) -> Result<(), Error> {
+        let enrollment = self.try_read_enrollment()?;
         self.layer_tool
             .try_run_tool(enrollment.addition(), &[])
+            .map_err(|error| admission_error(&error))
+    }
+
+    pub fn try_remove(&self) -> Result<(), Error> {
+        let enrollment = self.try_read_enrollment()?;
+        self.layer_tool
+            .try_run_tool(enrollment.removal(), &[])
             .map_err(|error| admission_error(&error))
     }
 }
@@ -85,11 +94,11 @@ mod tests {
     use crate::fixture::storage::storage_fake::StorageFakeParts;
     use crate::fixture::storage::world::StorageWorld;
     use crate::storage::declaration::Declaration;
-    use crate::storage::declaration::enrollment::Enrollment;
     use crate::storage::declaration::enrollment::parts::EnrollmentParts;
     use crate::storage::declaration::tool::Tool;
 
     const ADDITION: &str = "/nix/store/a-luks-addition/bin/luks-addition";
+    const REMOVAL: &str = "/nix/store/a-luks-removal/bin/luks-removal";
 
     fn admission_factory(
         declaration: &Declaration,
@@ -112,21 +121,40 @@ mod tests {
         })
     }
 
-    #[test]
-    fn an_admission_runs_the_addition_of_the_current_generation() {
-        let enrollment = Enrollment::from(EnrollmentParts {
+    fn enrollment_factory() -> Enrollment {
+        Enrollment::from(EnrollmentParts {
             cards: Vec::new(),
             passphrase: None,
-            firmware_source: None,
+            firmware: None,
             addition: Tool::from(ADDITION),
-        });
+            removal: Tool::from(REMOVAL),
+        })
+    }
+
+    #[test]
+    fn an_admission_runs_the_addition_of_the_current_generation() {
         let journal = Rc::new(RefCell::new(StorageJournal::default()));
-        let admission = admission_factory(&enrolled_declaration_factory(enrollment), &journal);
+        let admission = admission_factory(
+            &enrolled_declaration_factory(enrollment_factory()),
+            &journal,
+        );
 
         let outcome = admission.try_admit();
 
         assert_eq!(outcome, Ok(()));
         assert_eq!(journal.borrow().runs, vec![format!("{ADDITION} ")]);
+    }
+
+    #[test]
+    fn a_removal_runs_the_removal_of_the_current_generation() {
+        let journal = Rc::new(RefCell::new(StorageJournal::default()));
+        let declaration = enrolled_declaration_factory(enrollment_factory());
+        let admission = admission_factory(&declaration, &journal);
+
+        let outcome = admission.try_remove();
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(journal.borrow().runs, vec![format!("{REMOVAL} ")]);
     }
 
     #[test]

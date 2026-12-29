@@ -1,7 +1,9 @@
 mod card;
+mod firmware;
 mod passphrase;
 
 use serde::Deserialize;
+use transition_application::firmware_image::FirmwareImage;
 use transition_application::storage::declaration::enrollment::Enrollment;
 use transition_application::storage::declaration::enrollment::card::Card;
 use transition_application::storage::declaration::enrollment::parts::EnrollmentParts;
@@ -9,6 +11,7 @@ use transition_application::storage::declaration::enrollment::passphrase_secret:
 use transition_application::storage::declaration::tool::Tool;
 
 use card::CardDocument;
+use firmware::FirmwareDocument;
 use passphrase::PassphraseDocument;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
@@ -16,8 +19,9 @@ use passphrase::PassphraseDocument;
 pub struct EnrollmentDocument {
     cards: Vec<CardDocument>,
     passphrase: Option<PassphraseDocument>,
-    firmware_source: Option<String>,
+    firmware: Option<FirmwareDocument>,
     addition: String,
+    removal: String,
 }
 
 impl From<EnrollmentDocument> for Enrollment {
@@ -25,14 +29,16 @@ impl From<EnrollmentDocument> for Enrollment {
         let EnrollmentDocument {
             cards,
             passphrase,
-            firmware_source,
+            firmware,
             addition,
+            removal,
         } = document;
         let parts = EnrollmentParts {
             cards: cards.into_iter().map(Card::from).collect(),
             passphrase: passphrase.map(PassphraseSecret::from),
-            firmware_source,
+            firmware: firmware.map(FirmwareImage::from),
             addition: Tool::from(addition),
+            removal: Tool::from(removal),
         };
         Self::from(parts)
     }

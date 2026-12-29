@@ -164,6 +164,11 @@ impl<C: Composition> CardAccess<C> {
         &self,
         challenge: &SealingChallenge,
     ) -> Result<Vec<CardSeal>, Error> {
+        let maybe_firmware_digest = challenge
+            .maybe_firmware
+            .as_ref()
+            .map(|image| image.try_measure(&self.program_runner))
+            .transpose()?;
         let secret = &challenge.passphrase;
         let decryption = secret.decryption().text();
         let arguments = secret.decryption_arguments();
@@ -176,14 +181,13 @@ impl<C: Composition> CardAccess<C> {
         if sealing_secrets.is_empty() {
             return Err(card_error(&"no card answers the challenge of the sealing"));
         }
-        let firmware_digest = challenge.maybe_firmware_digest.as_deref();
         let mut seals = Vec::new();
         for sealing_secret in sealing_secrets {
             let SealingSecret {
                 maybe_fingerprint,
                 secret,
             } = sealing_secret;
-            let sealing_key = derived_key(&passphrase, &secret, firmware_digest);
+            let sealing_key = derived_key(&passphrase, &secret, maybe_firmware_digest.as_deref());
             let recipient = self
                 .secret_encryption
                 .try_derive_recipient(&sealing_key)
@@ -265,11 +269,13 @@ impl<C: Composition> CardAccess<C> {
 mod tests {
     use super::*;
     use crate::card::decryption::decryption_reach::DecryptionReach;
+    use crate::firmware_image::FirmwareImage;
     use crate::fixture::card_decryption::card_decryption_factory;
     use crate::fixture::card_race::card_race_factory;
     use crate::fixture::card_reader::CardReaderFixture;
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::program_runner::ProgramRunnerFixture;
+    use crate::fixture::remote_host::FIRMWARE_DIGEST;
     use crate::fixture::secret::decryption::SecretDecryptionFixture;
     use crate::fixture::secret::encryption::SecretEncryptionFixture;
     use crate::port::card_reader::card_reach::CardReach;
@@ -413,7 +419,7 @@ mod tests {
                 decryption: Tool::from(DECRYPTION),
             }),
             maybe_salt: maybe_salt.map(str::to_owned),
-            maybe_firmware_digest: None,
+            maybe_firmware: None,
         }
     }
 
@@ -477,14 +483,19 @@ mod tests {
     #[test]
     fn a_seal_of_a_machine_with_the_factor_of_its_firmware_mixes_in_its_digest() {
         let access = access_factory(&["first"]);
+        let digest_output = FIRMWARE_DIGEST.as_bytes();
+        access.program_runner.insert_output("sh", digest_output);
         let challenge = SealingChallenge {
-            maybe_firmware_digest: Some("f1".to_owned()),
+            maybe_firmware: Some(FirmwareImage {
+                path: "/home/owner/image.rom".to_owned(),
+                measurement: Tool::from("/nix/store/a-firmware-measurement"),
+            }),
             ..sealing_challenge(Some("factor-salt"))
         };
 
         let seals = access.try_read_card_seals(&challenge);
 
-        let sealing_key = derived_key("typed-passphrase", "first sealing", Some("f1"));
+        let sealing_key = derived_key("typed-passphrase", "first sealing", Some(FIRMWARE_DIGEST));
         let seal = CardSeal {
             maybe_fingerprint: Some(card_fingerprint("first")),
             recipient: format!("recipient of {sealing_key}"),

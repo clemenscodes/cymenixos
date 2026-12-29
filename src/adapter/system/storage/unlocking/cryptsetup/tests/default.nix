@@ -771,6 +771,7 @@ in
                 origin = "firmware";
                 path = null;
                 source = "/dev/mtd0";
+                measurement = "sha256sum < \"$1\"\n";
                 modules = [ "spi_intel_pci" ];
               };
               kernel.options = [ "MTD" ];
@@ -789,10 +790,18 @@ in
         errors = result.errors or [ ];
         modules = initramfs.modules.start;
         contents = map baseNameOf initramfs.contents;
-        firmware = match ".*sha256sum < /dev/mtd0.*" early.text != null;
+        firmware =
+          match (
+            ".*firmware_measurement[(][)] [(].*sha256sum < \"[$]1\".*"
+            + "firmware_digest=[$][(]firmware_measurement '?/dev/mtd0'? .*"
+            + "if \\[ -z \"[$]firmware_digest\" ].*"
+          ) early.text != null;
         challenge =
-          match ".*printf '%s' 'nani salt sealing\n' > /run/unlocker.challenge.*" early.text
-          != null;
+          match (
+            ".*firmware_digest=.*printf '%s' 'nani salt sealing\n' [|].*firmware:%s.*"
+            + "> /run/unlocker.challenge.part.*"
+            + "mv /run/unlocker.challenge.part /run/unlocker.challenge.*"
+          ) early.text != null;
         derivation =
           match (
             ".*read -r secret sealing_secret.*"
@@ -806,6 +815,13 @@ in
             ".*sealing_key_retention.*keyctl padd user .*cymenixos:sealed:.*"
             + "/run/cymenixos/sealing/.*sealing_key_retention .*"
           ) unlock_text != null;
+        volume_key_removal =
+          match (
+            ".*rm -f /run/cymenixos/volume.key ..?/run/cymenixos/volume/"
+            + "[$]identifier.key.*"
+          ) unlock_text != null;
+        directory_removal =
+          match ".*rm -rf /run/cymenixos/volume[^/].*" unlock_text != null;
         inherit sealed_keys;
         removal =
           map (invocation: baseNameOf invocation.program)
@@ -819,7 +835,16 @@ in
         kernel = builtins.filter (
           option: option == "HIDRAW" || option == "MTD"
         ) early.kernel.options;
-        enrollment = result.interface.installation.enrollment.firmware_source;
+        enrollment =
+          let
+            inherit (result.interface.installation) enrollment;
+          in
+          {
+            inherit (enrollment.firmware) source;
+            measurement =
+              match ".*-firmware-measurement" enrollment.firmware.measurement != null;
+            removal = baseNameOf enrollment.removal;
+          };
       };
     expectation = {
       errors = [ ];
@@ -840,6 +865,8 @@ in
       derivation = true;
       handing = true;
       retention = true;
+      volume_key_removal = true;
+      directory_removal = false;
       sealed_keys = [
         {
           keyring_prefix = "cymenixos:sealed:";
@@ -860,7 +887,11 @@ in
         "HIDRAW"
         "MTD"
       ];
-      enrollment = "/dev/mtd0";
+      enrollment = {
+        source = "/dev/mtd0";
+        measurement = true;
+        removal = "luks-removal";
+      };
     };
   }
 ]

@@ -64,14 +64,21 @@ opens, so a header that the key of one card of a passphrase file opens agrees, a
 key locks, such as one an earlier install encrypted with another passphrase, `luks-creation`, which formats the device in
 the `format` of the volume with the key file it receives at the least cost of derivation the format
 admits, since that key is random, and adds every line of the file it receives as a slot of its
-own at the full cost of its derivation, such as the key of each card `cymenixos enroll` wrote, `luks-opening`, which opens the device as
+own at the full cost of its derivation, such as the key of each card `cymenixos enroll` wrote, and
+which, where it receives no key file, since no factor of the policy is a file, formats the device
+with the first of those lines at the full cost and adds the others, so no slot exists that no factor
+opens, `luks-opening`, which opens the device as
 `/dev/mapper/<name>` with the key file it receives, the whole file first and then every line of it
 as a key of its own, or the passphrase cryptsetup requests, and
-`luks-closing`, `luks-addition`, the `addition` of its `enrollment`, which reads keys from its
-standard input, one per line, and for every open volume of LUKS, which `/sys/block/dm-*/dm/uuid`
+`luks-closing`, `luks-removal`, the `removal` of its `enrollment`, which reads the valid keys, an
+empty line and the former keys from its standard input, and removes every slot a former key opens
+once every valid key opens every volume, and refuses a former key that is valid,
+`luks-addition`, the `addition` of its `enrollment`, which reads keys from its
+standard input, one per line, and for every device it receives as an argument, or without one for
+every open volume of LUKS, as `luks-removal` does, which `/sys/block/dm-*/dm/uuid`
 names with `CRYPT-LUKS`, on every device below it, finds a key that opens the device with
 `cryptsetup open --test-passphrase` and adds a slot at the full cost of its derivation for every
-other key that opens nothing yet, so it is idempotent, and fails where no key opens a device or no
+other key that opens nothing yet and tests that the new key opens it, so it is idempotent, and fails where no key opens a device or no
 volume of LUKS is open, `luks-growth`, which grows an opened volume to its partition with
 `cryptsetup resize`, without a key, since every opening, of the initramfs and of `luks-opening`,
 states `--disable-keyring`, so the volume key stays in the table of the device mapper, from which
@@ -128,7 +135,10 @@ asks the cards through `card_secrets`, the `text` of that assertion, so the adap
 of a card: for a factor `fido2`, every device of hidraw of FIDO that answers within a minute, as
 the README of that factor states. The key of a slot is the SHA-256 of the passphrase, a newline and
 each secret in base64, and where the conjunction names a factor `firmware`, a newline and the
-SHA-256 of its image in hexadecimal, in hexadecimal, so the passphrase alone opens nothing, and
+digest its `measurement` prints for its image, in hexadecimal. The attempt measures the image before
+it publishes its challenge, and every line of that challenge ends with the word `firmware:<digest>`,
+so a client derives the same key. A measurement that fails leaves that word without a digest, and no
+key is derived. So the passphrase alone opens nothing, and
 neither does a card. Where the card states a `sealing`, its assertion answers a second secret in the
 same touch, and the key of the sealing is derived from it as the key of the slot is from the first;
 once the key of a card opens the location, the attempt writes the key of the sealing of that card in

@@ -11,10 +11,12 @@ use crate::card::roll::CardCoverage;
 use crate::card::roll::card_fingerprint;
 use crate::card::roll::try_call_roll;
 use crate::composition::Composition;
+use crate::firmware_image::FirmwareImage;
 use crate::passphrase_choice::try_choose_passphrase;
 use crate::port::card_reader::CardChallenge;
 use crate::port::card_reader::CardGathering;
 use crate::port::card_reader::CredentialAbsence;
+use crate::port::card_reader::secret_pair::SecretPair;
 use crate::port::program_runner::ProgramRunner;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
@@ -78,9 +80,17 @@ fn challenges(text: &str) -> Vec<StatedChallenge> {
 }
 
 #[must_use]
-pub fn sealing_word(passphrase: &str, secret: &str, sealing_secret: &str) -> String {
+pub fn sealing_word(
+    passphrase: &str,
+    pair: &SecretPair,
+    maybe_firmware_digest: Option<&str>,
+) -> String {
+    let SecretPair {
+        secret,
+        sealing_secret,
+    } = pair;
     let fingerprint = card_fingerprint(secret);
-    let sealing_key = derived_key(passphrase, sealing_secret, None);
+    let sealing_key = derived_key(passphrase, sealing_secret, maybe_firmware_digest);
     format!("{fingerprint}:{sealing_key}")
 }
 
@@ -93,14 +103,18 @@ fn try_derive_keys<C: Composition>(
     let mut card_keys = CardKeys::default();
     for stated in challenges {
         let challenge = &stated.challenge;
+        let maybe_firmware_digest = stated.maybe_firmware_digest.as_deref();
+        if maybe_firmware_digest == Some("") {
+            return Err(unlock_error(&"the machine cannot measure its firmware"));
+        }
         if let Some(sealing_salt) = &stated.maybe_sealing_salt {
             let absence = CredentialAbsence::Omission;
             let pairs = card_race
                 .try_read_secret_pairs(challenge, sealing_salt, absence, gathering, &[])
                 .map_err(|error| unlock_error(&error))?;
             for pair in &pairs {
-                let key = derived_key(passphrase, &pair.secret, None);
-                let word = sealing_word(passphrase, &pair.secret, &pair.sealing_secret);
+                let key = derived_key(passphrase, &pair.secret, maybe_firmware_digest);
+                let word = sealing_word(passphrase, pair, maybe_firmware_digest);
                 card_keys.keys.push(key);
                 card_keys.sealing_words.push(word);
             }
@@ -112,7 +126,7 @@ fn try_derive_keys<C: Composition>(
             card_keys.keys.extend(
                 secrets
                     .iter()
-                    .map(|secret| derived_key(passphrase, secret, None)),
+                    .map(|secret| derived_key(passphrase, secret, maybe_firmware_digest)),
             );
         }
     }
@@ -212,8 +226,11 @@ impl<C: Composition> RemoteUnlock<C> {
         passphrase: Option<&PassphraseSecret>,
         card_fingerprints: &BTreeMap<String, String>,
         coverage: CardCoverage,
-        maybe_firmware_digest: Option<&str>,
+        maybe_firmware: Option<&FirmwareImage>,
     ) -> Result<EnrollmentOutcome, Error> {
+        let maybe_firmware_digest = maybe_firmware
+            .map(|image| image.try_measure(&self.program_runner))
+            .transpose()?;
         let passphrase = match passphrase {
             Some(secret) => {
                 let content = self
@@ -249,7 +266,7 @@ impl<C: Composition> RemoteUnlock<C> {
         }
         let keys = secrets
             .iter()
-            .map(|secret| derived_key(&passphrase, secret, maybe_firmware_digest))
+            .map(|secret| derived_key(&passphrase, secret, maybe_firmware_digest.as_deref()))
             .collect();
         Ok(EnrollmentOutcome { keys, notes })
     }
@@ -364,6 +381,37 @@ mod tests {
             unlock.card_race.card_reader().gatherings(),
             vec![CardGathering::Race]
         );
+    }
+
+    #[test]
+    fn an_unlock_mixes_the_digest_of_the_challenge_into_the_key_and_the_sealing_key() {
+        let challenge = format!("nani {SALT} {SEALING_SALT} firmware:0123\n");
+        let unlock = unlock_factory(&challenge, &["first"]);
+
+        let outcome = unlock.try_unlock(&address_factory());
+
+        assert_eq!(outcome, Ok(()));
+        let fingerprint = card_fingerprint("first");
+        let sealing_key = derived_key("test-passphrase", "first sealing", Some("0123"));
+        let key = derived_key("test-passphrase", "first", Some("0123"));
+        assert_eq!(
+            unlock.remote_host.unlock_lines(),
+            vec![
+                format!("sealed:{fingerprint}:{sealing_key}"),
+                format!("key:{key}")
+            ]
+        );
+    }
+
+    #[test]
+    fn an_unlock_of_a_machine_that_cannot_measure_its_firmware_asks_no_card() {
+        let challenge = format!("nani {SALT} {SEALING_SALT} firmware:\n");
+        let unlock = unlock_factory(&challenge, &["first"]);
+
+        let outcome = unlock.try_unlock(&address_factory());
+
+        assert!(outcome.is_err());
+        assert_eq!(unlock.card_race.card_reader().challenges(), Vec::new());
     }
 
     #[test]

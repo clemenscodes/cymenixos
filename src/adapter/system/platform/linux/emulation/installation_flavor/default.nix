@@ -1,7 +1,9 @@
 {
+  bash,
   core,
   coreutils,
   cymenixos_program,
+  gnugrep,
   lib,
   libfido2,
   nix,
@@ -34,14 +36,15 @@ let
   firmware_source =
     if firmware_image != null then
       firmware_image
-    else if enrollment == null then
+    else if (enrollment.firmware or null) == null then
       null
     else
-      enrollment.firmware_source;
+      enrollment.firmware.source;
   pinentry = getExe (test_pinentry passphrase);
-  firmware_arguments = optionalString (
-    firmware_source != null
-  ) "--firmware-image ${escapeShellArg firmware_source}";
+  firmware_arguments = optionalString (firmware_source != null) (
+    "--firmware-image ${escapeShellArg firmware_source}"
+    + " --firmware-measurement ${enrollment.firmware.measurement}"
+  );
   inherit (machine.generation) closure;
   enrollment_text = ''
     attempt=0
@@ -74,7 +77,9 @@ let
   installation_probe = writeShellApplication {
     name = "installation-probe";
     runtimeInputs = [
+      bash
       coreutils
+      gnugrep
       libfido2
       nix
       util-linux

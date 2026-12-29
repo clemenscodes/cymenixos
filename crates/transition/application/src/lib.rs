@@ -8,6 +8,7 @@ pub mod current;
 pub mod database;
 pub mod entry;
 pub mod explanation;
+pub mod firmware_image;
 pub mod flavor;
 pub mod generation;
 pub mod home;
