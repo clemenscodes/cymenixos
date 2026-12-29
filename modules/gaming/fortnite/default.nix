@@ -1,0 +1,195 @@
+{
+  inputs,
+  lib,
+  ...
+}: {
+  config,
+  system,
+  ...
+}: let
+  cfg = config.modules.gaming;
+  inherit (config.modules.boot.impermanence) persistPath;
+  inherit (config.modules.users) name user;
+  pkgs = import inputs.nixpkgs {
+    inherit system;
+    config = {
+      allowUnfreePredicate = pkg:
+        builtins.elem (lib.getName pkg) [
+          "easyanticheat-eos"
+          "epic-games-launcher"
+          "nvidia-persistenced"
+          "nvidia-settings"
+          "nvidia-x11"
+        ];
+    };
+  };
+  games = ../../../src/adapter/flavors/applications/games;
+  antiCheat = pkgs.callPackage (games + "/anti_cheat/easy_anti_cheat/program") {};
+  launcher = pkgs.callPackage (games + "/launchers/epic_games_launcher/package") {
+    vendor_neutral_dispatch = pkgs.libglvnd;
+    vulkan_loader = pkgs.vulkan-loader;
+    web_engine = pkgs.webkitgtk_4_1;
+  };
+  graphics = pkgs.callPackage ./graphics.nix {};
+  bootInstallation = pkgs.callPackage ./boot-installation.nix {
+    inherit entryNumber;
+    certificates = pkgs.callPackage ./certificate-files.nix {};
+    efiMountPoint = config.boot.loader.efi.efiSysMountPoint;
+    loader = pkgs.callPackage ./loader.nix {};
+    signature = pkgs.callPackage ./signature.nix {};
+  };
+  entryNumber = "ED00";
+  attemptVariable = "/sys/firmware/efi/efivars/CymenixOSBootNext-6c2f5d1e-8a3b-4c7d-9e2f-1a5b7c9d3e4f";
+  machineOverride = lib.mkOverride 40;
+  unsignedModules = ["kvmfr" "razeraccessory" "razerkbd" "razerkraken" "razermouse"];
+  storage = pkgs.callPackage ./storage.nix {};
+  kernelPackages = pkgs.callPackage ./kernel.nix {inherit storage;};
+  moduleCertificates = pkgs.callPackage ./module-certificates.nix {
+    moduleTrees = [kernelPackages.kernel graphics.open];
+  };
+in {
+  options = {
+    modules = {
+      gaming = {
+        fortnite = {
+          enable = lib.mkEnableOption "Enable a specialisation for Fortnite with Easy Anti-Cheat v2" // {default = false;};
+        };
+      };
+    };
+  };
+  config = lib.mkIf (cfg.enable && cfg.fortnite.enable) {
+    environment = {
+      persistence = {
+        ${persistPath} = {
+          users = {
+            ${name} = {
+              directories = [".local/share/com.epicgames.eglv2"];
+            };
+          };
+        };
+      };
+    };
+    boot = {
+      loader = {
+        grub = {
+          efiInstallAsRemovable = lib.mkForce false;
+          extraPerEntryConfig = ''
+            if [ "$chosen" = "NixOS - Fortnite" ]; then bootnext ${entryNumber}; fi
+          '';
+          extraInstallCommands = ''
+            ${lib.getExe bootInstallation} "$1"
+          '';
+        };
+      };
+    };
+    specialisation = {
+      fortnite = {
+        configuration = {
+          modules = {
+            disk = {
+              zpool = {
+                zfsPackage = machineOverride storage;
+              };
+            };
+          };
+          boot = {
+            loader = {
+              grub = {
+                configurationName = "Fortnite";
+              };
+            };
+            kernelPackages = machineOverride kernelPackages;
+            extraModulePackages = machineOverride [graphics.open moduleCertificates];
+            kernelModules = machineOverride (lib.subtractLists unsignedModules config.boot.kernelModules);
+            kernelParams = machineOverride [
+              "loglevel=4"
+              "lockdown=integrity"
+              "iommu.passthrough=0"
+              "lsm=landlock,lockdown,yama,integrity,bpf"
+              "module.sig_enforce=1"
+              "sysctl.kernel.kexec_load_disabled=1"
+              "nvidia-drm.modeset=1"
+              "nvidia-drm.fbdev=1"
+            ];
+            initrd = {
+              allowMissingModules = true;
+              kernelModules = machineOverride ["btrfs" "dm_mod" "dm-snapshot" "nls_cp437" "nls_iso8859-1" "usbhid" "vfat"];
+            };
+          };
+          hardware = {
+            nvidia = {
+              open = machineOverride true;
+              package = machineOverride graphics;
+            };
+            openrazer = {
+              enable = machineOverride false;
+            };
+          };
+          environment = {
+            ldso = machineOverride "${pkgs.glibc}/lib/ld-linux-x86-64.so.2";
+            systemPackages = [launcher];
+          };
+          programs = {
+            nix-ld = {
+              enable = machineOverride false;
+            };
+          };
+          systemd = {
+            sockets = {
+              easyanticheat_eos = {
+                description = "Easy Anti-Cheat (Epic Online Services)";
+                wantedBy = ["sockets.target"];
+                socketConfig = {
+                  ListenSequentialPacket = "@easyanticheat_eos";
+                };
+              };
+            };
+            services = {
+              fortnite-start-confirmation = {
+                description = "Tell GRUB that the firmware started Fortnite";
+                wantedBy = ["multi-user.target"];
+                unitConfig = {
+                  ConditionPathExists = attemptVariable;
+                };
+                serviceConfig = {
+                  Type = "oneshot";
+                };
+                script = ''
+                  ${pkgs.e2fsprogs}/bin/chattr -i ${attemptVariable}
+                  rm ${attemptVariable}
+                '';
+              };
+              easyanticheat_eos = {
+                description = "Easy Anti-Cheat (Epic Online Services)";
+                requires = ["easyanticheat_eos.socket"];
+                startLimitIntervalSec = 10;
+                startLimitBurst = 20;
+                environment = {
+                  EAC_MODE_SERVICE = "1";
+                  LD_LIBRARY_PATH = lib.makeLibraryPath [pkgs.stdenv.cc.cc.lib pkgs.systemdLibs];
+                };
+                preStart = ''
+                  install --directory --mode=0755 /var/lib/easyanticheat_eos/authorizedusers
+                  touch "/var/lib/easyanticheat_eos/authorizedusers/$(id --user ${user})"
+                '';
+                serviceConfig = {
+                  ExecStart = "/usr/local/bin/easyanticheat_eos";
+                  Type = "notify";
+                  NotifyAccess = "main";
+                  NonBlocking = true;
+                  TimeoutStartSec = 10;
+                };
+              };
+            };
+            tmpfiles = {
+              rules = [
+                "d /usr/local/bin 0755 root root -"
+                "L+ /usr/local/bin/easyanticheat_eos - - - - ${lib.getExe antiCheat}"
+              ];
+            };
+          };
+        };
+      };
+    };
+  };
+}

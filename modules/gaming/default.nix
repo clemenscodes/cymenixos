@@ -30,6 +30,7 @@
 in {
   imports = [
     (import ./emulation {inherit inputs pkgs lib;})
+    (import ./fortnite {inherit inputs pkgs lib;})
     (import ./gamemode {inherit inputs pkgs lib;})
     (import ./heroic {inherit inputs pkgs lib;})
     (import ./hyprland {inherit inputs pkgs lib;})

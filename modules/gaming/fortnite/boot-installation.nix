@@ -1,0 +1,59 @@
+{
+  certificates,
+  coreutils,
+  diffutils,
+  efibootmgr,
+  efiMountPoint,
+  entryNumber,
+  findutils,
+  gnugrep,
+  gnused,
+  loader,
+  signature,
+  util-linux,
+  writeShellApplication,
+}:
+writeShellApplication {
+  name = "fortnite-boot-installation";
+  runtimeInputs = [coreutils diffutils efibootmgr findutils gnugrep gnused util-linux];
+  text = ''
+    system=$(readlink --canonicalize-existing "$1")
+    specialisation=$(readlink --canonicalize-existing "$system/specialisation/fortnite")
+    directory="${efiMountPoint}/EFI/fortnite"
+    mountpoint --quiet "${efiMountPoint}"
+    mkdir --parents "$directory" "${efiMountPoint}/EFI/BOOT"
+    install_file() {
+      if ! cmp --quiet "$1" "$2"; then
+        cp --dereference --no-preserve=mode "$1" "$2.new"
+        sync --file-system "$2.new"
+        cmp "$1" "$2.new"
+        mv "$2.new" "$2"
+      fi
+    }
+    install_file "$specialisation/kernel" "$directory/kernel.efi"
+    install_file "$specialisation/initrd" "$directory/initrd.img"
+    for certificate in ${certificates}/*.cer; do
+      install_file "$certificate" "$directory/$(basename "$certificate")"
+    done
+    if ! cmp --quiet ${loader} "$directory/loader.origin"; then
+      cp --no-preserve=mode ${loader} "$directory/loader.efi"
+    fi
+
+    find "${efiMountPoint}/kernels" -name '*-bzImage' -print0 |
+      xargs --null ${signature} "$directory/loader.efi"
+    install_file "$directory/loader.efi" "${efiMountPoint}/EFI/BOOT/BOOTX64.EFI"
+    install_file ${loader} "$directory/loader.origin"
+
+    partition=$(findmnt --noheadings --output SOURCE --mountpoint "${efiMountPoint}")
+    disk="/dev/$(lsblk --noheadings --nodeps --output PKNAME "$partition")"
+    number=$(cat "/sys/class/block/$(basename "$partition")/partition")
+    parameters="initrd=\\EFI\\fortnite\\initrd.img init=$specialisation/init"
+    parameters="$parameters $(cat "$specialisation/kernel-params")"
+    if efibootmgr | grep --quiet '^Boot${entryNumber}'; then
+      efibootmgr --quiet --delete-bootnum --bootnum ${entryNumber}
+    fi
+    efibootmgr --quiet --create-only --bootnum ${entryNumber} --disk "$disk" --part "$number" \
+      --label Fortnite --loader '\EFI\fortnite\kernel.efi' --unicode "$parameters"
+    efibootmgr | grep --quiet '^Boot${entryNumber}'
+  '';
+}
