@@ -179,7 +179,14 @@ let
           service.invocation;
       service_program = invocation_program.executable {
         name = "run";
-        invocations = readiness_invocations;
+        invocations =
+          cymenixos.linux.absent_pools.presence_invocations {
+            inherit (service) name;
+            inherit (service) invocation;
+            paths = service.paths or [ ];
+            service_control = "${runit}/bin/sv";
+          }
+          ++ readiness_invocations;
         handoff = service_invocation;
       };
       probe = readiness_probe bus_name_probe service;

@@ -5,14 +5,14 @@ uefi_firmware="$3"
 libreboot_firmware="$4"
 report="cymenixos-memory: the system in memory of CymenixOS"
 start_stick() {
-  local firmware="$1" key="$2" log="$1.log" outcome="no report within 900 seconds" second
-  shift 2
+  local firmware="$1" controller="$2" key="$3" log="$1.log" outcome="no report within 900 seconds" second
+  shift 3
   touch "$log"
   qemu-system-x86_64 -machine pc,accel=kvm:tcg -cpu host -smp 4 -m 4096 \
     -display none -no-reboot -serial "file:$log" -nic none \
     -drive "file=$stick,if=none,format=raw,snapshot=on,id=stick" \
     -monitor "unix:$firmware.monitor,server=on,wait=off" \
-    -device usb-ehci,id=usb -device usb-storage,bus=usb.0,drive=stick,removable=on "$@" &
+    -device "$controller,id=usb" -device usb-storage,bus=usb.0,drive=stick,removable=on "$@" &
   local machine=$!
   for ((second = 0; second < 900; second++)); do
     if grep --quiet --text --fixed-strings "$report" "$log"; then
@@ -37,6 +37,6 @@ start_stick() {
   fi
   echo "memory_stick: $firmware starts the system in memory after $second seconds"
 }
-start_stick libreboot s -bios "$libreboot_firmware"
-start_stick payload "" -cdrom "$payload" -boot d
-start_stick uefi "" -bios "$uefi_firmware"
+start_stick libreboot usb-ehci s -bios "$libreboot_firmware"
+start_stick payload usb-ehci "" -cdrom "$payload" -boot d
+start_stick uefi qemu-xhci "" -bios "$uefi_firmware"

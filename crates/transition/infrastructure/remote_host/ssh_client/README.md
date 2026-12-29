@@ -77,13 +77,15 @@ session. Where `ssh -G` fails, the session reads the configuration itself and `s
   known hosts, where the address of the machine names the host key of its running system. A system
   in memory that already runs, which the presence of an image finds, is reached at the address of
   the machine with the known hosts of that presence.
-- The probe of the endpoint reads its challenge and returns the complaint of `ssh` where it has
-  none, and the probe of the admission logs in to the installed system as the `source_account` with
-  the known hosts of the account, where the shell then opens an interactive session. The start
-  announces no name through multicast DNS, so where the name of the host no longer resolves, every
-  session to the endpoint, to the installed system and to the running system goes to the address
-  where the machine answered the scan of its keys, with `HostKeyAlias` of the name, so its key is
-  still checked under the name.
+- The probe of the endpoint scans the keys of the host first: while the host still shows the key of
+  the system in memory, no session starts, since known hosts that accept a new key would store that
+  one and refuse the endpoint afterwards. Then it reads the challenge and returns the complaint of
+  `ssh` where it has none, and the probe of the admission logs in to the installed system as the
+  `source_account` with the known hosts of the account, where the shell then opens an interactive
+  session. The start announces no name through multicast DNS, so where the name of the host no
+  longer resolves, every session to the endpoint, to the installed system and to the running system
+  goes to the address where the machine answered the scan of its keys, with `HostKeyAlias` of the
+  name, so its key is still checked under the name.
 - The preparation is the generation, the closures of its `storage.json` and its `cymenixos`, and the
   closure directory with its `store-paths` and `registration`, sent as one archive of `tar` to `/`
   of the system in memory. Since the system in memory retains nothing in its store and its start

@@ -58,6 +58,13 @@ let
         rest = remainder (head fragments) stated_text;
       in
       rest != null && order_presence (tail fragments) rest;
+  omission_text = invocation_program.text {
+    name = "switch";
+    invocations = [
+      mount
+      (process.invocation "/bin/thresholds" [ ] // { necessity = "none"; })
+    ];
+  };
   bare_text = invocation_program.text {
     name = "stage";
     invocations = [ mount ];
@@ -116,5 +123,25 @@ in
       parameter = false;
       ending_presence = true;
     };
+  }
+  {
+    name = "only an invocation without necessity goes on after its error";
+    outcome = {
+      omission = hasInfix "omission_report \"$?\" /bin/thresholds" omission_text;
+      error = hasInfix "error_report \"$?\" '/bin/mount" omission_text;
+      ending = hasInfix "\"$omission_count\" -gt 0" omission_text;
+      bare_omission = hasInfix "omission" bare_text;
+    };
+    expectation = {
+      omission = true;
+      error = true;
+      ending = true;
+      bare_omission = false;
+    };
+  }
+  {
+    name = "a program measures its time without the clock";
+    outcome = hasInfix "EPOCH" text;
+    expectation = false;
   }
 ]

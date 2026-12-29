@@ -280,7 +280,10 @@ let
         target = shell.program;
       };
       session_programs = field_values [ "graphical_session_programs" ] receptions;
-      session_program = graphical_session session_programs;
+      report_programs = optional (
+        session_programs != [ ]
+      ) cymenixos.linux.start_report.program;
+      session_program = graphical_session (report_programs ++ session_programs);
       session_link = {
         path = cymenixos.linux.paths.graphical_session_program;
         target = "${session_program}/bin/${graphical_session_name}";
@@ -327,7 +330,9 @@ let
       phase_invocations =
         phase:
         field_values [ "phases" phase ] receptions ++ bootloader_phases.${phase} or [ ];
-      mounts = sort enclosing_order (field_values [ "mounts" ] receptions);
+      mounts = sort enclosing_order (
+        cymenixos.linux.absent_pools.mount_invocations every_offer
+      );
       inherit (commands) directory_creation memory_mount;
       directory_invocation = path: operand_invocation directory_creation [ path ];
       memory_invocation = path: operand_invocation memory_mount [ path ];

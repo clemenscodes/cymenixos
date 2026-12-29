@@ -260,10 +260,20 @@ adapter {
         installation = if installation_presence then installation else null;
         realization = {
           root = [
-            { phases.start = file_invocations ++ [ swap_invocation ]; }
+            {
+              phases.start = file_invocations ++ [ swap_invocation ];
+              required_paths = [ path ];
+            }
           ]
           ++ optional resumption_presence location_work;
-          early = optional resumption_presence early_work;
+          early = [
+            (
+              (if resumption_presence then early_work else { })
+              // {
+                required_paths = [ path ];
+              }
+            )
+          ];
           boot = optional resumption_presence boot_work;
         };
       };

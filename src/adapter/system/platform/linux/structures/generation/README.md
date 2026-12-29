@@ -37,4 +37,5 @@ flavor offer in the channel `root`:
 - `mounts`, each an `activation_mount`: a `mount_point` and the `invocations` that mount a file
   system there once the activation has written the entries, which the activation runs before the
   phase `start`, every mount after the mount of every mount point above it, so `/boot/efi` is
-  mounted after `/boot` and never hidden by it.
+  mounted after `/boot` and never hidden by it;
+- `required_paths`, the paths beyond those of the system that the start reads, such as the swap file.

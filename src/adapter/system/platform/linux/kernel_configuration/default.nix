@@ -45,9 +45,12 @@ let
   start_modules = unique (
     module_settings.start ++ field_values [ "modules" "start" ] driver_values
   );
-  module_invocation = process.invocation "${kmod}/bin/modprobe" (
+  module_loading = process.invocation "${kmod}/bin/modprobe" (
     [ "--all" ] ++ start_modules
   );
+  module_invocation = module_loading // {
+    necessity = "none";
+  };
   module_invocations = optional (start_modules != [ ]) module_invocation;
   tunable_invocations = optional (tunables != { }) tunable_invocation;
 in

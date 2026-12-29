@@ -558,15 +558,8 @@ let
       empty_environment = packages.writeText "grubenv" (
         environment_header + concatStringsSep "" environment_filler
       );
-      environment_program = packages.writeShellApplication {
-        name = "boot-environment";
-        runtimeInputs = [ packages.coreutils ];
-        text = ''
-          if [ -d "${dirOf (dirOf environment_path)}" ]; then
-            mkdir --parents "${dirOf environment_path}"
-            cp ${empty_environment} "${environment_path}"
-          fi
-        '';
+      environment_program = import ./environment_block {
+        inherit (packages) coreutils diffutils writeShellApplication;
       };
       attempt_program = packages.writeShellApplication {
         name = "firmware-attempt";
@@ -589,7 +582,10 @@ let
       );
       environment_invocation =
         process.invocation "${environment_program}/bin/boot-environment"
-          [ ];
+          [
+            "${empty_environment}"
+            environment_path
+          ];
     in
     {
       errors =

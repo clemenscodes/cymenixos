@@ -33,6 +33,8 @@ let
   early_work = structure "early work" {
     modules = field early_modules { default = { }; };
     phases = field early_phases { default = { }; };
+    mount_points = list_field type.text;
+    required_paths = list_field type.text;
     contents = list_field type.text;
     files = list_field early_file;
     prepended_archives = list_field type.text;

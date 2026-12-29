@@ -25,7 +25,9 @@ The program runs its invocations in this order, every phase in the order of its 
 mounts, the modules, `phases.console`, such as the layout of the keyboard, `phases.devices`, the
 work of `phases.block_device`, `phases.resumption`, `phases.root`, which mounts the root,
 `phases.mounts`, which mount the file systems below it, `phases.persistence`, which bind the
-durable state onto them, the creation of `dev`, `proc`, `sys` and `run` below `/sysroot`, since
+durable state onto them, the work and the mounts of every pool the machine can start without, each
+pool in a program of its own whose error ends no start, as `absent_pools` of the platform states,
+the creation of `dev`, `proc`, `sys` and `run` below `/sysroot`, since
 `switch_root` moves its mounts there and a root that every start renews begins empty,
 `flavor-overlay`, which mounts the tree of the flavor that starts as the root where the packages
 are a mount of their own, as `flavor_overlay/README.md` states, and `phases.completion`. It orders the work of `phases.block_device` by its location: the work of a location

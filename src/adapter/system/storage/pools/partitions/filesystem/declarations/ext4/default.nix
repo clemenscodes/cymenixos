@@ -243,7 +243,9 @@ in
       mount_presence = mount_point != null && !root_presence;
       firmware_driver = "ext2_x64.efi";
       realization = {
-        early = optional root_presence root_realization;
+        early =
+          optional root_presence root_realization
+          ++ optional mount_presence { mount_points = [ mount_point ]; };
         root = optional mount_presence mount_realization ++ mount_ownership node;
         probes = mount_probe {
           format = "ext4";

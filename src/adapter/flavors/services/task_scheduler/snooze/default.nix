@@ -19,7 +19,14 @@ let
     task:
     invocation_program.executable {
       name = "task-${task.name}";
-      invocations = [ (stamp_invocation task) ];
+      invocations = [
+        (stamp_invocation task)
+      ]
+      ++ cymenixos.linux.absent_pools.presence_invocations {
+        name = "task ${task.name}";
+        inherit (task) invocation;
+        paths = task.paths or [ ];
+      };
       handoff = task.invocation;
     };
   service =

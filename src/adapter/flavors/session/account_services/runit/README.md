@@ -139,3 +139,6 @@ so a flavor without a stack retains its account services.
 
 It reads the services the selected adapters offer in the channel `account_services` of the
 interface `linux`, and the homes of every user from the channel `home`.
+
+A service of an account that names a path of data on a pool that is absent in this start does not
+start and stays down until the next start, as `absent_pools` of the platform states.

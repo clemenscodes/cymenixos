@@ -40,8 +40,8 @@ programs, and every account of a service has the refusal of the userland as its 
 The program of the graphical session at the path of the platform,
 `cymenixos.linux.paths.graphical_session_program`, belongs to the root: it runs every program the
 root receives as `graphical_session_programs`, side by side, since each of them runs as long as the
-session, waits for all of them, and does nothing where it receives none, so a desktop always runs
-it and never names the adapter that fills it.
+session, beside `start_report`, which tells the person what the start went on without, and waits for
+all of them. It does nothing where it receives none, so a desktop always runs it and never names the adapter that fills it.
 
 The accounts of the generation are the records the root receives, root among them from the port
 `system.users`.
@@ -70,7 +70,8 @@ Every program of the root is a list of invocations that `invocation_program` wri
 the shell, which runs them in the order of the list. An offer states its invocations in `phases`,
 one list for each of the phases `preparation`, `start`, `transition`, `home_activation`, `completion`,
 `provisioning`, `boot` and `signature`, and the mounts of the start in `mounts`, each a
-`mount_point` with its `invocations`. Within a phase, the invocations of the offers come in the
+`mount_point` with its `invocations`. The start goes on without a mount that nothing of the system
+needs and covers its mount point, as `absent_pools` states. Within a phase, the invocations of the offers come in the
 order the offers arrive, and those of the bootloader follow them.
 
 The program `activation` runs while the machine starts. It mounts `/run` in memory with the command

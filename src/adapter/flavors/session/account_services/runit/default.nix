@@ -70,10 +70,15 @@ let
       ]
       ++ invocation.arguments;
     };
-  run_entry = invocation: {
+  run_entry = service: invocation: {
     name = "run";
     path = invocation_program.executable {
       name = "run";
+      invocations = cymenixos.linux.absent_pools.presence_invocations {
+        inherit (service) name invocation;
+        paths = service.paths or [ ];
+        service_control = "${runit}/bin/sv";
+      };
       handoff = invocation;
     };
   };
@@ -90,7 +95,7 @@ let
   service_definition =
     service:
     linkFarm "account-service-${service.name}" [
-      (run_entry (home_invocation service.invocation))
+      (run_entry service (home_invocation service.invocation))
       finish_entry
     ];
   session_invocation =
@@ -109,7 +114,7 @@ let
   session_service_definition =
     service:
     linkFarm "account-session-service-${service.name}" [
-      (run_entry (session_invocation (home_invocation service.invocation)))
+      (run_entry service (session_invocation (home_invocation service.invocation)))
       finish_entry
       {
         name = "session";

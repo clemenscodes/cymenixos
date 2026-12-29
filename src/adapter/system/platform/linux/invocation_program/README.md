@@ -20,6 +20,16 @@ the line `error: <name>: <program and arguments> ended with status <status>` on 
 or hands over to the rescue where it has one, and so does a handoff that cannot start and a
 parameter of the kernel that the command line lacks.
 
+An invocation whose `necessity` is `none` never ends the program: its error is printed with the
+words that the machine goes on without it, and recorded in `/dev/step_omissions`, the
+`omission_file`, since `/dev` alone outlives the initramfs. A program without
+a handoff, such as the switch, runs all its other invocations and then ends with the status 1, so
+its caller sees the error.
+
+The time of a step and the bound of a retry are measured with `/proc/uptime`, since the clock can
+jump by years while a machine starts. In front of the mount of `/proc` the time counts as 0, so an
+invocation with a retry comes after that mount.
+
 Every argument and every description of an invocation is a literal that `escapeShellArg` quotes,
 so a `$` in it is text the program passes on unchanged and never an expansion. The check SC2016
 of shellcheck, which assumes the opposite of a single quote, is therefore off for these programs.

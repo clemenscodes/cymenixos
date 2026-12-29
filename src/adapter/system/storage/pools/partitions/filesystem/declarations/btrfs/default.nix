@@ -562,6 +562,7 @@ in
             {
               modules.start = checksum_modules ++ [ "btrfs" ];
               phases = early_phases;
+              mount_points = map (work: work.mount_point) mount_works;
             }
           ];
           boot = boot_file_system {

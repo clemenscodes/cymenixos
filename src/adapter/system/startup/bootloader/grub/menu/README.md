@@ -51,7 +51,7 @@ on a machine with an EFI system partition, and on a machine of Libreboot whose `
 a volume of LVM, GRUB itself spends the entry before it starts it, and an entry whose kernel never
 reaches its system is not started again. GRUB writes onto no pool of ZFS, no subvolume of btrfs
 and no volume of LVM with copies or stripes, so the program `boot-environment` in the phase `start`
-of the machine writes the empty block over the file as well, which makes the entry of
+of the machine, from the part `environment_block`, empties the file as well, which makes the entry of
 `cymenixos next` last for one start wherever the system starts. It writes only where the directory of the menu exists, so a machine without
 boot files, such as the system in memory of a deployment, whose writer removes them, starts all the
 same instead of ending its start in the rescue there. Since the phases of the bootloader run after

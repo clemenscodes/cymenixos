@@ -31,6 +31,16 @@ expect_state() {
   done
   report "$1"
 }
+expect_connection_attempt() {
+  deadline=$(($(date +%s) + 60))
+  while [[ "$(mullvad status)" == *Disconnected* ]]; do
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      refuse "the setup of mullvad connects"
+    fi
+    sleep 0.5
+  done
+  report "the setup of mullvad connects"
+}
 expect_lockdown() {
   if [[ "$(mullvad lockdown-mode get)" != *": $1" ]]; then
     refuse "lockdown is $1 $2"
@@ -65,6 +75,7 @@ case "$HOTEL_COURSE" in
     expect "the internet stays blocked outside the refused tunnel" "$blockage"
     ;;
   disconnection)
+    expect_connection_attempt
     mullvad lockdown-mode set off
     mullvad disconnect
     expect_state "mullvad disconnects" Disconnected 20

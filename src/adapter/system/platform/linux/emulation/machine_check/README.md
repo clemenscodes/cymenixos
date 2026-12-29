@@ -23,8 +23,12 @@ blank disks of 96 GiB with the serials of its disks, each on the controller of t
 bootloader offers in the channel `boot_partitions` first, since the installer starts without
 variables of UEFI and the firmware then tries the disks in their order, and starts it twice through what its firmware platform starts, its flash, UEFI, the BIOS
 or the payload of Libreboot. The second start reaches the shell of rescue where an adapter
-offers one. `firmware_refusal` installs the same machine with the settings of the refusal an
-adapter offers and passes once the start reports that no key opens the disk.
+offers one. Every entry of `absences` of the scenario adds two starts: one without its
+`absent_disks`, which shows its `reports` and its `success_report`, may show its `error_exemptions`
+and has its `wait_seconds` more for its boot, and one with every disk again. An entry whose start
+never reaches the system states its own `boot_report` and `console_inputs`. `firmware_refusal`
+installs the same machine with the settings of the refusal an adapter offers and passes once the
+start reports that no key opens the disk.
 `window` is the program of `emulation.window` for the machine.
 
 Every check changes only what QEMU cannot be, and names no adapter to do so:

@@ -25,7 +25,8 @@ the share `store_share`, which the initramfs mounts at `/nix/store`. The board h
 floppy disks, as no machine of CymenixOS has one, so the search for the label of the store never
 reads an empty drive. No image of a disk ever reaches
 the store, and a machine with errors, its disks among them, ends the evaluation with their
-descriptions. It reads the serial console twenty times a second and ends the machine at once, on
+descriptions. It reads the serial console twenty times a second, looks for
+errors in its finished lines alone, since an exemption may match the end of a line, and ends the machine at once, on
 the first report of an invocation that ended with an error status, a panic or an oops of the kernel (`BUG:`, `Oops:`, a general
 protection fault) or a check in error, which it looks for before success, so an error in the same
 reading as the last report still fails, on the report of success once the console states every
@@ -100,7 +101,9 @@ a `boot_report` have the seconds of its `probe_bound_seconds` more, 60 by defaul
 serial console in `serial.log` and moves the console of the boot before it aside, starts through
 its own `boot_source`, the one of the gate by default, so one disk starts through the BIOS and
 then through UEFI, and attaches the disks its `attachment` names: `every_disk` by default, the
-disks the writer wrote, the store of the build and every blank disk, or `blank_disks`, the blank disks alone, so a boot starts a disk an
+disks the writer wrote, the store of the build and every blank disk, `blank_disks`, the blank disks alone, or, where the boot states `absent_disks`, the disks the writer
+wrote and the store without the disks of those roles, and with `absent_blank_disks` the blank disks
+without those roles, so a boot starts a disk an
 earlier boot installed without anything else. `blank_disks` of the gate lists those disks, none by
 default, each with its `role`, its `serial` and its `size`: the gate creates every one as an empty
 file `<role>.raw` of that size before the first boot and attaches it as a fixed disk with its

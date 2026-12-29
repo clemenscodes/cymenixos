@@ -95,6 +95,9 @@ let
         fi
       '';
     };
+  repair_program = import ./repair {
+    inherit dosfstools util-linux writeShellApplication;
+  };
   growth_program = writeShellApplication {
     name = "vfat-growth";
     runtimeInputs = [
@@ -222,6 +225,10 @@ in
         mount_point
       ];
       mount_invocation = process.invocation mount mount_arguments;
+      repair_invocation = process.invocation "${repair_program}/bin/vfat-repair" [
+        device.path
+      ];
+      retried_invocation = invocation: invocation // { inherit retry; };
 
       module_realization = {
         modules.start = modules;
@@ -230,7 +237,10 @@ in
         mounts = [
           {
             inherit mount_point;
-            invocations = [ (mount_invocation // { inherit retry; }) ];
+            invocations = map retried_invocation [
+              repair_invocation
+              mount_invocation
+            ];
           }
         ];
       };
@@ -257,7 +267,9 @@ in
                 null;
           };
           realization = {
-            early = optional mount_presence module_realization;
+            early = optional mount_presence (
+              module_realization // { mount_points = [ mount_point ]; }
+            );
             root = optional mount_presence mount_realization ++ mount_ownership node;
             probes = mount_probe {
               format = "vfat";

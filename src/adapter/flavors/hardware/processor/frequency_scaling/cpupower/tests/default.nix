@@ -52,6 +52,11 @@ in
     };
   }
   {
+    name = "a processor without the governor never ends the start";
+    outcome = governor_invocation.necessity;
+    expectation = "none";
+  }
+  {
     name = "cpupower sets its governor in an invocation of the transition of every activation";
     outcome = map argument_text governor_invocation.arguments;
     expectation = [ "performance" ];

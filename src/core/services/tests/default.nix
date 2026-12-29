@@ -125,7 +125,7 @@ in
   {
     name =
       "a service is a name, an invocation, its log, its dependencies, its awaited ports "
-      + "and its readiness";
+      + "the paths it needs and its readiness";
     outcome = attrNames structures.service.fields;
     expectation = [
       "awaited_ports"
@@ -133,6 +133,7 @@ in
       "invocation"
       "log"
       "name"
+      "paths"
       "readiness"
     ];
   }

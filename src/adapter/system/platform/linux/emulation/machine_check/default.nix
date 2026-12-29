@@ -167,6 +167,35 @@ let
     console_inputs = passphrase_inputs ++ form.rescue.inputs;
     prerequisite_reports = machine_boot.prerequisite_reports ++ form.rescue.reports;
   };
+  absence_boot =
+    {
+      absent_disks,
+      reports,
+      error_exemptions,
+      success_report,
+      wait_seconds,
+      boot_report ? activation_report,
+      console_inputs ? passphrase_inputs,
+    }:
+    {
+      absent_blank_disks = map disk_role absent_disks;
+      inherit
+        boot_report
+        boot_source
+        console_inputs
+        error_exemptions
+        success_report
+        wait_seconds
+        ;
+      probe_bound_seconds = 1800;
+      error_reports = console_error_reports ++ (scenario.error_reports or [ ]);
+      prerequisite_reports = reports;
+    };
+  recovered_boots = absence: [
+    (absence_boot absence)
+    machine_boot
+  ];
+  absence_boots = concatMap recovered_boots (scenario.absences or [ ]);
   second_boot = if form.rescue == null then machine_boot else rescue_boot;
   refusal_report = concatStringsSep "\n" form.refusal_reports;
   refusal_boot = {
@@ -235,13 +264,14 @@ let
     virtio = "virtio";
     usb = "usb";
   };
+  disk_role = name: "target_${name}";
   blank_disk =
     name:
     let
       disk = configuration.system.hardware.disks.${name};
     in
     {
-      role = "target_${name}";
+      role = disk_role name;
       inherit (disk) serial;
       controller = bus_controllers.${disk.bus or "sata"};
       size = "96G";
@@ -422,7 +452,8 @@ in
     subsequent_boots = [
       machine_boot
       second_boot
-    ];
+    ]
+    ++ absence_boots;
   };
 }
 // optionalAttrs flash_presence {

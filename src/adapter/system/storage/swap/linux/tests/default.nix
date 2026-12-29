@@ -137,9 +137,9 @@ in
     };
   }
   {
-    name = "a swap without resumption hands the initramfs nothing";
-    outcome = offered_channels omission;
-    expectation = [ "root" ];
+    name = "a swap without resumption hands the initramfs the path of its file alone";
+    outcome = omission.interface.realization.early;
+    expectation = [ { required_paths = [ "/swap/swapfile" ]; } ];
   }
   {
     name = "a swap file is switched on at the start with swapon";

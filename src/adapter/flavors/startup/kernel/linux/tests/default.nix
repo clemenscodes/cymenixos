@@ -215,6 +215,13 @@ in
     ];
   }
   {
+    name = "a driver that does not load never ends the start";
+    outcome =
+      map (invocation: invocation.necessity)
+        (root_work outcome).phases.start;
+    expectation = [ "none" ];
+  }
+  {
     name = "a kernel with a tunable loads the tunables in the transition";
     outcome = map invocation_description (root_work outcome).phases.transition;
     expectation = [

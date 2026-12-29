@@ -80,7 +80,9 @@ otherwise runs `sv -w 1 check`, which waits up to one second itself, so no invoc
 supervision that does not exist yet. The invocation follows `services.readiness.retry` of the init:
 where it is declared, it repeats the check at its interval until the service is ready or its time bound has passed,
 every 100 milliseconds for ten seconds by default; a dependency still unready then ends the service
-with an error, and `runsv` starts it again.
+with an error, and `runsv` starts it again. Before those invocations, a service that names a path
+of data checks that the pool of the path is present: without it the service prints an error that names
+the path and the pool once, stays down until the next start, and never reaches its program.
 A service whose
 readiness is a `probe` gets a `check` beside its `run`, a program that hands off to its probe, which
 `sv check` runs. A service whose readiness is a `bus_name` gets the same `check`, which hands off

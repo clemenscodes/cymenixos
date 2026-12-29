@@ -1,6 +1,11 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) elemAt head match;
+  inherit (builtins)
+    elemAt
+    head
+    length
+    match
+    ;
   inherit (cymenixos)
     authentication
     cardinality
@@ -29,7 +34,12 @@ let
     optional = condition: element: if condition then [ element ] else [ ];
     optionals = condition: elements: if condition then elements else [ ];
     optionalString = condition: text: if condition then text else "";
-    inherit (cymenixos.packages.lib) unique;
+    inherit (cymenixos.packages.lib)
+      concatMapStrings
+      concatStrings
+      escapeShellArg
+      unique
+      ;
   };
   packages = {
     inherit lib;
@@ -42,8 +52,11 @@ let
     device_mapper_rules = "/device-mapper-rules";
     writeShellApplication = program: "/${program.name}\n${program.text}";
   };
-  invocation_program.executable =
-    arguments: "${arguments.name} ${(head arguments.invocations).program}";
+  invocation_program = {
+    executable =
+      arguments: "${arguments.name} ${(head arguments.invocations).program}";
+    omission_file = "/dev/step_omissions";
+  };
   linux = cymenixos.linux // {
     inherit invocation_program;
   };
@@ -160,6 +173,53 @@ let
   label_invocations = opening_invocations (
     referenced_outcome "label" key_policy null
   );
+  mirror_outcome = cryptsetup.implementation {
+    node = {
+      policy = key_policy;
+      recovery = null;
+    };
+    settings = {
+      format = {
+        version = "luks2";
+        cipher = "aes-xts-plain64";
+        hash = "sha512";
+        key = {
+          size = 512;
+          derivation = "argon2id";
+        };
+        identifier = null;
+      };
+      cipher_modules = [ "xts" ];
+      discard_requests = false;
+    };
+    dependencies.factors.key.key = {
+      origin = "file";
+      path = "/luks.key";
+      source = "/persist/luks.key";
+    };
+    dependencies.realizations.unlocking = map unlocking_offer [
+      {
+        locations = [
+          {
+            location = [
+              "system"
+              "vault"
+            ];
+            copies = [
+              {
+                role = "first";
+                device.path = "/dev/disk/by-partlabel/first";
+              }
+              {
+                role = "second";
+                device.path = "/dev/disk/by-partlabel/second";
+              }
+            ];
+          }
+        ];
+      }
+    ];
+  };
   key_policy = authentication.factor "key";
   conjunction = authentication.conjunction [
     key_policy
@@ -583,55 +643,32 @@ in
     ];
   }
   {
-    name = "a copy on a further disk opens under a name no volume below the partition shares";
+    name = "a partition with two copies waits for both once and opens those that are there";
     outcome =
-      (cryptsetup.implementation {
-        node = {
-          policy = key_policy;
-          recovery = null;
-        };
-        settings = {
-          format = {
-            version = "luks2";
-            cipher = "aes-xts-plain64";
-            hash = "sha512";
-            key = {
-              size = 512;
-              derivation = "argon2id";
-            };
-            identifier = null;
-          };
-          cipher_modules = [ "xts" ];
-          discard_requests = false;
-        };
-        dependencies.factors.key.key = {
-          origin = "file";
-          path = "/luks.key";
-          source = "/persist/luks.key";
-        };
-        dependencies.realizations.unlocking = map unlocking_offer [
-          {
-            locations = [
-              {
-                location = [
-                  "system"
-                  "vault"
-                ];
-                copies = [
-                  {
-                    role = "first";
-                    device.path = "/dev/disk/by-partlabel/first";
-                  }
-                  {
-                    role = "second";
-                    device.path = "/dev/disk/by-partlabel/second";
-                  }
-                ];
-              }
-            ];
-          }
-        ];
-      }).interface.devices."system.vault";
+      let
+        invocations = opening_invocations mirror_outcome;
+        waiting = head invocations;
+        opening = elemAt (elemAt invocations 1).arguments 2;
+        absence_pattern = ".*[[] ! -e /dev/disk/by-partlabel/second []] [|][|] .*";
+      in
+      {
+        invocation_count = length invocations;
+        waiting_arguments = map (argument: argument.text) waiting.arguments;
+        absence_test = match absence_pattern opening.text != null;
+      };
+    expectation = {
+      invocation_count = 2;
+      waiting_arguments = [
+        "system.vault"
+        "/dev/disk/by-partlabel/first"
+        "/dev/disk/by-partlabel/second"
+      ];
+      absence_test = true;
+    };
+  }
+  {
+    name = "a copy on a further disk opens under a name no volume below the partition shares";
+    outcome = mirror_outcome.interface.devices."system.vault";
     expectation = [
       {
         path = "/dev/mapper/system-vault";

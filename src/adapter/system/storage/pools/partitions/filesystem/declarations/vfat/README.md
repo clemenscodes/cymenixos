@@ -6,6 +6,7 @@ its file system as `device`. FAT32 contains no root, so a vfat at `/` is an erro
 point is a mount of the activation in the channel `root`, which the init mounts after the mount of
 every mount point above it, such as `/boot` before `/boot/efi`, with the modules `vfat`, `nls_cp437` and `nls_iso8859_1` that
 the initramfs loads, and a file system without a mount point is mounted nowhere.
+Before each mount the start repairs it through the part `repair`.
 
 Its label is the `file_system_label` of `platform.location_devices`, the name of its partition or the path
 of its volume, in upper case, cut to the 11 characters FAT retains.

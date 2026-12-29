@@ -3,7 +3,9 @@
 What a machine starts: an `invocation` of a program with its `arguments`, each a text or a
 parameter of the kernel, its `environment`, and its `retry`, none by default or the `interval` at
 which an invocation that fails runs again and the `time_bound` after which it fails for good, each
-a `duration` in `milliseconds`. Every adapter that works early, starts the system or activates a
+a `duration` in `milliseconds`. Its `necessity` is `root` by default, so a program ends where the
+invocation fails for good, or `none` for an invocation the machine can go without, such as a
+setting of its hardware: its error is printed and recorded, and the program goes on. Every adapter that works early, starts the system or activates a
 generation offers its invocations in the phases of its channel, a list each, and the program of
 each phase runs them in the order of its list.
 

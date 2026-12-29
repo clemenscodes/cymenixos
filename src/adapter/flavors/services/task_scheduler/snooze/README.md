@@ -5,7 +5,8 @@ settings and every task another adapter offers in the channel `tasks` is a servi
 of the init, which `snooze` goes on waiting for the `time` of the task: every hour at its `minute`,
 or every day at its `hour` and `minute`, then up to its `delay_bound` longer, in whole seconds and at random. At that
 time it runs a program of invocations that first touches the stamp of the task below `/run/snooze` and then hands off
-to the invocation of the task, and once the task has ended, the init starts the service again, so
+to the invocation of the task. A task that names a path on a pool that is absent in this start ends
+before its invocation with an error that names both. Once the task has ended, the init starts the service again, so
 it waits for the next time.
 
 The stamp retains the times a task missed. `snooze` starts to look for the next time from the moment

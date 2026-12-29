@@ -1,6 +1,8 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) concatMap;
   inherit (cymenixos) adapter ports;
+  inherit (cymenixos.linux.absent_pools) invocation_paths;
   inherit (cymenixos.linux) invocation_program;
 in
 adapter {
@@ -20,10 +22,12 @@ adapter {
         name = "service-${name}";
         inherit (node) invocations handoff rescue;
       };
+      invocations = node.invocations ++ [ node.handoff ];
       log_presence = node.output == "log";
       service = {
         inherit name;
         invocation.program = program;
+        paths = node.paths ++ concatMap invocation_paths invocations;
         log = if log_presence then { inherit name; } else null;
       };
     in

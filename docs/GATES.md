@@ -14,6 +14,7 @@ lives in it, and a build runs only in the sandbox of `nix build`.
 | `bios_installation` | the rehearsal of `emulation.installation` for a machine of BIOS, whose stick does not boot through the BIOS of QEMU, install the target onto a blank disk and report it present, or whose target does not then boot alone through the BIOS to the login prompt before a machine that sleeps or loops passes its bound of 20 seconds |
 | `bios_installation_image` | the image of the stick of real hardware of the machine of `bios_installation` that does not build |
 | `card_race` | the program `cymenixos` whose race of the cards, run against simulated cards of FIDO2 and PIV and another machine, differs from its cases: a card that answers second, is pulled out, is plugged in later or is not touched, a refused PIN, a cancelled request and a deadline that ends, or that asks for more than one PIN and one touch or leaves a process behind |
+| `boot_file_repair` | a start that writes the environment block of GRUB without need or into a new file where the old one suffices, or that does not repair a FAT a loss of power damaged before it mounts it |
 | `clippy` | a lint of clippy in a crate, with every lint of `all` and `pedantic` denied |
 | `clock_synchronization` | a machine that does not restore a clock behind its last record before its services start, whose restored clock a relay of WireGuard refuses, whose tunnel closes once the clock is set back, or whose clocks a server of NTP does not set |
 | `comment` | a comment in a Nix file, a shell script or a file of Rust outside a directory `foreign_code` |
@@ -39,6 +40,8 @@ lives in it, and a build runs only in the sandbox of `nix build`.
 | `restart_delay` | a `finish` of a service of runit, of the init or of the account services, that, below a real `runsv`, restarts a service without the delay after an error or a crash, or delays one that ended with success, received the signal TERM or is stopped by `sv` |
 | `rust` | a test of a crate that fails, run by nextest while the program `cymenixos` builds |
 | `rustfmt` | a file of Rust that rustfmt would change |
+| `absent_disk` | a machine that does not start without a disk only its data needs or from one disk of its mirror, hides that absence, writes below the mount point of an absent disk, starts a service whose paths are on it, loses data once the disk is back, or opens no rescue shell without the disks of its root |
+| `step_necessity` | a program of invocations that ends at an error of an invocation the machine can go without, hides that error, or goes on after the error of any other |
 | `systemd` | a store path in the closure of the generation of `machine` whose name contains `systemd`, or a package of that closure that brings units of systemd, a `*.service` below its `lib/systemd` or `etc/systemd` |
 | `usb_installation` | the rehearsal of `emulation.installation` for a machine of UEFI, whose stick does not boot through OVMF from a USB stick, install the target onto a blank disk of NVMe and report it present, or whose target does not then boot alone through OVMF and GRUB to the login prompt before a machine that sleeps or loops passes its bound of 20 seconds |
 | `usb_installation_image` | the image of the stick of real hardware of the machine of `usb_installation` that does not build |

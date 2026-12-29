@@ -15,7 +15,9 @@ battery is in its slot and no battery or no threshold is there yet.
 The battery of a ThinkPad can be removed, so a machine without one starts on its power supply. The
 firmware states in the `status` of every slot, `/sys/bus/acpi/devices/PNP0C0A:*`, whether a battery
 is in it, before the kernel registers any. Where every slot is empty, the invocation prints that and
-succeeds at once. A battery that a person inserts later receives the charge at the next activation.
+succeeds at once. A battery that is
+in its slot and never registers, or has no thresholds, is an error the machine reports and goes on
+without. A battery that a person inserts later receives the charge at the next activation.
 
 `thinkpad_acpi` recognizes a ThinkPad by the version of the product in SMBIOS. A firmware that
 states it, such as the BIOS of Lenovo, retains the setting `recognition` at `firmware`. A coreboot

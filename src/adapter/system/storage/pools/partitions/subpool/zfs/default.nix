@@ -141,8 +141,9 @@ let
         fi
         identifier_device=$(realpath --canonicalize-existing \
           "/dev/disk/by-uuid/$member_identifier")
-        if [ "$identifier_device" != "$member_device" ]; then
-          echo "probe: /dev/disk/by-uuid/$member_identifier links to $identifier_device"
+        if ! grep --quiet --fixed-strings " $identifier_device " <<< " $member_devices"; then
+          echo "probe: /dev/disk/by-uuid/$member_identifier links to $identifier_device," \
+            "no member of the pool"
           exit 1
         fi
       done

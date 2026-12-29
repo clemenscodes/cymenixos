@@ -55,6 +55,7 @@ adapter {
       ];
       charge_retry_invocation = charge_invocation // {
         retry = charge_retry;
+        necessity = "none";
       };
       assertion_presence = settings.recognition == "assertion";
       module_options = optional assertion_presence assertion_option;

@@ -107,9 +107,11 @@ interface `linux`, followed by the fingerprint of the card, for an hour at most,
 of the system that starts find it, since the keyring outlives the switch to the root and the key
 touches no file system. An invocation of the phase `completion` of the root, `sealing-key-removal`,
 unlinks every such key once every publication of the secrets has read it. The opening of a location first waits for the device of every copy, by
-invocations of `test -e` that repeat for the retry of the devices of the storage, and ends once
-every copy is open, so a subpool that spans the copies, such as a pool of ZFS, starts after all of
-them. The phase `devices` creates the directory of the locks of cryptsetup, `/run/cryptsetup`,
+an invocation of `test -e` that repeats for the retry of the devices of the storage, or, where the
+location has several copies, by `copy_presence`, which goes on without the copies that are still
+absent then. It ends once every copy that is there is open, so a subpool that spans the copies, such
+as a pool of ZFS, starts after all of them, and a mirror starts from its remaining disk. The probe
+`unlocking` fails in such a start. The phase `devices` creates the directory of the locks of cryptsetup, `/run/cryptsetup`,
 before any location opens.
 
 A machine with several encrypted partitions, such as a pool of the system on one disk and a pool of

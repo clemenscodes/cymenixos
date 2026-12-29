@@ -22,6 +22,10 @@ let
     arguments = list_field argument_structure;
     environment = field (type.map type.text) { default = { }; };
     retry = field (type.option retry) { default = null; };
+    necessity = field (type.enumeration [
+      "root"
+      "none"
+    ]) { default = "root"; };
   };
   text_argument = text: {
     variant = "text";

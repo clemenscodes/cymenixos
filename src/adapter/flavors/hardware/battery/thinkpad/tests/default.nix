@@ -92,6 +92,11 @@ in
     };
   }
   {
+    name = "a battery without thresholds never ends the start";
+    outcome = (charge_invocation { }).necessity;
+    expectation = "none";
+  }
+  {
     name = "the invocation runs the program battery-charge";
     outcome = elemAt (store_parts (charge_invocation { }).program) 1;
     expectation = "/bin/battery-charge";

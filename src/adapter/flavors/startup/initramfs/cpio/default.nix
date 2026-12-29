@@ -1,12 +1,15 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos.linux.structures) channels;
-  inherit (cymenixos.linux) field_values invocation_program;
+  inherit (cymenixos.linux) absent_pools field_values invocation_program;
   inherit (builtins)
     concatMap
+    elem
+    filter
     head
     length
     sort
+    tail
     ;
   inherit (cymenixos)
     adapter
@@ -126,7 +129,16 @@ adapter {
       kernel_work = head dependencies.realizations.kernel;
       module_names = unique start_modules;
       demand_module_names = unique demand_modules;
-      early_invocations = phase: field_values [ "phases" phase ] receptions;
+      early_offers = dependencies.realizations.early;
+      dispensable_pools = absent_pools.dispensable_pools early_offers;
+      offer_pool = offer: offer.entry_names.pool or null;
+      required_offer = offer: !(elem (offer_pool offer) dispensable_pools);
+      required_receptions = cymenixos.linux.offer_values (
+        filter required_offer early_offers
+      );
+      early_invocations = phase: field_values [ "phases" phase ] required_receptions;
+      work_pool = work: if work.location == [ ] then null else head work.location;
+      required_work = work: !(elem (work_pool work) dispensable_pools);
       firmware_packages = field_values [ "firmware" ] receptions;
       firmware_source =
         if firmware_packages == [ ] then
@@ -156,7 +168,34 @@ adapter {
       block_device_works = sort enclosing_order (
         field_values [ "phases" "block_device" ] receptions
       );
-      block_device_invocations = concatMap work_invocations block_device_works;
+      block_device_invocations = concatMap work_invocations (
+        filter required_work block_device_works
+      );
+      pool_invocations =
+        pool:
+        let
+          pool_work = work: work_pool work == pool;
+          pool_offers = filter (offer: offer_pool offer == pool) early_offers;
+          pool_receptions = cymenixos.linux.offer_values pool_offers;
+        in
+        concatMap work_invocations (filter pool_work block_device_works)
+        ++ field_values [ "phases" "mounts" ] pool_receptions;
+      pool_invocation =
+        pool:
+        absent_pools.pool_invocation {
+          inherit pool;
+          invocations = pool_invocations pool;
+          mount_points = absent_pools.pool_mount_points early_offers pool;
+          root = "/sysroot";
+        };
+      work_presence = pool: pool_invocations pool != [ ];
+      covered_invocations = map pool_invocation (
+        filter work_presence dispensable_pools
+      );
+      covered_contents = map content_source (
+        map (invocation: (head (tail invocation.arguments)).text) covered_invocations
+      );
+      nested_invocations = concatMap pool_invocations dispensable_pools;
       offered_invocations =
         early_invocations "console"
         ++ early_invocations "devices"
@@ -164,7 +203,8 @@ adapter {
         ++ early_invocations "resumption"
         ++ early_invocations "root"
         ++ early_invocations "mounts"
-        ++ early_invocations "persistence";
+        ++ early_invocations "persistence"
+        ++ covered_invocations;
       completion_invocations = early_invocations "completion";
       init = invocation_program.executable {
         name = "init";
@@ -215,7 +255,10 @@ adapter {
       ];
       invocation_content = invocation: { source = invocation.program; };
       invocation_contents = map invocation_content (
-        offered_invocations ++ [ overlay_invocation ] ++ completion_invocations
+        offered_invocations
+        ++ nested_invocations
+        ++ [ overlay_invocation ]
+        ++ completion_invocations
       );
       content_paths = field_values [ "contents" ] receptions;
       offered_files = map file_content (field_values [ "files" ] receptions);
@@ -224,7 +267,11 @@ adapter {
         compressor = "zstd";
         prepend = field_values [ "prepended_archives" ] receptions;
         contents =
-          fixed_contents ++ invocation_contents ++ offered_contents ++ offered_files;
+          fixed_contents
+          ++ invocation_contents
+          ++ covered_contents
+          ++ offered_contents
+          ++ offered_files;
       };
     in
     {

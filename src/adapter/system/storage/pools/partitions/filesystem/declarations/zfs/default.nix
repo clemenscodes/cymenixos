@@ -12,7 +12,12 @@ let
     writeShellApplication
     zfs
     ;
-  inherit (lib) escapeShellArg optionalString optionals;
+  inherit (lib)
+    escapeShellArg
+    optional
+    optionalString
+    optionals
+    ;
   inherit (cymenixos)
     cost
     structure
@@ -168,7 +173,12 @@ in
             source = if mount_point == "/" then null else dataset;
             owner = node.owner or null;
           };
-          early = [ { phases = early_phases; } ];
+          early = [
+            {
+              phases = early_phases;
+              mount_points = optional (mount_point != null) mount_point;
+            }
+          ];
           boot = boot_file_system {
             image_name = firmware_driver;
             inherit device entries;

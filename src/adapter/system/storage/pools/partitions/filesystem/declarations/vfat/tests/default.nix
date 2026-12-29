@@ -4,6 +4,7 @@ let
     concatMap
     head
     match
+    tail
     ;
   presence = pattern: text: match pattern text != null;
   lib = {
@@ -58,7 +59,7 @@ let
   };
   mount_record = mount: {
     inherit (mount) mount_point;
-    invocations = map invocation_record mount.invocations;
+    invocations = map invocation_record (tail mount.invocations);
   };
 in
 [
@@ -192,6 +193,28 @@ in
             }
           ];
         }
+      ];
+    };
+  }
+  {
+    name = "a vfat is repaired before it is mounted, and both wait for its device";
+    outcome =
+      let
+        root = head system_partition.interface.realization.root;
+        inherit (head root.mounts) invocations;
+        repair = head invocations;
+      in
+      {
+        program = presence ".*fsck[.]fat -a .*/bin/vfat-repair" repair.program;
+        inherit (invocation_record repair) arguments;
+        retries = map (invocation: invocation ? retry) invocations;
+      };
+    expectation = {
+      program = true;
+      arguments = [ "PARTUUID=5f39a1fb" ];
+      retries = [
+        true
+        true
       ];
     };
   }

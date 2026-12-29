@@ -52,6 +52,9 @@ let
     inherit (platform) cymenixos;
     inherit platform;
   };
+  grub_menu = repository_path "src/adapter/system/startup/bootloader/grub/menu";
+  pools = repository_path "src/adapter/system/storage/pools";
+  vfat_declaration = pools + "/partitions/filesystem/declarations/vfat";
   board_image = repository_path "src/adapter/system/hardware/firmware/flash/coreboot/board_image";
   tree_fixture =
     import (repository_path "src/core/module_system/tree/tests/fixture")
@@ -170,7 +173,13 @@ in
   hotel_login_disconnection = hotel_login "disconnection";
   hotel_login_window = hotel_login "window";
   nixos_paths = callPackage ./nixos_paths { inherit (machine) generation; };
+  absent_disk = callPackage ./absent_disk { inherit core emulation packages; };
+  boot_file_repair = callPackage ./boot_file_repair {
+    environment_block = grub_menu + "/environment_block";
+    vfat_repair = vfat_declaration + "/repair";
+  };
   memory_stick = callPackage ./memory_stick { inherit emulation platform; };
+  step_necessity = callPackage ./step_necessity { inherit core packages; };
   systemd = callPackage ./systemd { inherit (machine) generation; };
   explanation = callPackage ./explanation {
     inherit cymenixos;

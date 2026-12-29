@@ -101,6 +101,14 @@ let
   creation_guard = import ../creation_guard;
   volume_growth = import ../volume_growth;
   location_devices = import ../location_devices { inherit core; };
+  start_report = import ../start_report {
+    inherit packages;
+    inherit (invocation_program) omission_file;
+  };
+  absent_pools = import ../absent_pools {
+    inherit packages invocation_program;
+    inherit (core) process;
+  };
   field_values = import ../field_values;
   offer_values = import ../offer_values;
   account_homes = import ../account_homes;
@@ -148,6 +156,8 @@ let
       creation_guard
       volume_growth
       location_devices
+      absent_pools
+      start_report
       field_values
       offer_values
       account_homes

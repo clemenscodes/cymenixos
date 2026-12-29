@@ -28,6 +28,7 @@ let
   };
   text_linux = cymenixos.linux // {
     rescue_shell.program = store_path "rescue-shell";
+    start_report.program = store_path "start-report";
     invocation_program.executable = toJSON;
   };
   composition = import ../. { inherit cymenixos; };
@@ -391,6 +392,14 @@ in
     outcome = start_line_presence (session_program_text [
       { graphical_session_programs = [ start_program ]; }
     ]);
+    expectation = true;
+  }
+  {
+    name = "a graphical session reports what its start went on without";
+    outcome =
+      match ".*\"/nix/store/a-start-report\" &.*" (session_program_text [
+        { graphical_session_programs = [ start_program ]; }
+      ]) != null;
     expectation = true;
   }
   {

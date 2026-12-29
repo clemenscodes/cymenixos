@@ -99,6 +99,11 @@ let
     console = _: [ ];
   };
   retry = cymenixos.storage.device_retry;
+  copy_presence = import ./copy_presence {
+    inherit coreutils retry writeShellApplication;
+    inherit (process) seconds_text;
+    inherit (invocation_program) omission_file;
+  };
   unlocking_pipe = "/run/cymenixos/unlocking";
   keyring_prefix = "cymenixos:sealed:";
   unlocking_key = "/run/cymenixos/unlocking.key";
@@ -945,6 +950,15 @@ adapter {
             index: copy_record index (elemAt stated_copies index)
           ) copy_count;
           first_copy = head copies;
+          copy_multiplicity = copy_count > 1;
+          absence_test =
+            copy:
+            optionalString copy_multiplicity "[ ! -e ${escapeShellArg copy.device} ] || ";
+          presence_condition =
+            copy:
+            optionalString copy_multiplicity "[ -e ${escapeShellArg copy.device} ] && ";
+          copy_opening =
+            key_arguments: copy: absence_test copy + open_text key_arguments copy;
           single_attempt =
             factor_name:
             let
@@ -985,7 +999,7 @@ adapter {
             file =
               factor_key:
               "export PATH=${busybox}/bin\n"
-              + concatMapStrings (open_text (factor_arguments.file factor_key)) copies;
+              + concatMapStrings (copy_opening (factor_arguments.file factor_key)) copies;
             console =
               _:
               piped_unlock_text ''
@@ -1048,7 +1062,8 @@ adapter {
                   returning_opening = replaceStrings [ "|| exit 1" ] [ "|| return 1" ] opening;
                   presence_test = "[ -e /dev/mapper/${copy.name} ]";
                 in
-                "  ${presence_test} || printf '%s' \"$phrase\" | ${returning_opening}";
+                "  ${absence_test copy}${presence_test} || "
+                + "printf '%s' \"$phrase\" | ${returning_opening}";
               volume_text =
                 copy:
                 let
@@ -1056,7 +1071,7 @@ adapter {
                   returning_opening = replaceStrings [ "|| exit 1" ] [ "|| return 1" ] opening;
                 in
                 ''
-                  if [ ! -e /dev/mapper/${copy.name} ]; then
+                  if ${presence_condition copy}[ ! -e /dev/mapper/${copy.name} ]; then
                     identifier=$(${cryptsetup_program} luksUUID ${escapeShellArg copy.device}) ||
                       return 1
                     [ -r "${volume_directory}/$identifier.key" ] || return 1
@@ -1190,7 +1205,7 @@ adapter {
           attempt =
             factor_name:
             (
-              if copy_count > 1 || (factor_key factor_name).origin != "file" then
+              if copy_multiplicity || (factor_key factor_name).origin != "file" then
                 copy_attempt
               else
                 single_attempt
@@ -1226,6 +1241,15 @@ adapter {
             // {
               inherit retry;
             };
+          device_invocations =
+            if copy_multiplicity then
+              [
+                (process.invocation copy_presence (
+                  [ (cymenixos.storage.location_key location) ] ++ map (copy: copy.device) copies
+                ))
+              ]
+            else
+              map device_invocation copies;
           copy_device = copy: {
             path = "/dev/mapper/${copy.name}";
             firmware_drivers = null;
@@ -1236,7 +1260,7 @@ adapter {
           work = {
             inherit location;
             stage = "opening";
-            invocations = map device_invocation copies ++ [ unlock_invocation ];
+            invocations = device_invocations ++ [ unlock_invocation ];
           };
           devices = map copy_device copies;
         };

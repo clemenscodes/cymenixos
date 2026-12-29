@@ -11,15 +11,18 @@ in
   {
     name =
       "the early work of an initramfs states its modules, its phases, "
-      + "its contents, its files, its prepended archives and its firmware";
+      + "its contents, its files, its prepended archives, its firmware, "
+      + "its mount points and the paths the start requires";
     outcome = attrNames early_fields;
     expectation = [
       "contents"
       "files"
       "firmware"
       "modules"
+      "mount_points"
       "phases"
       "prepended_archives"
+      "required_paths"
     ];
   }
   {

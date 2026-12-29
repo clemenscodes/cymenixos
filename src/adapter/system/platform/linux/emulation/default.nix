@@ -42,6 +42,7 @@ let
     any
     baseNameOf
     concatStringsSep
+    elem
     filter
     genList
     hashString
@@ -102,7 +103,6 @@ let
   };
   boot_bound_milliseconds = 20000;
   default_probe_bound_seconds = 60;
-  boot_bound_seconds = toString (boot_bound_milliseconds / 1000);
   serial_search = "grep --quiet --text --extended-regexp";
   store_tag = "store";
   store_share = {
@@ -520,24 +520,36 @@ let
         closure = "";
       };
       machine_device_arguments =
-        store_file:
+        absent_disks: store_file:
+        let
+          disk_presence = disk: !(elem disk.role absent_disks);
+        in
         [
           controller_arguments.${disk_bus}
         ]
-        ++ imap0 ordered_drive_arguments disks.disks
+        ++ imap0 ordered_drive_arguments (filter disk_presence disks.disks)
         ++ [ (store_arguments store_file).${store_supply} ];
+      remaining_blank_arguments =
+        absent_disks:
+        let
+          disk_presence = blank_disk: !(elem blank_disk.role absent_disks);
+        in
+        [
+          controller_arguments.${disk_bus}
+        ]
+        ++ blank_controller_arguments
+        ++ map blank_drive_arguments (filter disk_presence blank_disks);
     in
     {
       inherit (writing) store_closure write_commands;
       store_commands = optionalString (store_supply == "image") store_image_commands;
-      device_arguments = machine_device_arguments "${store_image}/store.erofs";
-      gate_device_arguments = machine_device_arguments "store.erofs";
+      device_arguments = machine_device_arguments [ ] "${store_image}/store.erofs";
+      gate_device_arguments = machine_device_arguments [ ] "store.erofs";
+      remaining_device_arguments =
+        absent_disks: machine_device_arguments absent_disks "store.erofs";
       inherit blank_drive_arguments blank_controller_arguments;
-      blank_device_arguments = [
-        controller_arguments.${disk_bus}
-      ]
-      ++ blank_controller_arguments
-      ++ map blank_drive_arguments blank_disks;
+      blank_device_arguments = remaining_blank_arguments [ ];
+      inherit remaining_blank_arguments;
     };
   emulation = {
     inherit
@@ -802,6 +814,9 @@ let
             toString ((boot.probe_bound_seconds or default_probe_bound_seconds) * 1000)
           }
           sources_${toString ordinal}=(${source_arguments boot})
+          boot_bounds_${toString ordinal}=${
+            toString (boot_bound_milliseconds + (boot.wait_seconds or 0) * 1000)
+          }
         '';
         persistent_code = "${uefi_firmware.fd}/FV/OVMF_CODE.fd";
         persistent_variable_file = "uefi_variables.fd";
@@ -831,7 +846,13 @@ let
           else
             boot_arguments.${source};
         boot_attachment_words =
-          boot: attachment_words.${boot.attachment or "every_disk"};
+          boot:
+          if boot ? absent_blank_disks then
+            argument_words (setup.remaining_blank_arguments boot.absent_blank_disks)
+          else if boot ? absent_disks then
+            argument_words (setup.remaining_device_arguments boot.absent_disks)
+          else
+            attachment_words.${boot.attachment or "every_disk"};
         word_presence = word: word != "";
         argument_words =
           arguments:
@@ -936,6 +957,12 @@ let
               tenths=$((($1 + 50) / 100))
               printf '%d.%ds' "$((tenths / 10))" "$((tenths % 10))"
             }
+            finished_lines() {
+              {
+                cat "$1"
+                printf x
+              } | sed '$d'
+            }
             find_reports() {
               for report in "$@"; do
                 if ! ${serial_search} "$report" serial.log; then
@@ -974,6 +1001,7 @@ let
               local -n boot_mark="marks_$boot_ordinal"
               local -n attachment_arguments="attachments_$boot_ordinal"
               local -n probe_bound="probe_bounds_$boot_ordinal"
+              local -n boot_bound="boot_bounds_$boot_ordinal"
               local -n ending="endings_$boot_ordinal"
               local -n source_arguments="sources_$boot_ordinal"
               input_index=0
@@ -988,7 +1016,7 @@ let
               qemu-system-x86_64 ${qemu_arguments} "''${source_arguments[@]}" \
                 "''${attachment_arguments[@]}" &
               qemu=$!
-              bound_start "$qemu" ${toString boot_bound_milliseconds}
+              bound_start "$qemu" "$boot_bound"
               tail --pid="$qemu" --follow=name --lines=+1 serial.log |
                 sed --unbuffered 's/[\r\x00]//g; s/\x1b\[[0-9;?]*[A-Za-z]//g' |
                 sed --unbuffered "s/^/${report_tag}: console: /" &
@@ -1001,12 +1029,14 @@ let
                   boot_milliseconds=$((($(date +%s%N) - boot_start) / 1000000))
                   bound_start "$qemu" "$probe_bound"
                 fi
-                if grep --text --extended-regexp "$error_pattern" serial.log |
+                if finished_lines serial.log |
+                  grep --text --extended-regexp "$error_pattern" |
                   grep --text --extended-regexp --invert-match "$exemption_pattern" |
                   grep --text --count . > /dev/null; then
                   console_error="error on console"
                   outcome="$console_error"
-                  grep --text --extended-regexp "$error_pattern" serial.log |
+                  finished_lines serial.log |
+                    grep --text --extended-regexp "$error_pattern" |
                     grep --text --extended-regexp --invert-match "$exemption_pattern" |
                     head --lines 3 | sed "s/^/${report_tag}: error line: /" >&2
                   break
@@ -1031,7 +1061,7 @@ let
               fi
               run_milliseconds=$((($(date +%s%N) - boot_start) / 1000000))
               run_seconds=$(format_seconds "$run_milliseconds")
-              limit_text="limit ${boot_bound_seconds}s"
+              limit_text="limit $((boot_bound / 1000))s"
               if [ "$outcome" = success ] && [ "$ending" = power_off ]; then
                 bound_start "$qemu" ${toString boot_bound_milliseconds}
                 while qemu_running; do

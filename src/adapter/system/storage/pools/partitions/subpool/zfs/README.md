@@ -78,5 +78,5 @@ adapter states that channel in `required_realizations`.
 It offers in the channel `probes` of the interface `linux` the probe `pool`, the program
 `zfs-pool-probe`, which finds the pool imported with the device of its container among its members,
 `/dev/disk/by-label/<pool>` linked to a member and the link of every member below
-`/dev/disk/by-uuid` linked to that member, so the bootloader finds a pool of boot files by its label
-and its identifier.
+`/dev/disk/by-uuid` linked to a member, since all members of a mirror share one identifier, so
+the bootloader finds a pool of boot files by its label and its identifier.

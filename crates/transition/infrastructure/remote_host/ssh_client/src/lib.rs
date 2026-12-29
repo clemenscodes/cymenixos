@@ -4,6 +4,7 @@ mod configuration_reach;
 mod error;
 mod host_settings;
 mod output_relay;
+mod public_keys;
 mod resolved_host;
 mod seed_archive;
 mod socket_forwarding;
@@ -1124,6 +1125,15 @@ impl RemoteHost {
         }
     }
 
+    fn image_still_runs(&self, address: &RemoteAddress) -> bool {
+        let known_hosts = fs::read_to_string(self.known_hosts_file(address));
+        let Ok(known_hosts) = known_hosts else {
+            return false;
+        };
+        self.host_keys(address)
+            .is_some_and(|scanned_keys| public_keys::same_host(&known_hosts, &scanned_keys))
+    }
+
     fn host_keys(&self, address: &RemoteAddress) -> Option<String> {
         self.try_scan_keys(address).ok()
     }
@@ -1804,6 +1814,11 @@ impl remote_host::RemoteHost for RemoteHost {
         address: &RemoteAddress,
     ) -> Result<ProbeOutcome<String>, Self::Error> {
         self.try_create_control_directory()?;
+        if self.image_still_runs(address) {
+            return Ok(session_absence(
+                "the system in memory still runs".to_owned(),
+            ));
+        }
         let output = self
             .session(address, HostKind::Endpoint)
             .arg(format!("cat {CHALLENGE_FILE}"))

@@ -563,6 +563,13 @@ in
       + " signature";
     outcome =
       let
+        argument_name =
+          argument:
+          let
+            name = baseNameOf argument.text;
+            store_name = builtins.match "[a-z0-9]{32}-(.*)" name;
+          in
+          if store_name == null then name else builtins.head store_name;
         sealed_outcome = grub_menu.outcome {
           inherit node dependencies;
           boot_values = [
@@ -582,7 +589,7 @@ in
         sealed_phases = sealed_outcome.work.phases;
         invocation_summary = invocation: {
           program = baseNameOf invocation.program;
-          arguments = map (argument: baseNameOf argument.text) invocation.arguments;
+          arguments = map argument_name invocation.arguments;
         };
       in
       {
@@ -594,7 +601,10 @@ in
       start = [
         {
           program = "boot-environment";
-          arguments = [ ];
+          arguments = [
+            "grubenv"
+            "grubenv"
+          ];
         }
         {
           program = "firmware-attempt";

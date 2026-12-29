@@ -2,7 +2,9 @@
 
 The structures of the services that several ports share. A `service` is a name, an invocation,
 its `log`, the location where it logs, which states the `name` of its log in the logging of its
-flavor, its `dependencies`, its `awaited_ports` and its `readiness`. A service that states no log
+flavor, its `dependencies`, its `awaited_ports`, its `paths` and its `readiness`. Its `paths`, and those of a
+`task`, are the paths of data it needs beside those its arguments name: where the disk of such a
+path is absent, the service or the task does not start and prints why. A service that states no log
 retains none. Every
 dependency is a port by its value, of the type `port`, such as the port
 `flavors.(flavor).services.message_bus`, never its key, and the service starts only once every

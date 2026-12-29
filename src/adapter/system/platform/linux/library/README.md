@@ -44,6 +44,7 @@ of ZFS below `system/storage/pools/partitions/zfs_presence`, the family of Chrom
 function of the core, is what Linux names below the locations of the storage: the name of the device
 mapper of a location, the device the unlocking opens for it, the label of a file system and the
 implementations of the pools, the subpools and the file systems that hand each its device.
+`absent_pools` is what a start does with a pool whose disk is absent, as its README states, and `start_report` the program that tells the person about it.
 `offer_values` yields the values of the offers of a channel, which every reader of a channel takes
 through it, and `field_values` joins the values of one field of them. `early_program` is the
 program of a tool linked statically and stripped for an image that starts without the store, which

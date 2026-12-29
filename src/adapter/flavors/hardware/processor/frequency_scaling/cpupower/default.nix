@@ -38,10 +38,11 @@ adapter {
   implementation =
     { settings, ... }:
     let
-      governor_invocation = process.invocation (lib.getExe governor_program) [
-        settings.governor
-      ];
-
+      governor_invocation =
+        process.invocation (lib.getExe governor_program) [ settings.governor ]
+        // {
+          necessity = "none";
+        };
     in
     {
       interface.realization.emulation = [ { removal = true; } ];

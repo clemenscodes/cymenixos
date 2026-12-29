@@ -463,7 +463,12 @@ adapter {
               }
             ];
           };
-          early = [ { phases.persistence = persistence_invocations; } ];
+          early = [
+            {
+              phases.persistence = persistence_invocations;
+              required_paths = optional (mount_point != null) mount_point;
+            }
+          ];
           root = optional (accounts != [ ]) {
             phases.start = map ownership_invocation accounts;
           };

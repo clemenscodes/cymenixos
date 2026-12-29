@@ -13,6 +13,7 @@ salt = base64.b64encode(b"s" * 32).decode()
 hardware_address = "02:00:00:00:00:01"
 source_key = "127.0.0.1 ssh-ed25519 source"
 image_key = "127.0.0.1 ssh-ed25519 image"
+endpoint_key = "127.0.0.1 ssh-ed25519 endpoint"
 image_generation = "/nix/store/image"
 report_prefix = "cymenixos: "
 route_table = """\
@@ -369,6 +370,7 @@ def image_present():
 def unlocking_deployment(name):
     deployment = Deployment(name)
     deployment.set_answers("presence", answer(image_generation))
+    deployment.set_answers("scan", answer(image_key), answer(endpoint_key))
     deployment.declare_unlocking()
     return deployment
 
@@ -445,12 +447,35 @@ def system_that_admits_nobody():
 
 def endpoint_without_a_name():
     deployment = unlocking_deployment("an endpoint whose name is gone")
-    deployment.set_answers("scan", answer(image_key))
     deployment.run("--partial-cards")
     deployment.expect_status(0)
-    deployment.expect_probes("scan", 0)
+    deployment.expect(len(deployment.times("scan")), 2, "count of scans")
     deployment.expect_probes("endpoint", 0)
     deployment.expect_probes("answering address", 0)
+
+
+def image_that_still_answers():
+    deployment = unlocking_deployment("an image that still answers")
+    deployment.set_answers(
+        "scan", *[answer(image_key)] * 3, answer(endpoint_key)
+    )
+    deployment.run("--partial-cards")
+    deployment.expect_status(0)
+    _, *waits = deployment.times("scan")
+    start = waits[0]
+    deployment.expect(
+        waits, [start, start + 2, start + 4], "times of scan in the wait"
+    )
+    deployment.expect(
+        deployment.times("endpoint"), [start + 4], "times of endpoint"
+    )
+    deployment.expect_reports(
+        *unlocking_reports,
+        f"{endpoint_silence} the system in memory still runs",
+        "endpoint answers (4s)",
+        admission_wait,
+        "system answers (0s)",
+    )
 
 
 def image_present_without_a_scan():
@@ -544,6 +569,7 @@ for case in (
     image_with_a_foreign_generation,
     image_present,
     endpoint_without_a_name,
+    image_that_still_answers,
     image_present_without_a_scan,
     wait_for_the_endpoint,
     endpoint_that_never_answers,

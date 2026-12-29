@@ -43,6 +43,7 @@ in
       "privileged_programs"
       "program_caches"
       "programs"
+      "required_paths"
       "service_accounts"
       "session_variables"
     ];

@@ -56,6 +56,7 @@ let
   service = structure "service" {
     name = field type.text { };
     invocation = field invocation { };
+    paths = list_field type.text;
     log = field (type.option service_log) { default = null; };
     dependencies = list_field type.port;
     awaited_ports = list_field type.port;
@@ -88,6 +89,7 @@ let
   task = structure "task" {
     name = field type.text { };
     invocation = field invocation { };
+    paths = list_field type.text;
     time = field task_time { default = { }; };
   };
   device_rules = structure "device rules" {

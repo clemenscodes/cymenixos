@@ -72,6 +72,7 @@ let
     configuration_files = list_field configuration_file;
     phases = field concepts.activation_phases { default = { }; };
     mounts = list_field activation_mount;
+    required_paths = list_field type.text;
     command = field command_extension { default = { }; };
   };
 in

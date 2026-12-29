@@ -141,7 +141,7 @@ in
     expectation = {
       owned_invocations = [
         {
-          program = "/coreutils/bin/chown";
+          program = "/mount-ownership/bin/mount-ownership";
           arguments = [
             "alice"
             "/data"
@@ -227,9 +227,10 @@ in
     ];
   }
   {
-    name = "an ext4 elsewhere offers the channels root, boot and probes";
+    name = "an ext4 elsewhere offers the channels early, root, boot and probes";
     outcome = channel_names data;
     expectation = [
+      "early"
       "root"
       "boot"
       "probes"

@@ -19,6 +19,7 @@ port {
     invocations = list_field invocation;
     handoff = field invocation { };
     rescue = field (type.option invocation) { default = null; };
+    paths = list_field type.text;
     output = field (type.enumeration [
       "log"
       "console"

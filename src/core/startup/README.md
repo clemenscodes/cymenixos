@@ -41,7 +41,11 @@ The early work of the initramfs is:
   its own, such as the update of the microcode of the processor;
 - `firmware`, the paths of packages of firmware, of which the image contains the files its
   modules name, such as the firmware of a network card that brings an endpoint of the unlocking
-  into the network.
+  into the network;
+- `mount_points`, the mount points of the file system the work belongs to, from which the initramfs
+  reads whether the machine can start without the pool below them;
+- `required_paths`, the paths beyond those of the system that the start reads, such as the location
+  of the persistence and the swap file, whose pool the machine therefore cannot start without.
 
 The work of a bootloader is its `early_files`, each an `early_file`, a `path` in the initramfs
 and a `source` on the machine, a file of the machine itself that the initramfs reads, such as a
