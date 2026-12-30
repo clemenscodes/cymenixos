@@ -95,6 +95,7 @@ in {
       aircraft = number 0.1 10 2 "Factor of the sensitivity in aircraft.";
     };
     input = {
+      acceleration = switch false "A faster movement of the mouse turns further.";
       ignoreController = switch false "The game ignores every controller.";
       lockToMouse = switch true "The game always shows the keys of the keyboard, also while a controller is used.";
       buildByKeys = choice ["RequireConfirm" "OnRepeat" "Immediate"] "OnRepeat" "Whether the key of a piece also builds it: never, at the second press or at once.";
@@ -125,6 +126,7 @@ in {
       pictureInPicture = percentage 50 "Volume of the small picture.";
     };
     sound = {
+      headphones = switch true "Sounds have a direction in stereo headphones, 3D Headphones in the menu.";
       visualize = switch true "Steps, shots and chests appear as symbols around the reticle.";
       visualizePriority = choice ["All" "HighPriority"] "All" "Which sounds appear: all of them or steps, vehicles, shots and healing.";
       newHitSounds = switch true "The present sounds of a hit instead of the older ones.";
