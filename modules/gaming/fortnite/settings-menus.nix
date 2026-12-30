@@ -7,10 +7,16 @@
   quality = option (lib.types.nullOr (lib.types.ints.between 0 3));
   combatModes = ["None" "ScopeOnly" "ScopeADS" "All" "NotScope" "HipOnly"];
   buildModes = ["None" "Edit" "Build" "All"];
+  selection = values: option (lib.types.nullOr (lib.types.enum values)) null;
+  itemKind = choice ["Default" "Consumable"] "Default";
 in {
   video = {
     frameRateLimit = option lib.types.ints.unsigned 240 "The most frames in a second, 0 for no limit.";
     lowLatency = option (lib.types.ints.between 0 2) 2 "Reflex of NVIDIA: 0 for off, 1 for on, 2 for on with boost.";
+    frameRateCounter = switch false "The screen shows the frames in a second.";
+    peripheralLighting = switch false "The game controls the lights of the keyboard and the mouse.";
+    renderingMode = choice ["DirectX12" "Performance"] "DirectX12" "Performance draws fewer details for more frames in a second.";
+    windowMode = choice ["Fullscreen" "WindowedFullscreen"] "Fullscreen" "How the game uses the screen.";
     motionBlur = switch false "Fast movement blurs the picture.";
     verticalSynchronization = switch false "The picture waits for the screen, which adds delay.";
     virtualizedGeometry = switch false "Nanite, more detailed buildings at the expense of performance.";
@@ -29,6 +35,10 @@ in {
     };
   };
   game = {
+    matchmaking = {
+      region = selection ["Automatic" "EU"] "Region of the servers, or null for the choice made in the game.";
+      subregion = selection ["Automatic" "DE"] "Part of the region, or null for the choice made in the game.";
+    };
     camera = {
       follow = choice ["Off" "Auto" "Lazy"] "Off" "Whether the camera turns behind the character while it runs.";
       firstPersonFieldOfView = number 60 120 70 "Field of view in modes in the first person, in degrees.";
@@ -51,6 +61,13 @@ in {
     items = {
       preferredSlots = switch false "A picked up item goes into the slot chosen for its kind.";
       sortConsumablesRight = switch true "Items that heal move to the right end of the inventory.";
+      slots = {
+        first = itemKind "Kind of the items in slot 1. The default of the game is an assault rifle.";
+        second = itemKind "Kind of the items in slot 2. The default of the game is a shotgun.";
+        third = itemKind "Kind of the items in slot 3. The default of the game is any kind.";
+        fourth = itemKind "Kind of the items in slot 4. The default of the game is any kind.";
+        fifth = itemKind "Kind of the items in slot 5. The default of the game is a consumable.";
+      };
     };
     building = {
       simpleBuild = switch false "The game chooses the piece. Off: every piece has a key.";
@@ -126,6 +143,7 @@ in {
       pictureInPicture = percentage 50 "Volume of the small picture.";
     };
     sound = {
+      quality = selection ["High"] "Quality of the sound, or null for the choice made in the game.";
       headphones = switch true "Sounds have a direction in stereo headphones, 3D Headphones in the menu.";
       visualize = switch true "Steps, shots and chests appear as symbols around the reticle.";
       visualizePriority = choice ["All" "HighPriority"] "All" "Which sounds appear: all of them or steps, vehicles, shots and healing.";
@@ -142,6 +160,7 @@ in {
     };
   };
   interface = {
+    language = selection ["English"] "Language of the game, or null for the choice made in the game.";
     display = {
       scale = number 0.25 1.5 1 "Size of the displays on the screen.";
       viewerCount = switch true "Shows how many players watch.";
