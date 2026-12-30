@@ -21,6 +21,41 @@ card signs, and in the persisted login of the Epic Games Launcher.
 - `/lib64/ld-linux-x86-64.so.2` is the loader of glibc instead of `nix-ld`, for the programs of Epic.
 - The service of Easy Anti-Cheat starts through its socket, with the units its installer would write.
 
+## The entry of the desktop
+
+`desktop-entry.nix` adds the entry `Fortnite`, which starts the game directly: it hands the address of the game to
+the Epic Games Launcher, which starts first where it does not run. The entry names the class of the game's window,
+so the taskbar shows the same icon.
+
+The game grabs the keyboard, which would disable the shortcuts of Hyprland. A window rule disables that, so `Mod + Q`
+closes the game.
+
+## The settings of the game
+
+The options follow the menus of the game: `video`, `game`, `mouse`, `binds`, `audio`, `interface`,
+`accessibility`, `privacy` and `controller`. `settings-menus.nix` lists them with the name, the default and the
+meaning of each. The menu for touch screens is absent, since it has no effect on a computer, and so are the
+buttons and the look speed of a controller.
+
+- `video` belongs to the machine and goes into `GameUserSettings.ini`.
+- `mouse.resolution` is the resolution of a Razer Viper V3 Pro in DPI, stored in the mouse. A rule of udev opens
+  the mouse to the person at the screen.
+- Everything else belongs to the account of Epic Games. The game loads its settings from the account at every start
+  and replaces the file on the machine, so only a change of the account counts.
+
+With `account.enable = true` the options become `~/.config/fortnite/settings.json`, and every switch runs
+`settings apply` of `account.program`, which writes them while the game is closed. So a setting changed in the game
+returns to the declared one. The settings stay writable in the game, a switch never fails because of them, and the
+start of the machine leaves them alone. The module contains no such program: the configuration of the machine
+passes one.
+
+`account.client` names the client of the sign-in. Epic Games offers no public interface for these settings, so it can
+change at any time.
+
+`binds` names the first key of a command in Battle Royale, with the names of the game: `HotbarKeyF1` to
+`HotbarKeyF5` are the wall, the floor, the stairs, the roof and the trap, `HotbarKey2` to `HotbarKey6` are the
+weapons, `PerformBuildingEditInteraction` edits a building and `TogglePickAxe` takes the pickaxe.
+
 ## The start
 
 The menu of GRUB has the entry `NixOS - Fortnite`. Easy Anti-Cheat refuses a kernel that GRUB started,

@@ -30,6 +30,20 @@
     vulkan_loader = pkgs.vulkan-loader;
     web_engine = pkgs.webkitgtk_4_1;
   };
+  menus = import ./settings-menus.nix {inherit lib;};
+  declaration = {
+    inherit (cfg.fortnite.account) client;
+    settings = lib.getAttrs (lib.attrNames menus) cfg.fortnite;
+    keyBindings = lib.listToAttrs (map (bind: lib.nameValuePair bind.command bind.key) cfg.fortnite.binds);
+  };
+  mouseAccess = pkgs.writeTextFile {
+    name = "razer-mouse-access";
+    destination = "/etc/udev/rules.d/70-razer-mouse.rules";
+    text = ''
+      SUBSYSTEM=="hidraw", DEVPATH=="*:1.0/0003:1532:00C[01].*", TAG+="uaccess"
+    '';
+  };
+  desktopEntry = pkgs.callPackage ./desktop-entry.nix {inherit launcher;};
   graphics = pkgs.callPackage ./graphics.nix {};
   bootInstallation = pkgs.callPackage ./boot-installation.nix {
     inherit entryNumber previousEntryNumber;
@@ -72,8 +86,45 @@ in {
   options = {
     modules = {
       gaming = {
-        fortnite = {
+        fortnite = lib.recursiveUpdate menus {
           enable = lib.mkEnableOption "Enable a specialisation for Fortnite with Easy Anti-Cheat v2" // {default = false;};
+          account = {
+            enable = lib.mkEnableOption "Write the declared settings to the account of Epic Games at every switch" // {default = false;};
+            program = lib.mkOption {
+              type = lib.types.package;
+              description = "The program that writes the declaration to the account with `settings apply`.";
+            };
+            client = {
+              id = lib.mkOption {
+                type = lib.types.str;
+                default = "";
+                description = "The client with which the program signs in to the account of Epic Games.";
+              };
+              secret = lib.mkOption {
+                type = lib.types.str;
+                default = "";
+                description = "The published secret of that client, no secret of the owner.";
+              };
+            };
+          };
+          binds = lib.mkOption {
+            type = lib.types.listOf (
+              lib.types.submodule {
+                options = {
+                  key = lib.mkOption {type = lib.types.str;};
+                  command = lib.mkOption {type = lib.types.str;};
+                };
+              }
+            );
+            default = [];
+            description = "Key bindings of Battle Royale, by the names of the game.";
+            example = [
+              {
+                key = "ThumbMouseButton2";
+                command = "HotbarKeyF1";
+              }
+            ];
+          };
           secureBoot = {
             enable = lib.mkEnableOption "Write the owner's keys of Secure Boot while the firmware is in Setup Mode" // {default = false;};
             driverDigests = lib.mkOption {
@@ -95,15 +146,51 @@ in {
     };
   };
   config = lib.mkIf (cfg.enable && cfg.fortnite.enable) {
+    home-manager = lib.mkIf config.modules.home-manager.enable {
+      users = {
+        ${user} = {
+          wayland.windowManager.hyprland.extraConfig = ''
+            hl.window_rule({ match = { class = "^(fortniteclient-win64-shipping.exe)$" }, no_shortcuts_inhibit = true })
+          '';
+          xdg = lib.mkIf cfg.fortnite.account.enable {
+            configFile = {
+              "fortnite/settings.json" = {
+                text = builtins.toJSON declaration;
+              };
+            };
+          };
+          home = lib.mkIf cfg.fortnite.account.enable {
+            packages = [cfg.fortnite.account.program];
+            activation = {
+              fortniteSettings = inputs.home-manager.lib.hm.dag.entryAfter ["linkGeneration"] ''
+                case "$(${config.systemd.package}/bin/systemctl is-system-running || true)" in
+                  running | degraded)
+                    run ${pkgs.coreutils}/bin/timeout 30 ${lib.getExe cfg.fortnite.account.program} settings apply || true
+                    ;;
+                esac
+              '';
+            };
+          };
+        };
+      };
+    };
     environment = {
       persistence = {
         ${persistPath} = {
           users = {
             ${name} = {
-              directories = [".local/share/com.epicgames.eglv2"];
+              directories = [
+                ".local/share/com.epicgames.eglv2"
+                ".local/state/fortnite"
+              ];
             };
           };
         };
+      };
+    };
+    services = {
+      udev = {
+        packages = lib.optional (cfg.fortnite.mouse.resolution != null) mouseAccess;
       };
     };
     boot = {
@@ -201,7 +288,7 @@ in {
           };
           environment = {
             ldso = machineOverride "${pkgs.glibc}/lib/ld-linux-x86-64.so.2";
-            systemPackages = [launcher];
+            systemPackages = [launcher desktopEntry];
           };
           programs = {
             nix-ld = {
