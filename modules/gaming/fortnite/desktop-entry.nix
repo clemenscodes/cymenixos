@@ -3,8 +3,6 @@
   launcher,
   lib,
   makeDesktopItem,
-  startPreparation,
-  writeShellScript,
 }: let
   icon = fetchurl {
     name = "fortnite.png";
@@ -12,16 +10,12 @@
     hash = "sha256-xGnibMVkEmUIVxEPEaGnaV63MJIjLb16K0ar4SniYeI=";
   };
   application = "fn:4fe75bbc5a674f4f9b356b5c90567da5:Fortnite";
-  startProgram = writeShellScript "fortnite-start" ''
-    ${lib.optionalString (startPreparation != null) (lib.getExe startPreparation)}
-    exec ${lib.getExe launcher} "com.epicgames.launcher://apps/${application}?action=launch"
-  '';
 in
   makeDesktopItem {
     name = "fortnite";
     desktopName = "Fortnite";
     comment = "Fortnite through the Epic Games Launcher";
-    exec = "${startProgram}";
+    exec = "${lib.getExe launcher} \"com.epicgames.launcher://apps/${application}?action=launch\"";
     icon = "${icon}";
     categories = ["Game"];
     startupWMClass = "fortniteclient-win64-shipping.exe";

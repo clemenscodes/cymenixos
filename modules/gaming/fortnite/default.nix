@@ -34,7 +34,16 @@
   declaration = {
     inherit (cfg.fortnite.account) client;
     settings = lib.getAttrs (lib.attrNames menus) cfg.fortnite;
-    keyBindings = lib.listToAttrs (map (bind: lib.nameValuePair bind.command bind.key) cfg.fortnite.binds);
+    keyBindings =
+      lib.mapAttrs (
+        _: commandBinds: let
+          keys = map (bind: bind.key) commandBinds;
+        in
+          if lib.length keys == 1
+          then lib.head keys
+          else keys
+      )
+      (lib.groupBy (bind: bind.command) cfg.fortnite.binds);
   };
   mouseAccess = pkgs.writeTextFile {
     name = "razer-mouse-access";
@@ -43,10 +52,7 @@
       SUBSYSTEM=="hidraw", DEVPATH=="*:1.0/0003:1532:00C[01].*", TAG+="uaccess"
     '';
   };
-  desktopEntry = pkgs.callPackage ./desktop-entry.nix {
-    inherit launcher;
-    inherit (cfg.fortnite) startPreparation;
-  };
+  desktopEntry = pkgs.callPackage ./desktop-entry.nix {inherit launcher;};
   graphics = pkgs.callPackage ./graphics.nix {};
   bootInstallation = pkgs.callPackage ./boot-installation.nix {
     inherit entryNumber previousEntryNumber;
@@ -91,11 +97,6 @@ in {
       gaming = {
         fortnite = lib.recursiveUpdate menus {
           enable = lib.mkEnableOption "Enable a specialisation for Fortnite with Easy Anti-Cheat v2" // {default = false;};
-          startPreparation = lib.mkOption {
-            type = lib.types.nullOr lib.types.package;
-            default = null;
-            description = "The program that ends before the launcher starts the game, such as one that changes the network. The game signs in while its window opens, so a change of the network after that ends its sign-in.";
-          };
           account = {
             enable = lib.mkEnableOption "Write the declared settings of the machine at every switch, and those of the account of Epic Games on request" // {default = false;};
             program = lib.mkOption {
@@ -125,7 +126,7 @@ in {
               }
             );
             default = [];
-            description = "Key bindings of Battle Royale, by the names of the game.";
+            description = "Key bindings of Battle Royale, by the names of the game. A command listed twice has two keys, the most that the game allows.";
             example = [
               {
                 key = "ThumbMouseButton2";
