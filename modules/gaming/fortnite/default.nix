@@ -29,6 +29,7 @@
     vendor_neutral_dispatch = pkgs.libglvnd;
     vulkan_loader = pkgs.vulkan-loader;
     web_engine = pkgs.webkitgtk_4_1;
+    graphics_driver_directories = ["/run/opengl-driver/lib"];
   };
   menus = import ./settings-menus.nix {inherit lib;};
   declaration = {

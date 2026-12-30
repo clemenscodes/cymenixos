@@ -17,7 +17,9 @@ downloads for the games of Windows links or loads with `dlopen`: the loader of V
 `proton` script itself loads, GnuTLS, libgcrypt and GMP for TLS, FreeType and Fontconfig for the
 fonts, the client of Wayland, libdrm, ALSA, PulseAudio, PipeWire and Opus for the sound, eudev,
 libusb, PC/SC, Kerberos, CUPS, Video4Linux and the extensions of X11. The drivers of Vulkan and GL
-come from the graphics of the machine. The wrapper names the modules of GIO of glib-networking in
+come from the graphics of the machine. Where the argument `graphics_driver_directories` names the
+directories of the driver, `LD_LIBRARY_PATH` contains them too, so the `proton` script finds the
+library of DLSS beside the driver of NVIDIA. The wrapper names the modules of GIO of glib-networking in
 `GIO_EXTRA_MODULES` for the TLS of libsoup, the schemas of GSettings in `XDG_DATA_DIRS`, `python3`
 in `PATH`, which the `proton` script runs through `/usr/bin/env`, and, where the argument
 `keyboard_registry` names one, that directory of the data of the layouts of the keyboard as the

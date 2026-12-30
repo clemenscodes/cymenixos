@@ -16,6 +16,9 @@ in {
     frameRateCounter = switch false "The screen shows the frames in a second.";
     peripheralLighting = switch false "The game controls the lights of the keyboard and the mouse.";
     renderingMode = choice ["DirectX12" "Performance"] "DirectX12" "Performance draws fewer details for more frames in a second.";
+    antiAliasingMethod = selection ["DLSS" "TSRLow" "TSREpic"] "How the game smooths edges and raises the resolution, or null for the choice made in the game.";
+    dlssQuality = selection ["Performance"] "The resolution from which DLSS computes the picture, or null for the choice made in the game.";
+    dynamicResolution = option (lib.types.nullOr lib.types.bool) null "The game changes the resolution during play, or null for the choice made in the game.";
     windowMode = choice ["Fullscreen" "WindowedFullscreen"] "Fullscreen" "How the game uses the screen.";
     motionBlur = switch false "Fast movement blurs the picture.";
     verticalSynchronization = switch false "The picture waits for the screen, which adds delay.";

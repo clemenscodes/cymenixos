@@ -45,6 +45,7 @@
   wayland,
   web_engine,
   keyboard_variables ? [ ],
+  graphics_driver_directories ? [ ],
 }:
 let
   registry_argument = lib.concatMapStrings (
@@ -96,6 +97,9 @@ let
     stdenv.cc.cc.lib
     web_engine
   ];
+  library_path = lib.concatStringsSep ":" (
+    [ (lib.makeLibraryPath (launcher_libraries ++ wine_libraries)) ] ++ graphics_driver_directories
+  );
   schema_directory = "${gsettings-desktop-schemas}/share/gsettings-schemas";
   schemas = "${schema_directory}/${gsettings-desktop-schemas.name}";
 in
@@ -120,9 +124,7 @@ stdenv.mkDerivation {
     cp --recursive unpacked/usr/lib unpacked/usr/share "$out"
     cp unpacked/usr/bin/EpicGamesLauncher "$out/lib/epic-games-launcher"
     makeWrapper "$out/lib/epic-games-launcher/EpicGamesLauncher" "$out/bin/EpicGamesLauncher" \
-      --prefix LD_LIBRARY_PATH : ${
-        lib.makeLibraryPath (launcher_libraries ++ wine_libraries)
-      } \
+      --prefix LD_LIBRARY_PATH : ${library_path} \
       --prefix GIO_EXTRA_MODULES : ${glib-networking}/lib/gio/modules \
       --prefix XDG_DATA_DIRS : ${schemas} \
       --prefix PATH : ${lib.makeBinPath [ python3 ]}${registry_argument}
