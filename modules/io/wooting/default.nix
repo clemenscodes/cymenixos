@@ -17,24 +17,29 @@
     config = {
       allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) ["wootility"];
     };
-    overlays = [
-      (import ../../../overlays/hyprland.nix)
-    ];
   };
   wootilityVersion = "5.2.5";
   wootilitySrc = pkgs.fetchurl {
     url = "https://wootility-updates.ams3.cdn.digitaloceanspaces.com/wootility-linux/Wootility-${wootilityVersion}.AppImage";
     hash = "sha256-bDhwlI+zi13xdMXqT5ztzR7RNOLgTBxNtjGkEFezZsw=";
   };
+  hiddenWindowEvent = ''Pe.on("ready-to-show",()=>{if(!Pe)return;'';
+  loadedWindowEvent = ''Pe.webContents.on("did-finish-load",()=>{'';
   wootilityContents = pkgs.appimageTools.extract {
     pname = "wootility";
     version = wootilityVersion;
     src = wootilitySrc;
+    postExtract = ''
+      archive=$out/resources/app.asar
+      test "$(grep --text --only-matching --fixed-strings '${hiddenWindowEvent}' "$archive" | wc --lines)" = 1
+      LC_ALL=C sed --in-place 's/${hiddenWindowEvent}/${loadedWindowEvent}/' "$archive"
+      grep --text --quiet --fixed-strings '${loadedWindowEvent}' "$archive"
+    '';
   };
-  wootility = pkgs.appimageTools.wrapType2 {
+  wootility = pkgs.appimageTools.wrapAppImage {
     pname = "wootility";
     version = wootilityVersion;
-    src = wootilitySrc;
+    src = wootilityContents;
     nativeBuildInputs = [pkgs.makeWrapper];
     extraInstallCommands = ''
       wrapProgram $out/bin/wootility \
@@ -57,27 +62,10 @@
       ];
     meta = pkgs.wootility.meta;
   };
-  wootilityLauncher = pkgs.writeShellApplication {
-    name = "wootility-launcher";
-    runtimeInputs = [pkgs.hyprland];
-    text = ''
-      ${wootility}/bin/wootility "$@" &
-
-      for _ in 1 2 3 4 5 6; do
-        sleep 0.5
-        if hyprctl clients -j 2>/dev/null | grep -qi wootility; then
-          wait
-          exit 0
-        fi
-      done
-
-      exec ${wootility}/bin/wootility "$@"
-    '';
-  };
   wootilityDesktop = pkgs.makeDesktopItem {
     name = "wootility";
     desktopName = "Wootility";
-    exec = "${wootilityLauncher}/bin/wootility-launcher";
+    exec = "${wootility}/bin/wootility";
     icon = "wootility";
     categories = ["Utility"];
   };
@@ -104,7 +92,7 @@ in {
     lib.mkMerge [
       {
         environment = {
-          systemPackages = [wootility wootilityLauncher wootilityDesktop];
+          systemPackages = [wootility wootilityDesktop];
           persistence = {
             ${config.modules.boot.impermanence.persistPath} = {
               users = {

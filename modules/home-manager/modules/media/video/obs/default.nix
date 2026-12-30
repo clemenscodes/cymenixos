@@ -697,6 +697,10 @@
       obsCfg.scenes.name
     ];
 
+  launchEnvironment = lib.concatStrings (
+    lib.mapAttrsToList (name: value: "export ${name}=${lib.escapeShellArg value}\n") obsCfg.launch.environment
+  );
+
   obs-launch = pkgs.writeShellApplication {
     name = "obs-launch";
     text =
@@ -705,6 +709,7 @@
         export LIBVA_DRIVER_NAME=nvidia
         export NVD_BACKEND=direct
       ''
+      + launchEnvironment
       + "exec obs ${lib.escapeShellArgs obsArgs} \"$@\"";
   };
 
@@ -790,6 +795,7 @@
     name = "obs-proxy";
     runtimeInputs = [pkgs.jq pkgs.obs-cmd pkgs.procps pkgs.coreutils pkgs.util-linux pkgs.ffmpeg-full];
     text = ''
+      ${launchEnvironment}
       recordings=${lib.escapeShellArg obsCfg.output.path}
       proxies="$recordings/Proxy"
       config="$HOME/.config/obs-studio/plugin_config/obs-websocket/config.json"
@@ -975,6 +981,11 @@ in {
               '';
             };
             launch = {
+              environment = lib.mkOption {
+                type = lib.types.attrsOf lib.types.str;
+                default = {};
+                description = "The environment variables of OBS and of the encoder of the proxies.";
+              };
               minimized = lib.mkOption {
                 type = lib.types.bool;
                 default = true;

@@ -10,6 +10,7 @@
 - OBS stores the offset of a source in nanoseconds. `trackMask` is the mask of the first tracks and
   `singleTrackMixer` that of one track. `splitEncodeModes` are the values of
   `NV_ENC_SPLIT_ENCODE_MODE`.
+- `launch.environment` sets variables of OBS and of the encoder of the proxies alone.
 - The websocket reports no connections, because `obs-cmd` connects for every command. Its password
   comes from a file and never from the store.
 - The microphone has no filter in OBS, because `modules/io/scarlett` has already processed it. A scene

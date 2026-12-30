@@ -1,5 +1,5 @@
 # Wooting
 
-Electron creates its window on Wayland but shows it only when a second instance starts. The launcher
-waits a few seconds for the window and otherwise starts the program again. The launcher takes Hyprland
-from a package set with the overlay of glaze, as `overlays/README.md` states.
+Wootility creates its window hidden and shows it at `ready-to-show`. On Wayland a hidden window draws
+no frame, so Electron never sends that event. The module shows the window once its page has loaded.
+Both texts have the same length, because the archive of the program names its files by their offset.
