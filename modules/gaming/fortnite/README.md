@@ -37,16 +37,18 @@ The options follow the menus of the game: `video`, `game`, `mouse`, `binds`, `au
 meaning of each. The menu for touch screens is absent, since it has no effect on a computer, and so are the
 buttons and the look speed of a controller.
 
-- `video` belongs to the machine and goes into `GameUserSettings.ini`.
+- `video`, `interface.language`, `audio.sound.quality`, `audio.sound.headphones` and `mouse.input.acceleration` belong
+  to the machine and go into `GameUserSettings.ini`.
 - `mouse.resolution` is the resolution of a Razer Viper V3 Pro in DPI, stored in the mouse. A rule of udev opens
   the mouse to the person at the screen.
 - Everything else belongs to the account of Epic Games. The game loads its settings from the account at every start
   and replaces the file on the machine, so only a change of the account counts.
 
 With `account.enable = true` the options become `~/.config/fortnite/settings.json`, and every switch runs
-`settings apply` of `account.program`, which writes them while the game is closed. So a setting changed in the game
-returns to the declared one. The settings stay writable in the game, a switch never fails because of them, and the
-start of the machine leaves them alone. The module contains no such program: the configuration of the machine
+`settings apply` of `account.program`, which writes the settings of the machine while the game is closed. The settings of
+the account need a sign-in: `fortnite settings apply --sign-in` opens the page of Epic Games, writes them and stores no
+sign-in. So a setting changed in the game returns to the declared one. The settings stay writable in the game, a switch
+never fails because of them, and the start of the machine leaves them alone. The module contains no such program: the configuration of the machine
 passes one.
 
 `account.client` names the client of the sign-in. Epic Games offers no public interface for these settings, so it can

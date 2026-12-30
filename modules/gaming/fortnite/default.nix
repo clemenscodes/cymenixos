@@ -43,7 +43,10 @@
       SUBSYSTEM=="hidraw", DEVPATH=="*:1.0/0003:1532:00C[01].*", TAG+="uaccess"
     '';
   };
-  desktopEntry = pkgs.callPackage ./desktop-entry.nix {inherit launcher;};
+  desktopEntry = pkgs.callPackage ./desktop-entry.nix {
+    inherit launcher;
+    inherit (cfg.fortnite) startPreparation;
+  };
   graphics = pkgs.callPackage ./graphics.nix {};
   bootInstallation = pkgs.callPackage ./boot-installation.nix {
     inherit entryNumber previousEntryNumber;
@@ -88,11 +91,16 @@ in {
       gaming = {
         fortnite = lib.recursiveUpdate menus {
           enable = lib.mkEnableOption "Enable a specialisation for Fortnite with Easy Anti-Cheat v2" // {default = false;};
+          startPreparation = lib.mkOption {
+            type = lib.types.nullOr lib.types.package;
+            default = null;
+            description = "The program that ends before the launcher starts the game, such as one that changes the network. The game signs in while its window opens, so a change of the network after that ends its sign-in.";
+          };
           account = {
-            enable = lib.mkEnableOption "Write the declared settings to the account of Epic Games at every switch" // {default = false;};
+            enable = lib.mkEnableOption "Write the declared settings of the machine at every switch, and those of the account of Epic Games on request" // {default = false;};
             program = lib.mkOption {
               type = lib.types.package;
-              description = "The program that writes the declaration to the account with `settings apply`.";
+              description = "The program that writes the declaration with `settings apply`, and to the account with `--sign-in`.";
             };
             client = {
               id = lib.mkOption {

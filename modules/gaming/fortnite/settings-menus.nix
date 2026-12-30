@@ -88,6 +88,11 @@ in {
       turboDelete = switch true "A long press deletes piece after piece in Creative.";
       nvidiaHighlights = switch false "The driver of NVIDIA records highlights.";
     };
+    energySaving = {
+      sleepMode = choice ["Never" "Minutes15"] "Minutes15" "Time without input after which the game goes to sleep.";
+      idle = switch true "The menus draw fewer frames while nothing is pressed.";
+      inactiveWindow = switch true "The game draws fewer frames while another window has the focus.";
+    };
     replays = {
       battleRoyale = switch true "Matches of Battle Royale are recorded and can be watched again.";
       largeTeams = switch false "Matches of large teams are recorded.";
@@ -105,7 +110,7 @@ in {
       building = number 0.1 2 1 "Factor of the sensitivity in the build mode.";
       editing = number 0.1 2 1 "Factor of the sensitivity in the edit mode.";
       firstPerson = number 0.1 2 1 "Factor of the sensitivity in the first person.";
-      zoomScaling = choice ["Legacy" "Standard"] "Legacy" "How the sensitivity follows the zoom of a weapon.";
+      zoomScaling = choice ["Off" "Legacy" "Standard"] "Legacy" "How the sensitivity follows the zoom of a weapon.";
       invert = switch false "A mouse moved up looks down.";
       invertAircraft = switch false "The same for aircraft.";
       invertFighters = switch false "The same for fighters.";
@@ -174,6 +179,7 @@ in {
       rotate = switch false "The small map turns with the player.";
     };
     reticle = {
+      damageNumbersScale = number 0.25 1.25 1 "Size of the damage numbers.";
       damageNumbers = choice ["List" "Cumulative" "CumulativeAndList"] "Cumulative" "How the damage of a hit is shown.";
       spreadFirstPerson = switch true "The reticle shows the spread in the first person.";
       spreadThirdPerson = switch true "The reticle shows the spread in the third person.";
