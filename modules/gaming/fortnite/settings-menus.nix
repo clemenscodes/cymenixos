@@ -31,7 +31,7 @@ in {
   game = {
     camera = {
       follow = choice ["Off" "Auto" "Lazy"] "Off" "Whether the camera turns behind the character while it runs.";
-      firstPersonFieldOfView = number 60 120 91 "Field of view in modes in the first person, in degrees.";
+      firstPersonFieldOfView = number 60 120 70 "Field of view in modes in the first person, in degrees.";
     };
     movement = {
       toggleSprint = switch true "One press starts to sprint, instead of a long press.";

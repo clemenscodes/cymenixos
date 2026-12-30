@@ -896,13 +896,15 @@
             if ! obs-cmd recording status-active >/dev/null 2>&1; then
               obs-cmd recording start 2>/dev/null || true
             fi
-            if ! obs-cmd replay status 2>/dev/null | grep -q 'Replay Buffer is running'; then
-              obs-cmd replay start 2>/dev/null || true
-            fi
+            ${lib.optionalString obsCfg.launch.startReplayBuffer ''
+        if ! obs-cmd replay status 2>/dev/null | grep -q 'Replay Buffer is running'; then
+          obs-cmd replay start 2>/dev/null || true
+        fi
+      ''}
           fi
         fi
       else
-        exec ${obs-launch}/bin/obs-launch --startrecording --startreplaybuffer
+        exec ${obs-launch}/bin/obs-launch --startrecording
       fi
     '';
   };
@@ -999,7 +1001,7 @@ in {
               startReplayBuffer = lib.mkOption {
                 type = lib.types.bool;
                 default = true;
-                description = "Start the replay buffer when OBS is launched. obs-ensure-open always starts it.";
+                description = "Start the replay buffer when OBS is launched, also by obs-ensure-open.";
               };
             };
             websocket = {
