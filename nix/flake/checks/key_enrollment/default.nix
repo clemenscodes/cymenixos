@@ -57,7 +57,7 @@ let
   restart_program =
     callPackage (repository_path "modules/gaming/fortnite/key-enrollment.nix")
       {
-        entryNumber = "ED00";
+        startEntry = "ED00";
         invocation =
           "${getExe enrollment_program} /lists/db.esl /lists/KEK.esl"
           + " /lists/PK.auth /lists/loader.efi /lists/db.pem";
@@ -113,6 +113,10 @@ let
           --loader '\EFI\fortnite\kernel.efi' --unicode \
           'initrd=\EFI\fortnite\initrd.img console=ttyS0 panic=-1 restart_case fortnite_entry'
       fi
+      if grep -q late_setup_mode /proc/cmdline; then
+        printf '\006\000\000\000\001' > /run/late_setup_mode
+        mount --bind /run/late_setup_mode "$variables/SetupMode-$global_guid"
+      fi
       status=0
       ${getExe restart_program} || status=$?
       state_text after
@@ -121,6 +125,10 @@ let
       fi
       echo "guest: end $status"
       poweroff -f
+    fi
+    if grep -q late_setup_mode /proc/cmdline; then
+      printf '\006\000\000\000\001' > /run/late_setup_mode
+      mount --bind /run/late_setup_mode "$variables/SetupMode-$global_guid"
     fi
     status=0
     ${getExe enrollment_program} /lists/db.esl /lists/KEK.esl /lists/PK.* \

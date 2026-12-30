@@ -8,6 +8,7 @@
   rgb = cfg.rgb;
 
   allowlistedOpenrgb = pkgs.openrgb.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [../../src/adapter/flavors/hardware/peripherals/lighting/openrgb/package/foreign_code/silent_device.patch];
     postPatch =
       (old.postPatch or "")
       + ''
@@ -585,6 +586,7 @@ in {
         ];
         Restart = "on-failure";
         RestartSec = 5;
+        TimeoutStopSec = 5;
         NoNewPrivileges = true;
         ProtectSystem = "strict";
         ProtectHome = true;

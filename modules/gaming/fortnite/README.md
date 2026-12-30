@@ -13,6 +13,7 @@ card signs, and in the persisted login of the Epic Games Launcher.
 - The driver of NVIDIA has the version of the signed modules `linux-cachyos-eac-nvidia-open`. The
   versions in `kernel.nix`, `graphics.nix`, `storage.nix` and the package of the kernel change
   together.
+- The kernel gets `iommu.passthrough=0` and `intel_iommu=on`. Easy Anti-Cheat demands both, on a processor of AMD, too.
 - ZFS is the version of the signed modules `linux-cachyos-eac-zfs`, in the kernel and in its tools,
   as `storage.nix` states. The pool is imported as in the normal system.
 - Wifi and Bluetooth of the MT7927 and `v4l2loopback` come from the kernel of CachyOS itself.
@@ -75,6 +76,8 @@ The next start is the normal system. `key-enrollment.nix` writes the keys before
 `BootED00` as the next start and restarts the machine once, so the firmware starts Fortnite with Secure Boot active. A
 mark on the persisted disk, written before that restart, forbids a second one. Where a check refuses the keys or the
 restart is forbidden, the machine goes on to the login, and the console and a notification on the desktop state the
-reason. Outside of Setup Mode nothing happens.
+reason. Outside of Setup Mode nothing happens. The firmware of ASUS states the end of Setup Mode only after that
+restart, so the written keys count once they are read back equal. Where the next start still states Setup Mode, nothing
+is written again, and the reason is shown.
 
 Where the firmware starts nothing afterwards, `OS Type` set to `Other OS` and `F10` start the machine as before.

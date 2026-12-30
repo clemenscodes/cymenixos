@@ -1,7 +1,7 @@
 {
   coreutils,
   efibootmgr,
-  entryNumber,
+  startEntry,
   gnugrep,
   invocation,
   markFile,
@@ -33,22 +33,19 @@ writeShellApplication {
       report "$error_text"
     fi
     echo "$enrollment_text" >&2
-    if [ "$(setup_mode)" != 0 ]; then
-      report "the firmware is still in Setup Mode"
-    fi
     if [ -e ${markFile} ]; then
       report "the keys are written again, and the machine restarted for them before, so it does not restart by itself"
     fi
     start_entries=$(efibootmgr)
-    if ! grep --quiet '^Boot${entryNumber}' <<< "$start_entries"; then
-      report "the keys are written, but the firmware has no entry Boot${entryNumber} for Fortnite"
+    if ! grep --quiet '^Boot${startEntry}' <<< "$start_entries"; then
+      report "the keys are written, but the firmware has no entry Boot${startEntry} for Fortnite"
     fi
     mkdir --parents "$(dirname ${markFile})"
     echo "db, KEK and PK are written, and the machine restarts for them" > ${markFile}
     sync --file-system ${markFile}
-    efibootmgr --quiet --bootnext ${entryNumber}
+    efibootmgr --quiet --bootnext ${startEntry}
     start_entries=$(efibootmgr)
-    if ! grep --quiet '^BootNext: ${entryNumber}' <<< "$start_entries"; then
+    if ! grep --quiet '^BootNext: ${startEntry}' <<< "$start_entries"; then
       report "the keys are written, but the firmware did not accept Fortnite as its next start"
     fi
     echo "fortnite-key-enrollment: the keys are written, the machine restarts once into Fortnite" >&2

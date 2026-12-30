@@ -1,8 +1,13 @@
 _:
 let
-  inherit (builtins) concatStringsSep;
+  inherit (builtins) baseNameOf concatStringsSep;
   package = import ../. {
-    openrgb.overrideAttrs = override: override { postPatch = "patchShebangs ."; };
+    openrgb.overrideAttrs =
+      override:
+      override {
+        patches = [ ./previous.patch ];
+        postPatch = "patchShebangs .";
+      };
   };
   replacement =
     original: substitute: "--replace-fail '${original}' '${substitute}'";
@@ -22,5 +27,13 @@ in
     name = "the package disables every detector and retains the patch of nixpkgs before it";
     outcome = package.postPatch;
     expectation = "patchShebangs .\n${substitution}\n";
+  }
+  {
+    name = "the package retains the patches of nixpkgs before the one of a silent device";
+    outcome = map baseNameOf package.patches;
+    expectation = [
+      "previous.patch"
+      "silent_device.patch"
+    ];
   }
 ]

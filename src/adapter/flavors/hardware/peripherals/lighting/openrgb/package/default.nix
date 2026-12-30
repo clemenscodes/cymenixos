@@ -43,8 +43,10 @@ let
     previous:
     let
       previous_patch = previous.postPatch or "";
+      previous_patches = previous.patches or [ ];
     in
     {
+      patches = previous_patches ++ [ ./foreign_code/silent_device.patch ];
       postPatch = previous_patch + "\n" + substitution + "\n";
     };
 in

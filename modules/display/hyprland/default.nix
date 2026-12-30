@@ -5,6 +5,8 @@
   ...
 }: {config, ...}: let
   cfg = config.modules.display;
+  inherit (config.modules.boot.impermanence) persistPath;
+  inherit (config.modules.users) name;
 in {
   options = {
     modules = {
@@ -25,6 +27,14 @@ in {
           inherit (cfg.hyprland) enable;
         };
       };
+    };
+    environment.persistence = lib.mkIf config.modules.boot.enable {
+      ${persistPath}.users.${name}.directories = [
+        {
+          directory = ".local/share/xdg-desktop-portal-hyprland";
+          mode = "0700";
+        }
+      ];
     };
     xdg.portal.extraPortals = lib.mkForce [
       inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland

@@ -52,7 +52,7 @@
     };
   enrollmentReason = "/run/key-enrollment/reason";
   enrollmentProgram = pkgs.callPackage ./key-enrollment.nix {
-    inherit entryNumber;
+    startEntry = entryNumber;
     invocation = lib.concatStrings keyEnrollment.invocations;
     markFile = "${persistPath}/var/lib/key-enrollment/restart";
     reasonFile = enrollmentReason;
@@ -178,6 +178,7 @@ in {
               "loglevel=4"
               "lockdown=integrity"
               "iommu.passthrough=0"
+              "intel_iommu=on"
               "lsm=landlock,lockdown,yama,integrity,bpf"
               "module.sig_enforce=1"
               "sysctl.kernel.kexec_load_disabled=1"

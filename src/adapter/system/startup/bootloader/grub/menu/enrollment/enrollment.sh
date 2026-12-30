@@ -55,7 +55,6 @@ done
 if [ -n "$absent_drivers" ]; then
   refuse "db lacks the digest of a driver that a device, such as a graphics card, brings with it:$absent_drivers"
 fi
-echo "key-enrollment: the firmware is in Setup Mode, so db, KEK and PK are written" >&2
 work_directory=$(mktemp --directory /run/key-enrollment.XXXXXX)
 release() {
   if [ -f "$work_directory/setup.key" ]; then
@@ -64,6 +63,20 @@ release() {
   rm --recursive --force "$work_directory"
 }
 trap release EXIT
+platform_list=$work_directory/PK.esl
+if [ "${platform_file##*.}" = esl ]; then
+  cp "$platform_file" "$platform_list"
+else
+  time_bytes=16
+  signature_bytes=$(od --skip-bytes "$time_bytes" --read-bytes 4 --format u4 --endian little \
+    --address-radix n "$platform_file" | tr -d ' ')
+  tail --bytes "+$((time_bytes + signature_bytes + 1))" "$platform_file" > "$platform_list"
+fi
+platform_variable=$variable_directory/PK-$global_guid
+if [ -f "$platform_variable" ] && tail --bytes +5 "$platform_variable" | cmp --silent - "$platform_list"; then
+  refuse "the firmware is in Setup Mode although it has the declared PK"
+fi
+echo "key-enrollment: the firmware is in Setup Mode, so db, KEK and PK are written" >&2
 openssl req -new -x509 -newkey rsa:2048 -nodes -subj /CN=setup -days 1 \
   -keyout "$work_directory/setup.key" -out "$work_directory/setup.pem"
 sign_list() {
@@ -105,21 +118,10 @@ sign_list KEK "$exchange_list"
 write_variable KEK "$global_guid" "$exchange_list" "$work_directory/KEK.auth"
 prove_variable db "$database_guid" "$database_list"
 prove_variable KEK "$global_guid" "$exchange_list"
-platform_list=$work_directory/PK.esl
 if [ "${platform_file##*.}" = esl ]; then
-  cp "$platform_file" "$platform_list"
   sign_list PK "$platform_file"
   platform_file=$work_directory/PK.auth
-else
-  time_bytes=16
-  signature_bytes=$(od --skip-bytes "$time_bytes" --read-bytes 4 --format u4 --endian little \
-    --address-radix n "$platform_file" | tr -d ' ')
-  tail --bytes "+$((time_bytes + signature_bytes + 1))" "$platform_file" > "$platform_list"
 fi
-write_update "$variable_directory/PK-$global_guid" "$platform_file"
-if [ "$(read_byte "$setup_variable" 4)" != 0 ]; then
-  echo "error: key-enrollment: the firmware is still in Setup Mode after PK was written" >&2
-  exit 1
-fi
+write_update "$platform_variable" "$platform_file"
 prove_variable PK "$global_guid" "$platform_list"
-echo "key-enrollment: db, KEK and PK are written, the firmware left Setup Mode" >&2
+echo "key-enrollment: db, KEK and PK are written and read back" >&2

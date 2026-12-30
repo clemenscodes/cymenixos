@@ -147,6 +147,9 @@ in
 {
   card_race = callPackage ./card_race { inherit cymenixos; };
   start_list = packages.callPackage ./start_list { inherit repository_path; };
+  silent_device = packages.callPackage ./silent_device {
+    inherit repository_path;
+  };
   key_enrollment = packages.callPackage ./key_enrollment {
     inherit repository_path;
     enrollment_program =

@@ -1,0 +1,192 @@
+diff -ruN a/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.cpp b/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.cpp
+--- a/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.cpp	2026-12-29 22:00:54.445819730 +0100
++++ b/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.cpp	2026-12-29 22:00:54.518882248 +0100
+@@ -10,6 +10,7 @@
+ \*---------------------------------------------------------*/
+ 
+ #include <cstring>
++#include <stdexcept>
+ #include "AsusAuraUSBController.h"
+ #include "LogManager.h"
+ #include "StringUtils.h"
+@@ -20,8 +21,26 @@
+     location    = path;
+     name        = dev_name;
+ 
+-    GetFirmwareVersion();
+-    GetConfigTable();
++    try
++    {
++        GetFirmwareVersion();
++        GetConfigTable();
++    }
++    catch(const std::runtime_error&)
++    {
++        hid_close(dev);
++        throw;
++    }
++}
++
++void AuraUSBController::ReadReply(unsigned char* usb_buf)
++{
++    int reply_size = hid_read_timeout(dev, usb_buf, 65, AURA_REPLY_TIMEOUT_MS);
++
++    if(reply_size <= 0)
++    {
++        throw std::runtime_error("no reply from " + location + " within " + std::to_string(AURA_REPLY_TIMEOUT_MS) + " ms");
++    }
+ }
+ 
+ AuraUSBController::~AuraUSBController()
+@@ -86,7 +105,7 @@
+     | Send packet                                           |
+     \*-----------------------------------------------------*/
+     hid_write(dev, usb_buf, 65);
+-    hid_read(dev, usb_buf, 65);
++    ReadReply(usb_buf);
+ 
+     /*-----------------------------------------------------*\
+     | Copy the firmware string if the reply ID is correct   |
+@@ -110,8 +129,7 @@
+     }
+     else
+     {
+-        LOG_INFO("[%s] Could not read config table, can not add device", version);
+-        delete this;
++        throw std::runtime_error("no config table from " + location);
+     }
+ }
+ 
+@@ -134,7 +152,7 @@
+     | Send packet                                           |
+     \*-----------------------------------------------------*/
+     hid_write(dev, usb_buf, 65);
+-    hid_read(dev, usb_buf, 65);
++    ReadReply(usb_buf);
+ 
+     /*-----------------------------------------------------*\
+     | Copy the firmware string if the reply ID is correct   |
+diff -ruN a/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.h b/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.h
+--- a/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.h	2026-12-29 22:00:54.446819860 +0100
++++ b/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.h	2026-12-29 22:00:54.519026767 +0100
+@@ -71,6 +71,8 @@
+     AuraDeviceType  device_type;
+ };
+ 
++#define AURA_REPLY_TIMEOUT_MS   1000
++
+ class AuraUSBController
+ {
+ public:
+@@ -118,6 +120,7 @@
+         );
+ 
+ private:
++    void ReadReply(unsigned char* usb_buf);
+     void GetConfigTable();
+     void GetFirmwareVersion();
+ };
+diff -ruN a/Controllers/AsusAuraUSBController/AsusAuraUSBControllerDetect.cpp b/Controllers/AsusAuraUSBController/AsusAuraUSBControllerDetect.cpp
+--- a/Controllers/AsusAuraUSBController/AsusAuraUSBControllerDetect.cpp	2026-12-29 22:00:54.443819470 +0100
++++ b/Controllers/AsusAuraUSBController/AsusAuraUSBControllerDetect.cpp	2026-12-29 22:00:54.518643117 +0100
+@@ -154,10 +154,17 @@
+ 
+     if(dev)
+     {
+-        AuraAddressableController* controller               = new AuraAddressableController(dev, info->path, name);
+-        RGBController_AuraUSB*     rgb_controller           = new RGBController_AuraUSB(controller);
++        try
++        {
++            AuraAddressableController* controller           = new AuraAddressableController(dev, info->path, name);
++            RGBController_AuraUSB*     rgb_controller       = new RGBController_AuraUSB(controller);
+ 
+-        detected_controllers.push_back(rgb_controller);
++            detected_controllers.push_back(rgb_controller);
++        }
++        catch(const std::runtime_error& ex)
++        {
++            LOG_ERROR("[AsusAuraUSB] %s skipped: %s", name.c_str(), ex.what());
++        }
+     }
+ 
+     return(detected_controllers);
+@@ -173,10 +180,17 @@
+     if(dev)
+     {
+         DMIInfo                    dmi;
+-        AuraAddressableController* controller               = new AuraAddressableController(dev, info->path, "ASUS " + dmi.getMainboard() + " Addressable");
+-        RGBController_AuraUSB*     rgb_controller           = new RGBController_AuraUSB(controller);
++        try
++        {
++            AuraAddressableController* controller           = new AuraAddressableController(dev, info->path, "ASUS " + dmi.getMainboard() + " Addressable");
++            RGBController_AuraUSB*     rgb_controller       = new RGBController_AuraUSB(controller);
+ 
+-        detected_controllers.push_back(rgb_controller);
++            detected_controllers.push_back(rgb_controller);
++        }
++        catch(const std::runtime_error& ex)
++        {
++            LOG_ERROR("[AsusAuraUSB] Addressable controller skipped: %s", ex.what());
++        }
+     }
+ 
+     return(detected_controllers);
+@@ -450,7 +464,7 @@
+ REGISTER_HID_DETECTOR   ("ASUS Aura Motherboard",                       DetectAsusAuraUSBMotherboards,  AURA_USB_VID, AURA_MOTHERBOARD_1_PID);
+ REGISTER_HID_DETECTOR   ("ASUS Aura Motherboard",                       DetectAsusAuraUSBMotherboards,  AURA_USB_VID, AURA_MOTHERBOARD_2_PID);
+ REGISTER_HID_DETECTOR_PU("ASUS Aura Motherboard",                       DetectAsusAuraUSBMotherboards,  AURA_USB_VID, AURA_MOTHERBOARD_3_PID,                           0xFF72, 0x00A1);
+-REGISTER_HID_DETECTOR   ("ASUS Aura Motherboard",                       DetectAsusAuraUSBMotherboards,  AURA_USB_VID, AURA_MOTHERBOARD_4_PID);
++REGISTER_HID_DETECTOR_PU("ASUS Aura Motherboard",                       DetectAsusAuraUSBMotherboards,  AURA_USB_VID, AURA_MOTHERBOARD_4_PID,                           0xFF72, 0x00A1);
+ REGISTER_HID_DETECTOR   ("ASUS Aura Motherboard",                       DetectAsusAuraUSBMotherboards,  AURA_USB_VID, AURA_MOTHERBOARD_5_PID);
+ 
+ /*-----------------------------------------------------------------*\
+diff -ruN a/DetectionManager.cpp b/DetectionManager.cpp
+--- a/DetectionManager.cpp	2026-12-29 22:00:54.448820120 +0100
++++ b/DetectionManager.cpp	2026-12-29 22:00:54.519236975 +0100
+@@ -560,6 +560,11 @@
+     }
+ }
+ 
++bool DetectionManager::GetDetectionInProgress()
++{
++    return(detection_in_progress.load());
++}
++
+ unsigned int DetectionManager::GetDetectionPercent()
+ {
+     return(detection_percent.load());
+diff -ruN a/DetectionManager.h b/DetectionManager.h
+--- a/DetectionManager.h	2026-12-29 22:00:54.450820380 +0100
++++ b/DetectionManager.h	2026-12-29 22:00:54.519084655 +0100
+@@ -221,6 +221,7 @@
+     void                                AbortDetection();
+     void                                BeginDetection();
+     unsigned int                        GetDetectionPercent();
++    bool                                GetDetectionInProgress();
+     std::string                         GetDetectionString();
+     void                                WaitForDetection();
+ 
+diff -ruN a/startup/main_FreeBSD_Linux_MacOS.cpp b/startup/main_FreeBSD_Linux_MacOS.cpp
+--- a/startup/main_FreeBSD_Linux_MacOS.cpp	2026-12-29 22:00:54.451820510 +0100
++++ b/startup/main_FreeBSD_Linux_MacOS.cpp	2026-12-29 22:00:54.519516671 +0100
+@@ -29,6 +29,7 @@
+ using namespace std::chrono_literals;
+ 
+ #include <csignal>
++#include <cstdlib>
+ 
+ static volatile bool service_stop_requested = false;
+ static std::mutex service_stop_mutex;
+@@ -117,6 +118,12 @@
+         if(server)
+         {
+             WaitWhileServerOnline(server);
++
++            if(DetectionManager::get()->GetDetectionInProgress())
++            {
++                LOG_WARNING("Stopped during the detection of devices, which is not awaited");
++                std::_Exit(exitval);
++            }
+         }
+     }
+ 

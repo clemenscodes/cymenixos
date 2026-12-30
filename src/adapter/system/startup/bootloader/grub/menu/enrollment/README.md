@@ -20,7 +20,8 @@ It writes nothing and names the reason where
 - `db` lacks the digest of a driver that the firmware measured into PCR 2 at this start, since a graphics card would
   show no picture before Linux. `driver_digests` reads them from the event log of the TPM. A digest is valid for
   one version of a ROM, so an update of the firmware of a card needs its new digest in `db` first,
-- the firmware offers no such log, or
+- the firmware offers no such log,
+- the firmware has the declared `PK` already and still states Setup Mode, or
 - the variable `SecureBootSetup` of a firmware of AMI says that it installs the keys of its vendor in Setup Mode.
 
 ## The writes
@@ -41,13 +42,14 @@ lifts the immutable flag of an existing file with `chattr -i` before. A variable
 
 ## The firmware of ASUS
 
-Read from the setup form and the drivers of the firmware 1203 of the ROG Crosshair X870E Hero, not tried on the
-board:
+Of the firmware 1203 of the ROG Crosshair X870E Hero, which accepts all three writes:
 
 - `SecureBoot` is 1 only while a `PK` is present and `OS Type` is `Windows UEFI mode`. With that setting and without
   keys the machine starts everything, and Secure Boot is active at the first start after `PK` is written.
 - `Clear Secure Boot Keys` is available only while `Secure Boot Mode` is `Custom`.
 - `Factory Key Provision`, the third byte of the variable `SecureBootSetup`, installs the keys of the vendor in Setup
   Mode. The form hides it. Its default is on, as is `Windows UEFI mode` the default of `OS Type`.
+- `SetupMode` stays 1 after `PK` is written and becomes 0 at the next start. So the written keys count once they are read
+  back equal.
 - So a firmware that lost its variables starts with the keys of the vendor and refuses the loader. `OS Type` set to
   `Other OS` starts the machine again.

@@ -275,7 +275,7 @@ def foreign_update():
     guest = Guest("foreign_update")
     digests = guest.read_drivers()
     guest.start(digests, platform_file="foreign.auth")
-    guest.expect("guest: after SetupMode 1", "guest: end 1", absent=["PK are written, the"])
+    guest.expect("guest: after SetupMode 1", "guest: end 1", absent=["are written and read back"])
     guest.start(digests)
     guest.expect("db already has", "guest: after SetupMode 0", "guest: end 0")
 
@@ -285,6 +285,26 @@ def temporary_key():
     digests = guest.read_drivers()
     guest.start(digests, platform_file="PK.esl")
     guest.expect("guest: after SetupMode 1", "guest: end 1")
+
+
+def late_setup_mode():
+    guest = Guest("late_setup_mode")
+    digests = guest.read_drivers()
+    guest.start(digests, parameter="restart_case late_setup_mode")
+    guest.expect(
+        "the machine restarts once into Fortnite",
+        "guest: Fortnite started by the firmware",
+        "guest: before SecureBoot 1",
+        "guest: end 0",
+        absent=["guest: reason"],
+    )
+    guest.start(digests, parameter="restart_case late_setup_mode")
+    guest.expect(
+        "guest: reason",
+        "although it has the declared PK; nothing is written",
+        "guest: end 1",
+        absent=["guest: restart", "are written and read back"],
+    )
 
 
 def foreign_loader():
@@ -303,6 +323,7 @@ cases = (
     declared_keys,
     foreign_update,
     temporary_key,
+    late_setup_mode,
     foreign_loader,
     factory_provision,
     restart_into_fortnite,
