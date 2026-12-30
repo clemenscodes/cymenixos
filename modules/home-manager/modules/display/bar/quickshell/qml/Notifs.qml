@@ -16,6 +16,7 @@ Singleton {
     id: root
 
     property bool dnd: false
+    property bool silence: false
 
     // Notifications currently shown as toasts. A plain JS array; reassign
     // (don't mutate) so Repeaters bound to it re-evaluate.
@@ -108,6 +109,11 @@ Singleton {
         if (root.dnd) root.popups = []
     }
 
+    function setSilence(silence) {
+        root.silence = silence
+        if (silence) root.popups = []
+    }
+
     NotificationServer {
         id: server
 
@@ -125,7 +131,7 @@ Singleton {
         onNotification: function(notification) {
             // Retain it so it shows up in trackedNotifications (history).
             notification.tracked = true
-            if (!root.dnd) root.pushPopup(notification)
+            if (!root.dnd && !root.silence) root.pushPopup(notification)
             root.trimHistory()
         }
     }

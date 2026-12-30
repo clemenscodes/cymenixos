@@ -348,5 +348,9 @@ PanelWindow {
         function close() {
             center.hide()
         }
+
+        function setSilence(silence: bool): void {
+            Notifs.setSilence(silence)
+        }
     }
 }
