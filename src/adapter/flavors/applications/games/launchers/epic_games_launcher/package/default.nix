@@ -98,7 +98,8 @@ let
     web_engine
   ];
   library_path = lib.concatStringsSep ":" (
-    [ (lib.makeLibraryPath (launcher_libraries ++ wine_libraries)) ] ++ graphics_driver_directories
+    [ (lib.makeLibraryPath (launcher_libraries ++ wine_libraries)) ]
+    ++ graphics_driver_directories
   );
   schema_directory = "${gsettings-desktop-schemas}/share/gsettings-schemas";
   schemas = "${schema_directory}/${gsettings-desktop-schemas.name}";

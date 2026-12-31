@@ -245,10 +245,10 @@ PanelWindow {
             Layout.alignment: Qt.AlignVCenter
             tooltipHost: barTooltip
             tooltipHostWindow: bar
-            command: Widgets.keyboardSwitch ? ["sh", "-c", Settings.panel.keyboards.profiles.listing] : []
+            command: Widgets.keyboardSwitch ? Settings.panel.keyboards.profiles.listing : []
             intervalMs: Settings.panel.intervals.keyboard_switch.milliseconds
-            onLeftClick: () => Quickshell.execDetached(["sh", "-c", Settings.panel.keyboards.profiles.forward_switch])
-            onRightClick: () => Quickshell.execDetached(["sh", "-c", Settings.panel.keyboards.profiles.backward_switch])
+            onLeftClick: () => Quickshell.execDetached(Settings.panel.keyboards.profiles.forward_switch)
+            onRightClick: () => Quickshell.execDetached(Settings.panel.keyboards.profiles.backward_switch)
         }
 
         Pill {
@@ -591,7 +591,7 @@ PanelWindow {
                         + (volPill.audio.muted ? "  (muted)" : "")
                 }
                 s += "\n\nClick: slider  ·  Scroll: adjust  ·  Middle: mute"
-                if (Settings.panel.audio.mixer) s += "  ·  Right-click: " + Settings.panel.audio.mixer
+                if (Settings.panel.audio.mixer) s += "  ·  Right-click: " + Settings.panel.audio.mixer.join(" ")
                 return s
             }
 
@@ -599,7 +599,7 @@ PanelWindow {
             onLeftClicked: { barTooltip.hide(); brightSlider.hide(); micSlider.hide(); nightPopup.hide(); volSlider.toggleFor(volPill, bar) }
             onMiddleClicked: { if (volPill.audio) volPill.audio.muted = !volPill.audio.muted }
             onRightClicked: {
-                if (Settings.panel.audio.mixer) Quickshell.execDetached(["sh", "-c", Settings.panel.audio.mixer])
+                if (Settings.panel.audio.mixer) Quickshell.execDetached(Settings.panel.audio.mixer)
             }
             onScrolledBy: function(n) {
                 if (!volPill.audio) return
@@ -642,7 +642,7 @@ PanelWindow {
                         + (micPill.audio.muted ? "  (muted)" : "")
                 }
                 s += "\n\nClick: slider  ·  Scroll: adjust  ·  Middle: mute"
-                if (Settings.panel.audio.mixer) s += "  ·  Right-click: " + Settings.panel.audio.mixer
+                if (Settings.panel.audio.mixer) s += "  ·  Right-click: " + Settings.panel.audio.mixer.join(" ")
                 return s
             }
 
@@ -650,7 +650,7 @@ PanelWindow {
             onLeftClicked: { barTooltip.hide(); brightSlider.hide(); volSlider.hide(); nightPopup.hide(); micSlider.toggleFor(micPill, bar) }
             onMiddleClicked: { if (micPill.audio) micPill.audio.muted = !micPill.audio.muted }
             onRightClicked: {
-                if (Settings.panel.audio.mixer) Quickshell.execDetached(["sh", "-c", Settings.panel.audio.mixer])
+                if (Settings.panel.audio.mixer) Quickshell.execDetached(Settings.panel.audio.mixer)
             }
             onScrolledBy: function(n) {
                 if (!micPill.audio) return
@@ -677,7 +677,7 @@ PanelWindow {
             tooltipHost: barTooltip
             tooltipHostWindow: bar
             tooltipText: Settings.panel.clock.date !== null
-                ? Qt.formatDateTime(clock.now, Settings.panel.clock.date)
+                ? clock.locale.toString(clock.now, Settings.panel.clock.date)
                 : clock.now.toLocaleDateString(clock.locale, Locale.LongFormat)
 
             QtObject {
@@ -698,7 +698,7 @@ PanelWindow {
 
             Text {
                 text: (Settings.panel.clock.time !== null
-                    ? Qt.formatDateTime(clock.now, Settings.panel.clock.time)
+                    ? clock.locale.toString(clock.now, Settings.panel.clock.time)
                     : clock.now.toLocaleTimeString(clock.locale, Locale.ShortFormat)) + " 🕐"
                 color: Theme.textColor
                 font.family: Theme.fontFamily

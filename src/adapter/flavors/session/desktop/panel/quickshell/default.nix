@@ -274,7 +274,7 @@ let
     let
       loads = filter load_presence (attrValues graphics);
     in
-    if loads == [ ] then null else (head loads).commands.load;
+    if loads == [ ] then null else [ (head loads).commands.load ];
   notification_probe =
     cymenixos.tree.families."flavors/session/desktop/notification_probe";
   probe = name: program: expectation: {
@@ -425,7 +425,8 @@ adapter {
           null
         else
           {
-            inherit (backlight.commands) level setting;
+            level = [ backlight.commands.level ];
+            setting = [ backlight.commands.setting ];
           };
       inherit (dependencies.applications) dictation opening;
       link_program = if opening == null then null else opening.program;
@@ -437,14 +438,18 @@ adapter {
         else if mail_client == null then
           null
         else
-          mail_client.application.command;
+          [
+            "sh"
+            "-c"
+            mail_client.application.command
+          ];
       mixer_command =
         if node.audio.mixer != null then
           node.audio.mixer
         else if audio == null || audio.mixer == null then
           null
         else
-          audio.mixer.command;
+          [ audio.mixer.command ];
       dictation_status =
         if dictation == null then null else invocation_command dictation.status;
       keyboard = default_interface dependencies.hardware.keyboards;
@@ -483,7 +488,8 @@ adapter {
             null
           else
             {
-              inherit (light) temperature brightness commands;
+              inherit (light) temperature brightness;
+              commands = mapAttrs (_: program: [ program ]) light.commands;
             };
         backlight = backlight_commands;
         battery = node.battery // {

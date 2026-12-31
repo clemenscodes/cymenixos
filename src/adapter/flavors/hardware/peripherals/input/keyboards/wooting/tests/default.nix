@@ -76,9 +76,21 @@ in
     name = "wooting offers the commands of wootswitch that list and switch the profiles";
     outcome = outcome.interface.commands.profiles;
     expectation = {
-      listing = "${switch_program} list --waybar";
-      forward_switch = "${switch_program} switch --next";
-      backward_switch = "${switch_program} switch --previous";
+      listing = [
+        switch_program
+        "list"
+        "--waybar"
+      ];
+      forward_switch = [
+        switch_program
+        "switch"
+        "--next"
+      ];
+      backward_switch = [
+        switch_program
+        "switch"
+        "--previous"
+      ];
     };
   }
 ]

@@ -1,7 +1,8 @@
 pragma Singleton
 
 // Display backlight brightness, driven by the commands of the backlight of
-// the machine (Settings.panel.backlight), so the panel never knows its tool.
+// the machine (Settings.panel.backlight), each a list of the program and its
+// arguments, so the panel never knows its tool.
 //
 //   Brightness.available — true only when the machine offers a backlight and
 //                          it responds (i.e. laptops); the pill hides itself
@@ -26,7 +27,7 @@ QtObject {
     function setPercent(p) {
         if (!root.backlight) return
         const clamped = Math.max(1, Math.min(100, Math.round(p)))
-        setProc.command = [root.backlight.setting, String(clamped)]
+        setProc.command = root.backlight.setting.concat(String(clamped))
         setProc.running = true
     }
 
@@ -57,7 +58,7 @@ QtObject {
 
     readonly property Process _infoProc: Process {
         id: infoProc
-        command: root.backlight ? [root.backlight.level] : []
+        command: root.backlight ? root.backlight.level : []
         stdout: StdioCollector {
             onStreamFinished: root._parse(this.text)
         }

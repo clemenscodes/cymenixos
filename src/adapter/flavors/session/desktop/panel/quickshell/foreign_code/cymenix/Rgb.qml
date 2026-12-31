@@ -26,7 +26,7 @@ QtObject {
     function toggle() {
         if (runProc.running) return
         root.on = !root.on
-        root._run(["sh", "-c", Settings.panel.lighting.toggle])
+        root._run(Settings.panel.lighting.toggle)
     }
 
     function changeBrightness(delta) {
@@ -49,7 +49,7 @@ QtObject {
         if (root._pendingBrightness < 0) return
         const value = root._pendingBrightness
         root._pendingBrightness = -1
-        root._run(["sh", "-c", Settings.panel.lighting.brightness + " " + String(value)])
+        root._run(Settings.panel.lighting.brightness.concat(String(value)))
     }
 
     function _parse(text) {
@@ -76,7 +76,7 @@ QtObject {
 
     readonly property Process _statusProc: Process {
         id: statusProc
-        command: Settings.panel.lighting !== null ? ["sh", "-c", Settings.panel.lighting.status] : []
+        command: Settings.panel.lighting !== null ? Settings.panel.lighting.status : []
         stdout: StdioCollector {
             onStreamFinished: { if (!root._parse(this.text)) root.available = false }
         }

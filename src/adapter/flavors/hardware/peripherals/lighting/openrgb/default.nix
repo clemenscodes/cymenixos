@@ -312,7 +312,10 @@ adapter {
         '';
       };
       client_path = "${client}/bin/lighting";
-      client_command = command: "${client_path} ${command}";
+      client_command = command: [
+        client_path
+        command
+      ];
       inherit (node) schedule;
       schedule_task =
         command: name: time:

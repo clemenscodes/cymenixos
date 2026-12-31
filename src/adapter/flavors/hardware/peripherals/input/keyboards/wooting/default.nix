@@ -66,9 +66,21 @@ let
   };
   switch_program = "${wootswitch}/bin/wootswitch";
   profile_commands = {
-    listing = "${switch_program} list --waybar";
-    forward_switch = "${switch_program} switch --next";
-    backward_switch = "${switch_program} switch --previous";
+    listing = [
+      switch_program
+      "list"
+      "--waybar"
+    ];
+    forward_switch = [
+      switch_program
+      "switch"
+      "--next"
+    ];
+    backward_switch = [
+      switch_program
+      "switch"
+      "--previous"
+    ];
   };
 in
 adapter {

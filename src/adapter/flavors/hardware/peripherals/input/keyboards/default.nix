@@ -8,10 +8,11 @@ let
     type
     ;
   inherit (structure) field;
+  command = type.list type.text;
   profile_commands = structure "keyboard profile commands" {
-    listing = field type.text { };
-    forward_switch = field type.text { };
-    backward_switch = field type.text { };
+    listing = field command { };
+    forward_switch = field command { };
+    backward_switch = field command { };
   };
   commands = structure "keyboard commands" {
     profiles = field profile_commands { };

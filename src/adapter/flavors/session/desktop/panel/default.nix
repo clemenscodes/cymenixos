@@ -61,13 +61,13 @@ let
     date = option_field type.text;
   };
   mail = structure "panel mail" {
-    client = option_field type.text;
+    client = option_field (type.list type.text);
   };
   audio = structure "panel audio" {
-    mixer = option_field type.text;
+    mixer = option_field (type.list type.text);
   };
   graphics_load = structure "panel graphics load" {
-    monitor = option_field type.text;
+    monitor = option_field (type.list type.text);
   };
   taskbar = structure "panel taskbar" {
     exclusions = list_field type.text;

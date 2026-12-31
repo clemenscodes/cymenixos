@@ -7,6 +7,7 @@ let
     concatStringsSep
     head
     match
+    tail
     toJSON
     ;
   inherit (cymenixos) filling type;
@@ -330,11 +331,22 @@ in
   }
   {
     name = "openrgb offers the status, the toggle and the brightness of its client as commands";
-    outcome = map baseNameOf (attrValues plain_outcome.interface.commands);
+    outcome = map (command: [ (baseNameOf (head command)) ] ++ tail command) (
+      attrValues plain_outcome.interface.commands
+    );
     expectation = [
-      "lighting brightness"
-      "lighting status"
-      "lighting toggle"
+      [
+        "lighting"
+        "brightness"
+      ]
+      [
+        "lighting"
+        "status"
+      ]
+      [
+        "lighting"
+        "toggle"
+      ]
     ];
   }
   {

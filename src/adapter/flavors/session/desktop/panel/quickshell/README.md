@@ -36,7 +36,8 @@ lighting, and `audio`, on where the flavor has the sound server of
 its user, `flavors.(flavor).session.audio`, and off without one, so the bar leaves out the pills
 of the output and the input of the sound, which follow the default sink and source of the module
 `Quickshell.Services.Pipewire`. It replaces the `Settings.qml` of `cymenix` with the
-settings of the port that the QML reads, the night light, its range and its commands from the
+settings of the port that the QML reads, the night light, its range and its commands, each as a
+list of the program and its arguments, from the
 interface of the night light of its user, `flavors.(flavor).session.desktop.night_light`, or none
 without one, so the pill of the light stays hidden, the levels of the battery with the `device` of the
 battery of the hardware, `flavors.(flavor).hardware.battery`, or none without one, the sensors, the clock with
@@ -107,7 +108,8 @@ of the temperature, of the device of `temperature.sensor` first and of every oth
 kernel after, and those of the power supply that `power_supply.sensor` names.
 
 The pill of the brightness reads and sets the backlight only through the `level` and the `setting`
-of the backlight of the machine, which `Settings.qml` names, and stays hidden without one. The
+of the backlight of the machine, which `Settings.qml` names, each as a list of the program and its
+arguments, and stays hidden without one. The
 programs of the user receive the helpers the configuration calls: wtype,
 wl-clipboard, the libraries of the tray and `qs-mail` of its part `mail_count`, which counts the
 new mail of every inbox below the `mailbox_directory` of every synchronizer of the mail of the

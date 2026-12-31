@@ -29,7 +29,8 @@ The lighting is a resource of the kind `service_endpoint` of the machine: its ac
 switches the lighting on and off, dims it and sets the look of a device, and its action
 `administer` changes the devices it reaches.
 
-Its interface states the `commands` of every adapter: `status`, which prints the state of the
+Its interface states the `commands` of every adapter, each a list of the program and its arguments:
+`status`, which prints the state of the
 lighting, `toggling`, which switches it on or off, and `brightness`, which takes the brightness in
 percent, such as `50`, `+25` or `-25`, as its last argument, so a panel or a binding of the desktop
 switches the lighting without knowing the service that drives it.

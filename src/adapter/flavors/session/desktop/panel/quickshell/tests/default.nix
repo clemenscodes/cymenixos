@@ -15,6 +15,7 @@ let
     isList
     length
     lessThan
+    mapAttrs
     match
     readDir
     readFile
@@ -96,8 +97,8 @@ let
       time = "HH:mm";
       date = "dddd, dd MMMM yyyy";
     };
-    mail.client = "thunderbird";
-    audio.mixer = "pavucontrol";
+    mail.client = [ "thunderbird" ];
+    audio.mixer = [ "pavucontrol" ];
     taskbar.exclusions = [ "explorer.exe" ];
   };
   declared_light = {
@@ -311,7 +312,8 @@ let
       night_light.reset = "SUPER+ALT+BACKSPACE";
     };
     night_light = {
-      inherit (light_interface) temperature brightness commands;
+      inherit (light_interface) temperature brightness;
+      commands = mapAttrs (_: program: [ program ]) light_interface.commands;
     };
     temperature = {
       sensor = null;
@@ -327,8 +329,8 @@ let
     clock = declared_settings.clock // {
       locale = null;
     };
-    mail.client = "thunderbird";
-    audio.mixer = "pavucontrol";
+    mail.client = [ "thunderbird" ];
+    audio.mixer = [ "pavucontrol" ];
   };
   settings_text =
     settings:
@@ -426,7 +428,8 @@ let
     neutral_settings
     // {
       backlight = {
-        inherit (backlight_commands) level setting;
+        level = [ backlight_commands.level ];
+        setting = [ backlight_commands.setting ];
       };
     }
   ) unlocked_command;
@@ -1318,22 +1321,40 @@ in
   {
     name = "a click on the mail starts the default mail client";
     outcome = mail_source { };
-    expectation = "${neutral_directory { mail.client = "thunderbird"; }}";
+    expectation = "${neutral_directory {
+      mail.client = [
+        "sh"
+        "-c"
+        "thunderbird"
+      ];
+    }}";
   }
   {
     name = "a declared mail client wins over the default mail client";
-    outcome = mail_source { mail.client = "neomutt"; };
-    expectation = "${neutral_directory { mail.client = "neomutt"; }}";
+    outcome = mail_source {
+      mail.client = [
+        "foot"
+        "neomutt"
+      ];
+    };
+    expectation = "${neutral_directory {
+      mail.client = [
+        "foot"
+        "neomutt"
+      ];
+    }}";
   }
   {
     name = "a click on the sound starts the mixer of the sound server";
     outcome = mixer_source { };
-    expectation = "${neutral_directory { audio.mixer = getExe pavucontrol; }}";
+    expectation = "${neutral_directory {
+      audio.mixer = [ (getExe pavucontrol) ];
+    }}";
   }
   {
     name = "a declared mixer wins over the mixer of the sound server";
-    outcome = mixer_source { audio.mixer = "pwvucontrol"; };
-    expectation = "${neutral_directory { audio.mixer = "pwvucontrol"; }}";
+    outcome = mixer_source { audio.mixer = [ "pwvucontrol" ]; };
+    expectation = "${neutral_directory { audio.mixer = [ "pwvucontrol" ]; }}";
   }
   {
     name = "the declared notifications reach the settings of the panel";

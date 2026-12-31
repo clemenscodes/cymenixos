@@ -49,10 +49,11 @@ let
     illumination = field (type.option time) { default = null; };
     darkness = field (type.option time) { default = null; };
   };
+  command = type.list type.text;
   commands = structure "lighting commands" {
-    status = field type.text { };
-    toggling = field type.text { };
-    brightness = field type.text { };
+    status = field command { };
+    toggling = field command { };
+    brightness = field command { };
   };
 in
 port {

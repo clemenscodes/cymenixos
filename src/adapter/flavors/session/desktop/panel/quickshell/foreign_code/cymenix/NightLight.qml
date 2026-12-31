@@ -1,7 +1,8 @@
 pragma Singleton
 
 // Night light and software dimming through the commands of the night light of
-// the person, which Settings.panel.night_light states (null without one).
+// the person, which Settings.panel.night_light states (null without one), each
+// as a list of the program and its arguments.
 //
 //   NightLight.available  : the night light responds to its status command
 //   NightLight.warm       : warm colour temperature active (false = neutral)
@@ -80,16 +81,21 @@ QtObject {
         if (!applyProc.running) applyTimer.restart()
     }
 
+    function _shellText(words) {
+        return words.map(word => "'" + word.replace(/'/g, "'\\''") + "'").join(" ")
+    }
+
     function _apply() {
         if (!root.available || !root._dirty) return
         root._dirty = false
         const commands = root.light.commands
         const colour = root.warm
-            ? "\"$0\" " + root.temperature
-            : "\"$1\""
+            ? commands.temperature.concat(String(root.temperature))
+            : commands.identity
+        const dimming = commands.brightness.concat(String(root.brightness))
         applyProc.command = [
-            "sh", "-c", colour + " >/dev/null && \"$2\" " + root.brightness + " >/dev/null",
-            commands.temperature, commands.identity, commands.brightness
+            "sh", "-c",
+            root._shellText(colour) + " >/dev/null && " + root._shellText(dimming) + " >/dev/null"
         ]
         applyProc.running = true
     }
@@ -139,7 +145,7 @@ QtObject {
     // Probe the night light until it responds, then push the state to it.
     readonly property Process _probe: Process {
         id: probe
-        command: root.present ? [root.light.commands.status] : []
+        command: root.present ? root.light.commands.status : []
         running: root.present
         onExited: function(exitCode) {
             if (exitCode === 0) {

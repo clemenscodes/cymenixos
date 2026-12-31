@@ -7,7 +7,8 @@ maker. Each adapter names the devices of the resource kind `keyboard_configurati
 manager, so an account reaches them through a grant of `keyboard_configuration` with `use`, and
 gives the flavor the tools of its keyboards.
 
-Its interface states the `commands` of the keyboards of an adapter: the `profiles`, with the
+Its interface states the `commands` of the keyboards of an adapter, each a list of the program and
+its arguments: the `profiles`, with the
 `listing`, a command that prints the profiles as one line of JSON, an object with the `text` of the
 active profile and a `tooltip` that lists every profile, the `forward_switch`, which switches to
 the profile after the active one, and the `backward_switch`, which switches to the one before it,

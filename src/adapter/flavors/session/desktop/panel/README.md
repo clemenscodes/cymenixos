@@ -67,7 +67,8 @@ rest.
 - `clock` has the formats of Qt for the `time` and the `date`, none by default, so a panel shows
   the hour cycle and the formats of the time of the region, or of its process where the account
   has no region.
-- `mail.client`, `audio.mixer` and `graphics_load.monitor` are the commands a click on the mail,
+- `mail.client`, `audio.mixer` and `graphics_load.monitor`, each a list of the program and its
+  arguments, are the commands a click on the mail,
   on the sound and on the load of the graphics starts, none by default, so a click starts the
   default client of the mail and the mixer of the sound server; a stated command wins over them.
 - `taskbar.exclusions` lists the application identifiers the taskbar hides, none by default.

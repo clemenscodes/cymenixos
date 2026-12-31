@@ -152,11 +152,11 @@ PanelWindow {
                 } else {
                     s = count + " unread message" + (count === 1 ? "" : "s") + " in INBOX"
                 }
-                if (Settings.panel.mail.client) s += "\n\nLeft-click: " + Settings.panel.mail.client
+                if (Settings.panel.mail.client) s += "\n\nLeft-click: " + Settings.panel.mail.client.join(" ")
                 return s
             }
             onLeftClick: () => {
-                if (Settings.panel.mail.client) Quickshell.execDetached(["sh", "-c", Settings.panel.mail.client])
+                if (Settings.panel.mail.client) Quickshell.execDetached(Settings.panel.mail.client)
             }
         }
 
@@ -238,10 +238,10 @@ PanelWindow {
             Layout.alignment: Qt.AlignVCenter
             tooltipHost: barTooltip
             tooltipHostWindow: bar
-            command: Widgets.graphicsLoad ? ["sh", "-c", Settings.panel.graphics_load.load] : []
+            command: Widgets.graphicsLoad ? Settings.panel.graphics_load.load : []
             intervalMs: Settings.panel.intervals.graphics_load.milliseconds
             onLeftClick: () => {
-                if (Settings.panel.graphics_load.monitor) Quickshell.execDetached(["sh", "-c", Settings.panel.graphics_load.monitor])
+                if (Settings.panel.graphics_load.monitor) Quickshell.execDetached(Settings.panel.graphics_load.monitor)
             }
         }
 
