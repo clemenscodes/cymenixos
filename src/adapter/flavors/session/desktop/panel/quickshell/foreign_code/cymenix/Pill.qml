@@ -30,6 +30,13 @@ Rectangle {
     readonly property bool _shouldHandleMouse: pill.interactive || pill.tooltipText.length > 0
     property bool _hovered: false
 
+    onTooltipTextChanged: {
+        const host = pill.tooltipHost
+        if (host && host.visible && host.targetItem === pill) {
+            host.showFor(pill, pill.tooltipText, pill.tooltipHostWindow)
+        }
+    }
+
     color: (_hovered && _shouldHandleMouse) ? hoverColor : baseColor
 
     Behavior on color {

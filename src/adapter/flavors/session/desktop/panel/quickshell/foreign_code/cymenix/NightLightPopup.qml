@@ -21,7 +21,7 @@ PopupWindow {
     anchor {
         window: popup.targetWindow
         rect.x: popup.targetItem
-            ? popup.targetItem.mapToItem(null, 0, 0).x + popup.targetItem.width / 2 - popup.implicitWidth / 2
+            ? popup.targetItem.mapToItem(null, 0, 0).x + popup.targetItem.width / 2
             : 0
         rect.y: popup.placement === "above"
             ? -popup.verticalGap

@@ -22,7 +22,7 @@ PopupWindow {
     anchor {
         window: tooltip.targetWindow
         rect.x: tooltip.targetItem
-            ? tooltip.targetItem.mapToItem(null, 0, 0).x + tooltip.targetItem.width / 2 - tooltip.implicitWidth / 2
+            ? tooltip.targetItem.mapToItem(null, 0, 0).x + tooltip.targetItem.width / 2
             : 0
         rect.y: tooltip.placement === "above"
             ? -tooltip.verticalGap
