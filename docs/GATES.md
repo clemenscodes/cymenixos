@@ -56,3 +56,4 @@ lives in it, and a build runs only in the sandbox of `nix build`.
 | `usb_installation_image` | the image of the stick of real hardware of the machine of `usb_installation` that does not build |
 | `statix` | an antipattern statix finds in a Nix file |
 | `word` | a word that is wrong in every technical text, or an identifier with a word `docs/STYLE.md` refuses in identifiers, in any file outside a directory `foreign_code` |
+| `fortnite_parameters` | an entry `fortnite` of the old tree that loses a parameter of the kernel the machine states, or retains one that the entry sets itself or drops by its name |

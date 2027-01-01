@@ -89,6 +89,28 @@
   unsignedModules = ["kvmfr" "razeraccessory" "razerkbd" "razerkraken" "razermouse"];
   storage = pkgs.callPackage ./storage.nix {};
   kernelPackages = pkgs.callPackage ./kernel.nix {inherit storage;};
+  kernelParameters = import ./kernel-parameters.nix {inherit lib;} {
+    machineParameters = config.boot.kernelParams;
+    entryParameters = [
+      "loglevel=4"
+      "lockdown=integrity"
+      "iommu.passthrough=0"
+      "intel_iommu=on"
+      "lsm=landlock,lockdown,yama,integrity,bpf"
+      "module.sig_enforce=1"
+      "sysctl.kernel.kexec_load_disabled=1"
+      "nvidia-drm.modeset=1"
+      "nvidia-drm.fbdev=1"
+    ];
+    droppedNames = [
+      "amd_iommu"
+      "hugepagesz"
+      "iommu"
+      "kvmfr.static_size_mb"
+      "transparent_hugepage"
+      "vfio_iommu_type1.dma_entry_limit"
+    ];
+  };
   moduleCertificates = pkgs.callPackage ./module-certificates.nix {
     moduleTrees = [kernelPackages.kernel graphics.open];
   };
@@ -271,17 +293,7 @@ in {
             kernelPackages = machineOverride kernelPackages;
             extraModulePackages = machineOverride [graphics.open moduleCertificates];
             kernelModules = machineOverride (lib.subtractLists unsignedModules config.boot.kernelModules);
-            kernelParams = machineOverride [
-              "loglevel=4"
-              "lockdown=integrity"
-              "iommu.passthrough=0"
-              "intel_iommu=on"
-              "lsm=landlock,lockdown,yama,integrity,bpf"
-              "module.sig_enforce=1"
-              "sysctl.kernel.kexec_load_disabled=1"
-              "nvidia-drm.modeset=1"
-              "nvidia-drm.fbdev=1"
-            ];
+            kernelParams = machineOverride kernelParameters;
             initrd = {
               allowMissingModules = true;
               kernelModules = machineOverride ["btrfs" "dm_mod" "dm-snapshot" "nls_cp437" "nls_iso8859-1" "usbhid" "vfat"];

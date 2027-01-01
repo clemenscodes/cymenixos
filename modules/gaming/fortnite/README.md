@@ -14,6 +14,11 @@ card signs, and in the persisted login of the Epic Games Launcher.
   versions in `kernel.nix`, `graphics.nix`, `storage.nix` and the package of the kernel change
   together.
 - The kernel gets `iommu.passthrough=0` and `intel_iommu=on`. Easy Anti-Cheat demands both, on a processor of AMD, too.
+- Every parameter of the kernel the machine declares survives, in front of those of the entry, as
+  `kernel-parameters.nix` states. Two kinds do not: one the entry sets itself, and one of the virtual machines,
+  which `droppedNames` lists. `iommu=pt` and `amd_iommu` are dropped because they would allow the passthrough that
+  `iommu.passthrough=0` forbids, and `hugepagesz`, `transparent_hugepage`, `kvmfr.static_size_mb` and
+  `vfio_iommu_type1.dma_entry_limit` because no virtual machine gets a device here.
 - ZFS is the version of the signed modules `linux-cachyos-eac-zfs`, in the kernel and in its tools,
   as `storage.nix` states. The pool is imported as in the normal system.
 - Wifi and Bluetooth of the MT7927 and `v4l2loopback` come from the kernel of CachyOS itself.

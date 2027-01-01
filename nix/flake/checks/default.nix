@@ -211,6 +211,9 @@ in
     ;
   hotel_login_disconnection = hotel_login "disconnection";
   hotel_login_window = hotel_login "window";
+  fortnite_parameters = callPackage ./fortnite_parameters {
+    inherit repository_path;
+  };
   nixos_paths = callPackage ./nixos_paths { inherit (machine) generation; };
   absent_disk = callPackage ./absent_disk { inherit core emulation packages; };
   boot_file_repair = callPackage ./boot_file_repair {
