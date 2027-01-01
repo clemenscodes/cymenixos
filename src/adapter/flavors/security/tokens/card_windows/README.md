@@ -1,12 +1,12 @@
 # Card windows
 
-`windows.sh` is the part that every program that signs with a card shares: which machine asks for which card, and
-what happens when one is plugged in, pulled out, touched or not. `gpg-signature` and
-`yubikey_image_signature` read it in front of their own text.
+`windows.sh` decides which machine asks for which card, and what happens when one is plugged in, pulled out, touched or
+not. `yubikey_image_signature` reads it in front of its own text, because the agent of GnuPG cannot ask for the
+insertion of a card of PIV by itself.
 
 - A machine with a card of the key asks for the PIN of that card. No other machine asks for it.
-- A card that is plugged in nowhere is awaited at every machine without a card of the key. The PIN typed there waits
-  in memory until that card is plugged in there.
+- While a card is plugged in nowhere, every machine without a card of the key requests its insertion with the
+  confirmation of its agent. The window for the PIN opens only once the card is plugged in.
 - Where a machine has several cards of the key, it asks for one of them, and its window names that card. None of them
   is awaited elsewhere.
 - An agent whose window belongs to another program is asked again after the time that agent waits.

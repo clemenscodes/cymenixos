@@ -1,9 +1,11 @@
 # The gates
 
-`nix flake check --print-build-logs` runs every gate, and only its exit code states whether the tree
-is green. A single gate runs as `nix build --no-link --print-build-logs
-.#checks.x86_64-linux.<gate>`. Every gate reads `src`, `docs` and `nix`, and the old
-tree is exempt until it goes.
+A gate runs as `nix build --no-link --print-build-logs .#checks.x86_64-linux.<gate>`, and only its exit
+code states whether it passes. A change passes with every gate whose derivation it changes, built side
+by side, and with `evaluation`. The derivation of a gate is its `drvPath`, compared with the one of the
+last commit: a gate with the same derivation reads nothing of the change, so it does not run.
+`nix flake check` is not the gate, since it also starts every virtual machine the change does not reach.
+Every gate reads `src`, `docs` and `nix`, and the old tree is exempt until it goes.
 
 The repository is code alone: no build output, no disk image and no directory of scratch ever
 lives in it, and a build runs only in the sandbox of `nix build`.
@@ -17,7 +19,8 @@ lives in it, and a build runs only in the sandbox of `nix build`.
 | `silent_device` | OpenRGB, where a device that never answers stops its detection, is not reported, or delays the end of the program after SIGTERM |
 | `key_enrollment` | the program that writes the keys of Secure Boot, where it writes one although `db` lacks the driver of a device, no key of `db` signed the loader or the firmware restores the keys of its vendor, or where the firmware does not start the signed loader afterwards, run in a virtual machine whose firmware demands a self-signed `PK` |
 | `image_signature` | the program that signs programs of EFI with a card, where it asks a card with another key, spends more than one try on a wrong PIN, asks for a PIN twice, writes it to a file or leaves a process behind, run against simulated cards |
-| `signature_race` | the program `gpg-signature` that, run against simulated agents of two machines, asks for a card anywhere but where it is plugged in, awaits an absent card nowhere, asks for a PIN twice, hands it to another card or leaves a process behind |
+| `signature_race` | the program `gpg-signature` that, run against simulated agents of two machines, asks for a card anywhere but where it is plugged in, requests the insertion of an absent card nowhere, asks for a PIN before its card is plugged in or leaves a process behind |
+| `card_insertion` | the program `gpg-signature` that, run with the real agent of GnuPG and a simulated card reader, shows another window than the request of GnuPG to insert the card, or a window for the PIN before the card is plugged in |
 | `card_race` | the program `cymenixos` whose race of the cards, run against simulated cards of FIDO2 and PIV and another machine, differs from its cases: a card that answers second, is pulled out, is plugged in later or is not touched, a refused PIN, a cancelled request and a deadline that ends, or that asks for more than one PIN and one touch or leaves a process behind |
 | `boot_file_repair` | a start that writes the environment block of GRUB without need or into a new file where the old one suffices, or that does not repair a FAT a loss of power damaged before it mounts it |
 | `clippy` | a lint of clippy in a crate, with every lint of `all` and `pedantic` denied |

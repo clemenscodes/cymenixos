@@ -51,6 +51,7 @@ class Race:
         for directory in (
             "cards",
             "answers",
+            "buttons",
             "touches",
             "occupied",
             "agent_starts",
@@ -173,8 +174,8 @@ def local_card():
     race.start()
     window = race.wait("window local")
     race.expect("matcha+(31861924)+in+amaru%0A" in window, "the card here")
-    window = race.wait("window nani")
-    race.expect("sequwitie,+plugged+in+nowhere" in window, "the absent card")
+    window = race.wait("insertion nani")
+    race.expect("matcha" not in window and "sequwitie" in window, "the absent card")
     race.answer("local", f"pin{matcha}")
     race.wait("blink local")
     race.touch("local")
@@ -246,12 +247,17 @@ def awaited_card():
     race = Race("awaited_card")
     race.set_cards("local")
     race.start()
-    window = race.wait("window local")
-    race.expect("matcha+or+sequwitie,+plugged+in+nowhere" in window, "both cards")
-    race.answer("local", f"pin{sequwitie}")
+    window = race.wait("insertion local")
+    race.expect("matcha+or+sequwitie" in window, "both cards")
+    race.write("buttons", "local", "OK")
+    race.wait("insertion local", 2)
     time.sleep(2.5)
-    race.expect(not race.events("login"), "a login without a card")
+    race.expect(not race.events("window"), "a request of a pin without a card")
     race.set_cards("local", sequwitie)
+    window = race.wait("window local")
+    race.expect("sequwitie+(31631244)+in+amaru%0A" in window, "the plugged card")
+    race.expect(race.events("closed local"), "the insertion beside the plugged card")
+    race.answer("local", f"pin{sequwitie}")
     race.wait("blink local")
     race.touch("local")
     race.finish(sequwitie)
@@ -325,7 +331,7 @@ def cards_with_key():
     serial = matcha if f"({matcha})" in window else sequwitie
     race.expect(f"({serial})+in+amaru%0A" in window, "the named card")
     time.sleep(2.5)
-    race.expect(not race.events("window nani"), "a window for a card that is plugged in here")
+    race.expect(not race.events("insertion"), "a window for a card that is plugged in here")
     race.answer("local", f"pin{serial}")
     race.wait("blink local")
     race.touch("local")
@@ -339,13 +345,14 @@ def broken_forwarding():
     race.set_cards("local")
     (race.root / "runtime/p11-kit-remote/nani/pkcs11").unlink()
     race.start()
-    race.wait("window local")
-    race.answer("local", f"pin{matcha}")
+    race.wait("insertion local")
     race.set_cards("local", matcha)
+    race.answer("local", f"pin{matcha}")
     race.wait("blink local")
     race.touch("local")
     race.finish(matcha)
     race.expect(not race.events("window nani"), "a window without a way to the card")
+    race.expect(not race.events("insertion nani"), "an insertion without a way to the card")
     return race
 
 
@@ -373,6 +380,16 @@ def cancelled_window():
     return race
 
 
+def cancelled_insertion():
+    race = Race("cancelled_insertion")
+    race.set_cards("local")
+    race.start()
+    race.write("buttons", "local", "ERR 83886179 cancelled")
+    race.finish(None)
+    race.expect(not race.events("window"), "a request of a pin without a card")
+    return race
+
+
 cases = (
     local_card,
     card_there,
@@ -388,6 +405,7 @@ cases = (
     broken_forwarding,
     key_update,
     cancelled_window,
+    cancelled_insertion,
 )
 
 

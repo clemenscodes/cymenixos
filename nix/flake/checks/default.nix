@@ -56,6 +56,10 @@ let
   pools = repository_path "src/adapter/system/storage/pools";
   vfat_declaration = pools + "/partitions/filesystem/declarations/vfat";
   yubikey = repository_path "src/adapter/flavors/security/tokens/hardware_token/yubikey";
+  key_agent = repository_path "src/adapter/flavors/applications/keys/agent/gnupg";
+  forwarded_signature = callPackage (key_agent + "/forwarded_signature") {
+    agent_names = [ ];
+  };
   board_image = repository_path "src/adapter/system/hardware/firmware/flash/coreboot/board_image";
   tree_fixture =
     import (repository_path "src/core/module_system/tree/tests/fixture")
@@ -174,10 +178,11 @@ in
     ) { };
   };
   signature_race = callPackage ./signature_race {
-    forwarded_signature =
-      callPackage
-        (repository_path "src/adapter/flavors/applications/keys/agent/gnupg/forwarded_signature")
-        { agent_names = [ ]; };
+    inherit forwarded_signature;
+  };
+  card_insertion = callPackage ./card_insertion {
+    inherit forwarded_signature packages;
+    card_pinentry = key_agent + "/card_pinentry";
   };
   battery_charge = callPackage ./battery_charge {
     charge_program = packages.writeShellApplication {

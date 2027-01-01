@@ -6,7 +6,7 @@ watcher_process=""
 declare -A card_serials=()
 declare -A plugged_serials=()
 declare -A window_processes=()
-declare -A window_serials=()
+declare -A window_requests=()
 declare -A window_errors=()
 declare -A cancelled_windows=()
 declare -A signer_processes=()
@@ -14,8 +14,6 @@ declare -A signer_serials=()
 declare -A card_pins=()
 declare -A window_pipes=()
 declare -A failed_serials=()
-declare -A awaited_pins=()
-declare -A awaited_serials=()
 absent_serials=""
 absence_report=""
 failure_status=2
@@ -64,24 +62,25 @@ close_window() {
     stop_process "${window_processes[$1]}"
     pipe_descriptor="${window_pipes[$1]}"
     exec {pipe_descriptor}<&-
-    unset "window_processes[$1]" "window_serials[$1]" "window_pipes[$1]"
+    unset "window_processes[$1]" "window_requests[$1]" "window_pipes[$1]"
   fi
 }
 open_window() {
   window_machine="$1"
-  window_text="$2"
+  window_kind="${2%% *}"
   card_titles=""
-  for card_serial in $window_text; do
+  for card_serial in ${2#* }; do
     card_titles+="${card_titles:+ or }$(card_title "$card_serial")"
   done
-  description="Enter the $pin_title to $purpose_text.%0A%0A"
-  if [ "$window_text" = "${card_serials[$1]}" ]; then
+  if [ "$window_kind" = pin ]; then
+    description="Enter the $pin_title to $purpose_text.%0A%0A"
     description+="Card: $card_titles in $(machine_title "$1")%0A$touch_text"
+    window_error="${window_errors[$window_machine]-X}"
+    agent_request="GET_PASSPHRASE --data X $(plus_text "$window_error") PIN $(plus_text "$description")"
   else
-    description+="Card: $card_titles, plugged in nowhere%0A"
-    description+="Insert it in $(machine_title "$1"), enter its PIN here and touch it."
+    description="Please insert the card with the name:%0A%0A  $card_titles"
+    agent_request="GET_CONFIRMATION $(plus_text "$description")"
   fi
-  window_error="${window_errors[$window_machine]-X}"
   if [ "$window_machine" != local ]; then
     printf '%s\n' "$description" >> "$registry_file"
   fi
@@ -91,11 +90,10 @@ open_window() {
   rm "$window_pipe"
   window_pipes[$window_machine]=$pipe_descriptor
   (
-    ask_window "$window_machine" "OPTION putenv=PINENTRY_USER_DATA=$race_mark" \
-      "GET_PASSPHRASE --data X $(plus_text "$window_error") PIN $(plus_text "$description")"
+    ask_window "$window_machine" "OPTION putenv=PINENTRY_USER_DATA=$race_mark" "$agent_request"
   ) >&"$pipe_descriptor" 2>&1 &
   window_processes[$window_machine]=$!
-  window_serials[$window_machine]="$window_text"
+  window_requests[$window_machine]="$2"
 }
 read_absence() {
   absent_serials=""
@@ -112,24 +110,12 @@ read_absence() {
     fi
   done
 }
-assign_awaited_pin() {
-  card_serial="${card_serials[$1]-}"
-  if [ -z "${awaited_pins[$1]-}" ]; then
-    return 0
+cancelled_title() {
+  if [ "${2%% *}" = pin ]; then
+    printf '%s %s' "$1" "$2"
+  else
+    printf '%s insertion' "$1"
   fi
-  if [ -n "$card_serial" ]; then
-    if [[ " ${awaited_serials[$1]} " == *" $card_serial "* ]]; then
-      card_pins[$card_serial]="${awaited_pins[$1]}"
-    fi
-    unset "awaited_pins[$1]" "awaited_serials[$1]"
-    return 0
-  fi
-  for awaited_serial in ${awaited_serials[$1]}; do
-    if [[ " $absent_serials " == *" $awaited_serial "* ]]; then
-      return 0
-    fi
-  done
-  unset "awaited_pins[$1]" "awaited_serials[$1]"
 }
 arrange_windows() {
   open_presence=""
@@ -143,37 +129,34 @@ arrange_windows() {
       close_window "$machine_name"
       continue
     fi
-    assign_awaited_pin "$machine_name"
     card_serial="${card_serials[$machine_name]}"
-    if [ -n "${awaited_pins[$machine_name]-}" ]; then
-      open_presence=yes
-      continue
-    fi
     if [ -n "$card_serial" ] && [ -n "${card_pins[$card_serial]-}" ]; then
       close_window "$machine_name"
       open_presence=yes
       start_signer "$machine_name"
       continue
     fi
-    wanted_serials="${card_serial:-$absent_serials}"
-    open_serials="${window_serials[$machine_name]-}"
-    if [ -n "$open_serials" ] && [ "$open_serials" != "$wanted_serials" ]; then
-      if [ -z "$card_serial" ] || [[ " $open_serials " != *" $card_serial "* ]]; then
-        close_window "$machine_name"
-      fi
+    wanted_request=""
+    if [ -n "$card_serial" ]; then
+      wanted_request="pin $card_serial"
+    elif [ -n "$absent_serials" ]; then
+      wanted_request="insertion $absent_serials"
     fi
-    if [ -z "$wanted_serials" ] ||
-      [ "${cancelled_windows[$machine_name]-}" = "$wanted_serials" ]; then
+    if [ "${window_requests[$machine_name]-}" != "$wanted_request" ]; then
+      close_window "$machine_name"
+    fi
+    if [ -z "$wanted_request" ] ||
+      [ -n "${cancelled_windows[$(cancelled_title "$machine_name" "$wanted_request")]-}" ]; then
       continue
     fi
     open_presence=yes
     if [ -z "${window_processes[$machine_name]-}" ]; then
-      open_window "$machine_name" "$wanted_serials"
+      open_window "$machine_name" "$wanted_request"
     fi
   done
 }
 finish_window() {
-  finished_serials="${window_serials[$1]}"
+  finished_request="${window_requests[$1]}"
   finished_pin=""
   pipe_descriptor="${window_pipes[$1]}"
   window_reply=""
@@ -187,23 +170,24 @@ finish_window() {
     fi
   done
   exec {pipe_descriptor}<&-
-  unset "window_processes[$1]" "window_serials[$1]" "window_errors[$1]" "window_pipes[$1]"
+  unset "window_processes[$1]" "window_requests[$1]" "window_errors[$1]" "window_pipes[$1]"
   if [ -n "$finished_pin" ]; then
-    awaited_pins[$1]="$finished_pin"
-    awaited_serials[$1]="$finished_serials"
+    card_pins[${finished_request#* }]="$finished_pin"
     finished_pin=""
     return 0
   fi
   case "$window_reply" in
     *"ERR 83886142"*)
-      window_errors[$1]="$timeout_text"
+      if [ "${finished_request%% *}" = pin ]; then
+        window_errors[$1]="$timeout_text"
+      fi
       ;;
     *"ERR 67108926"*)
       echo "$program_name: another window is open in $(machine_title "$1"), asked again" >&2
       ;;
-    *)
-      echo "$program_name: window of $(machine_title "$1") gave no PIN: $window_reply" >&2
-      cancelled_windows[$1]="$finished_serials"
+    *ERR* | "")
+      echo "$program_name: window of $(machine_title "$1") closed: $window_reply" >&2
+      cancelled_windows[$(cancelled_title "$1" "$finished_request")]=yes
       ;;
   esac
 }

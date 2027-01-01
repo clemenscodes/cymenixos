@@ -14,8 +14,8 @@ def record(*words):
         journal.write(" ".join(words) + "\n")
 
 
-def take_answer(machine):
-    path = root / "answers" / machine
+def take_answer(machine, directory="answers"):
+    path = root / directory / machine
     while not path.exists():
         time.sleep(0.02)
     answer = path.read_text().strip()
@@ -38,6 +38,10 @@ def answer_agent():
             record("window", machine, *request.split()[3:])
             answer = take_answer(machine)
             print(answer if answer.startswith("ERR") else f"D {answer}\nOK")
+        elif request.startswith("GET_CONFIRMATION "):
+            signal.signal(signal.SIGTERM, close_window)
+            record("insertion", machine, *request.split()[1:])
+            print(take_answer(machine, "buttons"))
         elif request == "GETINFO version":
             if not (root / "cards" / machine).exists():
                 sys.exit(2)

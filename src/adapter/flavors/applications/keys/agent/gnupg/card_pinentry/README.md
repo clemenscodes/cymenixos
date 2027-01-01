@@ -16,7 +16,7 @@ agent and its sockets: the adapter hands it to the command `cymenixos` of its ma
 
 The PIN of a card, a request whose description contains the serial scdaemon writes as `12 345 678`,
 stays at the machine of the agent, since a card is asked only where it is plugged in. And a window whose
-text a file below `/run/user/<id>/card-windows` contains belongs to another machine: `gpg-signature`
+text a file below `/run/user/<id>/card-windows` contains belongs to another machine: `yubikey_image_signature`
 opened it there, and an older card pinentry handed it on, so the program refuses it.
 
 Where `CARD_LOCAL_PINENTRY` names a pinentry, the program is the pinentry of the agent of GnuPG
