@@ -16,8 +16,8 @@ This is a working note. It decides nothing; the binding documents do.
   flat.
 - The code below `src/core` and `src/application` reaches `builtins` alone, so the walk of `src`, which
   reads directories, belongs to the platform, and the core receives the tree as a value.
-- No shim, no alias of a moved name, no old form beside the new one. A phase ends with the gate
-  `nix flake check --print-build-logs` at exit code 0.
+- No shim, no alias of a moved name, no old form beside the new one. A phase ends with the gates
+  that `docs/GATES.md` names for its change at exit code 0.
 - Foreign code moves with its adapter into `foreign_code` beside it, unchanged.
 - No tool a machine uses today is swapped. Nothing knows systemd, and no path of NixOS exists.
 

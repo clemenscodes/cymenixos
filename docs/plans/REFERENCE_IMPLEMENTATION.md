@@ -23,8 +23,8 @@ the family `transition`, one HTML file with its script in `foreign_code`.
   wildcard.
 - Every line `cymenixos` prints starts with `cymenixos:`, the prose of a `README.md` as well.
 - No import from derivation: the record reads the sources with `readFile` alone.
-- The gate is `nix flake check --option allow-import-from-derivation false --print-build-logs`;
-  only its exit code says green.
+- The gate is every check whose derivation the change alters, built side by side, and `evaluation`, as
+  `docs/GATES.md` states; only exit code 0 says green.
 - Cargo and QEMU never run by hand in the repository; the gates `rust`, `clippy` and `rustfmt` run
   the crates, and rustfmt of the set of packages formats a file.
 - A new file reaches the gate only once `git add` staged it.

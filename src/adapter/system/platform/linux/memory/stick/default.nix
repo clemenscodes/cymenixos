@@ -31,8 +31,16 @@ stdenvNoCC.mkDerivation {
   ];
   buildPhase = ''
     tar --extract --file ${memory_image}/memory.tar ./kernel ./initrd ./parameters
-    printf 'linux /${stick_directory}/kernel %s\ninitrd /${stick_directory}/initrd\nboot\n' \
-      "$(cat parameters)" > boot.cfg
+    cat > boot.cfg <<MENU
+    if linux /${stick_directory}/kernel $(cat parameters); then
+      if initrd /${stick_directory}/initrd; then
+        boot
+      fi
+    fi
+    echo "error: memory stick: the kernel or the initramfs is unreadable"
+    echo "Plug the stick in again and restart the machine."
+    sleep --interruptible 3600
+    MENU
     grub-mkstandalone --format=x86_64-efi --output=BOOTX64.EFI \
       --modules="part_gpt fat search search_fs_file linux configfile normal" \
       "boot/grub/grub.cfg=${menu}"

@@ -16,7 +16,7 @@
 - The code below `core` and `application` reaches `builtins` alone, and no function recurses.
 - No Nix file contains a comment, and every directory with a `default.nix` has a `README.md` beside it.
 - A flake sees tracked files alone: `git add` every new file before a gate runs.
-- The gate is `nix flake check --print-build-logs` from the root of the repository, and only its exit code 0 counts.
+- The gate is every check whose derivation the change alters, built side by side, and `evaluation`, as `docs/GATES.md` states, and only exit code 0 counts.
 - A commit message has the form `type(scope): text` and names no assistant as its author or coauthor. A commit is signed; where gpg cannot sign, the work stops and the owner is told. Nothing is pushed.
 
 ---

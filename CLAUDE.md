@@ -31,9 +31,10 @@ The old tree is exempt from the rules below until it goes. A fix there follows i
   configuration. No document,
   gate or program of this repository reads a file of Sous or assumes a path of it: Sous need not
   be on the machine, and everything works the same without it.
-- **`nix flake check --print-build-logs` is the gate.** Only its exit code says whether the tree is
-  green. `docs/GATES.md` lists every gate. A new file reaches the gate only once `git add` has
-  staged it, because a flake sees tracked files alone.
+- **The gates a change reaches are the gate, and `nix flake check` is never run.** They are the gates
+  whose derivation the change alters, built side by side, and `evaluation`. Only their exit codes say
+  whether the change is green. `docs/GATES.md` lists every gate. A new file reaches a gate only once
+  `git add` has staged it, because a flake sees tracked files alone.
 - **Design for the finished product, never for today.** A milestone is never a reason for a
   shortcut.
 - **Nothing in the new tree knows systemd.** CymenixOS ships no adapter for systemd.

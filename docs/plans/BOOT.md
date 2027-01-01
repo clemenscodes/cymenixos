@@ -16,7 +16,7 @@
 - The code below `core` and `application` reaches `builtins` alone. Nothing in the new tree knows systemd, and no logic runs on the machine as a script: every step on the machine is a plan of the executor.
 - No Nix file, script or file of Rust contains a comment, and every directory with a `default.nix` or a `Cargo.toml` has a `README.md` beside it.
 - A flake sees tracked files alone: `git add` every new file before a gate runs.
-- The gate is `nix flake check --print-build-logs` from the root of the repository, and only its exit code 0 counts. The gate `boot` needs the system feature `kvm`.
+- The gate is every check whose derivation the change alters, built side by side, and `evaluation`, as `docs/GATES.md` states, and only exit code 0 counts. The gate `boot` needs the system feature `kvm`.
 - A commit message has the form `type(scope): text` and names no assistant as its author or coauthor. A commit is signed; where gpg cannot sign, the work stops and the owner is told. Nothing is pushed.
 
 ---

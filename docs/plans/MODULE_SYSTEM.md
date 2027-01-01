@@ -16,7 +16,7 @@
 - The code below `core` and `application` reaches `builtins` alone: no `pkgs`, `packages`, `nixpkgs` or `lib`.
 - No Nix file contains a comment, and every directory with a `default.nix` has a `README.md` beside it.
 - A flake sees tracked files alone: `git add` every new file before a gate runs.
-- The gate is `nix flake check --print-build-logs` from the root of the repository, and only its exit code 0 counts.
+- The gate is every check whose derivation the change alters, built side by side, and `evaluation`, as `docs/GATES.md` states, and only exit code 0 counts.
 - Nothing in `modules`, `overlays` or `flake.nix` changes, except the output `checks` that Task 2 adds to `flake.nix`.
 - A commit message has the form `type(scope): text`, as the history of the repository does, and names no assistant as its author or coauthor; a hook on the machine refuses such a line. Nothing is pushed.
 
@@ -95,8 +95,8 @@ The old tree is exempt from the rules below until it goes. A fix there follows i
 - **The rules of Sous bind the new tree, and `docs/STYLE.md` states them in full.** No document,
   gate or program of this repository reads a file of Sous or assumes a path of it: Sous need not
   be on the machine, and everything works the same without it.
-- **`nix flake check --print-build-logs` is the gate.** Only its exit code says whether the tree is
-  green. `docs/GATES.md` lists every gate. A new file reaches the gate only once `git add` has
+- **The gates whose derivation the change alters, and `evaluation`, are the gate.** Only their exit
+  codes say whether the tree is green. `docs/GATES.md` lists every gate. A new file reaches the gate only once `git add` has
   staged it, because a flake sees tracked files alone.
 - **Design for the finished product, never for today.** A milestone is never a reason for a
   shortcut.
@@ -225,8 +225,8 @@ Create `docs/GATES.md`:
 ```markdown
 # The gates
 
-`nix flake check --print-build-logs` runs every gate, and only its exit code says whether the tree
-is green. A single gate runs as `nix build --no-link --print-build-logs
+Every gate whose derivation a change alters runs, side by side, and `evaluation`, and only their exit
+codes say whether the tree is green. A single gate runs as `nix build --no-link --print-build-logs
 .#checks.x86_64-linux.<gate>`. Every gate reads `application`, `core`, `docs` and `nix`, and the
 old tree is exempt until it goes.
 

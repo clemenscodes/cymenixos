@@ -42,7 +42,7 @@ lives in it, and a build runs only in the sandbox of `nix build`.
 | `libreboot_installation_image` | the image of the stick of real hardware of the machine of `libreboot_installation` that does not build |
 | `line` | a line of a Nix file outside a directory `foreign_code` that is longer than 100 characters |
 | `machine` | the one machine of every module, installed by `emulation.machine_check` onto a blank disk in QEMU and started through what its firmware starts, whose probes, those its adapters offer and those of its scenario, do not all report within their bounds in that start, or whose console shows an error |
-| `memory_stick` | a stick of the system in memory that does not start through the GRUB of Libreboot after the key `s`, or without any key through a GRUB without UEFI that searches every device and through UEFI |
+| `memory_stick` | a stick of the system in memory that does not start through the GRUB of Libreboot after the key `s`, or without any key through a GRUB without UEFI that searches every device and through UEFI, or whose menu starts a kernel although the initramfs is unreadable |
 | `minimal` | the machine of a bootloader, a kernel, an initramfs and the init `shell` alone, without any other port, that does not start in QEMU to the shell of its console and answer a command typed there |
 | `nixos_paths` | nothing: it lists every package of the generation of `machine` that names `/run/current-system`, `/run/opengl-driver`, `/run/wrappers` or `/run/booted-system`, and their count |
 | `readme` | a directory with a `default.nix` or a `Cargo.toml` and no `README.md` |
