@@ -13,7 +13,7 @@ in
     pname = "strata-vision";
     inherit (strata) version src;
 
-    sourceRoot = "${strata.src.name}/tools/vision";
+    cmakeDir = "../terminal/tools/vision";
 
     nativeBuildInputs = [
       cmake
@@ -29,7 +29,6 @@ in
     ];
 
     cmakeFlags = [
-      "-DLLAMA_DIR=${strata.llamaCpp}"
       "-DSTRATA_VISION_CUDA=ON"
       "-DSTRATA_PORTABLE=ON"
       "-DCMAKE_CUDA_ARCHITECTURES=${lib.concatStringsSep ";" cudaArchitectures}"
@@ -44,7 +43,7 @@ in
     '';
 
     meta = {
-      description = "Image encoder for Strata's multimodal path (llama.cpp mtmd)";
+      description = "Image encoder for Strata's multimodal path";
       homepage = "https://github.com/Niko1221/Strata";
       license = lib.licenses.mit;
       platforms = ["x86_64-linux"];

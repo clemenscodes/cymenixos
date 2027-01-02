@@ -8,16 +8,11 @@
   autoAddDriverRunpath,
   addDriverRunpath,
   cudaArchitectures ? ["120"],
+  geometry ? "flash_next",
 }: let
   cudaPackages = cudaPackages_13_0;
-  version = "0.1.29";
-  llamaCpp = fetchFromGitHub {
-    owner = "ggml-org";
-    repo = "llama.cpp";
-    rev = "3cf03257f219afbe7334045ff7c6a06ac68c627d";
-    hash = "sha256-SRGoXa+4ACBCB3eaG9XFYhMN1i0FyPEy9Rrer+dFGYI=";
-  };
-  python = python3.withPackages (ps: with ps; [numpy jinja2 regex pyyaml tqdm requests pillow psutil]);
+  version = "0.1.101";
+  python = python3.withPackages (ps: with ps; [numpy jinja2 regex pyyaml tqdm requests pillow psutil zstandard]);
 in
   cudaPackages.backendStdenv.mkDerivation {
     pname = "strata";
@@ -26,15 +21,17 @@ in
     src = fetchFromGitHub {
       owner = "Niko1221";
       repo = "Strata";
-      rev = "d6708a4aae15b4860000d54c8af9e84d684bce09";
-      hash = "sha256-Unkpm1Wj7qtvZA/uKvm4tJFOUPYOPhCdvoVn9u17xXc=";
+      rev = "3a78c82f1db91b6caccec3d5a8b0a4a284372aa0";
+      hash = "sha256-u3WBWG3Se59PzFZBmrz0DJoHCJvEdBcX5we4Ii1i+IA=";
     };
 
     postPatch = ''
-      substituteInPlace serve/telemetry.py \
+      substituteInPlace terminal/serve/telemetry.py \
         --replace-fail '["libnvidia-ml.so.1", "libnvidia-ml.so"]' \
                        '["${addDriverRunpath.driverLink}/lib/libnvidia-ml.so.1", "libnvidia-ml.so.1", "libnvidia-ml.so"]'
     '';
+
+    cmakeDir = "../engine";
 
     nativeBuildInputs = [
       cmake
@@ -52,7 +49,8 @@ in
     cmakeFlags = [
       "-DSTRATA_ENABLE_CUDA=ON"
       "-DSTRATA_BUILD_TESTS=OFF"
-      "-DSTRATA_GGML_DIR=${llamaCpp}"
+      "-DSTRATA_Q6K_EXPERTS=ON"
+      "-DSTRATA_GEOMETRY=${geometry}"
       "-DCMAKE_CUDA_ARCHITECTURES=${lib.concatStringsSep ";" cudaArchitectures}"
     ];
 
@@ -61,17 +59,17 @@ in
     installPhase = ''
       runHook preInstall
       share=$out/share/strata
-      mkdir -p $share/engine $out/bin
-      cp -r ../serve ../tools ../data ../chat.py $share/
+      mkdir -p $share/engine/third_party $out/bin
+      cp -r ../terminal $share/
+      cp -r ../engine/third_party/strata-gguf-py $share/engine/third_party/
       install -Dm755 strata $share/engine/strata
       echo '{"source": "nix", "version": "${version}", "archs": [${lib.concatStringsSep ", " cudaArchitectures}]}' \
         > $share/engine/BUILD.json
-      ln -s ${llamaCpp}/gguf-py $share/gguf-py
       ln -s ${python}/bin/python $out/bin/strata-python
       runHook postInstall
     '';
 
-    passthru = {inherit python llamaCpp;};
+    passthru = {inherit python geometry;};
 
     meta = {
       description = "Runs Qwen3.8-Flash-Next on one GPU plus system RAM";
