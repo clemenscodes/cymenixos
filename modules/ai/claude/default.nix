@@ -49,38 +49,13 @@
         --set CODEX_HOME /home/${user}/.config/codex
     '';
   };
-  superpowers = pkgs.fetchFromGitHub {
-    owner = "obra";
-    repo = "superpowers";
-    rev = "896224c4b1879920ab573417e68fd51d2ccc9072";
-    hash = "sha256-+lT2a/qq0SF4k0PgnEDKiuidVlZX2p0vEso4d/5T1os=";
-  };
-  superpowers-skills = pkgs.runCommand "superpowers-skills" {} ''
-    cp -r ${superpowers}/skills $out
-    chmod -R u+w $out
-    find $out -name '*.md' -exec sed -i 's/superpowers:\([a-z]\)/\1/g' {} +
-  '';
-  superpowersSkillNames = [
-    "brainstorming"
-    "dispatching-parallel-agents"
-    "executing-plans"
-    "finishing-a-development-branch"
-    "receiving-code-review"
-    "requesting-code-review"
-    "subagent-driven-development"
-    "systematic-debugging"
-    "test-driven-development"
-    "using-git-worktrees"
-    "verification-before-completion"
-    "writing-plans"
-    "writing-skills"
-  ];
+  superpowers = pkgs.callPackage ../superpowers {};
   mkSkillFiles = suffix:
     lib.listToAttrs (map (name:
       lib.nameValuePair ".config/claude${suffix}/skills/${name}" {
-        source = "${superpowers-skills}/${name}";
+        source = "${superpowers.skills}/${name}";
       })
-    superpowersSkillNames);
+    superpowers.skillNames);
   block-unsigned-commit = pkgs.writeShellApplication {
     name = "block-unsigned-commit";
     runtimeInputs = [pkgs.jq pkgs.gnugrep];
@@ -571,7 +546,7 @@
   coworkPluginSync = pkgs.writeShellScript "claude-cowork-plugin-sync" ''
     set -eu
     jq=${pkgs.jq}/bin/jq
-    src=${superpowers}
+    src=${superpowers.source}
     name=superpowers
     version=$($jq -r .version $src/.claude-plugin/plugin.json)
     id=$name@${coworkPluginMarketplace}
