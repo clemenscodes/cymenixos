@@ -20,6 +20,7 @@
   firmware_image ? null,
 }:
 let
+  inherit (builtins) baseNameOf storeDir unsafeDiscardStringContext;
   inherit (core) process;
   inherit (lib)
     escapeShellArg
@@ -45,7 +46,9 @@ let
     "--firmware-image ${escapeShellArg firmware_source}"
     + " --firmware-measurement ${enrollment.firmware.measurement}"
   );
-  inherit (machine.generation) closure;
+  store_name = package: baseNameOf (unsafeDiscardStringContext "${package}");
+  generation_name = store_name machine.generation;
+  closure_name = store_name machine.generation.closure;
   enrollment_text = ''
     attempt=0
     until [ -n "$(fido2-token -L)" ]; do
@@ -97,8 +100,10 @@ let
     ''
     + key_text
     + ''
-      ${machine.generation}/cymenixos/bin/cymenixos install ${machine.generation} \
-        --closure ${closure} \
+      store_directory=${storeDir}
+      generation="$store_directory/${generation_name}"
+      "$generation/cymenixos/bin/cymenixos" install "$generation" \
+        --closure "$store_directory/${closure_name}" \
         ${key_arguments} || error_report "install status $?"
       report "installed"
     '';

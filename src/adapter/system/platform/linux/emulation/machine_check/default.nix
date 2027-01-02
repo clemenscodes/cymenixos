@@ -307,6 +307,10 @@ let
       disks = stated_machine.outcome.interfaces."system.storage.disks" or { };
     in
     if (disks.storage or null) == null then storage_refusal else stated_machine;
+  installation_roots = stated_machine: [
+    stated_machine.generation
+    stated_machine.generation.closure
+  ];
   installation_error_reports = [
     "error: cymenixos: "
     "error: check_children"
@@ -324,6 +328,7 @@ let
       inherit name subsequent_boots;
       report_tag = scenario.report_tag or report_tag;
       machine = installer stated_machine;
+      closure_roots = installation_roots stated_machine;
       firmware_image = if flash_presence then flash_image stated_machine else null;
       boot_source = "kernel";
       memory = "4096";
@@ -449,6 +454,7 @@ let
     name = "deploy_rehearsal";
     report_tag = scenario.report_tag or report_tag;
     installer = installer old_rehearsal;
+    installer_roots = installation_roots old_rehearsal;
     target = new_rehearsal;
     blank_disks = map blank_disk disk_names;
     inherit passphrase hardware_address;

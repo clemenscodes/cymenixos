@@ -142,6 +142,17 @@
   };
 
   serviceUser = cfg.strata.user;
+  serviceAccount = config.users.users.${serviceUser};
+  launcherPresence = cfg.strata.launcher != [];
+  installConfig = "${pkgs.coreutils}/bin/install -m644 ${engineConfigFile} ${cfg.strata.dataDir}/strata.json";
+  serverCommand = "${strata}/bin/strata-python ${share}/serve/server.py --engine strata --config ${cfg.strata.dataDir}/strata.json --port ${toString cfg.strata.port}";
+  accountCommand = lib.escapeShellArgs [
+    "${pkgs.util-linux}/bin/setpriv"
+    "--reuid=${serviceUser}"
+    "--regid=${serviceAccount.group}"
+    "--init-groups"
+    "--inh-caps=-all"
+  ];
 in {
   options = {
     modules = {
@@ -224,6 +235,15 @@ in {
           vision = {
             enable = lib.mkEnableOption "Let the model read images (0.9 GB download, ~1.4 GB of VRAM for the encoder)";
           };
+          launcher = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [];
+            description = ''
+              A program and its arguments that start the server, such as one that takes the lock of a GPU.
+              It runs as root and receives the command of the server, which drops to `user`, as its last arguments.
+            '';
+            example = ["/run/current-system/sw/bin/baton" "run" "--lock" "gpu" "--"];
+          };
           extraArgs = lib.mkOption {
             type = lib.types.listOf lib.types.str;
             default = [];
@@ -285,12 +305,21 @@ in {
           wantedBy = lib.mkIf cfg.strata.autoStart ["multi-user.target"];
           environment = {
             STRATA_GGUF_PY = "${share}/gguf-py";
+            HOME = lib.mkIf launcherPresence serviceAccount.home;
+            USER = lib.mkIf launcherPresence serviceUser;
+            LOGNAME = lib.mkIf launcherPresence serviceUser;
           };
           serviceConfig = {
-            User = serviceUser;
+            User = lib.mkIf (!launcherPresence) serviceUser;
             WorkingDirectory = cfg.strata.dataDir;
-            ExecStartPre = "${pkgs.coreutils}/bin/install -m644 ${engineConfigFile} ${cfg.strata.dataDir}/strata.json";
-            ExecStart = "${strata}/bin/strata-python ${share}/serve/server.py --engine strata --config ${cfg.strata.dataDir}/strata.json --port ${toString cfg.strata.port}";
+            ExecStartPre =
+              if launcherPresence
+              then "${installConfig} -o ${serviceUser} -g ${serviceAccount.group}"
+              else installConfig;
+            ExecStart =
+              if launcherPresence
+              then "${lib.escapeShellArgs cfg.strata.launcher} ${accountCommand} ${serverCommand}"
+              else serverCommand;
             Restart = "on-failure";
             RestartSec = 10;
             TimeoutStartSec = "10min";

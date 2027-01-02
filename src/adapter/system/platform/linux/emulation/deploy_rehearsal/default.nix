@@ -74,6 +74,7 @@ let
       name,
       report_tag,
       installer,
+      installer_roots,
       target,
       blank_disks,
       passphrase,
@@ -325,7 +326,7 @@ let
         machine = installer;
         setup_blank_disks = blank_disks;
         store_supply = "image";
-        closure_roots = [ ];
+        closure_roots = installer_roots;
       };
       deployer_setup = setup {
         machine = deployer;

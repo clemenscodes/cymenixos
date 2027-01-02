@@ -11,7 +11,8 @@ The gate runs in one build, in this order:
 
 - The installer of the old generation starts through its kernel with the blank disks of the
   target and the card of the target, and installs the old generation onto them, as `machine_check`
-  installs a machine, until it reports `probe: installed`.
+  installs a machine, until it reports `probe: installed`. Its store contains that generation and
+  its closure, which the caller names in `installer_roots`.
 - The target starts that old generation through OVMF with the measurements of a TPM of `swtpm`,
   its variables in `target_variables.fd`, so a `BootNext` that one start writes takes effect in
   the next, and an rtl8139 of QEMU as its network card, whose driver accepts the wake by magic

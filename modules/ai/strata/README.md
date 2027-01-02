@@ -11,6 +11,9 @@
 - The server stores its settings beside its configuration, so the configuration is in the data
   directory. It reads the version of the engine from `BUILD.json` beside the binary.
 - `LimitMEMLOCK` is unlimited because the engine pins part of the experts in RAM for the GPU.
+- `launcher` states a program in front of the server, such as one that takes the lock of a GPU for its process tree.
+  The service then runs it as root, and `setpriv` starts the server under the account with its groups. `HOME`, `USER`
+  and `LOGNAME`, which systemd sets for a service with an account, are stated then. Without a launcher nothing changes.
 - The main user starts and stops the model with `systemctl start strata`, without sudo.
 
 ## Packages

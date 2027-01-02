@@ -14,3 +14,10 @@ that leaves the cards, the unlocking or both unchosen installs through the same 
 It installs with the command `cymenixos` of the generation of the machine itself, which runs as
 root and needs nothing of a card or of an elevation, so the probe never takes a command that a
 platform completes with the tools of an adapter.
+
+The probe names the generation and its closure as text without a dependency, so the generation of
+the installer does not contain the packages of the machine and its activation writes none of them
+below `/usr/lib`. The gate that runs this flavor names both in `closure_roots`, and the installation
+reads them from the image of the store. The probe joins the directory of the store and the name at
+run time, since the activation writes every whole path of the store in a file as its path below
+`/usr/lib`, where neither of them is.
