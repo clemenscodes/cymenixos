@@ -8,7 +8,7 @@ let
     tpm2-tss
     ;
   inherit (cymenixos) adapter ports;
-  inherit (cymenixos.linux) firmware_attempt;
+  inherit (cymenixos.linux) firmware_attempt firmware_variable;
   transmission_interface = "device:/dev/tpmrm0";
   session_variable = name: {
     inherit name;
@@ -26,7 +26,12 @@ let
     }
   ];
   unsealing_program = callPackage ./unsealing {
-    inherit firmware_attempt slot_count tpm2_command;
+    inherit
+      firmware_attempt
+      firmware_variable
+      slot_count
+      tpm2_command
+      ;
   };
   sealing = {
     program = "${sealing_program}/bin/measurement-sealing";

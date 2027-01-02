@@ -22,6 +22,7 @@ let
     ;
   inherit (lib) optionals;
   inherit (process) invocation;
+  inherit (import ../../../../../platform/linux/firmware_variable) global_guid;
   owner = "6f1c3b8e-2d4a-4e5b-9c7d-0a8e1f2b3c4d";
   certificate_lists =
     list_name: files:
@@ -52,7 +53,10 @@ let
       sbsigntool
       (callPackage ./driver_digests { })
     ];
-    text = readFile ./enrollment.sh;
+    text = ''
+      global_guid=${global_guid}
+    ''
+    + readFile ./enrollment.sh;
   };
   arguments = [
     "${database}"

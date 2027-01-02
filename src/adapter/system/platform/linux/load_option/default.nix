@@ -13,7 +13,7 @@ let
     writeText
     zfs
     ;
-  global_guid = "8be4df61-93ca-11d2-aa0d-00e098032b8c";
+  inherit (import ../firmware_variable) global_guid;
   volume_guid = "bf9adcd7-9cf2-4f67-974b-817efee36bb6";
   text = ''
     variable_directory=/sys/firmware/efi/efivars

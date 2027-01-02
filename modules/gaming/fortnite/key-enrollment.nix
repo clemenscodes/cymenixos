@@ -13,7 +13,7 @@ writeShellApplication {
   name = "fortnite-key-enrollment";
   runtimeInputs = [coreutils efibootmgr gnugrep];
   text = ''
-    setup_variable=/sys/firmware/efi/efivars/SetupMode-8be4df61-93ca-11d2-aa0d-00e098032b8c
+    setup_variable=/sys/firmware/efi/efivars/SetupMode-${(import ../../../src/adapter/system/platform/linux/firmware_variable).global_guid}
     setup_mode() {
       od --skip-bytes 4 --read-bytes 1 --format u1 --address-radix n "$setup_variable" | tr -d ' '
     }

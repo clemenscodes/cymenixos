@@ -5,4 +5,5 @@ channels of its realization, the programs, the session variables, the configurat
 API and the directories it offers in the channel `root` with its expectation. Two cases show that
 it gives the machine no group, no device rule and no phase of its own.
 Two cases read its interface: the programs of its sealing and of its verification, and the
-program, the contents and the module of its unsealing in the initramfs.
+program, the contents and the module of its unsealing in the initramfs. One reads the program of the
+unsealing and states the variable of the firmware that names the started entry.

@@ -38,6 +38,7 @@ let
   variable_name = variable: variable.name;
   variable_value = variable: variable.value;
   inherit (yielded.interface) unsealing;
+  unsealing_text = readFile unsealing.program;
   content_name =
     content:
     let
@@ -183,6 +184,15 @@ in
       ];
       modules = [ "efivarfs" ];
     };
+  }
+  {
+    name =
+      "the unsealing of tpm2_tss reads the number of the started entry from the variable"
+      + " BootCurrent of the vendor the specification of UEFI defines";
+    outcome = match ".*tail -c 2 ([^\n]*)\n.*" unsealing_text;
+    expectation = [
+      "/sys/firmware/efi/efivars/BootCurrent-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+    ];
   }
   {
     name = "tpm2_tss adds no phase to the activation";

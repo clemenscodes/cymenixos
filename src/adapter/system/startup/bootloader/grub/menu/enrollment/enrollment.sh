@@ -4,7 +4,6 @@ platform_file="$3"
 efi_loader="$4"
 certificates=("${@:5}")
 variable_directory=/sys/firmware/efi/efivars
-global_guid=8be4df61-93ca-11d2-aa0d-00e098032b8c
 database_guid=d719b2cb-3d3a-4596-a3bc-dad00e67656f
 factory_variable=$variable_directory/SecureBootSetup-7b59104a-c00d-4158-87ff-f04d6396a915
 measurement_log=/sys/kernel/security/tpm0/binary_bios_measurements

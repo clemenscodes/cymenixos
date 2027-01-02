@@ -94,6 +94,7 @@ let
   boot_menu = import ../boot_menu;
   early_archive = import ../early/archive;
   firmware_attempt = import ../firmware_attempt;
+  firmware_variable = import ../firmware_variable;
   load_option = import ../load_option { inherit packages; };
   signature_probe = import ../signature_probe;
   share_layers = import ../share_layers;
@@ -147,6 +148,7 @@ let
       session_environment
       paths
       firmware_attempt
+      firmware_variable
       load_option
       early_archive
       boot_menu
